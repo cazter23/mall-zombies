@@ -184,3 +184,43 @@ test('Play again takes the guns away and re-seals their areas', () => {
   assert.equal(g.gun.owns('rivetRifle'), false);
   for (const c of GUNS) assert.equal(g.map.zones[c.zone].open, false, `${c.zone} is sealed again`);
 });
+
+test('Barcode Scanner charge audio stops on gun.reset() and on playerDeath mid-charge', () => {
+  let stopped = 0;
+  const sound = {
+    play: (name) => (name === 'scannerCharge' ? { stop() { stopped += 1; } } : null),
+    unlock() {},
+  };
+  const t = headlessGame({ sound });
+  const { g, input } = t;
+  try {
+    t.tick(1);
+    g.rounds.update = () => {};
+    g.zombies.clear();
+
+    // 1. Reset mid-charge stops the whine.
+    g.gun.give(weapons.barcodeScanner);
+    t.tick(70);
+    input.pressed.add('Mouse0');
+    input.held.add('Mouse0');
+    t.tick(2);
+    assert.equal(g.gun.weapon.isCharging, true);
+    assert.equal(stopped, 0);
+    g.gun.reset();
+    assert.equal(stopped, 1, 'gun.reset() stops active chargeVoice');
+
+    // 2. Player death mid-charge stops the whine.
+    input.clear();
+    g.gun.give(weapons.barcodeScanner);
+    t.tick(70);
+    input.pressed.add('Mouse0');
+    input.held.add('Mouse0');
+    t.tick(2);
+    assert.equal(g.gun.weapon.isCharging, true);
+    g.health.takeDamage(g.stats.maxHealth);
+    assert.equal(stopped, 2, 'playerDeath stops active chargeVoice');
+  } finally {
+    input.clear();
+    g.map.dispose();
+  }
+});

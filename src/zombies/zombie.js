@@ -420,13 +420,7 @@ export class Zombie {
   updateBurn(dt) {
     if (!this.burn) return;
     if (!this.isAlive) {
-      this.buffs = new Map(); // independent timers; strongest multiplier wins, never compounds
-    this.hold = null; // { source, seconds, point }, independent of Mannequin observation
-    this.detour = null; // { x, y, z } a point to walk through on the way to the player (Spill Cleanup: game/incentiveEffects.js)
-    this.control = null; // behavior-owned function(dt, ctx): true when it handled movement
-    this.damageTakenMultiplier = 1;
-    this.rungUpTimer = 0; // (a dead zombie is no longer rung up)
-    this.burn = null;
+      this.burn = null;
       return;
     }
     this.burn.left -= dt;

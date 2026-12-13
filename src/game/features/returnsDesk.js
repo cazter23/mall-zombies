@@ -15,6 +15,7 @@ export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactio
   const words = questCfg.desk;
   const def = weapons[cfg.weaponId];
   const ammo = () => gun.def.id === def.id;
+  const away = () => gun.away?.def.id === def.id;
   const open = () => map.zones[feature.zone].open && !state.over;
   let sale = false; // was the last use of the desk an ammo sale?
 
@@ -52,7 +53,7 @@ export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactio
     get kind() { return ammo() ? 'closing' : 'returnQuest'; },
     // The bold line of the HUD's prompt: the desk's name while it only has something to say, the action once there is one.
     get title() {
-      if (ammo() || gun.owns(def.id)) return cfg.name;
+      if (ammo() || gun.owns(def.id) || away()) return cfg.name;
       const stage = quest.stage;
       return stage === 'ticket' ? words.ticket.title : stage === 'collect' || stage === 'done' ? words.collect.title(def.name) : cfg.name;
     },
@@ -74,6 +75,7 @@ export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactio
       if (gun.isSwitching) return cfg.busy;
       if (ammo()) return gun.weapon.isFull ? cfg.full : null;
       if (gun.owns(def.id)) return cfg.equip;
+      if (away()) return cfg.away;
       const stage = quest.stage;
       if (stage === 'policy') return words.policy;
       if (stage === 'damaged') return words.damaged;

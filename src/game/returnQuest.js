@@ -131,7 +131,7 @@ export function createReturnQuest({ events, state, player, zombies, gun, wallet,
     },
     /** Step 4: the gun, free. Once collected it is reissued free whenever you no longer own one. */
     collect() {
-      if (state.over || !['collect', 'done'].includes(stage()) || gun.owns(def.id)) return false;
+      if (state.over || !['collect', 'done'].includes(stage()) || gun.owns(def.id) || gun.away?.def.id === def.id) return false;
       const first = !issued;
       issued = true;
       gun.give(def);

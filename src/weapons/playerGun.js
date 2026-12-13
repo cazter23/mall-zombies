@@ -115,6 +115,10 @@ export function createPlayerGun({
   let slots = [makeSlot(startDef)];
   let current = 0; // index of the gun in hand
   let chargeVoice = null; // the charge sound playing (the Barcode Scanner's whine), so a cancelled scan can stop it
+  function stopChargeVoice() {
+    chargeVoice?.stop?.();
+    chargeVoice = null;
+  }
 
   // A gun handed over at Build-A-Blaster: out of the loadout until collect() brings it back. Keeps its own ammo.
   let away = null;
@@ -742,11 +746,11 @@ export function createPlayerGun({
       });
       if (!wasReloading && slot.weapon.isReloading) onReload?.({ weaponId: slot.def.id });
       if (slot.weapon.justStartedCharging && sound && slot.def.charge?.sound) {
-        chargeVoice?.stop?.();
+        stopChargeVoice();
         chargeVoice = sound.play(slot.def.charge.sound);
       }
       // A scan let go of before it completed (or a gun switch/reload) cuts its whine off.
-      if (chargeVoice && !slot.weapon.isCharging && result !== 'fire') { chargeVoice.stop?.(); chargeVoice = null; }
+      if (chargeVoice && !slot.weapon.isCharging && result !== 'fire') stopChargeVoice();
       if (result === 'fire') chargeVoice = null;
       if (result === 'fire') {
         player.blockSprint(feel.sprint.fireBlocksSprintSeconds);
@@ -778,6 +782,7 @@ export function createPlayerGun({
       const slotData = (s) => ({
         id: s.base.id, loanerName: s.loaner ? s.base.name : null, mods: structuredClone(s.mods),
         magazine: s.weapon.magazine, reserve: s.weapon.reserve,
+        unloaded: s.weapon.unloaded, peakMagazineSize: s.weapon.peakMagazineSize,
       });
       return { slots: slots.map(slotData), current, away: away ? slotData(away) : null };
     },
@@ -788,6 +793,8 @@ export function createPlayerGun({
         if (d.loanerName) slot.loaner = true;
         slot.weapon.magazine = d.magazine;
         slot.weapon.reserve = d.reserve;
+        slot.weapon.unloaded = d.unloaded ?? 0;
+        slot.weapon.peakMagazineSize = d.peakMagazineSize ?? slot.def.magazineSize;
         return slot;
       };
       this.reset();
@@ -797,7 +804,10 @@ export function createPlayerGun({
     },
 
     // New run: just the starting gun, full ammo, hip fire.
+    stopCharge: stopChargeVoice,
+
     reset() {
+      stopChargeVoice();
       slots = [makeSlot(startDef)];
       slots[0].aim.reset(); // clear the old gun's ADS progress and handling penalty immediately
       current = 0;

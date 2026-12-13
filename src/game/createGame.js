@@ -186,6 +186,7 @@ export function createGame({
     rockets,
     onBlast: (blast) => events.emit('gunBlast', blast),
   });
+  events.on('playerDeath', () => gun.stopCharge());
   // Buyables (hold F / X): the map's doors and wall buys.
   const interactions = createInteractions({
     input,

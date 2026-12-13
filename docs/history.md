@@ -2,6 +2,18 @@
 
 Newest first, from 12 November 2026. Older: docs/archive/ (see the end of this file).
 
+## 13 December 2026 - Version 1.1.0: bug-fix release
+
+Eight confirmed bugs from a codebase audit fixed and covered with regression tests:
+- **Hazard boss/Mascot damage clamp** (`game/features/hazards.js`): `dealHazardDamage` now caps at `Math.min(baseDamage, maxHealth * maxHealthCap)` instead of forcing every pulse up to the cap and melting bosses in one activation.
+- **Magazine attachment ammo conservation** (`weapons/weapon.js`, `weapons/playerGun.js`): tracks `peakMagazineSize` alongside `unloaded` (both reset on `Weapon.reset()` and persisted in Save & Quit) so toggling owned Speed Loader and Jumbo Pack never mints free ammo while paid magazine upgrades still fill a full magazine free.
+- **GRAB-A-GUN mid-grab Save & Quit** (`game/features/clawMachine.js`): rolling back an in-progress grab now refunds consumed `freeGrab` and `slowClaw` tokens alongside spent points.
+- **Landing chain-slide** (`player/controller.js`): `startSlide` refuses when stationary with no directional input and falls back to crouching instead of trapping the player in a zero-velocity slide.
+- **Barcode Scanner charge sound** (`weapons/playerGun.js`, `game/createGame.js`): stops `chargeVoice` on `gun.reset()` and `playerDeath`.
+- **Return to Sender at Build-A-Blaster** (`config/closingTime.js`, `game/features/returnsDesk.js`, `game/returnQuest.js`): Returns Desk blocks free reissue (`"At Build-A-Blaster"`) while the gun is away on the conveyor, without altering `gun.owns()`.
+- **Continue pause fallback** (`main.js`): `continueRun` shows `runSoFar()` instead of `{ fresh: true }`, preserving restored arena, closing checklist, and shift stats if pointer lock is delayed or refused.
+- **Dead merge artifact** (`zombies/zombie.js`): removed stray constructor resets inside `Zombie.updateBurn`'s `!this.isAlive` branch.
+
 ## 18 November 2026 - The first GitHub release: the game as one file, with its font licences inside (`claude/release`)
 
 A GitHub release hands `sunset-galleria.html` (`npm run build:single`) to people on its own, and both font licences (SIL OFL

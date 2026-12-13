@@ -1330,3 +1330,39 @@ test('Play again (resetRun) clears active paLure state, releases holds without f
   assert.equal(paLureKills, 0, 'resetRun stops the active lure without firing the feedback pop');
   assert.deepEqual(snapshot(g), fresh);
 });
+
+test('boss and Mascot hazard damage is capped at maxHealthCap without lifting baseDamage up to the cap', (t) => {
+  const game = headlessGame();
+  t.after(() => game.g.map.dispose());
+  const { g } = game;
+  game.tick(1);
+  g.rounds.update = () => {};
+  g.zombies.clear();
+  g.wallet.earn(10_000);
+  g.map.areaUnlocks.unlock('hallway');
+  g.map.areaUnlocks.unlock('atrium');
+
+  // High-HP boss in Fire Sprinklers: baseDamage (60) < 6% of 8000 (480), so it takes 60, not 480.
+  const highBoss = g.zombies.spawn('janitor', new THREE.Vector3(0, 0, 2));
+  highBoss.setState('chasing');
+  highBoss.maxHealth = 8000;
+  highBoss.health = 8000;
+  game.standAt(SPRINKLER_OUTSIDE_X, 2, 0);
+  assert.equal(getSprinklerInstance(g).trigger(), true);
+  assert.equal(highBoss.health, 8000 - sprinklerCfg.zombieDamage, 'high-HP boss takes baseDamage when below maxHealthCap');
+
+  // High-HP boss in Electrified Fountain: baseDamage (200) < 10% of 8000 (800), so it takes 200, not 800.
+  const fountainBoss = g.zombies.spawn('janitor', new THREE.Vector3(cfg.center.x + cfg.innerRadius + 1, 0, cfg.center.z));
+  fountainBoss.setState('chasing');
+  fountainBoss.maxHealth = 8000;
+  fountainBoss.health = 8000;
+  // Low-HP boss in Electrified Fountain: baseDamage (200) > 10% of 900 (90), so it is capped at 90.
+  const lowBoss = g.zombies.spawn('janitor', new THREE.Vector3(cfg.center.x - cfg.innerRadius - 1, 0, cfg.center.z));
+  lowBoss.setState('chasing');
+  lowBoss.maxHealth = 900;
+  lowBoss.health = 900;
+  game.standAt(20, OUTSIDE_Z, 180);
+  assert.equal(getFountainInstance(g).trigger(), true);
+  assert.equal(fountainBoss.health, 8000 - cfg.zombieDamage, 'fountain deals baseDamage to high-HP boss');
+  assert.equal(lowBoss.health, 900 - 900 * cfg.maxHealthCap, 'fountain caps low-HP boss damage at maxHealthCap');
+});

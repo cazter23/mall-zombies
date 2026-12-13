@@ -572,7 +572,9 @@ export class PlayerController {
     } else if (this.airborneWithMomentum && this.grounded) {
       // Landed after a sprint/slide-jump: slide if C was pressed in the air or is held.
       if (this.slideChainQueued || cPressed || cHeld) {
-        this.startSlide(wishX, wishZ, true);
+        if (!this.startSlide(wishX, wishZ, true) && this.stance === 'stand' && (cPressed || (!feel.crouch.toggle && cHeld))) {
+          this.stance = 'crouch';
+        }
       } else {
         this.chainGraceTimer = feel.slide.chainPressAfterLanding; // still a moment to press C
       }
@@ -582,7 +584,9 @@ export class PlayerController {
       this.slideChainQueued = true;
     } else if (cPressed && this.grounded && this.chainGraceTimer > 0) {
       // C pressed just after landing from a sprint/slide-jump: still counts.
-      this.startSlide(wishX, wishZ, true);
+      if (!this.startSlide(wishX, wishZ, true) && this.stance === 'stand') {
+        this.stance = 'crouch';
+      }
     } else if (
       cPressed &&
       this.isSprinting &&
@@ -655,7 +659,15 @@ export class PlayerController {
 
   // Slide in the direction we're moving (or want to move, if nearly stopped). `chained`: a landing
   // slide straight out of a jump/vault, which starts slower the more of them you chain in a row.
+  // Refuses when stationary with no movement input so a landing chain can never trap the player in place.
   startSlide(wishX, wishZ, chained = false) {
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const wishSpeed = Math.hypot(wishX, wishZ);
+    if (speed <= 0.01 && wishSpeed <= 0.01) {
+      this.chainPressTimer = 0;
+      this.chainGraceTimer = 0;
+      return false;
+    }
     if (chained) {
       const speeds = feel.slide.chainSpeed;
       this.slideSpeedScale = speeds[Math.min(this.chainCount, speeds.length - 1)];
@@ -665,13 +677,13 @@ export class PlayerController {
       this.chainCount = 0;
     }
     this.chainResetTimer = 0;
-    const speed = Math.hypot(this.velocity.x, this.velocity.z);
-    this.slideDirX = speed > 0.01 ? this.velocity.x / speed : wishX;
-    this.slideDirZ = speed > 0.01 ? this.velocity.z / speed : wishZ;
+    this.slideDirX = speed > 0.01 ? this.velocity.x / speed : wishX / wishSpeed;
+    this.slideDirZ = speed > 0.01 ? this.velocity.z / speed : wishZ / wishSpeed;
     this.slideTimer = this.stats.slideDuration;
     this.stance = 'slide';
     this.chainPressTimer = 0;
     this.chainGraceTimer = 0;
+    return true;
   }
 
   // A finished slide drops into a crouch; the crouch logic stands you up if C isn't held.

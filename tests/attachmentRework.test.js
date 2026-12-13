@@ -84,3 +84,49 @@ test('all four-slot builds resolve with whole counts and meaningful comparisons 
     for (const id of choices[3]) assert.ok(attachmentLines(id).length > 0, `${id} says what it does`);
   }
 });
+
+test('toggling speedLoader and jumboPack after firing or at zero reserve never mints free ammo', () => {
+  const base = weapons.priceGun, stats = { reloadSpeed: 1 };
+  const speedDef = resolveGun(base, withAttachment(base, [], 'speedLoader'));
+  const jumboDef = resolveGun(base, withAttachment(base, [], 'jumboPack'));
+
+  // 1. Start with jumboPack, fire down to speedLoader's mag size, then toggle speedLoader -> jumboPack.
+  const w = new Weapon(jumboDef, stats);
+  w.magazine = speedDef.magazineSize;
+  const totalWithReserve = w.magazine + w.reserve;
+  w.setDef(speedDef);
+  w.setDef(jumboDef);
+  assert.equal(w.magazine, speedDef.magazineSize, 'no free magazine refill when swapping back to jumboPack');
+  assert.equal(w.magazine + w.reserve, totalWithReserve, 'total ammo stays conserved');
+
+  // 2. Shrink full jumboPack -> speedLoader, drain reserve to 0, then swap back to jumboPack.
+  const dry = new Weapon(jumboDef, stats);
+  dry.setDef(speedDef);
+  dry.reserve = 0;
+  dry.setDef(jumboDef);
+  assert.equal(dry.magazine, speedDef.magazineSize, 'zero reserve cannot refill jumboPack');
+  assert.equal(dry.reserve, 0);
+
+  // 3. Weapon.reset() clears unloaded and resets peakMagazineSize.
+  dry.reset();
+  assert.equal(dry.unloaded, 0);
+  assert.equal(dry.peakMagazineSize, jumboDef.magazineSize);
+
+  // 4. Save & Quit preserves unloaded and peakMagazineSize so loading cannot re-mint free rounds.
+  const { g } = headlessGame();
+  try {
+    g.gun.setMods('stapleGun', withAttachment(weapons.stapleGun, [], 'jumboPack'));
+    const sSpeed = resolveGun(weapons.stapleGun, withAttachment(weapons.stapleGun, [], 'speedLoader'));
+    g.gun.weapon.magazine = sSpeed.magazineSize;
+    g.gun.setMods('stapleGun', withAttachment(weapons.stapleGun, [], 'speedLoader'));
+    const saved = g.gun.serialize();
+    const { g: restored } = headlessGame();
+    try {
+      restored.gun.restore(saved, weapons);
+      const totalRestored = restored.gun.weapon.magazine + restored.gun.weapon.reserve;
+      restored.gun.setMods('stapleGun', withAttachment(weapons.stapleGun, [], 'jumboPack'));
+      assert.equal(restored.gun.weapon.magazine, sSpeed.magazineSize);
+      assert.equal(restored.gun.weapon.magazine + restored.gun.weapon.reserve, totalRestored);
+    } finally { restored.map.dispose(); }
+  } finally { g.map.dispose(); }
+});

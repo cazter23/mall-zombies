@@ -478,7 +478,7 @@ function continueRun(how) {
   screens.setCareerResult(null);
   if (!g.saveGame.load()) return goToTitle(); // (an unreadable save is dropped: back to a title without Continue)
   screens.setContinue(null);
-  screens.show('pause', { fresh: true });
+  screens.show('pause', runSoFar());
   hud.setDimmed(true);
   play(how);
 }

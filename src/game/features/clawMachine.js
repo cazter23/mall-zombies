@@ -264,9 +264,10 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     const capsules = rollCapsules(prizePool(gun), forcePlush ? 1 : plushChanceFor(grabsHere));
     forcePlush = false;
     // Prize Counter tokens (game/tickets.js): a free grab was already priced at 0 (see the pay item); a Slow Claw slows this sweep.
-    if (purchase?.cost === 0) tickets?.use('freeGrab');
-    const slow = tickets?.use('slowClaw') ? cfg.slowClawFactor : 1;
-    grab = { number: grabsHere, capsules, paid: purchase?.cost ?? 0, t: 0, period: sweepSeconds(grabsHere) * slow, slow: slow > 1, lane: null, prize: null, timer: 0 };
+    const freeGrab = purchase?.cost === 0 && Boolean(tickets?.use('freeGrab'));
+    const slowClaw = Boolean(tickets?.use('slowClaw'));
+    const slow = slowClaw ? cfg.slowClawFactor : 1;
+    grab = { number: grabsHere, capsules, paid: purchase?.cost ?? 0, freeGrab, t: 0, period: sweepSeconds(grabsHere) * slow, slow: slowClaw, lane: null, prize: null, timer: 0 };
     phase = 'sweeping';
     capsules.forEach((capsule, lane) => cabinet().rig.setCapsule(lane, capsuleColor(capsule)));
     lastLane = null;
@@ -556,8 +557,14 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     // 'roundStart', before the save is taken, so a save never holds a closed one; a grab under way is not kept.)
     serialize() {
       // A grab under way is not kept, so the save holds the machine as it was before it: that grab back in stock, and what it
-      // charged to be handed back on a load (`refund`; the wallet's own save already has it spent).
-      if (grab) return { siteId: site.id, grabsHere: grabsHere - 1, stock: stock + 1, refund: grab.paid };
+      // charged to be handed back on a load (`refund`; the wallet's own save already has it spent), plus any spent tokens.
+      if (grab) {
+        return {
+          siteId: site.id, grabsHere: grabsHere - 1, stock: stock + 1, refund: grab.paid,
+          ...(grab.freeGrab ? { refundFreeGrab: true } : {}),
+          ...(grab.slow ? { refundSlowClaw: true } : {}),
+        };
+      }
       return { siteId: site.id, grabsHere, stock };
     },
     restore(data) {
@@ -572,6 +579,8 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
       grabsHere = data.grabsHere;
       stock = data.stock;
       if (data.refund > 0) wallet.refund(data.refund); // (the grab the save dropped: see serialize)
+      if (data.refundFreeGrab) tickets?.hold('freeGrab');
+      if (data.refundSlowClaw) tickets?.hold('slowClaw');
       // A save taken while the site's last grab was under way holds a sold-out machine (the grab itself is not kept): out of
       // service until the next round, as it would have been once that grab was over. (Never open with nothing left.)
       if (stock <= 0) {

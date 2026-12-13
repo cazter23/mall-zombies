@@ -137,3 +137,52 @@ test('the readout measures a slide on the runway', (t) => {
   assert.ok(slide && slide.distance > 2 && slide.seconds > 0.2, `a slide (${slide?.distance?.toFixed(2)} m in ${slide?.seconds?.toFixed(2)} s)`);
   assert.ok(g.arena.movement.view.topSpeed >= feel.movement.sprintSpeed - 0.5, 'sprint speed shows');
 });
+
+test('landing chain-slide at zero velocity with no movement input falls back to crouch instead of trapping in place', (t) => {
+  const run = courseGame(t);
+  const { g, input } = run;
+  const P = g.player;
+  P.teleport({ position: new THREE.Vector3(-24.5, 0, CZ + 22), yaw: 0 });
+  input.padMove.y = 1;
+  input.held.add('ShiftLeft');
+  run.tick(20);
+  // Jump out of sprint, tap crouch mid-air to queue a landing chain-slide, then stop all horizontal motion.
+  run.press('Space');
+  input.padMove.y = 0;
+  input.held.delete('ShiftLeft');
+  run.press('KeyC');
+  assert.equal(P.airborneWithMomentum, true);
+  assert.equal(P.slideChainQueued, true);
+  for (let i = 0; i < 60 && !P.grounded; i++) {
+    P.velocity.x = 0;
+    P.velocity.z = 0;
+    run.tick(1);
+  }
+  run.tick(1); // updateStance processes the landing on the tick after moveAndCollide sets grounded
+  assert.equal(P.grounded, true);
+  assert.notEqual(P.stance, 'slide', 'stationary queued chain-slide does not enter slide stance');
+
+  // Verify the chainGraceTimer window after landing also refuses a zero-velocity slide and allows walking.
+  P.teleport({ position: new THREE.Vector3(-24.5, 0, CZ + 22), yaw: 0 });
+  input.padMove.y = 1;
+  input.held.add('ShiftLeft');
+  run.tick(20);
+  run.press('Space');
+  input.padMove.y = 0;
+  input.held.delete('ShiftLeft');
+  for (let i = 0; i < 60 && !P.grounded; i++) {
+    P.velocity.x = 0;
+    P.velocity.z = 0;
+    run.tick(1);
+  }
+  run.tick(1); // updateStance sets chainGraceTimer on the tick after grounded becomes true
+  assert.ok(P.chainGraceTimer > 0);
+  run.press('KeyC');
+  assert.notEqual(P.stance, 'slide');
+  assert.equal(P.stance, 'crouch');
+  input.padMove.y = 1;
+  run.tick(10);
+  assert.ok(Math.hypot(P.velocity.x, P.velocity.z) > 0.5, 'player can walk immediately without being trapped');
+  input.clear();
+  input.padMove.y = 0;
+});

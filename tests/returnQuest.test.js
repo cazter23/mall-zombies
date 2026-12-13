@@ -472,3 +472,25 @@ test('Save & Quit keeps the quest as the round began and Continue puts the signs
   assert.equal(g.shootables.includes(sign.target), false, 'the signs are still down');
   assert.equal(g.features.list.find(({ feature }) => feature.kind === 'returnsDesk').instance.parcel.visible, true);
 });
+
+test('Returns Desk refuses to reissue Return to Sender while it is away at Build-A-Blaster', (context) => {
+  const t = realGame(context);
+  const { g, quest } = t;
+  quest.debug('called');
+  t.atDesk();
+  t.press('KeyF', hold(cfg.desk.holdSeconds));
+  t.tick(60);
+  assert.equal(g.gun.def.id, GUN);
+
+  assert.equal(g.gun.handOver({ ...weapons.stapleGun, name: 'Courtesy Loaner', loaner: true }), true);
+  t.tick(60);
+  assert.equal(g.gun.away?.def.id, GUN);
+  assert.equal(g.gun.owns(GUN), false);
+
+  t.atDesk();
+  assert.equal(g.interactions.prompt?.id, 'returnsDesk');
+  assert.equal(g.interactions.prompt?.title, closingTime.returnsDesk.name);
+  assert.equal(g.interactions.prompt?.blocked, closingTime.returnsDesk.away);
+  assert.equal(quest.collect(), false);
+  assert.equal(g.gun.owns(GUN), false);
+});

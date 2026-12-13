@@ -761,3 +761,45 @@ test('a save whose restore throws drops the slot, returns false, and leaves a fr
   assert.equal(loaded.g.stats.maxHealth, 100);
   assert.deepEqual(loaded.g.equipment.pockets.lethal, { id: null, count: 0 });
 });
+
+test('GRAB-A-GUN freeGrab and slowClaw tokens consumed mid-grab are refunded on Save & Quit Continue', (t) => {
+  const storage = memoryStorage();
+  const run = game(t, storage);
+  const { g } = run;
+  run.tick();
+  g.rounds.update = () => {};
+  g.zombies.clear();
+  g.health.invulnerable = true;
+  g.map.areaUnlocks.unlock('hallway', { instant: true });
+  const claw = g.features.list.find(({ feature }) => feature.kind === 'clawMachine').instance;
+  const stockBefore = claw.stock;
+
+  g.tickets.hold('freeGrab');
+  g.tickets.hold('slowClaw');
+  assert.deepEqual(g.tickets.tokens, { slowClaw: 1, freeGrab: 1, keychain: 0 });
+
+  const { position, normal } = claw.site.cabinet;
+  const pos = position.clone().addScaledVector(normal, 1.3);
+  pos.y = 0;
+  g.player.teleport({ position: pos, yaw: Math.atan2(normal.x, normal.z) });
+  g.player.pitch = 0;
+  run.tick();
+  assert.equal(g.interactions.prompt?.id, 'grab');
+  assert.equal(g.interactions.prompt?.cost, 0);
+
+  run.press('KeyF', 20);
+  assert.equal(claw.phase, 'sweeping');
+  assert.deepEqual(g.tickets.tokens, { slowClaw: 0, freeGrab: 0, keychain: 0 });
+
+  g.rounds.jumpTo(3);
+  run.tick();
+  assert.equal(claw.phase, 'sweeping');
+  assert.equal(g.saveGame.saveAndQuit(), true);
+
+  const loaded = game(t, storage);
+  assert.equal(loaded.g.saveGame.load(), true);
+  const loadedClaw = loaded.g.features.list.find(({ feature }) => feature.kind === 'clawMachine').instance;
+  assert.equal(loadedClaw.phase, 'idle');
+  assert.equal(loadedClaw.stock, stockBefore);
+  assert.deepEqual(loaded.g.tickets.tokens, { slowClaw: 1, freeGrab: 1, keychain: 0 });
+});
