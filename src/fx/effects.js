@@ -102,18 +102,28 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   const tracerDir = new THREE.Vector3();
 
   // --- Soft smoke / dust wisps: a small sprite pool (separate from InstancedMesh particles) ---
-  const smokeTex = makeSoftFootprint();
+  let smokeTex = null;
   const smokePool = [];
   for (let i = 0; i < 20; i++) {
-    const mat = new THREE.SpriteMaterial({ map: smokeTex, color: 0xdcd7d0, transparent: true, opacity: 0, depthWrite: false });
+    const mat = new THREE.SpriteMaterial({ color: 0xdcd7d0, transparent: true, opacity: 0, depthWrite: false });
     const sprite = new THREE.Sprite(mat);
     sprite.visible = false;
     sprite.frustumCulled = false;
     scene.add(sprite);
     smokePool.push({ sprite, vel: new THREE.Vector3(), life: 0, seconds: 0.3, size: 0.25, opacity: 0.2 });
   }
+  function ensureSmokeTexture() {
+    if (smokeTex || typeof document === 'undefined') return smokeTex;
+    smokeTex = makeSoftFootprint();
+    for (const s of smokePool) {
+      s.sprite.material.map = smokeTex;
+      s.sprite.material.needsUpdate = true;
+    }
+    return smokeTex;
+  }
   let nextSmoke = 0;
   function spawnSmoke(point, dir, hexColor = fx.puffColor, { size: sz = 0.28, seconds = 0.32, opacity = 0.22, speed = 0.7 } = {}) {
+    if (!ensureSmokeTexture()) return;
     const s = smokePool[nextSmoke];
     nextSmoke = (nextSmoke + 1) % smokePool.length;
     s.sprite.position.copy(point);
