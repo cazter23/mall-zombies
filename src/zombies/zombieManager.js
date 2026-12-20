@@ -153,7 +153,7 @@ export function createZombieManager({
       speedScale: zombie.deathImpulse ?? 1,
       direction: zombie.lastHitDir ?? null,
     });
-    if (!zombie.type.plastic) effects.pool(zombie.position.x, zombie.position.z); // (red splatter only)
+    if (!zombie.type.plastic) effects.pool(zombie.position.x, zombie.position.z, zombie.position.y); // (red splatter only)
     if (onKill) onKill(zombie);
   }
 

@@ -43,18 +43,32 @@ export function createContactShadows(scene, colliders) {
         if (zombie.removed || zombie.state === 'spawning' || zombie.state === 'dead') continue;
         position.lerpVectors(zombie.prevPosition, zombie.position, alpha);
         let floor = -Infinity;
+        let bestRamp = null;
         for (const b of boxesNear(zombie, signature)) {
           if (b.max.y <= position.y + cfg.floorTolerance && b.max.y > floor && b.min.x <= position.x && b.max.x >= position.x
             && b.min.z <= position.z && b.max.z >= position.z) floor = b.max.y;
         }
         for (const ramp of colliders.ramps ?? []) { // (an escalator: its surface, not the blocks under it)
           const h = rampHeightAt(ramp, position.x, position.z);
-          if (h !== null && h <= position.y + cfg.floorTolerance && h > floor) floor = h;
+          if (h !== null && h <= position.y + cfg.floorTolerance && h > floor) {
+            floor = h;
+            bestRamp = ramp;
+          }
         }
         const height = position.y - floor;
         if (!Number.isFinite(floor) || height >= cfg.fadeHeight) continue;
-        const radius = cfg.radius * (1 - Math.max(0, height) / cfg.fadeHeight);
-        transform.position.set(position.x, floor + cfg.lift, position.z);
+        const sizeScale = zombie.type?.radius ? Math.max(0.75, Math.min(1.85, zombie.type.radius / 0.42)) : 1;
+        const radius = cfg.radius * sizeScale * (1 - Math.max(0, height) / cfg.fadeHeight);
+        if (bestRamp) {
+          const span = bestRamp.axis === 'x' ? (bestRamp.maxX - bestRamp.minX) : (bestRamp.maxZ - bestRamp.minZ);
+          const slope = span > 0 ? Math.atan2(bestRamp.highY - bestRamp.lowY, span) * (bestRamp.dir ?? 1) : 0;
+          if (bestRamp.axis === 'x') transform.rotation.set(0, 0, slope);
+          else transform.rotation.set(-slope, 0, 0);
+          transform.position.set(position.x, floor + cfg.lift + 0.015, position.z);
+        } else {
+          transform.rotation.set(0, 0, 0);
+          transform.position.set(position.x, floor + cfg.lift, position.z);
+        }
         transform.scale.set(radius * 2, 1, radius * 2 * cfg.depthRatio); transform.updateMatrix();
         mesh.setMatrixAt(count++, transform.matrix);
       }

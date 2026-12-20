@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildMascotBadge, buildMascotHead } from './mascotHeads.js';
+import { statusGlow } from './statusTint.js';
 
 // Each articulated foam piece supplies the same local box to the model and the
 // shot test. The fixed tick places hitboxes, while render can interpolate the root.
@@ -141,6 +142,11 @@ export function createMascotModel(type, random) {
     helmet.quaternion.slerpQuaternions(liftFromTurn, upright, k);
   }
 
+  let clock = 0;
+  let lastFlash = 0;
+  let lastGlow = 0;
+  const glowColor = new THREE.Color();
+
   function pose(zombie, alpha) {
     root.position.lerpVectors(zombie.prevPosition, zombie.position, alpha);
     const yaw = zombie.yaw - zombie.prevYaw;
@@ -151,7 +157,20 @@ export function createMascotModel(type, random) {
     const stride = Math.sin(zombie.mascotWalkPhase) * Math.min(1, zombie.horizontalSpeed / zombie.speed);
     const legSwing = bare ? tuning.rushStride : tuning.shambleStride;
     const armSwing = bare ? tuning.rushArm : tuning.shambleArm;
-    const flinch = zombie.flinchTimer / zombie.flinchDuration;
+    const flinch = zombie.flinchDuration > 0 ? Math.max(0, Math.min(1, zombie.flinchTimer / zombie.flinchDuration)) : 0;
+    const flash = flinch > 0 ? 0.48 * (flinch * flinch) : 0;
+    const glow = flash < 0.25 ? statusGlow(zombie, clock, glowColor) * (1 - flash * 2) : 0;
+    if (glow > 0) {
+      for (const m of materials.values()) {
+        m.emissive.copy(glowColor).multiplyScalar(glow);
+        if (flash > 0) { m.emissive.r += flash; m.emissive.g += flash; m.emissive.b += flash; }
+      }
+      lastFlash = -1;
+    } else if (flash !== lastFlash || lastGlow > 0) {
+      for (const m of materials.values()) m.emissive.setScalar(flash);
+      lastFlash = flash;
+    }
+    lastGlow = glow;
     upper.rotation.set(tuning.recoil * flinch - (bare ? tuning.rushLean : 0), 0, stride * tuning.sway);
     legs[0].rotation.x = stride * legSwing;
     legs[1].rotation.x = -stride * legSwing;
@@ -335,7 +354,8 @@ export function createMascotModel(type, random) {
       }
       return hitboxes;
     },
-    update(_frameTime, zombie, alpha) {
+    update(frameTime, zombie, alpha) {
+      clock += frameTime ?? 0;
       pose(zombie, alpha);
     },
     dispose() {

@@ -160,7 +160,7 @@ export function createGame({
   });
   // A player attack (gun or box cutter) hit something: announce it.
   const announceHit = (hit) => events.emit('hit', hit);
-  const effects = createEffects(scene, { surfaces: [map.group, ...(arena ? [arena.group] : [])] });
+  const effects = createEffects(scene, { surfaces: [map.group, ...(arena ? [arena.group] : [])], colliders });
   // Impact marks keep a list of the map's surfaces (fx/impactMarks.js): a barrier rolling up or open is when the map changes.
   for (const name of ['barrierOpening', 'barrierOpened']) events.on(name, () => effects.refreshSurfaces());
   const aimAssist = createAimAssist({ player, input, shootables, colliders });

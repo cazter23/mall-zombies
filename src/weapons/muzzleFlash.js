@@ -61,9 +61,9 @@ export function createMuzzleFlash(cfg, lights = null) {
     trigger(aimAmount = 0, tint = null) {
       life = cfg.seconds;
       outer.material.color.setHex(tint ?? cfg.outerColor); // (a Build-A-Blaster gun's flash takes its stuffing's colour)
-      handLight.color.setHex(cfg.lightColor);
+      handLight.color.setHex(tint ?? cfg.lightColor);
       handLight.distance = cfg.handLightRange;
-      worldLight.color.setHex(cfg.lightColor);
+      worldLight.color.setHex(tint ?? cfg.lightColor);
       worldLight.distance = cfg.worldLightRange;
       const jitter = 1 - cfg.sizeJitter + Math.random() * cfg.sizeJitter * 2;
       scaleX = (1 + (cfg.adsWidth - 1) * aimAmount) * jitter;

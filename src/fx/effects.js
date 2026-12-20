@@ -14,14 +14,55 @@ import * as THREE from 'three';
 import { feel } from '../config/feel.js';
 import { mascotFoamColors } from '../config/zombies.js';
 import { makePoolTexture } from '../world/textures.js';
+import { makeSoftFootprint } from '../world/atmosphereTextures.js';
+import { rampHeightAt } from '../world/collision.js';
 import { createImpactMarks } from './impactMarks.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function createEffects(scene, { surfaces = [] } = {}) {
+const FLASH_VERT = /* glsl */ `
+  varying vec3 vNormalDir;
+  varying vec3 vViewDir;
+  void main() {
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vNormalDir = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPos.xyz);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const FLASH_FRAG = /* glsl */ `
+  uniform vec3 color;
+  uniform float opacity;
+  varying vec3 vNormalDir;
+  varying vec3 vViewDir;
+  void main() {
+    float facing = max(0.0, abs(dot(normalize(vNormalDir), normalize(vViewDir))));
+    float falloff = pow(facing, 1.65);
+    gl_FragColor = vec4(color, opacity * falloff);
+  }
+`;
+
+export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   const fx = feel.effects;
 
-  // --- Tracers: thin stretched cylinders that fade out quickly -------------------
+  function floorAt(x, y, z) {
+    if (!colliders.length && !(colliders.ramps?.length)) return 0;
+    let best = -Infinity;
+    const ceiling = y + 0.2;
+    for (const b of colliders) {
+      if (b.max.y <= ceiling && b.max.y > best && b.min.x <= x && b.max.x >= x && b.min.z <= z && b.max.z >= z) {
+        best = b.max.y;
+      }
+    }
+    for (const ramp of colliders.ramps ?? []) {
+      const h = rampHeightAt(ramp, x, z);
+      if (h !== null && h <= ceiling && h > best) best = h;
+    }
+    return Number.isFinite(best) ? best : 0;
+  }
+
+  // --- Tracers: thin stretched cylinders that streak and fade out quickly --------
 
   const tracerGeometry = new THREE.CylinderGeometry(0.42, 1, 1, 6, 1, true);
   const tracers = [];
@@ -31,15 +72,26 @@ export function createEffects(scene, { surfaces = [] } = {}) {
     mesh.visible = false;
     mesh.frustumCulled = false;
     scene.add(mesh);
-    tracers.push({ mesh, life: 0, length: 1, width: fx.tracerWidth, seconds: fx.tracerSeconds, flicker: 0 });
+    tracers.push({
+      mesh, life: 0, length: 1, boltLength: 1, streak: false,
+      from: new THREE.Vector3(), to: new THREE.Vector3(), dir: new THREE.Vector3(),
+      width: fx.tracerWidth, seconds: fx.tracerSeconds, flicker: 0,
+    });
   }
   let nextTracer = 0;
 
-  // --- Flashes: a few additive balls of light that swell and fade (a Build-A-Blaster proc), so no real light is needed ---
-  const flashGeometry = new THREE.SphereGeometry(1, 12, 8);
+  // --- Flashes: a few soft Fresnel additive balls of light (Build-A-Blaster proc), no real light needed ---
+  const flashGeometry = new THREE.SphereGeometry(1, 16, 12);
   const flashes = [];
   for (let i = 0; i < 8; i++) {
-    const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const material = new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(0xffffff) }, opacity: { value: 1 } },
+      vertexShader: FLASH_VERT,
+      fragmentShader: FLASH_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
     const mesh = new THREE.Mesh(flashGeometry, material);
     mesh.visible = false;
     mesh.frustumCulled = false;
@@ -49,12 +101,42 @@ export function createEffects(scene, { surfaces = [] } = {}) {
   let nextFlash = 0;
   const tracerDir = new THREE.Vector3();
 
-  // --- Particles: one instanced mesh of little cubes ----------------------------
+  // --- Soft smoke / dust wisps: a small sprite pool (separate from InstancedMesh particles) ---
+  const smokeTex = makeSoftFootprint();
+  const smokePool = [];
+  for (let i = 0; i < 20; i++) {
+    const mat = new THREE.SpriteMaterial({ map: smokeTex, color: 0xdcd7d0, transparent: true, opacity: 0, depthWrite: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.visible = false;
+    sprite.frustumCulled = false;
+    scene.add(sprite);
+    smokePool.push({ sprite, vel: new THREE.Vector3(), life: 0, seconds: 0.3, size: 0.25, opacity: 0.2 });
+  }
+  let nextSmoke = 0;
+  function spawnSmoke(point, dir, hexColor = fx.puffColor, { size: sz = 0.28, seconds = 0.32, opacity = 0.22, speed = 0.7 } = {}) {
+    const s = smokePool[nextSmoke];
+    nextSmoke = (nextSmoke + 1) % smokePool.length;
+    s.sprite.position.copy(point);
+    s.vel.set(
+      (dir?.x ?? 0) * speed + (Math.random() - 0.5) * 0.25,
+      (dir?.y ?? 0) * speed + 0.35 + Math.random() * 0.2,
+      (dir?.z ?? 0) * speed + (Math.random() - 0.5) * 0.25,
+    );
+    s.sprite.material.color.setHex(hexColor);
+    s.sprite.material.opacity = opacity;
+    s.sprite.scale.setScalar(sz);
+    s.sprite.visible = true;
+    s.life = s.seconds = seconds;
+    s.size = sz;
+    s.opacity = opacity;
+  }
+
+  // --- Particles: one instanced mesh of little lit cubes (dims in dark rooms / power cuts) ---
 
   const max = fx.maxParticles;
   const particles = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshBasicMaterial(),
+    new THREE.MeshLambertMaterial(),
     max,
   );
   particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -73,6 +155,7 @@ export function createEffects(scene, { surfaces = [] } = {}) {
   const life = new Float32Array(max);
   const maxLife = new Float32Array(max);
   const size = new Float32Array(max);
+  const floor = new Float32Array(max);
   const paper = new Uint8Array(max);
   // 0 = unrelated dust; 1 = confetti flesh; 2 = red flesh. A changed comfort
   // setting can remove existing flesh effects without touching wall/spawn puffs.
@@ -120,15 +203,16 @@ export function createEffects(scene, { surfaces = [] } = {}) {
       mesh.material.needsUpdate = true;
     });
   }
-  const pool = { x: [], z: [], rot: [], size: [], variant: [], age: [], life: [] };
+  const pool = { x: [], y: [], z: [], rot: [], size: [], variant: [], age: [], life: [] };
   let poolCount = 0;
   let nextPool = 0;
 
-  function addPool(x, z, size) {
+  function addPool(x, z, size, y = 0) {
     ensurePoolTextures();
     const i = poolCount < blood.maxPools ? poolCount++ : nextPool;
     nextPool = (nextPool + 1) % blood.maxPools;
     pool.x[i] = x;
+    pool.y[i] = floorAt(x, y, z) + 0.004;
     pool.z[i] = z;
     pool.rot[i] = Math.random() * Math.PI * 2;
     pool.size[i] = size;
@@ -160,6 +244,7 @@ export function createEffects(scene, { surfaces = [] } = {}) {
     paper[i] = isPaper;
     life[i] = maxLife[i];
     size[i] = particleSize * (0.6 + Math.random() * 0.8);
+    floor[i] = floorAt(point.x, point.y, point.z);
     fleshMode[i] = flesh;
   }
 
@@ -199,28 +284,39 @@ export function createEffects(scene, { surfaces = [] } = {}) {
       const length = tracerDir.length();
       if (length < 0.01) return;
       t.length = length;
-      t.mesh.position.copy(from).addScaledVector(tracerDir, 0.5);
-      t.mesh.quaternion.setFromUnitVectors(UP, tracerDir.normalize());
+      t.from.copy(from);
+      t.to.copy(to);
+      t.dir.copy(tracerDir).normalize();
+      t.streak = !flicker && length > 2.5;
+      t.boltLength = t.streak ? Math.min(length, Math.max(2.2, length * 0.42)) : length;
+      t.mesh.position.copy(from).addScaledVector(t.dir, t.streak ? t.boltLength * 0.5 : length * 0.5);
+      t.mesh.quaternion.setFromUnitVectors(UP, t.dir);
       t.width = width;
       t.seconds = seconds;
       t.flicker = flicker;
-      t.mesh.scale.set(width, length, width);
+      t.mesh.scale.set(width, t.boltLength, width);
       t.mesh.material.color.setHex(hexColor);
       t.mesh.material.opacity = 1;
       t.mesh.visible = true;
       t.life = seconds;
     },
 
-    // A ball of light at a point that swells and fades: where a Build-A-Blaster effect goes off.
+    // A soft radial ball of light that swells and fades: where a Build-A-Blaster effect goes off.
     flash(point, hexColor, { size = 1.2, seconds = .2, opacity = .8 } = {}) {
       const f = flashes[nextFlash];
       nextFlash = (nextFlash + 1) % flashes.length;
       f.mesh.position.copy(point);
-      f.mesh.material.color.setHex(hexColor);
+      f.mesh.material.uniforms.color.value.setHex(hexColor);
+      f.mesh.material.uniforms.opacity.value = opacity;
       f.mesh.visible = true;
       f.life = f.seconds = seconds;
       f.size = size;
       f.opacity = opacity;
+    },
+
+    // A soft radial smoke or dust wisp (muzzle smoke, wall impact haze).
+    smoke(point, dir, hexColor = fx.puffColor, opts) {
+      spawnSmoke(point, dir, hexColor, opts);
     },
 
     // Colored splatter when a shot hits something squishy. `flesh: true` = a zombie's body: it follows the Splatter
@@ -246,10 +342,10 @@ export function createEffects(scene, { surfaces = [] } = {}) {
       burst(point, normal, colors, count, speed, size, 0, null, true);
     },
 
-    // A corpse's pool of blood on the floor at (x, z): spreads out under the body, then fades (red mode only).
-    pool(x, z) {
+    // A corpse's pool of blood on the floor at (x, z), sampling the floor under `y`: spreads out, then fades (red mode only).
+    pool(x, z, y = 0) {
       if (blood.mode !== 'red') return;
-      addPool(x, z, blood.poolRadius * 2 * (0.85 + Math.random() * 0.3));
+      addPool(x, z, blood.poolRadius * 2 * (0.85 + Math.random() * 0.3), y);
     },
 
     // What is alive right now (for tests and debugging).
@@ -260,6 +356,7 @@ export function createEffects(scene, { surfaces = [] } = {}) {
     // Little dust puff when a shot hits a wall or prop.
     puff(point, normal) {
       burst(point, normal, [fx.puffColor], fx.puffCount, fx.puffSpeed, fx.particleSize * 0.7);
+      spawnSmoke(point, normal, fx.puffColor, { size: 0.36, seconds: 0.38, opacity: 0.24, speed: 0.6 });
     },
 
     // Remove every tracer, particle, pool and persistent impact (new run).
@@ -272,6 +369,10 @@ export function createEffects(scene, { surfaces = [] } = {}) {
       for (const f of flashes) {
         f.life = 0;
         f.mesh.visible = false;
+      }
+      for (const s of smokePool) {
+        s.life = 0;
+        s.sprite.visible = false;
       }
       alive = 0;
       particles.count = 0;
@@ -293,20 +394,36 @@ export function createEffects(scene, { surfaces = [] } = {}) {
         if (t.life <= 0) continue;
         t.life -= dt;
         const ratio = Math.max(0, t.life / t.seconds);
+        const progress = 1 - ratio;
         // (A flickering arc blinks off and on as it fades.)
         const blink = t.flicker && Math.floor((t.seconds - t.life) * t.flicker * 2) % 2 ? .45 : 1;
         t.mesh.material.opacity = ratio * blink;
         const w = t.width * (0.35 + 0.65 * ratio);
-        t.mesh.scale.set(w, t.length, w);
+        const len = t.streak ? t.boltLength : t.length;
+        if (t.streak) {
+          const travel = Math.max(0, t.length - t.boltLength);
+          t.mesh.position.copy(t.from).addScaledVector(t.dir, t.boltLength * 0.5 + travel * progress);
+        }
+        t.mesh.scale.set(w, len, w);
         if (t.life <= 0) t.mesh.visible = false;
       }
       for (const f of flashes) {
         if (f.life <= 0) continue;
         f.life -= dt;
         const ratio = Math.max(0, f.life / f.seconds);
-        f.mesh.material.opacity = f.opacity * ratio;
+        f.mesh.material.uniforms.opacity.value = f.opacity * ratio;
         f.mesh.scale.setScalar(f.size * (0.35 + 0.65 * (1 - ratio)));
         if (f.life <= 0) f.mesh.visible = false;
+      }
+      for (const s of smokePool) {
+        if (s.life <= 0) continue;
+        s.life -= dt;
+        const ratio = Math.max(0, s.life / s.seconds);
+        const grow = 1 + (1 - ratio) * 1.4;
+        s.sprite.position.addScaledVector(s.vel, dt);
+        s.sprite.scale.setScalar(s.size * grow);
+        s.sprite.material.opacity = s.opacity * ratio;
+        if (s.life <= 0) s.sprite.visible = false;
       }
 
       let i = 0;
@@ -323,6 +440,7 @@ export function createEffects(scene, { surfaces = [] } = {}) {
           life[i] = life[last];
           maxLife[i] = maxLife[last];
           size[i] = size[last];
+          floor[i] = floor[last];
           paper[i] = paper[last];
           fleshMode[i] = fleshMode[last];
           continue; // re-check slot i (it now holds a different particle)
@@ -331,7 +449,7 @@ export function createEffects(scene, { surfaces = [] } = {}) {
         const isConfetti = paper[i] || (fleshMode[i] === 1 && (i & 1) === 0);
         const gravScale = isConfetti ? 0.62 : 1;
         vel[i * 3 + 1] -= fx.particleGravity * gravScale * dt;
-        if (isConfetti && pos[i * 3 + 1] > 0.02) {
+        if (isConfetti && pos[i * 3 + 1] > floor[i] + 0.02) {
           vel[i * 3] += Math.sin(life[i] * 22 + i) * 1.8 * dt;
           vel[i * 3 + 2] += Math.cos(life[i] * 19 + i) * 1.8 * dt;
         }
@@ -343,7 +461,7 @@ export function createEffects(scene, { surfaces = [] } = {}) {
         rot[i * 3 + 2] += spin[i * 3 + 2] * dt;
 
         const s = size[i] * (life[i] / maxLife[i]); // shrink away as it dies
-        const floorY = s * 0.45;
+        const floorY = floor[i] + s * 0.45;
         if (pos[i * 3 + 1] < floorY) {
           pos[i * 3 + 1] = floorY;
           if (vel[i * 3 + 1] < -0.45) {
@@ -391,7 +509,7 @@ export function createEffects(scene, { surfaces = [] } = {}) {
         const fade = Math.min(1, (pool.life[k] - pool.age[k]) / blood.fadeSeconds);
         const plane = (pool.size[k] / blood.poolShare) * grow * fade;
         const v = pool.variant[k];
-        dummy.position.set(pool.x[k], 0.004, pool.z[k]);
+        dummy.position.set(pool.x[k], pool.y[k], pool.z[k]);
         dummy.rotation.set(0, pool.rot[k], 0);
         dummy.scale.set(plane, 1, plane);
         dummy.updateMatrix();

@@ -583,12 +583,16 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
         arms[0].shoulder.rotation.z -= snap * 0.15 * strength;
         arms[1].shoulder.rotation.z += snap * 0.15 * strength;
       }
-      // A hit flashes white; otherwise a Build-A-Blaster effect on it (burning, chilled, goo, glitter) tints the whole model (zombies/statusTint.js).
+      // A hit flashes white with an eased decay; Build-A-Blaster status tints blend in underneath as the flash fades (zombies/statusTint.js).
       clock += frameTime;
-      const flash = flinch > 0 ? 0.5 : 0;
-      const glow = flash ? 0 : statusGlow(zombie, clock, glowColor);
+      const flash = flinch > 0 ? 0.52 * (flinch * flinch) : 0;
+      const glow = flash < 0.25 ? statusGlow(zombie, clock, glowColor) * (1 - flash * 2) : 0;
       if (glow > 0) {
-        for (const m of materials) m.emissive.copy(glowColor).multiplyScalar(glow);
+        const w = flash;
+        for (const m of materials) {
+          m.emissive.copy(glowColor).multiplyScalar(glow);
+          if (w > 0) { m.emissive.r += w; m.emissive.g += w; m.emissive.b += w; }
+        }
         lastFlash = -1;
       } else if (flash !== lastFlash || lastGlow > 0) {
         for (const m of materials) m.emissive.setScalar(flash);
