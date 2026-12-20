@@ -36,7 +36,7 @@ export const atmosphere = {
   // lights to zero (they stay in the scene, so nothing recompiles when it's switched). Read every tick.
   ambient: { enabled: true },
   dust: {
-    count: 140,
+    count: 200,
     size: 0.075,
     opacity: 0.42,
     color: 0xeef6ff,

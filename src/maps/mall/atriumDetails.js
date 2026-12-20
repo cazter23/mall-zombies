@@ -5,6 +5,7 @@ import { atriumDetails as cfg } from '../../config/atrium.js';
 import { atmosphere } from '../../config/environment.js';
 import { seededRandom } from '../../world/textures.js';
 import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.js';
 import { buildAtriumStorefronts } from './atriumStorefronts.js';
 
 export function buildAtriumDetails(kit, layout, upperY) {
@@ -40,7 +41,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
         drawType(c, line, canvas.width / 2, (i + 1) * canvas.height / (lines.length + 1), { role, size, maxWidth: canvas.width - 36, min: 10, fill: color });
       });
       const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
-      m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
+      m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), printedMaterial(map));
     } else m = kit.sign(text, { x: 0, y: 0, z: 0, width: w, height: h, facing: 1, background: bg, color });
     m.name = name; m.position.set(...at); parent.add(m); return m;
   }

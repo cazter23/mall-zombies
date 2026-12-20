@@ -2,6 +2,7 @@
 // Low props sit on existing furniture; wall details stay within its capsule margin.
 import * as THREE from 'three';
 import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.js';
 
 export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   const d = layout.details, c = d.colors, r = layout.rect;
@@ -67,7 +68,7 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   const texture = new THREE.CanvasTexture(directory); texture.colorSpace = THREE.SRGBColorSpace;
   const dx = d.directory.x, dz = r.minZ + .11, dh = d.directory.height;
   box('directory_frame', dx, dh - .9, dz - .05, d.directory.width + .12, 1.92, .10, c.brass);
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(d.directory.width, 1.8), new THREE.MeshBasicMaterial({ map: texture }));
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(d.directory.width, 1.8), printedMaterial(texture, { glow: 0.4 }));
   panel.position.set(dx, y(dh), dz + .015); panel.name = 'promenade_detail_directory'; kit.group.add(panel); tag(panel);
 
   // Two wall phones, shallow enough to keep the east-side walking/spawn lane clear.

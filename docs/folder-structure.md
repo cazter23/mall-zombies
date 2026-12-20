@@ -722,6 +722,7 @@ src/                    The game. Everything the browser loads starts at boot.js
       departmentStoreFixtures.js buildDepartmentFixtures({ kit, layout }) -> { fittingRoomSpawn }: the layout you fight in: cosmetics and fragrance counters and
                         the LAYAWAY counter (0.95 m, vaultable), six round racks (see-through topper colliders) and three mannequins on plinths, fitting rooms
                         (zombies step out of the middle curtain), the shoe wall; everything but counters solid to 2.1 m.
+      foodCourtDetails.js Food Court cosmetic detail pass (table-top trays/cups/condiments, wall tray-return stations, overhead pennants), merged per material.
       hallwayLook.js    The hallway's dressing, the reference room of the visual overhaul (neon, slogans, wall bands, posters).
       kioskCart.js      buildKioskCart(kit, site) -> { position, stand, normal, slots, show(state, stock), say(line), animate(dt, time, viewer) }: one of
                         Kevin's carts (ONE invisible collider, solid to the roof, not vaultable), turned by `faces`; a dynamic rig holds the products

@@ -47,7 +47,7 @@ export function buildServiceDetails({ kit, eastX, zAt, endZ, shortcut }) {
   B(fz - 0.16, 1.02, fz + 0.16, 1.68, 0.16, 0.17, white);
   B(fz - 0.06, 1.08, fz + 0.06, 1.5, 0.17, 0.27, red);
   B(fz - 0.03, 1.5, fz + 0.03, 1.58, 0.17, 0.23, black);
-  //label('FIRE', fz, 1.88, 0.44, 0.14, '#b3262f', '#ffffff');
+  label('FIRE', fz, 1.88, 0.44, 0.14, '#b3262f', '#ffffff');
 
   // Time clock: a grey box with a clock face, a card slot and two lights, a card rack beside it.
   const tz = zAt(6.9);
@@ -75,7 +75,7 @@ export function buildServiceDetails({ kit, eastX, zAt, endZ, shortcut }) {
   B(az - 0.22, 1.1, az + 0.22, 1.6, 0.04, 0.14, white);
   B(az - 0.04, 1.2, az + 0.04, 1.5, 0.14, 0.15, green);
   B(az - 0.15, 1.31, az + 0.15, 1.39, 0.14, 0.15, green);
-  //label('FIRST AID', az, 1.72, 0.5, 0.13, '#2f7d4f', '#ffffff');
+  label('FIRST AID', az, 1.72, 0.5, 0.13, '#2f7d4f', '#ffffff');
 
   // Hazard stripes (yellow and black blocks) up both jambs of the Food Court doorway.
   for (const [a, b] of [[shortcut.maxZ, shortcut.maxZ + 0.14], [shortcut.minZ - 0.14, shortcut.minZ]]) {
@@ -87,10 +87,11 @@ export function buildServiceDetails({ kit, eastX, zAt, endZ, shortcut }) {
     kit.box(eastX - 0.62, 0, zAt(m + 0.6), eastX - 0.55, 0.025, zAt(m), yellow, { collide: false });
   }
 
-  // A mop bucket with a mop leaning on the wall, beside the first-aid box's far side.
+  // Wall-mounted broom & dustpan bracket beside the first-aid box (atmosphere.js owns the wheeled mop bucket).
   const mz = zAt(9.6);
-  kit.box(eastX - 0.5, 0, mz - 0.18, eastX - 0.15, 0.36, mz + 0.17, mat(0xe8b923), { collide: false });
-  kit.box(eastX - 0.46, 0.34, mz - 0.14, eastX - 0.19, 0.37, mz + 0.13, mat(0x3a6f8a), { collide: false });
-  B(mz - 0.02, 0.3, mz + 0.02, 1.35, 0.05, 0.09, mat(0xa97c50));
-  B(mz - 0.09, 0.3, mz + 0.09, 0.62, 0.05, 0.16, mat(0xd9d4c4));
+  B(mz - 0.16, 1.25, mz + 0.16, 1.32, 0.04, 0.09, darkSteel);
+  B(mz - 0.09, 0.25, mz - 0.05, 1.48, 0.06, 0.1, mat(0xa97c50));
+  B(mz - 0.17, 0.06, mz + 0.03, 0.26, 0.06, 0.12, mat(0xd9c28a));
+  B(mz + 0.06, 0.68, mz + 0.12, 1.25, 0.06, 0.1, steel);
+  B(mz + 0.0, 0.52, mz + 0.18, 0.72, 0.06, 0.16, red);
 }

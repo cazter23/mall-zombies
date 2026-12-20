@@ -4,6 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atmosphere } from '../../config/environment.js';
 import { makeSoftFootprint, makeDustMoteTexture } from '../../world/atmosphereTextures.js';
 import { seededRandom } from '../../world/textures.js';
+import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.js';
+import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.js';
 
 export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceilingHoles = ceilingHole ? [ceilingHole] : [] }) {
   const group = new THREE.Group(); group.name = 'mall_atmosphere'; kit.group.add(group);
@@ -76,22 +79,56 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
   }
 
   // Hanging overhead promotional cloth banners in the Main Concourse and Food Court (well above routes).
-  function promoBanner(bx, bz, primaryMat, accentMat) {
-    for (const dx of [-0.85, 0.85]) box('banner_wire', bx + dx, 5.55, bz, 0.02, 0.88, 0.02, metal);
-    box('banner_top_rod', bx, 5.12, bz, 1.95, 0.035, 0.035, metal);
-    box('banner_bottom_rod', bx, 4.18, bz, 1.95, 0.03, 0.03, metal);
-    box('banner_cloth', bx, 4.65, bz, 1.82, 0.92, 0.022, primaryMat);
-    box('banner_header_stripe', bx, 4.98, bz, 1.84, 0.14, 0.028, accentMat);
-    box('banner_footer_stripe', bx, 4.32, bz, 1.84, 0.12, 0.028, yellow);
-    box('banner_center_emblem', bx, 4.65, bz, 1.25, 0.22, 0.03, cream);
-  }
-  promoBanner(-1.8, 4.6, red, cream); // (beside the balcony void, not over it)
-  promoBanner(11.5, 2.0, teal, cream);
-  promoBanner(-4.5, -5.5, teal, red);
-  promoBanner(4.5, -5.5, red, teal);
+  // Printed on a single canvas atlas + merged double-sided mesh (1 draw call) using printedMaterial so they dim in power cuts.
+  const bannerSpecs = [
+    { x: -1.8, z: 4.6, bg: '#b95448', accent: '#f1dfb9', ink: '#fff4dc', headline: "FALL INTO SAVINGS '86", sub: 'SUNSET GALLERIA · OPEN FOREVER' },
+    { x: 11.5, z: 2.0, bg: '#237d83', accent: '#ffd23f', ink: '#fff8e8', headline: 'SUNSET GALLERIA', sub: 'STAY AS LONG AS YOU LIKE' },
+    { x: -4.5, z: -5.5, bg: '#237d83', accent: '#e05a52', ink: '#fff8e8', headline: 'FOOD COURT', sub: 'FRESH DAILY · FREE REFILLS*' },
+    { x: 4.5, z: -5.5, bg: '#b95448', accent: '#237d83', ink: '#fff4dc', headline: 'CLEARANCE EVENT', sub: 'ALL SALES FINAL · SO ARE YOU' },
+  ];
+  const bannerAtlas = createCanvasAtlas(bannerSpecs.map((b) => ({
+    aspect: 1.82 / 0.92,
+    draw(ctx, cw, ch) {
+      ctx.fillStyle = b.bg;
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.fillStyle = b.accent;
+      ctx.fillRect(0, 0, cw, ch * 0.14);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillRect(0, ch * 0.86, cw, ch * 0.14);
+      ctx.fillStyle = '#f1dfb9';
+      ctx.fillRect(cw * 0.08, ch * 0.36, cw * 0.84, ch * 0.28);
+      drawType(ctx, b.headline, cw / 2, ch * 0.5, { role: 'mallBrand', size: Math.round(ch * 0.16), maxWidth: cw * 0.78, fill: '#2a1838' });
+      drawType(ctx, b.sub, cw / 2, ch * 0.73, { role: 'wayfinding', size: Math.round(ch * 0.085), maxWidth: cw * 0.84, fill: b.ink });
+    },
+  })), { width: 1024, rowHeight: 128 });
+  const bannerQuads = [];
+  bannerSpecs.forEach((b, idx) => {
+    for (const dx of [-0.85, 0.85]) box('banner_wire', b.x + dx, 5.55, b.z, 0.02, 0.88, 0.02, metal);
+    box('banner_top_rod', b.x, 5.12, b.z, 1.95, 0.035, 0.035, metal);
+    box('banner_bottom_rod', b.x, 4.18, b.z, 1.95, 0.03, 0.03, metal);
+    const uv = bannerAtlas.uv(idx);
+    const front = atlasQuad(1.82, 0.92, uv);
+    front.translate(b.x, 4.65, b.z + 0.012);
+    const back = atlasQuad(1.82, 0.92, uv);
+    back.rotateY(Math.PI);
+    back.translate(b.x, 4.65, b.z - 0.012);
+    bannerQuads.push(front, back);
+  });
+  const bannerMesh = new THREE.Mesh(mergeGeometries(bannerQuads, false), printedMaterial(bannerAtlas.texture, { glow: 0.35 }));
+  bannerMesh.name = 'promo_banners';
+  group.add(bannerMesh);
+  for (const g of bannerQuads) g.dispose();
 
   // One visual access panel and exposed back-of-house cable trays, above jump height.
   const cx = service.points[1].x, scY = layout.serviceCorridor.height;
+  // Ceiling seams & occasional vent along the Service Corridor too (matching the other wings).
+  for (let z = -14.2; z < 2.2; z += atmosphere.ceiling.spacing) {
+    box('ceiling_seam', cx, scY - 0.012, z, layout.serviceCorridor.width - 0.04, 0.012, atmosphere.ceiling.seamWidth, trim);
+  }
+  for (const vz of [-3.5, -10.5]) {
+    box('ceiling_vent', cx, scY - 0.037, vz, 0.55, 0.035, 0.38, metal);
+    for (let i = -2; i <= 2; i++) box('vent_louvre', cx + i * 0.085, scY - 0.056, vz, 0.025, 0.012, 0.28, dark);
+  }
   const upperY = layout.hallway.height + 0.3; // level 2's floor
   box('service_cable_tray', cx - 0.8, scY - 0.18, -5.5, 0.32, 0.1, 13, metal);
   for (const dx of [-0.1, 0, 0.1]) box('service_cable', cx - 0.8 + dx, scY - 0.11, -5.5, 0.035, 0.03, 13, dark);
@@ -292,6 +329,10 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
     [-16.5, 16.5, 0.8, 4.8, -12.5, -3.5], // Food Court
     [21.5, 32.5, 0.8, 4.2, -21.0, 3.5], // Mega Mart
     [cx - 0.9, cx + 0.9, 0.8, 2.8, -12.5, -1.5], // Service Corridor
+    [10.0, 30.0, 1.2, 8.8, 9.0, 28.0], // Grand Atrium (ground & upper)
+    [-16.0, 16.0, upperY + 0.8, upperY + 3.0, -1.2, 5.2], // Sunset Promenade (Level 2)
+    [-19.5, -6.5, 0.8, 4.0, 7.5, 20.5], // Hoffman's Department Store
+    [-3.0, 3.0, upperY + 0.8, upperY + 2.8, 7.5, 14.5], // Build-a-Blaster Workshop
   ];
   const dustBase = new Float32Array(dustCfg.count * 3);
   const dustPositions = new Float32Array(dustCfg.count * 3);

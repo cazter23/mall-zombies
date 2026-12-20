@@ -24,7 +24,6 @@
 
 import * as THREE from 'three';
 import { makeTileTexture } from '../../world/textures.js';
-import { makeTileRoughness, makeTileBump } from '../../world/atmosphereTextures.js';
 import { atmosphere } from '../../config/environment.js';
 import { upgrades } from '../../config/upgrades.js';
 import { storeFacades } from './storeFacades.js';
@@ -114,23 +113,15 @@ export function buildStores({ kit, props, court, thickness: T, stores }) {
     if (south) {
       kit.tiledFloor(from - T, zBack - T, to + T, zOut, store.floor);
     } else {
-      // A pod stands on the Food Court's floor: lay a colored carpet over it (visual only; offset so it never z-fights).
+      // A pod stands on the Food Court's floor: lay a colored matte carpet over it (visual only; offset so it never z-fights).
       const texture = makeTileTexture(store.floor);
-      const roughnessMap = makeTileRoughness();
-      const bumpMap = makeTileBump();
       texture.repeat.set(width / 2, depth / 2);
-      roughnessMap.repeat.set(width / 2, depth / 2);
-      bumpMap.repeat.set(width / 2, depth / 2);
-      const tileSurf = atmosphere.surfaces.tile;
       const carpet = new THREE.Mesh(
         new THREE.BoxGeometry(width, 0.004, depth),
         new THREE.MeshStandardMaterial({
           map: texture,
-          roughnessMap,
-          bumpMap,
-          bumpScale: tileSurf.bumpScale ?? 0.015,
-          roughness: tileSurf.roughness,
-          metalness: tileSurf.metalness ?? 0.06,
+          roughness: 0.92,
+          metalness: 0,
           polygonOffset: true,
           polygonOffsetFactor: -2,
           polygonOffsetUnits: -2,

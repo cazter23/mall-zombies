@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails as cfg } from '../../config/atrium.js';
 import { makeSignTexture } from '../../world/textures.js';
+import { printedMaterial } from '../../world/mapKit.js';
 
 export function atriumShopOpenings(layout, wall, upper = false) {
   const origin = wall === 'north' ? layout.rect.minX : layout.rect.minZ;
@@ -24,7 +25,7 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
   // One sheet for every shop's lettering lets static batching combine window labels and headers.
   const prints = new Map(), sheet = document.createElement('canvas'); sheet.width = sheet.height = 2048;
   const pen = sheet.getContext('2d'), atlas = new THREE.CanvasTexture(sheet); atlas.colorSpace = THREE.SRGBColorSpace;
-  const printMaterial = new THREE.MeshBasicMaterial({ map: atlas });
+  const printMaterial = printedMaterial(atlas, { glow: 0.4 });
   pen.fillStyle = '#ffedcc'; pen.fillRect(0, 0, 16, 16);
   let column = 0, cursor = 20;
   function mesh(g, name, geometry, material, at, rotation = [0, 0, 0]) {

@@ -50,6 +50,7 @@ import { hazards } from '../../config/hazards.js';
 import { buildStores, storeOpenings } from './stores.js';
 import { buildStartRoomDetails } from './startRoomDetails.js';
 import { buildMegaMartDetails, MART_FIXTURES } from './megaMartDetails.js';
+import { buildFoodCourtDetails } from './foodCourtDetails.js';
 import { buildMallAtmosphere } from './atmosphere.js';
 import { buildRestockMachine } from './restockMachine.js';
 import { buildClawCabinet } from './clawCabinet.js';
@@ -582,6 +583,7 @@ export function buildMall(scene, colliders) {
   });
   props.trashCan(-11.2, FZ);
   props.trashCan(11.2, FZ);
+  buildFoodCourtDetails(kit, LAYOUT);
 
   // The ammo cache: the RESTOCK-O-MATIC (mall/restockMachine.js), on the north wall just inside the door, east side:
   // the first thing you see walking in. Clear of the door lane (x -2..2), the east bench and the Byte Me pod.

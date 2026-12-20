@@ -25,6 +25,7 @@ import { concourse as C, wayfinding } from '../../config/concourse.js';
 import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.js';
 import { paintInterior, paintShopSign, paintCampaign, paintMedallion } from '../../world/paintedInteriors.js';
 import { atmosphere } from '../../config/environment.js';
+import { printedMaterial } from '../../world/mapKit.js';
 
 const hexCss = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -147,7 +148,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     const f = floorBelow(mid, 1, z(0.6));
     if (f) streaks.add({ x: mid, y: f.y + C.glow.panels.lift, z: z(0.2 + 1.1), width: w, depth: 2.2, dir: [0, n], color: v.light, strength: S.spill.strength * 0.8 });
   }
-  const paintedMaterial = new THREE.MeshBasicMaterial({ map: atlas.texture, toneMapped: false });
+  const paintedMaterial = printedMaterial(atlas.texture, { glow: 0.45 });
   for (const [area, list] of Object.entries(painted)) {
     if (!list.length) continue;
     const mesh = new THREE.Mesh(mergeGeometries(list, false), paintedMaterial);
@@ -415,7 +416,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     const rot = { 1: 0, '-1': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 }[p.facing];
     flag(p.width, p.height, p.x, p.y, p.z, rot);
   }
-  const campaign = new THREE.Mesh(mergeGeometries(flags, false), new THREE.MeshBasicMaterial({ map: campaignTexture, toneMapped: false }));
+  const campaign = new THREE.Mesh(mergeGeometries(flags, false), printedMaterial(campaignTexture, { glow: 0.35 }));
   campaign.name = 'campaign_pennants';
   group.add(campaign);
   const green = mat(0x2f6b3c), baubles = [mat(0xc8102e), mat(0xffd23f), mat(0x9fe3ff)];
