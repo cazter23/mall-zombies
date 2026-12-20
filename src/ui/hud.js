@@ -156,9 +156,9 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   hud.append(interact);
   let lastInteractKey = '';
   let lastInteractDetail = '';
+  const hudBottomRight = el('div', 'hud-bottom-right');
   const purchaseStamp = el('div', 'purchase-stamp');
   purchaseStamp.setAttribute('role', 'status');
-  hud.append(purchaseStamp);
   let purchaseTimer = null;
   function makeToast(className, titleText) {
     const box = el('div', className);
@@ -206,7 +206,6 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const ticketsValue = el('div', 'points-tickets');
   ticketsValue.hidden = true;
   points.append(pointsLabel, pointsValue, ticketsValue);
-  hud.append(points);
   let lastPoints = null;
   let lastTickets = null;
 
@@ -342,7 +341,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const ammoUpgrades = ammo.querySelector('.ammo-upgrades');
   let lastUpgradeKey = null;
   let lastTierKey = null;
-  hud.append(ammo);
+  hudBottomRight.append(purchaseStamp, points, ammo);
+  hud.append(hudBottomRight);
   let lastAmmoKey = '';
   const pocketViews = Object.fromEntries([...ammo.querySelectorAll('.pocket')].map((node) => [node.dataset.pocket, {
     node, count: node.querySelector('.pocket-count'), key: node.querySelector('.pocket-key'),

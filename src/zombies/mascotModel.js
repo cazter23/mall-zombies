@@ -8,6 +8,24 @@ import { statusGlow } from './statusTint.js';
 // A helmet can come off more than once (Captain Coupon puts his back on: beginReclaim / finishReclaim).
 const smooth = (t) => t * t * (3 - 2 * t);
 
+// Lightly beveled unit cube keeping exact [-0.5, 0.5] bounds on all axes so every localBox hitbox stays unchanged.
+function makeBeveledUnitBox() {
+  const geo = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    const edges = (ax > 0.45 ? 1 : 0) + (ay > 0.45 ? 1 : 0) + (az > 0.45 ? 1 : 0);
+    if (edges >= 2) {
+      const s = edges === 3 ? 0.88 : 0.94;
+      pos.setXYZ(i, x * s, y * s, z * s);
+    }
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  return geo;
+}
+
 export function createMascotModel(type, random) {
   const cfg = type.mascot;
   const root = new THREE.Group();
@@ -18,8 +36,7 @@ export function createMascotModel(type, random) {
   root.add(body);
   body.add(upper);
 
-  const geometry = new THREE.BoxGeometry();
-  geometry.computeBoundingBox();
+  const geometry = makeBeveledUnitBox();
   const materials = new Map();
   const ownMaterials = []; // a head's own materials (textured print...), freed with the colour ones
   function colorMaterial(color) {
@@ -174,8 +191,12 @@ export function createMascotModel(type, random) {
     upper.rotation.set(tuning.recoil * flinch - (bare ? tuning.rushLean : 0), 0, stride * tuning.sway);
     legs[0].rotation.x = stride * legSwing;
     legs[1].rotation.x = -stride * legSwing;
+    legs[0].rotation.z = 0;
+    legs[1].rotation.z = 0;
     arms[0].rotation.x = -stride * armSwing;
     arms[1].rotation.x = stride * armSwing;
+    arms[0].rotation.z = 0;
+    arms[1].rotation.z = 0;
 
     const { attack } = type;
     if (zombie.state === 'windup') {
@@ -207,7 +228,14 @@ export function createMascotModel(type, random) {
       root.position.y += zombie.dropHeight > 0 ? zombie.dropHeight * left : -cfg.spawnDepth * left;
       if (zombie.dropHeight > 0) body.rotation.x = left * tuning.dropTumble;
     } else if (!zombie.isAlive) {
-      body.rotation.x = tuning.deathTip * Math.min(1, zombie.stateTime / type.fallSeconds);
+      const tip = smooth(Math.min(1, zombie.stateTime / type.fallSeconds));
+      body.rotation.x = tuning.deathTip * tip;
+      arms[0].rotation.z = 0.45 * tip;
+      arms[1].rotation.z = -0.5 * tip;
+      arms[0].rotation.x = -0.35 * tip;
+      arms[1].rotation.x = -0.2 * tip;
+      legs[0].rotation.z = -0.08 * tip;
+      legs[1].rotation.z = 0.08 * tip;
       const sink = (zombie.stateTime - type.fallSeconds - type.corpseSeconds) / type.sinkSeconds;
       root.position.y -= tuning.sinkDepth * THREE.MathUtils.clamp(sink, 0, 1);
     }

@@ -112,16 +112,37 @@
 .certificate-lines { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
 .certificate-lines dd { overflow-wrap: anywhere; }
 
+/* Compact top-corner spacing when 4+ cards compete for viewport height in late rounds. */
+.hud-left-stack:has(> :nth-child(4):not([hidden])),
+.hud-right-stack:has(> :nth-child(4):not([hidden])) {
+  gap: calc(6 * var(--ui-space));
+}
+.hud-left-stack:has(> :nth-child(4):not([hidden])) .incentive-hud,
+.hud-left-stack:has(> :nth-child(4):not([hidden])) .ritual-hud {
+  padding: .45em .65em;
+}
+
+/* Bottom-right flows upward so wrapped upgrade chips and secondary ammo never collide with points or stamps. */
+.hud-bottom-right {
+  position: absolute; right: var(--hud-margin); bottom: var(--hud-margin);
+  display: flex; flex-direction: column; align-items: flex-end; gap: calc(10 * var(--ui-space));
+  pointer-events: none; max-width: min(calc(340 * var(--ui-space)), 38vw);
+}
+.hud-bottom-right > .purchase-stamp,
+.hud-bottom-right > .points,
+.hud-bottom-right > .ammo {
+  position: static; inset: auto; transform: none; max-width: 100%;
+}
+
 /* Small equipment labels remain readable on light floors and dark stores. */
 .ammo { max-width: min(calc(330 * var(--ui-space)), 35vw); min-width: 0; }
 .ammo-mag { font-size: calc(52 * var(--ui-space)); }
 .ammo-reserve { font-size: calc(26 * var(--ui-type)); }
 .ammo-name { font-size: var(--ui-caption); letter-spacing: .06em; line-height: 1.4; }
 .ammo-tier { font-size: var(--ui-caption); background: #241929ed; padding: 3px 7px; line-height: 1.4; }
-.points { bottom: calc(160 * var(--ui-space)); }
 .points-value { font-size: calc(40 * var(--ui-space)); }
 .purchase-stamp {
-  bottom: calc(248 * var(--ui-space)); font-size: var(--ui-small); line-height: 1.45;
+  font-size: var(--ui-small); line-height: 1.45;
   background: #241929ed; padding: 8px 10px; max-width: min(calc(330 * var(--ui-space)), 35vw);
 }
 .health { height: calc(9 * var(--ui-space)); }

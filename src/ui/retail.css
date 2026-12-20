@@ -119,19 +119,21 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 /* Employee departments issue their own encounter signage. The native progress
    element supplies the same accessible health value in every treatment. */
-.boss-bar[data-boss='guard'], .boss-bar[data-boss='manager'], .boss-bar[data-boss='influencer'] {
+.boss-bar[data-boss='guard'], .boss-bar[data-boss='manager'], .boss-bar[data-boss='influencer'], .boss-bar[data-boss='lastCustomer'] {
   padding: 9px 16px 11px;
 }
 .boss-bar[data-boss='guard'] .boss-name,
 .boss-bar[data-boss='manager'] .boss-name,
-.boss-bar[data-boss='influencer'] .boss-name {
+.boss-bar[data-boss='influencer'] .boss-name,
+.boss-bar[data-boss='lastCustomer'] .boss-name {
   font: 700 clamp(15px, 2.2vw, 23px)/1.05 var(--font-hud);
   letter-spacing: .035em;
   text-transform: uppercase;
 }
 .boss-bar[data-boss='guard'] .boss-warning,
 .boss-bar[data-boss='manager'] .boss-warning,
-.boss-bar[data-boss='influencer'] .boss-warning {
+.boss-bar[data-boss='influencer'] .boss-warning,
+.boss-bar[data-boss='lastCustomer'] .boss-warning {
   clip-path: none;
   width: auto; height: auto; padding: 0;
   background: none;
@@ -139,7 +141,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .boss-bar[data-boss='guard'] .boss-health,
 .boss-bar[data-boss='manager'] .boss-health,
-.boss-bar[data-boss='influencer'] .boss-health {
+.boss-bar[data-boss='influencer'] .boss-health,
+.boss-bar[data-boss='lastCustomer'] .boss-health {
   appearance: none;
   -webkit-appearance: none;
   box-sizing: border-box;
@@ -152,10 +155,12 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .boss-bar[data-boss] .boss-health::-webkit-progress-bar { background: var(--boss-track, #243b36); }
 .boss-bar[data-boss='guard'] .boss-health::-webkit-progress-value,
 .boss-bar[data-boss='manager'] .boss-health::-webkit-progress-value,
-.boss-bar[data-boss='influencer'] .boss-health::-webkit-progress-value { background: var(--boss-fill); }
+.boss-bar[data-boss='influencer'] .boss-health::-webkit-progress-value,
+.boss-bar[data-boss='lastCustomer'] .boss-health::-webkit-progress-value { background: var(--boss-fill); }
 .boss-bar[data-boss='guard'] .boss-health::-moz-progress-bar,
 .boss-bar[data-boss='manager'] .boss-health::-moz-progress-bar,
-.boss-bar[data-boss='influencer'] .boss-health::-moz-progress-bar { background: var(--boss-fill); }
+.boss-bar[data-boss='influencer'] .boss-health::-moz-progress-bar,
+.boss-bar[data-boss='lastCustomer'] .boss-health::-moz-progress-bar { background: var(--boss-fill); }
 
 /* Officer Kettle's brass-trimmed security badge and incident tape. */
 .boss-bar[data-boss='guard'] {
@@ -219,6 +224,24 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .boss-bar[data-boss='influencer'] .boss-warning { color: #ff6ba6; font-size: 10px; }
 .boss-bar[data-boss='influencer'] .hud-label { color: #9ee7eb; margin-top: 3px; letter-spacing: .16em; }
 .boss-bar[data-boss='influencer'] .boss-health { border-radius: 5px; }
+
+/* Lorraine Pruitt's Returns Desk thermal receipt & red stamp. */
+.boss-bar[data-boss='lastCustomer'] {
+  --boss-track: #2b1d24;
+  --boss-track-edge: #9b3a49;
+  --boss-fill: linear-gradient(to bottom, #ff7b8a, #b8293d);
+  color: #2c1e28;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 10px, #d8ccb833 10px 11px),
+    #f4eee2;
+  border: 2px dashed #8a6b6e;
+  border-radius: 0;
+  box-shadow: 0 3px 0 #2b1d24aa, inset 0 0 0 2px #fffaf0;
+}
+.boss-bar[data-boss='lastCustomer'] .boss-kicker { color: #a82038; border-color: #a8203844; font-family: var(--font-receipt); }
+.boss-bar[data-boss='lastCustomer'] .boss-warning { color: #b8293d; }
+.boss-bar[data-boss='lastCustomer'] .hud-label { color: #6e4552; margin-top: 3px; font-family: var(--font-receipt); letter-spacing: .08em; }
+.boss-bar[data-boss='lastCustomer'] .boss-health { border-style: solid; }
 @media (max-width: 600px) {
   .boss-bar[data-boss]:not([data-boss='']) {
     left: auto; right: 12px; transform: none; width: calc(100vw - 150px);
@@ -672,7 +695,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .title-panel .pad-hint { max-width: 350px; margin-top: 16px; text-align: left; font-size: 10px; line-height: 1.7; color: #cdbfcd; }
 .title-footer { display: flex; justify-content: space-between; align-items: center; gap: 24px; left: 0; right: 0; bottom: 0; max-width: none; padding: 12px 28px; transform: none; color: var(--plum); background: var(--mint); font-size: 9px; letter-spacing: .08em; text-align: left; }
 .title-footer b { flex-shrink: 0; }
-.title-shade { background: linear-gradient(90deg, #302238f5 0%, #302238e6 28%, #30223866 53%, #30223800 85%); }
+.title-shade { background: linear-gradient(90deg, #2b1d34e8 0%, #2b1d34b8 24%, #2b1d3438 46%, #2b1d3400 72%); }
 
 /* Personnel paperwork: flat stock, printed rules, tabs, ink stamps. */
 .card { color: var(--plum); background: var(--paper); border: 0; border-top: 6px solid var(--raspberry); border-radius: 0; padding: 28px 32px; box-shadow: 7px 7px 0 #261b2faa; text-align: left; box-sizing: border-box; }

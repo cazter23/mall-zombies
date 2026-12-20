@@ -25,7 +25,7 @@ import { paint, bakeShopper, createShopperMaterial } from './shopperBake.js';
 import { buildCart } from './cartModel.js';
 import { createMannequinModel } from './mannequinModel.js';
 import { createMascotModel } from './mascotModel.js';
-import { dressJanitor } from './bosses/janitorModel.js';
+import { dressJanitor, poseJanitor } from './bosses/janitorModel.js';
 import { dressEmployee } from './bosses/employeeModel.js';
 import { dressInfluencer, poseInfluencer } from './bosses/influencerModel.js';
 import { dressLastCustomer, poseLastCustomer } from './bosses/lastCustomerModel.js';
@@ -478,14 +478,18 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
         arms[1].shoulder.rotation.z = -0.1;
         neck.rotation.set(-0.05, 0, Math.sin(walkPhase * 0.5) * wa.headLoll);
       } else {
-        // Shamble: hunched forward, swaying, arms out front bobbing, head lolling.
+        // Shamble: hunched forward, swaying, arms out front with a relaxed elbow bend, head lolling.
         upper.rotation.set(-wa.hunch - wa.runLean * runLean, 0, swing * wa.torsoSway);
         arms[0].shoulder.rotation.x = -0.1 + Math.sin(walkPhase + 0.6) * wa.armBob * moveAmount;
         arms[1].shoulder.rotation.x = -0.1 + Math.sin(walkPhase + 2.2) * wa.armBob * moveAmount;
-        arms[0].elbow.rotation.x = 0;
-        arms[1].elbow.rotation.x = 0;
+        arms[0].elbow.rotation.x = 0.22 + Math.sin(walkPhase + 0.9) * 0.12 * moveAmount;
+        arms[1].elbow.rotation.x = 0.26 + Math.sin(walkPhase + 2.5) * 0.12 * moveAmount;
+        arms[0].shoulder.rotation.y = 0;
+        arms[1].shoulder.rotation.y = 0;
         arms[0].shoulder.rotation.z = 0.05;
         arms[1].shoulder.rotation.z = -0.05;
+        legs[0].rotation.z = 0;
+        legs[1].rotation.z = 0;
         neck.rotation.set(0.12, 0, Math.sin(walkPhase * 0.5) * wa.headLoll);
       }
       const elbowRest = arms[0].elbow.rotation.x;
@@ -554,6 +558,8 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
         const pose = bossSpectacle.pose;
         if (type.id === 'influencer') {
           poseInfluencer(type, zombie, influencerRig, { upper, neck, arms }, walkPhase);
+        } else if (type.id === 'janitor') {
+          poseJanitor(zombie, { upper, neck, arms }, walkPhase);
         } else if (type.id === 'manager' && zombie.controlled) {
           arms[0].shoulder.rotation.x = pose.pointingArm;
           arms[0].elbow.rotation.x = pose.pointingElbow;
@@ -600,24 +606,45 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
       }
       lastGlow = glow;
 
-      // Spawning: rise up out of the floor.
+      // Spawning: rise up out of the floor with a clambering hunch and reaching arms.
       if (zombie.state === 'spawning') {
         const t = ease(Math.min(1, zombie.stateTime / type.spawnSeconds));
         // (Out of the Returns Chute it tumbles down instead.)
         root.position.y += zombie.dropHeight > 0 ? zombie.dropHeight * (1 - t) : -type.height * (1 - t);
         fall.rotation.x = zombie.dropHeight > 0 ? (1 - t) * 2.4 : 0;
         fall.rotation.y = 0;
+        if (!(zombie.dropHeight > 0)) {
+          const reach = 1 - t;
+          upper.rotation.x -= reach * 0.35;
+          neck.rotation.x += reach * 0.25;
+          arms[0].shoulder.rotation.x -= reach * 0.75;
+          arms[1].shoulder.rotation.x -= reach * 0.55;
+          arms[0].elbow.rotation.x = 0.45 * reach + arms[0].elbow.rotation.x * t;
+          arms[1].elbow.rotation.x = 0.3 * reach + arms[1].elbow.rotation.x * t;
+        }
       }
 
-      // Dead: tip over backwards (faster and with a slight twist on heavy/headshot kills), lie there, then sink.
+      // Dead: multi-stage eased collapse (legs relax apart, arms splay asymmetrically, head lags), then sink.
       if (zombie.state === 'dead') {
         const t = zombie.stateTime;
         const impulse = Math.max(1, zombie.deathImpulse ?? 1);
         const fallDur = type.fallSeconds / Math.min(1.55, Math.sqrt(impulse));
         const tip = ease(Math.min(1, t / fallDur));
+        const lag = ease(Math.min(1, Math.max(0, (t - fallDur * 0.14) / Math.max(0.05, fallDur * 0.86))));
         fall.rotation.x = tip * (Math.PI / 2 - 0.08);
         fall.rotation.y = tip * (zombie.deathTwist ?? 0);
-        legs[0].rotation.x = legs[1].rotation.x = 0;
+        upper.rotation.x *= 1 - lag * 0.7;
+        neck.rotation.x = -0.35 * tip + 0.15 * lag;
+        arms[0].shoulder.rotation.x = -0.35 - 0.55 * lag;
+        arms[1].shoulder.rotation.x = -0.25 - 0.35 * lag;
+        arms[0].shoulder.rotation.z = 0.1 + 0.48 * tip;
+        arms[1].shoulder.rotation.z = -0.1 - 0.62 * tip;
+        arms[0].elbow.rotation.x = 0.25 + 0.25 * lag;
+        arms[1].elbow.rotation.x = 0.18 + 0.2 * lag;
+        legs[0].rotation.x = -0.06 * tip;
+        legs[1].rotation.x = 0.04 * tip;
+        legs[0].rotation.z = -0.1 * tip;
+        legs[1].rotation.z = 0.1 * tip;
         const sinkStart = type.fallSeconds + type.corpseSeconds;
         const sink = Math.max(0, Math.min(1, (t - sinkStart) / type.sinkSeconds));
         root.position.y -= sink * 0.6;

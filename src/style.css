@@ -1303,7 +1303,7 @@ kbd {
 .title-fade {
   position: absolute;
   inset: 0;
-  background: #000;
+  background: #180f22;
   opacity: 0;
   pointer-events: none;
 }

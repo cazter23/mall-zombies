@@ -289,8 +289,8 @@ export const feel = {
 
   // The main menu's flyover through the mall (ui/titleCamera.js; the shots are map data: map.titleShots).
   titleScreen: {
-    shotSeconds: 9, // each camera glide
-    fadeSeconds: 0.8, // fade through black at each cut
+    shotSeconds: 11, // each camera glide
+    fadeSeconds: 0.45, // brief fade through sunset plum at each cut
     fov: 58, // a calmer, more cinematic lens than the gameplay camera
   },
 
