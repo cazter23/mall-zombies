@@ -22,7 +22,7 @@ export function collectPointLights(...groups) {
   return lights;
 }
 
-export function createLightPool({ scene, sources, fadeSeconds = 0.25, reselectSeconds = 0.2 }) {
+export function createLightPool({ scene, sources, fadeSeconds = 0.25, reselectSeconds = 0.2, floorHeight = 4.2, floorPenalty = 18 }) {
   const world = new THREE.Vector3();
   const slots = []; // { light, source, weight }
   let size = Infinity;
@@ -32,10 +32,12 @@ export function createLightPool({ scene, sources, fadeSeconds = 0.25, reselectSe
     return source.getWorldPosition(world);
   }
 
-  // How much a source deserves a real light: near the camera first; lamps that are switched off get nothing.
+  // How much a source deserves a real light: near the camera on the same floor first; lamps that are switched off get nothing.
   function score(source, position) {
     if (source.intensity <= 0) return Infinity;
-    return sourcePosition(source).distanceTo(position) - (source.distance || 0) * 0.25;
+    const pos = sourcePosition(source);
+    const sameFloor = Math.abs(pos.y - position.y) <= floorHeight ? 0 : floorPenalty;
+    return pos.distanceTo(position) + sameFloor - (source.distance || 0) * 0.25;
   }
 
   function clearSlots() {

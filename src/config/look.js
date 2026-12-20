@@ -114,6 +114,8 @@ export const look = {
   dusk: {
     fromRound: 2, toRound: 20,
     hemisphere: { sky: 0x5c5684, intensity: 0.38 }, // the mall's sky light at full night (day: config/environment.js)
+    fill: { sky: 0x625a82, ground: 0x3b354b, intensity: 0.24 },
+    sun: { color: 0x7b6ba8, intensity: 0.08 },
     skylight: { color: 0x5a4a8c, emissive: 0x3a2a6a, emissiveIntensity: 0.9 }, // the Atrium skylight at night
     parkingSky: 0x5b5280, // multiplies the parking sky's gradient at night
     shafts: 0, // the Atrium sun shafts' opacity at night (they fade out)
@@ -153,8 +155,8 @@ export const look = {
       departmentStore: { exposure: 1.01, tint: [1.04, 1, 0.95], saturation: 1, contrast: 1.02, fog: .010, fogColor: 0xe9d6c4 }, // HOFFMAN'S: warm, a little upscale
       // The horror layer's late rounds (horror.decay): MULTIPLIED onto each area's own grade (vignette and fog added), so
       // dark rooms get darker rather than brighter: dimmer, greyer, harder, a little sick, hazier.
-      lateHours: { exposure: 0.68, tint: [0.97, 1.0, 0.9], saturation: 0.7, contrast: 1.2, vignette: 0.3, fog: .006 },
-      powerCut: { exposure: 0.3, tint: [1.3, 0.5, 0.45], saturation: 0.55, contrast: 1.2, vignette: 0.35, fog: .03, fogColor: 0x2a0c0c }, // the horror layer: emergency red
+      lateHours: { exposure: 0.68, tint: [0.97, 1.0, 0.9], saturation: 0.7, contrast: 1.2, vignette: 0.3, fog: .006, fogColor: 0x262436, fogBlend: 0.55 },
+      powerCut: { exposure: 0.34, tint: [1.18, 0.58, 0.54], saturation: 0.55, contrast: 1.18, vignette: 0.38, fog: .03, fogColor: 0x2a0c0c }, // the horror layer: emergency red
     },
   },
 

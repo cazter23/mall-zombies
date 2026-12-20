@@ -39,6 +39,7 @@ import { createMuzzleFlash } from './muzzleFlash.js';
 import { buildOf, workshopStuffings } from '../config/workshop.js';
 import { createUpgradeVisuals } from './models/upgradeParts.js';
 import { tierOf, attachmentsOf, renewalsOf } from './upgrades.js';
+import { applyMetalSheen } from '../fx/metalSheen.js';
 
 const DEG_TO_RAD = Math.PI / 180;
 const clamp = (v, max) => Math.max(-max, Math.min(max, v));
@@ -143,15 +144,24 @@ function buildMeleeArm(meleeColors) {
  */
 export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefined } = {}) {
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xfff6e6, 0x4a3f55, 1.6));
+  const baseHemiSky = new THREE.Color(0xfff6e6);
+  const baseHemiGround = new THREE.Color(0x4a3f55);
+  const baseHemiIntensity = 1.6;
+  const vmHemi = new THREE.HemisphereLight(baseHemiSky, baseHemiGround, baseHemiIntensity);
+  scene.add(vmHemi);
 
   const rig = new THREE.Group(); // follows the camera
   scene.add(rig);
 
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.4); // fixed relative to the view
+  const baseKeyColor = new THREE.Color(0xffffff);
+  const baseKeyIntensity = 1.4;
+  const keyLight = new THREE.DirectionalLight(baseKeyColor, baseKeyIntensity); // fixed relative to the view
   keyLight.position.set(1, 2, 1);
   rig.add(keyLight);
   rig.add(keyLight.target);
+  const tintColor = new THREE.Color();
+  let envMap = null;
+  let envCfg = null;
 
   const holder = new THREE.Group(); // rest pose + every animation layer, recomputed each frame
   rig.add(holder);
@@ -170,6 +180,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     const flash = createMuzzleFlash(def.muzzleFlash, { handLight, worldLight });
     model.muzzle.add(flash.object);
     const upgrades = model.createUpgradeVisuals?.() ?? createUpgradeVisuals(model); // attachment parts + tier sticker, all hidden for now (a pair of guns fits its own)
+    if (envMap && envCfg) applyMetalSheen(model.root, envMap, envCfg);
     const entry = { def, model, flash, upgrades };
     guns.set(variantKey(def.id, skinId), entry);
     return entry;
@@ -481,6 +492,34 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     /** Recolour the box cutter: { handle, blade } (a Customer Service tier). reset() puts the plain colours back. */
     setMeleeColors(colors) {
       meleeArm.userData.setColors(colors);
+    },
+
+    /** Apply the shared metal-sheen environment map to every built gun, future skinned variants, and the melee arm. */
+    setEnvironment(nextEnv, cfg) {
+      envMap = nextEnv;
+      envCfg = cfg;
+      for (const entry of guns.values()) applyMetalSheen(entry.model.root, envMap, envCfg);
+      applyMetalSheen(meleeArm, envMap, envCfg);
+    },
+
+    /** Couple the viewmodel lights to the active room grade & horror state while staying readable in dark corridors. */
+    setLighting(grade) {
+      if (!grade) return;
+      const scale = Math.max(0.42, Math.min(1.15, grade.exposure ?? 1));
+      vmHemi.intensity = baseHemiIntensity * scale;
+      keyLight.intensity = baseKeyIntensity * scale;
+      if (grade.tint) {
+        tintColor.setRGB(
+          1 + (grade.tint[0] - 1) * 0.45,
+          1 + (grade.tint[1] - 1) * 0.45,
+          1 + (grade.tint[2] - 1) * 0.45,
+        );
+        vmHemi.color.copy(baseHemiSky).multiply(tintColor);
+        keyLight.color.copy(baseKeyColor).multiply(tintColor);
+      } else {
+        vmHemi.color.copy(baseHemiSky);
+        keyLight.color.copy(baseKeyColor);
+      }
     },
 
     reset() {

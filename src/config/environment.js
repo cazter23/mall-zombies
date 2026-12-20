@@ -4,15 +4,15 @@ export const atmosphere = {
   // A second, steady sky light (maps/mall/mall.js). Until 17 November 2026 it belonged to the debug test range, and since a sky light
   // lights the whole scene it lit the mall too: every look was tuned with it on. It moved here so the mall looks the same with debug
   // mode off. It does not follow the dusk or the horror layer (it never did).
-  fill: { sky: 0xfff6e6, ground: 0xb8c2cc, intensity: 0.9 },
+  fill: { sky: 0xfff6e6, ground: 0xb8c2cc, intensity: 0.68 },
   sun: { color: 0xdceeff, intensity: 0.28 },
   roomLights: {
-    hallway: { color: 0xcce6ff, intensity: 22, distance: 22 },
-    foodCourt: { color: 0xffc988, intensity: 24, distance: 20 },
-    serviceCorridor: { color: 0x8fd8e8, intensity: 10, distance: 11 },
-    level2: { color: 0xffc59a, intensity: 22, distance: 22 }, // the Sunset Promenade: warm, like the Food Court
-    atrium: { color: 0xffd2a8, intensity: 30, distance: 26 }, // the Grand Atrium: a big warm room under its skylight
-    storeAccent: { intensity: 10, distance: 9 },
+    hallway: { color: 0xcce6ff, intensity: 26, distance: 22 },
+    foodCourt: { color: 0xffc988, intensity: 28, distance: 20 },
+    serviceCorridor: { color: 0x8fd8e8, intensity: 11, distance: 11 },
+    level2: { color: 0xffc59a, intensity: 26, distance: 22 }, // the Sunset Promenade: warm, like the Food Court
+    atrium: { color: 0xffd2a8, intensity: 35, distance: 26 }, // the Grand Atrium: a big warm room under its skylight
+    storeAccent: { intensity: 12, distance: 9 },
   },
   surfaces: {
     metal: { roughness: 0.28, metalness: 0.68 },

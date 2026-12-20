@@ -66,7 +66,7 @@ import { closingTime } from './config/closingTime.js';
 import { arenas as arenaConfig, arenaById } from './config/arenas.js';
 import { createLightPool, collectPointLights } from './fx/lightPool.js';
 import { batchStatic, freezeStatic, movedWhileFrozen } from './world/staticBatch.js';
-import { sheenEnvironment, applyMetalSheen } from './fx/metalSheen.js';
+import { sheenEnvironment, applyMetalSheenTracked, scaleMetalSheen } from './fx/metalSheen.js';
 import { createAutoGraphics } from './game/autoGraphics.js';
 import { wireRunIntro } from './game/runIntro.js';
 import { atmosphere } from './config/environment.js';
@@ -250,6 +250,8 @@ const gradeAt = (frameTime) => {
   scene.fog.density = grade.fog;
   scene.fog.color.setRGB(grade.fogColor[0], grade.fogColor[1], grade.fogColor[2], THREE.SRGBColorSpace);
   setRimDaylight(grade.exposure); // (zombie edges: dark in bright areas, a light rim in dim ones: zombies/zombieRim.js)
+  viewmodel.setLighting(grade);
+  scaleMetalSheen(worldMetals, look.metalSheen.intensity, THREE.MathUtils.clamp(grade.exposure, 0.22, 1.05));
   // The room reverb follows the same areas (config/audio.js roomOf): the Atrium rings, the corridors are tight, the lot is dry.
   sound.setRoom(gradeZoneAt(map.gradeZones, camera.position));
   return grade;
@@ -356,7 +358,9 @@ if (cullingOn) roomCulling.collect(scene); // (after batching: each room's meshe
 const detailCulling = createDetailCulling(map.group);
 // Metal sheen (fx/metalSheen.js): a tiny baked gradient for metal materials only, after batching so the merged ones get it.
 const metalSheen = sheenEnvironment(renderer, look.metalSheen);
-for (const root of [map.group, g.arena?.group].filter(Boolean)) applyMetalSheen(root, metalSheen, look.metalSheen);
+const worldMetals = [];
+for (const root of [map.group, g.arena?.group].filter(Boolean)) worldMetals.push(...applyMetalSheenTracked(root, metalSheen, look.metalSheen));
+viewmodel.setEnvironment(metalSheen, look.metalSheen);
 effects.prepare(renderer, camera); // shared impact graphics warmed before the first shot
 const ballView = createBallView(scene, g.balls); // the Tennis Ball Launcher's balls in the air
 const rungUpView = createRungUpView(scene, g.zombies); // the Barcode Scanner's price tags over RUNG UP zombies (game/rungUp.js)

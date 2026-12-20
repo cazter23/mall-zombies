@@ -24,6 +24,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { atmosphere } from '../config/environment.js';
 import { look } from '../config/look.js';
 
@@ -89,7 +90,9 @@ const GradeShader = {
       vec3 c = max(texel.rgb * tint, vec3(0.0));
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = max(mix(vec3(luma), c, saturation), vec3(0.0));
-      c = 0.18 * pow(c / 0.18, vec3(contrast));
+      vec3 safe = max(c, vec3(0.0001));
+      c = 0.18 * pow(safe / 0.18, vec3(contrast));
+      c = min(c, vec3(12.0));
       gl_FragColor = vec4(c, texel.a);
     }
   `,
@@ -235,6 +238,12 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
   const outputPass = new OutputPass();
   composer.addPass(outputPass);
 
+  // Lightweight FXAA fallback only on Low (where MSAA is disabled). Kept permanently in the pass list so switching never rebuilds.
+  const fxaaPass = new ShaderPass(FXAAShader);
+  fxaaPass.uniforms.resolution.value.set(1 / Math.max(1, Math.floor(lastWidth * lastPixelRatio)), 1 / Math.max(1, Math.floor(lastHeight * lastPixelRatio)));
+  fxaaPass.enabled = false;
+  composer.addPass(fxaaPass);
+
   // High / low / off (see the header). Switching only flips flags and the MSAA sample count, so it is safe mid-run.
   let quality = 'high';
   const highSamples = renderTarget.samples;
@@ -243,6 +252,7 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
     quality = next;
     bloomPass.enabled = next === 'high';
     lensPass.enabled = next === 'high';
+    fxaaPass.enabled = next === 'low';
     const samples = next === 'high' ? highSamples : 0;
     for (const target of [composer.renderTarget1, composer.renderTarget2]) {
       if (target.samples !== samples) {
@@ -262,6 +272,7 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
       lastPixelRatio = dpr;
       composer.setPixelRatio(dpr);
       composer.setSize(width, height);
+      fxaaPass.uniforms.resolution.value.set(1 / Math.max(1, Math.floor(width * dpr)), 1 / Math.max(1, Math.floor(height * dpr)));
     }
   }
 

@@ -159,18 +159,86 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
     return new THREE.MeshStandardMaterial({ map: texture, roughness: .98 });
   }
   function buildSky() {
-    const geometry = new THREE.SphereGeometry(P.sky.radius, 32, 16), positions = geometry.attributes.position;
-    const horizon = new THREE.Color(P.sky.horizon), zenith = new THREE.Color(P.sky.zenith), color = new THREE.Color();
-    const colors = [];
-    for (let i = 0; i < positions.count; i++) {
-      color.copy(horizon).lerp(zenith, Math.min(1, Math.max(0, positions.getY(i) / P.sky.radius) * 2.5));
-      colors.push(color.r, color.g, color.b);
+    const geometry = new THREE.SphereGeometry(P.sky.radius, 32, 16);
+    const canvas = document.createElement('canvas');
+    const W = 512, H = 256;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const rand = seededRandom(198609);
+
+    // Multi-stop sunset gradient from horizon (y = H * 0.5) up to zenith (y = 0) and dusk ground below.
+    const zenithHex = '#' + P.sky.zenith.toString(16).padStart(6, '0');
+    const horizonHex = '#' + P.sky.horizon.toString(16).padStart(6, '0');
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0.0, zenithHex);
+    skyGrad.addColorStop(0.24, '#4c3e68');
+    skyGrad.addColorStop(0.40, '#a66b85');
+    skyGrad.addColorStop(0.50, horizonHex);
+    skyGrad.addColorStop(0.54, '#c77c6d');
+    skyGrad.addColorStop(1.0, '#2d2638');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Faint upper-sky stars (stand out more once dusk multiplies the sky colour down).
+    for (let i = 0; i < 95; i++) {
+      const sx = rand() * W;
+      const sy = rand() * H * 0.34;
+      const alpha = (0.25 + rand() * 0.55) * (1 - sy / (H * 0.38));
+      const r = rand() > 0.85 ? 1.4 : 0.85;
+      ctx.fillStyle = `rgba(255,244,228,${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
     }
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    const sky = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false }));
+
+    // Low warm sun disc and soft atmospheric halo near the eastern/south-eastern horizon.
+    const sunX = W * 0.62, sunY = H * 0.455;
+    const halo = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 68);
+    halo.addColorStop(0, 'rgba(255,232,188,0.85)');
+    halo.addColorStop(0.28, 'rgba(255,178,128,0.42)');
+    halo.addColorStop(0.65, 'rgba(232,126,136,0.12)');
+    halo.addColorStop(1, 'rgba(232,126,136,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(sunX - 70, sunY - 70, 140, 140);
+    ctx.fillStyle = '#fff1cf';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft layered sunset clouds with warm underside glow (built from overlapping radial puffs).
+    for (let i = 0; i < 24; i++) {
+      const cx = rand() * W;
+      const cy = H * (0.24 + rand() * 0.21);
+      const puffs = 3 + Math.floor(rand() * 3);
+      for (let j = 0; j < puffs; j++) {
+        const px = cx + (j - puffs / 2) * (10 + rand() * 14);
+        const py = cy + (rand() - 0.5) * 6;
+        const rx = 18 + rand() * 24;
+        const cg = ctx.createRadialGradient(px, py + rx * 0.14, 1, px, py, rx);
+        cg.addColorStop(0, 'rgba(255,204,166,0.22)');
+        cg.addColorStop(0.55, 'rgba(130,86,120,0.16)');
+        cg.addColorStop(1, 'rgba(92,68,108,0)');
+        ctx.fillStyle = cg;
+        ctx.fillRect(px - rx, py - rx * 0.45, rx * 2, rx * 0.9);
+      }
+    }
+
+    // Subtle dark treeline and strip-mall silhouette hugging the horizon.
+    ctx.fillStyle = '#2a2234';
+    const hy = H * 0.51;
+    ctx.fillRect(0, hy + 2, W, H * 0.08);
+    for (let x = 0; x < W; x += 6) {
+      const h = 3 + rand() * 6 + (Math.sin(x * 0.045) > 0.45 ? 4 : 0);
+      ctx.fillRect(x, hy - h + 3, 7, h + 2);
+    }
+
+    const skyTex = new THREE.CanvasTexture(canvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    const sky = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false }));
     // (fog: false: the haze would wash a sky 135 m away to a flat colour)
     sky.name = 'parking_sunset_sky'; sky.position.fromArray(P.sky.center); sky.renderOrder = -100;
-    // Preserve the authored vertex gradient through static batching.
+    // Preserve the authored sunset texture through static batching.
     sky.userData.dynamic = true; group.add(sky);
     return sky;
   }

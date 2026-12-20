@@ -49,13 +49,24 @@ export function metalMaterials(root, minMetalness) {
   return [...found];
 }
 
-/** Hands `envMap` to every metal material under `root`. Returns how many. */
-export function applyMetalSheen(root, envMap, { minMetalness, intensity }) {
+/** Hands `envMap` to every metal material under `root`. Returns the materials updated (for dynamic attenuation). */
+export function applyMetalSheenTracked(root, envMap, { minMetalness, intensity }) {
   const materials = metalMaterials(root, minMetalness);
   for (const m of materials) {
     m.envMap = envMap;
     m.envMapIntensity = intensity;
     m.needsUpdate = true;
   }
-  return materials.length;
+  return materials;
+}
+
+/** Hands `envMap` to every metal material under `root`. Returns how many. */
+export function applyMetalSheen(root, envMap, cfg) {
+  return applyMetalSheenTracked(root, envMap, cfg).length;
+}
+
+/** Scales every tracked metal material's envMapIntensity relative to `baseIntensity`. */
+export function scaleMetalSheen(materials, baseIntensity, scale) {
+  const next = baseIntensity * scale;
+  for (const m of materials) m.envMapIntensity = next;
 }

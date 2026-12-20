@@ -63,6 +63,10 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
       target.vignette += late.vignette * decay;
       target.fog += late.fog * decay;
       for (let i = 0; i < 3; i++) target.tint[i] *= toward(late.tint[i]);
+      if (grades.lateHours.fogColor != null) {
+        const fogK = (grades.lateHours.fogBlend ?? 0.55) * decay;
+        for (let i = 0; i < 3; i++) target.fogColor[i] += (late.fogColor[i] - target.fogColor[i]) * fogK;
+      }
     }
     const cut = mood?.cut;
     if (cut && cut.level > 0 && grades.powerCut && cut.grades.includes(id)) {
