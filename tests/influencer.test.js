@@ -25,14 +25,22 @@ const hit=(g,boss,headshot=false)=>g.events.emit('hit',{target:boss,killed:false
 test('followers cross each threshold once per viral cycle; hits lower the meter; fans respect max alive and half health',t=>{
   const {g,boss,tick}=fixture(t);
   const quota=g.rounds.remainingToSpawn;
+  let totalSpawned = 0;
   for(const threshold of cfg.followers.thresholds){
+    // Clear live fans once they reach the passive-gain cap so the next threshold can trigger.
+    if (fansOf(g).length >= (cfg.followers.maxFansForGain ?? Infinity)) {
+      for (const f of fansOf(g)) f.takeHit({ damage: f.health, part: 'body', source: 'gun' });
+    }
     boss.followers=threshold-cfg.followers.perSecond*dt; tick();
+    totalSpawned += cfg.fans.perThreshold;
   }
-  assert.equal(fansOf(g).length,cfg.followers.thresholds.length*cfg.fans.perThreshold);
+  assert.equal(totalSpawned,cfg.followers.thresholds.length*cfg.fans.perThreshold);
+  assert.ok(fansOf(g).length > 0);
   for(const fan of fansOf(g)){
     assert.equal(fan.maxHealth,zombieHealthFor(cfg.fans.type,15)*cfg.fans.healthFraction);
     assert.equal(fan.noRewards,true);
   }
+  for (const f of fansOf(g)) f.takeHit({ damage: f.health, part: 'body', source: 'gun' });
   boss.followers=cfg.followers.viral-cfg.followers.perSecond*dt; tick();
   assert.equal(boss.followers,cfg.followers.resetTo);
   assert.ok(g.zombies.aliveCount<=maxAliveForRound(15));

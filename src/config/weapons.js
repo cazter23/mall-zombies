@@ -595,6 +595,7 @@ export const weapons = {
     id: 'rivetRifle', name: 'Rivet Rifle', fireMode: 'auto',
     weight: 'heavy', // how it handles: gunWeights below
     damage: 90, headshotMultiplier: 2, // lighter per-hit than Coil; x2 makes a headshot 180, above a Foam dart's 175 (was 80: good until round 9 for an average human; docs/archive/balance-review.md, G2)
+    pierce: { maxTargets: 2, damageFalloff: [1, 0.75] }, // punches through two lined-up shoppers so it earns its heavy slot over Foam Dart Blaster
     magazineSize: 36, startingReserve: 216, // (36: at 0.085 s a shot a 30 ran dry in 2.5 s and sat under the Foam Dart Blaster sustained; 216 = six magazines, was 144)
     fireInterval: 0.085, fireBuffer: 0.1, reloadTime: 2, range: 100, // ~11.8 shots/s
     falloff: { start: 12, end: 28, minMultiplier: 0.6 },
@@ -820,18 +821,19 @@ export const weapons = {
   leafBlower: {
     id: 'leafBlower', name: 'Leaf Blower', fireMode: 'auto', clawOnly: true,
     weight: 'medium', // how it handles: gunWeights below
-    damage: 2, headshotMultiplier: 1.2, // a pulse tickles: a Shopper takes ~20 s of it, and a Mascot much longer
-    falloff: { start: 3, end: 7, minMultiplier: 0.5 }, // (the damage; the push has its own fade, cone.farFraction)
+    damage: 3, headshotMultiplier: 1.2, // utility cone: low direct damage, strong crowd control + vulnerability debuff
+    falloff: { start: 3, end: 8.5, minMultiplier: 0.5 }, // (the damage; the push has its own fade, cone.farFraction)
     magazineSize: 40, startingReserve: 0, // 40 pulses of fuel: about 6 s of blowing
-    fuel: { regenDelay: 0.8, regenPerSecond: 7, restartAt: 10 }, // refills 0.8 s after you stop, at 7 units a second; a dry tank waits for 10
-    fireInterval: 0.15, fireBuffer: 0.1, reloadTime: 1, range: 8, // (reloadTime is unused with a tank)
-    // The gust: everything within `range` and the angle, with no wall between, is shoved away from you. A zombie within knockdownRange also goes
-    // down for knockdownSeconds (the zombies' own slip). Bosses are unmoved. A Mascot is shoved at mascotScale. It pays the +10 hit points for a
+    fuel: { regenDelay: 0.6, regenPerSecond: 10, restartAt: 10 }, // refills 0.6 s after you stop, at 10 units a second; a dry tank waits for 10
+    fireInterval: 0.15, fireBuffer: 0.1, reloadTime: 1, range: 9, // (reloadTime is unused with a tank)
+    // The gust: everything within `range` and the angle, with no wall between, is shoved away from you and left vulnerable. A zombie within knockdownRange also goes
+    // down for knockdownSeconds (the zombies' own slip). Bosses are unmoved (but still marked vulnerable). A Mascot is shoved at mascotScale. It pays the +10 hit points for a
     // zombie once every payEverySeconds, not every pulse.
     cone: {
-      range: 7, halfAngleDegrees: 28, targetRadius: 0.35,
-      knockback: 7.5, farFraction: 0.45, staggerSeconds: 0.3, drag: 2.4, mascotScale: 0.5,
-      knockdownRange: 3.2, knockdownSeconds: 1.1, knockdownDrag: 1.6,
+      range: 8.5, halfAngleDegrees: 32, targetRadius: 0.35,
+      knockback: 9.0, farFraction: 0.5, staggerSeconds: 0.35, drag: 2.2, mascotScale: 0.75,
+      knockdownRange: 4.5, knockdownSeconds: 1.6, knockdownDrag: 1.6,
+      vulnerableSeconds: 3.5, vulnerableMultiplier: 1.3,
       payEverySeconds: 1.2,
       gust: { count: 6, speed: 6, size: 0.05, colors: [0x7bc96f, 0xc9d94a, 0xe8a23b, 0xb9783a] }, // the leaves it kicks up, per pulse
     },
@@ -1205,7 +1207,7 @@ export const weapons = {
       // your own blast: up to 30% of your max health at its centre, never more than 50%; the view jolts down. ignoreBelow (health points): less than this
       // is no hit at all (the Hi-Vis Vest's 0.01 leaves at most 0.3: harmless, no hurt flash, no regen reset). (Was 45% / 75%: humans fire at crowds
       // that are on top of them; 30% still bites from 1.5 m, tests/bottleRocket.test.js. docs/archive/balance-review.md, G7)
-      self: { share: 0.3, maxShare: 0.5, joltDegrees: 3, ignoreBelow: 1 },
+      self: { share: 0.15, maxShare: 0.35, joltDegrees: 3, ignoreBelow: 1 },
       look: { colors: [0xff3b3b, 0xffd23f, 0x3ad1ff, 0xff5ec8, 0xffffff], count: 46, speed: 6, size: 0.07 }, // the firework burst (effects.confetti)
       flash: { color: 0xffe08a, size: 2.2, seconds: 0.18 },
     },

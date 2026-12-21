@@ -39,9 +39,9 @@ export const wardrobeItems = {
   },
   cardigan: {
     slot: 'torso', name: "Hoffman's Heirloom Cardigan", shortName: 'Cardigan',
-    factors: { maxHealth: 1.25, sprintDuration: 0.8 }, ticket: 'Some are still warm.',
+    factors: { maxHealth: 1.35, regenRate: 1.25, switchSpeed: 0.9 }, ticket: 'Some are still warm.',
     color: 0xa8553a, icon: 'cardigan', pulse: 'hitCushioned',
-    lines: [{ effect: 'maxHealth', text: '{Size} more health' }, { effect: 'sprintDuration', text: 'Sprints {size} shorter' }],
+    lines: [{ effect: 'maxHealth', text: '{Size} more health' }, { effect: 'regenRate', text: 'Heals {size} faster' }, { effect: 'switchSpeed', text: 'Swaps weapons {size} slower' }],
     zone: 'departmentStore', at: [-15.5, 11.48], facing: -1,
     pa: { kicker: 'Attention shoppers', text: 'Someone just bought the Heirloom Cardigan. Some are still warm.' },
     motif: 'motifCardigan',
@@ -71,9 +71,9 @@ export const wardrobeItems = {
   },
   lightUpSneakers: {
     slot: 'feet', name: 'Light-Up Sneakers', shortName: 'Light-Ups',
-    factors: { sprintSpeed: 1.1, sprintDuration: 0.9 }, ticket: "Every step says you're here.",
+    factors: { sprintSpeed: 1.1, slideSpeed: 0.9 }, ticket: "Every step says you're here.",
     color: 0xb44dff, icon: 'sneaker', pulse: 'sprintStart',
-    lines: [{ effect: 'sprintSpeed', text: 'Sprints {size} faster' }, { effect: 'sprintDuration', text: 'Sprints {size} shorter' }],
+    lines: [{ effect: 'sprintSpeed', text: 'Sprints {size} faster' }, { effect: 'slideSpeed', text: 'Slides {size} slower' }],
     zone: 'upstairs', at: [-9.55, 9.43], facing: -1,
     pa: { kicker: 'Attention shoppers', text: 'Someone just bought the Light-Up Sneakers. The dance floor is wherever you are.' },
     motif: 'motifLightUps',
@@ -131,7 +131,7 @@ export const wardrobeItems = {
 // Which direction of each stat is GOOD for the player ('higher' | 'lower'): a factor that moves it that way is an upside (green), the other a downside (red).
 // (Every factor an item uses needs an entry: tested.)
 export const statBetter = {
-  maxHealth: 'higher', regenDelay: 'lower', sprintDuration: 'higher', sprintSpeed: 'higher', sprintRefillDelay: 'lower',
+  maxHealth: 'higher', regenDelay: 'lower', regenRate: 'higher', sprintDuration: 'higher', sprintSpeed: 'higher', sprintRefillDelay: 'lower',
   slideSpeed: 'higher', slideCooldown: 'lower', reloadSpeed: 'higher', switchSpeed: 'higher', adsTimeMultiplier: 'lower',
   aimAssistMultiplier: 'higher', headshotDamageMultiplier: 'higher', adsMoveSpeed: 'higher', damageTakenMultiplier: 'lower',
   knockbackMultiplier: 'lower', strafeSpeed: 'higher', backpedalSpeed: 'higher', reserveMultiplier: 'higher',

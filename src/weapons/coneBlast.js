@@ -66,6 +66,9 @@ export function findInCone(origin, direction, cone, colliders, shootables) {
  * Returns { pushed, knockedDown }.
  */
 export function blowAway(target, origin, cone, distance) {
+  if (cone.vulnerableSeconds > 0 && cone.vulnerableMultiplier > 1 && typeof target.applyVulnerable === 'function') {
+    target.applyVulnerable(cone.vulnerableSeconds, cone.vulnerableMultiplier);
+  }
   const none = { pushed: false, knockedDown: false };
   if (typeof target.staggerAway !== 'function' || target.slipTimer > 0) return none;
   const strength = 1 + (cone.farFraction - 1) * Math.min(1, distance / cone.range);

@@ -21,9 +21,9 @@ import { closingTime } from '../../config/closingTime.js';
 const returnsOnly = (gun) => gun.def.id === closingTime.returnsDesk.weaponId;
 
 export function buildAmmoCache(cache, { map, gun, pricing, interactions }) {
-  interactions.add(ammoCacheItem({ cache, zones: map.zones, gun, price: () => pricing.priceOf('ammoCache') }));
+  interactions.add(ammoCacheItem({ cache, zones: map.zones, gun, price: () => pricing.priceOf('ammoCache', gun.def.id) }));
   if (!cache.screen) return null;
-  const refresh = () => cache.screen.show(ammoScreenText({ gun, price: pricing.priceOf('ammoCache'), sale: pricing.discountOf('ammoCache') > 0 }));
+  const refresh = () => cache.screen.show(ammoScreenText({ gun, price: pricing.priceOf('ammoCache', gun.def.id), sale: pricing.discountOf('ammoCache', gun.def.id) > 0 }));
   refresh();
   return { update: refresh, reset: refresh }; // (features tick only while playing: the screen is cheap, it only redraws on a change)
 }

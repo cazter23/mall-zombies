@@ -54,7 +54,7 @@ function buildPatchGroup(config, dustGeometry, crystalGeometry) {
 const makeWalker = () => ({ hasPos: false, lastX: 0, lastZ: 0, stepAccum: 0, wasInside: false });
 
 /** Pooled floor salt patches with underfoot & bare-headed Twisty crunch audio (no damage, no slow). */
-export function createSaltTrail({ scene, zombies = null, player, colliders, sound, config = mascotVariants.twisty.saltPatch }) {
+export function createSaltTrail({ scene, zombies = null, player, colliders, sound, surfaces = null, config = mascotVariants.twisty.saltPatch }) {
   const dustGeometry = new THREE.CircleGeometry(1, config.dustSegments).rotateX(-Math.PI / 2);
   const crystalGeometry = new THREE.BoxGeometry(1, 1, 1);
 
@@ -106,6 +106,7 @@ export function createSaltTrail({ scene, zombies = null, player, colliders, soun
     playerWalker.stepAccum = 0;
     playerWalker.wasInside = false;
     zombieWalkers.clear();
+    surfaces?.clear('salt');
   }
 
   function isInsidePatch(pos) {
@@ -170,6 +171,12 @@ export function createSaltTrail({ scene, zombies = null, player, colliders, soun
         const fade = patch.remaining < config.fadeSeconds ? patch.remaining / config.fadeSeconds : 1;
         patch.dustMaterial.opacity = config.dustOpacity * fade;
         for (const m of patch.materials) m.opacity = config.opacity * fade;
+      }
+
+      const onSalt = Boolean(player.grounded && isInsidePatch(player.position));
+      surfaces?.set('salt', onSalt && config.speedFraction ? config.speedFraction : 1);
+      if (onSalt && config.sprintDrainPerSecond > 0 && typeof player.sprintMeter === 'number') {
+        player.sprintMeter = Math.max(0, player.sprintMeter - config.sprintDrainPerSecond * dt);
       }
 
       stepThroughSalt(playerWalker, player.position, player.grounded, dt, config.stepMeters, config.entryStepMeters, () => {

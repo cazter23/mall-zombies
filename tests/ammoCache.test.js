@@ -51,10 +51,11 @@ test('Atrium and Cinema machines refill through real interactions, respect owner
       assert.ok(Number.isFinite(nav.distanceToTarget(source[0], source[1], floorY)), `${zone}: zombies can reach the front`);
       g.player.teleport({ position: stand, yaw: Math.PI }); g.player.pitch = 0; t.tick();
       assert.equal(g.interactions.prompt?.kind, 'ammoCache');
-      assert.equal(g.interactions.prompt.cost, 400);
+      const expectedCost = g.pricing.priceOf('ammoCache', g.gun.def.id);
+      assert.equal(g.interactions.prompt.cost, expectedCost);
       const before = g.wallet.points;
       t.press('KeyF', 40);
-      assert.equal(before - g.wallet.points, 400);
+      assert.equal(before - g.wallet.points, expectedCost);
       assert.equal(g.gun.weapon.isFull, true);
       assert.notEqual(g.interactions.prompt?.kind, 'ammoCache');
       const body = g.colliders.find(b => b.containsPoint(new THREE.Vector3(p.x, floorY + 1, p.z + .4)));

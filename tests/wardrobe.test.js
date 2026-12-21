@@ -313,16 +313,14 @@ test('clothing stacks with live incentives, caps health and sprint, and scales z
   const shift = powerUps.types.shiftBonus;
   const loss = powerUps.types.lossPrevention;
   wardrobe.buy('cardigan');
-  near(stats.maxHealth, base.maxHealth * 1.25, 'Cardigan capacity');
+  near(stats.maxHealth, base.maxHealth * 1.35, 'Cardigan capacity');
   assert.equal(stats.health, base.health);
-  near(player.sprintMeter, stats.sprintDuration, 'shorter sprint clamps the meter');
   stats.health = stats.maxHealth;
 
   collect(game, 'shiftBonus');
   collect(game, 'lossPrevention');
   wardrobe.buy('sandwichBoard');
   near(stats.health, base.health, 'removing Cardigan clamps health');
-  assert.ok(player.sprintMeter < stats.sprintDuration, 'restored sprint cap does not fill the meter');
   wardrobe.buy('hiVisVest');
   wardrobe.buy('foamFinger');
   wardrobe.buy('fannyPack');
@@ -366,7 +364,8 @@ test('ticket lines are words only: each factor has a direction and one line, siz
   const texts = (id) => wardrobe.statLines(id).map(l => l.text);
   assert.deepEqual(wardrobe.statLines('cardigan'), [
     { stat: 'maxHealth', good: true, text: 'Noticeably more health' },
-    { stat: 'sprintDuration', good: false, text: 'Sprints noticeably shorter' },
+    { stat: 'regenRate', good: true, text: 'Heals noticeably faster' },
+    { stat: 'switchSpeed', good: false, text: 'Swaps weapons a little slower' },
   ]);
   assert.deepEqual(texts('hiVisVest'), ['Reloads noticeably faster', "Your own blasts can't hurt you", 'Zombie hits hurt noticeably more']);
   assert.equal(wardrobe.ticketDetail('hiVisVest'), `${wardrobeItems.hiVisVest.ticket} · Reloads noticeably faster · Your own blasts can't hurt you · Zombie hits hurt noticeably more · Torso slot`);
@@ -384,7 +383,7 @@ test('ticket lines are words only: each factor has a direction and one line, siz
   // Running incentives change the stats but not the words: the lines are about the item.
   collect(game, 'shiftBonus');
   const before = texts('lightUpSneakers');
-  assert.deepEqual(before, ['Sprints a little faster', 'Sprints a little shorter']);
+  assert.deepEqual(before, ['Sprints a little faster', 'Slides a little slower']);
   const quick = stats.sprintSpeed;
   wardrobe.buy('lightUpSneakers');
   near(stats.sprintSpeed, quick * 1.1, 'the item still does what its words say');

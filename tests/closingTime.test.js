@@ -1685,7 +1685,7 @@ test('the Last Customer has no random debut, retains the planned combat numbers 
   const type = bossTypes.lastCustomer;
   assert.equal(Object.hasOwn(type, 'firstRounds'), false);
   for (const roll of [0, 0.12, 0.5, 0.99]) assert.ok(![...chooseBossSchedule(() => roll).values()].includes(type.id));
-  assert.equal(type.healthMultiplier, 16);
+  assert.equal(type.healthMultiplier, 13);
   assert.equal(type.speed, 2.6);
   assert.equal(type.attack.damage, 60);
   assert.equal(economy.killValues.lastCustomer, 2500);
@@ -1902,7 +1902,7 @@ test('missing the six-second return window restores a quarter of max health and 
   assert.equal(boss.state, 'speechless');
   tick(5);
   assert.equal(boss.state, 'chasing');
-  assert.equal(boss.health, boss.maxHealth * 0.25);
+  assert.equal(boss.health, boss.maxHealth * boss.type.recoverHealthFraction);
   assert.equal(isReturnable(boss), false);
   assert.notEqual(g.interactions.prompt?.id, 'handReturn');
   empty();

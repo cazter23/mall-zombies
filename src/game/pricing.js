@@ -32,7 +32,9 @@ const BASE = {
   door: (id) => economy.doors[id],
   weapon: (id) => economy.wallBuys[id]?.weapon,
   ammo: (id) => economy.wallBuys[id]?.ammo,
-  ammoCache: () => economy.ammoCache.price,
+  ammoCache: (id) => (id && Object.hasOwn(economy.wallBuys, id)
+    ? Math.round((economy.wallBuys[id].ammo * economy.ammoCache.markup) / economy.discountRoundTo) * economy.discountRoundTo
+    : economy.ammoCache.price),
   // A tier ('deluxe'), a Warranty Renewal ('renewal1'..), or moving a warranty on file onto the gun in hand ('transfer:premium': a share of that tier's price).
   tier: (id) => {
     if (Object.hasOwn(economy.upgrades.tiers, id)) return economy.upgrades.tiers[id];

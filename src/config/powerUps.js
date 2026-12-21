@@ -87,7 +87,7 @@ export const powerUps = {
     },
     inventoryLiquidation: {
       tier: 'common', name: 'INVENTORY LIQUIDATION', color: 0xff9454, weight: 1,
-      seconds: 30, charges: 3, radius: 3, damage: 160,
+      seconds: 30, charges: 3, radius: 3, damage: 160, healthFraction: 0.45,
       splatColors: [0xff9454, 0xffd176], splatCount: 24,
       hint: 'YOUR NEXT KILLS BURST INTO NEARBY SHOPPERS',
       summary: 'Makes your next 3 eliminations burst outward and damage nearby shoppers.',

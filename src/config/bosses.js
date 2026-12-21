@@ -47,7 +47,7 @@ export const bossTypes = {
     hitbox: { bodyHalfWidth: 0.28, bodyTop: 1.51, headHalfSize: 0.20, headBottom: 1.51, headTop: 1.93 },
     filming: { minRange: 10, maxRange: 16, preferredRange: 13, relocateSeconds: 5,
       minRelocate: 3, arriveMeters: 0.35, floorTolerance: 0.3, lookAhead: 8, sightHeight: 1.4 },
-    followers: { perSecond: 5, hit: 7, headshot: 18, thresholds: [25, 50, 75], viral: 100, resetTo: 50 },
+    followers: { perSecond: 5, hit: 7, headshot: 18, hitPauseSeconds: 3, maxFansForGain: 6, thresholds: [25, 50, 75], viral: 100, resetTo: 50 },
     fans: { type: 'mallWalker', healthFraction: 0.5, perThreshold: 3, viralCount: 8, maxPending: 17, leaveSeconds: 2 },
     flash: { range: 5, windupSeconds: 0.75, cooldownSeconds: 7, seconds: 0.3, opacity: 0.24, dimOpacity: 0.35 },
     introBanner: { kicker: 'Live from the Galleria', text: 'Skylar Sparkle is filming. Dislike and unsubscribe with your weapon.' },
@@ -181,7 +181,7 @@ export const bossTypes = {
     firstRounds: [5, 7],
     healthMultiplier: 6,
     slowStrength: 0.5,
-    speed: 2.2,
+    speed: 2.9,
     speedVariation: 0,
     gaits: null,
     gaitsByRound: null,
@@ -240,7 +240,7 @@ export const bossTypes = {
   lastCustomer: {
     ...shopper, id: 'lastCustomer', boss: true, name: 'Lorraine Pruitt', title: 'The Last Customer',
     barNotice: 'Returns accepted with receipt', barSymbol: '↩', encore: false,
-    healthMultiplier: 16, slowStrength: 0.5, speed: 2.6, speedVariation: 0,
+    healthMultiplier: 13, slowStrength: 0.5, speed: 2.6, speedVariation: 0,
     gaits: null, gaitsByRound: null, bagChance: 0,
     // Her look (twinset, perm, glasses, the trolley of returns): config/lastCustomerLook.js, zombies/bosses/lastCustomerModel.js.
     // The trolley and its pose are visual only: the charge reach is the Cart Pusher's, and no cart hitbox is added.
@@ -253,8 +253,8 @@ export const bossTypes = {
     sounds: zombieTypes.cartPusher.sounds,
     spawnMarker: 'spawn_parkingLot_deliveryGate',
     returnRequired: true, damageFloor: 1, returnToSenderFraction: 0.03,
-    speechlessSeconds: 6, recoverHealthFraction: 0.25, speechlessNotice: 'SPEECHLESS · Return now',
-    handReturn: { holdSeconds: 1.5, height: 1.1, priority: 1, label: 'The Last Customer · Speechless', verb: 'stamp RETURNED', priceLabel: 'Return by hand' },
+    speechlessSeconds: 6, recoverHealthFraction: 0.1, speechlessNotice: 'SPEECHLESS · Return now',
+    handReturn: { holdSeconds: 0.8, height: 1.1, priority: 1, label: 'The Last Customer · Speechless', verb: 'stamp RETURNED', priceLabel: 'Return by hand' },
     backup: { thresholds: [0.66, 0.33], count: 4, type: 'mallWalker', zone: 'parkingLot' },
     introBanner: { kicker: 'One customer remains', text: 'Lorraine Pruitt has arrived with a receipt. Closing time is not her problem.' },
     introSound: 'guardSting',

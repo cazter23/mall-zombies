@@ -44,7 +44,7 @@ export const upgrades = {
 
   // WARRANTY RENEWALS: past Platinum, bought again and again at the Customer Service desk (prices: economy.js upgrades.renewals). Each one multiplies
   // the gun's damage and magazine a little more, so points still matter late in a run.
-  renewals: { max: 5, effects: { damage: 1.09, magazine: 1.03 }, color: 0xd9885a, // (damage was 1.06: less than one round of zombie health growth, x1.075)
+  renewals: { max: 10, effects: { damage: 1.09, magazine: 1.03 }, color: 0xd9885a, // (damage was 1.06: less than one round of zombie health growth, x1.075)
     lines: [{ effect: 'damage', text: '{Size} more damage' }, { effect: 'magazine', text: '{Size} bigger magazine' }] },
 
   // TRANSFER: a warranty left behind by a gun you replaced stays on file; the desk moves it onto the gun in hand for this share of that tier's price.
@@ -94,7 +94,7 @@ export const upgrades = {
       lines: [{ effect: 'falloffRange', text: 'Damage carries {size} further' }, { effect: 'adsTime', good: false, text: 'Aims {size} slower' }],
     },
     sawnOff: {
-      slot: 'barrel', name: 'Sawn-Off', effects: { damage: 1.2, falloffRange: 0.65 },
+      slot: 'barrel', name: 'Sawn-Off', effects: { damage: 1.2, falloffRange: 0.65 }, disallowBlast: true,
       lines: [{ effect: 'damage', text: '{Size} more damage' }, { effect: 'falloffRange', good: false, text: 'Damage fades {size} sooner' }],
       // On a gun with no falloff (the Nail Gun) it adds this one instead.
       falloffIfNone: { start: 8, end: 22, minMultiplier: 0.65 },
@@ -104,8 +104,8 @@ export const upgrades = {
       lines: [{ effect: 'hipSpread', text: 'Hip fire {size} tighter' }],
     },
     zoomLens: {
-      slot: 'sight', name: 'Zoom Lens', effects: { zoom: 0.9, adsSpread: 0.65, adsTime: 1.1 },
-      lines: [{ effect: 'zoom', text: '{Size} more zoom' }, { effect: 'adsSpread', text: 'Aimed shots {size} tighter' }, { effect: 'adsTime', good: false, text: 'Aims {size} slower' }],
+      slot: 'sight', name: 'Zoom Lens', effects: { headshotMultiplier: 1.2, zoom: 0.9, adsTime: 1.1 },
+      lines: [{ effect: 'headshotMultiplier', text: '{Size} more headshot damage' }, { effect: 'zoom', text: '{Size} more zoom' }, { effect: 'adsTime', good: false, text: 'Aims {size} slower' }],
     },
     gripTape: {
       slot: 'grip', name: 'Grip Tape', effects: { recoil: 0.65 },

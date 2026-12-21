@@ -25,7 +25,7 @@ export const economy = {
     mannequin: 100,
     cartPusher: 130, // 1.8x a Shopper's health (an even per-bullet payout would be 108), a little extra for how dangerous it is
     mascot: 300,
-    janitor: 300,
+    janitor: 550,
     manager: 1000,
     guard: 750,
     influencer: 1000,
@@ -67,6 +67,7 @@ export const economy = {
       ],
       healthMultiplier: 1.8, // (was 2.2: a bullet sponge by round 12)
       introSpawnIndex: 1,
+      maxAlive: 3,
     },
     mannequin: {
       fromRound: 8, shareByRound: [{ fromRound: 8, share: .05 }, { fromRound: 12, share: .08 }],
@@ -115,10 +116,9 @@ export const economy = {
   // Gun upgrades (what they do: config/upgrades.js). Tiers are bought one at a time for the gun in your hand;
   // each tier costs about one round's earnings at the round it's meant for (round 12 pays ~3,400).
   upgrades: {
-    // PLACEHOLDER PRICES: ritual and restuff are not decided yet (the economy simulation sets them).
-    workshop: { ritual: 1500, restuff: 750 },
+    workshop: { ritual: 4000, restuff: 750 },
     tiers: { deluxe: 1000, premium: 3000, platinum: 6000 },
-    renewals: [4000, 5000, 6500, 8000, 10000], // Warranty Renewals past Platinum (config/upgrades.js renewals), each dearer than the last // (the support upgrade: a build, 1500, hits harder than any single tier)
+    renewals: [4000, 5000, 6500, 8000, 10000, 12500, 15000, 18000, 21000, 25000], // Warranty Renewals past Platinum (config/upgrades.js renewals), each dearer than the last
     melee: { sharpened: 1500, pro: 4000 }, // Box cutter tiers at the Customer Service desk's second window (config/upgrades.js melee)
     attachments: {
       extendedNozzle: 1000, sawnOff: 1000, // barrel (Mega Mart hardware)
@@ -139,8 +139,8 @@ export const economy = {
   // a convenience fee, rounded to discountRoundTo. Read through g.pricing.priceOf('wearOMatic', id).
   wearOMatic: { markup: 1.2 },
 
-  // Ammo cache (the vending machine in the Food Court): refills the gun in your hand, any gun, one flat price.
-  ammoCache: { price: 400 },
+  // Ammo cache (RESTOCK-O-MATIC): refills the gun in your hand for 1.25x its wall-buy ammo price (or `price` for non-wall guns).
+  ammoCache: { price: 500, markup: 1.25 },
   // Second Chance (Customer Service's third window; game/secondChance.js): one automatic self-revive per run. What the revive
   // gives is in config/feel.js (health.secondChance). In no Flash Sale group; the Discount Code and Employee Discount apply.
   secondChance: { price: 2000 },
