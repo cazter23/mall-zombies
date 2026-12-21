@@ -202,13 +202,21 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const points = el('div', 'points');
   const pointsValue = el('div', 'points-value');
   const pointsLabel = el('span', 'hud-label'); pointsLabel.textContent = 'Store credit';
-  points.append(pointsLabel, pointsValue);
+  const pointsHorizon = el('div', 'points-horizon');
+  pointsHorizon.setAttribute('aria-hidden', 'true');
+  points.append(pointsLabel, pointsValue, pointsHorizon);
   let lastPoints = null;
 
   // Top-left: the round number (flashes during the break between rounds).
   const roundCounter = el('div', 'round-counter');
   const roundLabel = el('span', 'hud-label'); roundLabel.textContent = 'Round';
   const roundValue = el('strong', 'round-value');
+  const roundHorizon = el('div', 'round-horizon');
+  roundHorizon.setAttribute('aria-hidden', 'true');
+  let lastRound = null;
+  for (const display of [pointsValue, roundValue]) {
+    display.addEventListener('animationend', () => display.classList.remove('tick'));
+  }
   const occupancyCounter = el('div', 'round-occupancy');
   let lastOccupancy = 'break'; // (what it shows now: 'break' or the count)
   occupancyCounter.textContent = 'CLOSED FOR RESTOCK';
@@ -216,7 +224,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const overtimeTag = el('div', 'overtime-tag');
   overtimeTag.textContent = closingTime.overtimeTag;
   overtimeTag.hidden = true;
-  roundCounter.append(roundLabel, roundValue, occupancyCounter, overtimeTag);
+  roundCounter.append(roundLabel, roundValue, roundHorizon, occupancyCounter, overtimeTag);
   hud.append(roundCounter);
   const objectiveLine = el('div', 'hud-objective');
   objectiveLine.hidden = true;
@@ -318,6 +326,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       <div class="ammo-count"><span class="ammo-pouch">${iconSvg('pack')}</span><span class="ammo-mag"></span><span class="ammo-reserve"></span></div>
     </div>
     <div class="ammo-name"></div>
+    <div class="ammo-reload-bar" hidden><i class="ammo-reload-fill"></i></div>
     <div class="ammo-tier"></div>
     <div class="ammo-upgrades"></div>
   `;
@@ -333,8 +342,13 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const ammoMag = ammo.querySelector('.ammo-mag');
   const ammoReserve = ammo.querySelector('.ammo-reserve');
   const ammoName = ammo.querySelector('.ammo-name');
+  const ammoReloadBar = ammo.querySelector('.ammo-reload-bar');
+  const ammoReloadFill = ammo.querySelector('.ammo-reload-fill');
   const ammoTier = ammo.querySelector('.ammo-tier');
   const ammoUpgrades = ammo.querySelector('.ammo-upgrades');
+  ammoMag.addEventListener('animationend', () => ammoMag.classList.remove('kick'));
+  let lastMag = null;
+  let lastReloadPct = -1;
   let lastUpgradeKey = null;
   let lastTierKey = null;
   hudBottomRight.append(purchaseStamp, points, ammo);
@@ -348,13 +362,15 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   // Bottom-left: health bar on top, stamina (sprint) bar underneath.
   const vitals = el('div', 'vitals');
   const health = el('div', 'health');
+  const healthTrail = el('div', 'health-trail');
+  healthTrail.setAttribute('aria-hidden', 'true');
   const healthFill = el('div', 'health-fill');
   health.setAttribute('aria-label', 'Health');
   health.setAttribute('role', 'meter');
   health.setAttribute('aria-valuemin', '0'); health.setAttribute('aria-valuemax', '100');
   const regen = el('span', 'wardrobe-regen');
   regen.setAttribute('aria-hidden', 'true');
-  health.append(healthFill, regen);
+  health.append(healthTrail, healthFill, regen);
   let lastRegen = -1;
   const sprint = el('div', 'sprint');
   const sprintFill = el('div', 'sprint-fill');
@@ -605,6 +621,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     setPoints(value) {
       if (value === lastPoints) return;
       pointsValue.textContent = value.toLocaleString('en-US');
+      if (lastPoints !== null && value > lastPoints) pointsValue.classList.add('tick');
       lastPoints = value;
     },
 
@@ -622,6 +639,9 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
     // --- Rounds ---
     setRound(n) {
+      if (lastRound === n) return;
+      if (n > 0 && lastRound !== null) roundValue.classList.add('tick');
+      lastRound = n;
       roundValue.textContent = n > 0 ? String(n).padStart(2, '0') : '—';
     },
 
@@ -709,7 +729,11 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       }
       const rounded = Math.round(Math.max(0, Math.min(1, fraction)) * 200) / 200;
       if (rounded !== lastHealth) {
+        const snapTrail = lastHealth < 0 || rounded > lastHealth;
+        healthTrail.classList.toggle('snap', snapTrail);
+        healthTrail.style.transform = `scaleX(${rounded})`;
         healthFill.style.transform = `scaleX(${rounded})`;
+        health.classList.toggle('critical', rounded > 0 && rounded <= .3);
         health.setAttribute('aria-valuenow', String(Math.round(rounded * 100)));
         lastHealth = rounded;
       }
@@ -818,10 +842,15 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       lastTierKey = key;
       const show = !!tier && tier.id !== 'standard';
       ammoTier.classList.toggle('show', show);
-      if (!show) return;
+      if (!show) {
+        ammoName.style.removeProperty('--tier-color');
+        return;
+      }
+      const hex = `#${tier.color.toString(16).padStart(6, '0')}`;
       ammoTier.textContent = tier.name;
       ammoTier.dataset.tier = tier.id; // (Platinum shimmers: retail.css)
-      ammoTier.style.color = `#${tier.color.toString(16).padStart(6, '0')}`;
+      ammoTier.style.color = hex;
+      ammoName.style.setProperty('--tier-color', hex);
     },
 
     // The held gun's upgrades as a row of chips under its name, so you never need to inspect it: Warranty Renewals (gold stars), the Build-A-Blaster
@@ -913,18 +942,34 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
         this.setSecondaryAmmo(secondary, switchKey);
       }
 
-      if (lastActiveGunId && lastActiveGunId !== weapon.def.id && secondary) {
+      const sameGun = lastActiveGunId === weapon.def.id;
+      if (lastActiveGunId && !sameGun && secondary) {
         ammoSecondary.classList.remove('switched');
         void ammoSecondary.offsetWidth;
         ammoSecondary.classList.add('switched');
       }
       lastActiveGunId = weapon.def.id;
 
+      const reloadPct = weapon.isReloading && weapon.reloadDuration > 0
+        ? Math.round(Math.max(0, Math.min(1, 1 - weapon.reloadTimer / weapon.reloadDuration)) * 100) / 100
+        : -1;
+      if (reloadPct !== lastReloadPct) {
+        lastReloadPct = reloadPct;
+        ammoReloadBar.hidden = reloadPct < 0;
+        if (reloadPct >= 0) ammoReloadFill.style.transform = `scaleX(${reloadPct})`;
+      }
+
       const name = gunLabel(weapon.def);
       const tank = weapon.def.fuel ? (weapon.fuel.locked ? 'dry' : 'tank') : null; // a gun with a fuel tank (the Leaf Blower): its level is the count, no reserve
       const key = `${name}|${weapon.magazine}|${weapon.reserve}|${weapon.isReloading}|${reloadLabel}|${tank}`;
       if (key === lastAmmoKey) return;
       lastAmmoKey = key;
+      if (sameGun && lastMag !== null && weapon.magazine < lastMag) {
+        ammoMag.classList.remove('kick');
+        void ammoMag.offsetWidth;
+        ammoMag.classList.add('kick');
+      }
+      lastMag = weapon.magazine;
       ammoPouch.classList.toggle('show', !tank && hud.dataset.wardrobeAccessory === 'fannyPack');
       ammoMag.textContent = weapon.magazine;
       ammoReserve.textContent = tank ? ' fuel' : ` / ${weapon.reserve}`;
@@ -1043,6 +1088,9 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       // (an instant, free action like the claw's drop shows no price: the "[F] Press" badge says it all)
       interactCost.textContent = info.priceLabel
         ?? (info.instant && !info.cost ? '' : info.owned ? 'Owned · Free' : info.cost.toLocaleString('en-US'));
+      const isFree = !info.blocked && !info.sale && (info.owned || (info.cost === 0 && interactCost.textContent !== ''));
+      interact.classList.toggle('free', isFree);
+      interact.classList.toggle('holding', !info.instant && info.progress > 0);
       interactOriginal.hidden = !info.sale || !(info.originalCost > info.cost);
       interactOriginal.textContent = `${(info.originalCost ?? info.cost).toLocaleString('en-US')}`;
       // Ordinary purchases need one line. Keep the terms only where they affect an upgrade decision.

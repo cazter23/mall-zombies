@@ -225,3 +225,34 @@ test('HUD setInteract renders Press instead of Hold for instant interactions wit
   assert.equal(holdEl.textContent, 'Press');
   assert.equal(costEl.textContent, '', 'no duplicate Press text on the right');
 });
+
+test('HUD critical health, damage trail, reload bar, and unified interact states track cleanly', () => {
+  menuDom();
+  const hud = createHud();
+  const health = hud.element.querySelector('.health');
+  const trail = hud.element.querySelector('.health-trail');
+  hud.setHealth(1);
+  assert.ok(trail.classList.contains('snap'), 'initial health snaps trail');
+  hud.setHealth(0.25);
+  assert.ok(!trail.classList.contains('snap'), 'damage smoothly trails behind health fill');
+  assert.ok(health.classList.contains('critical'));
+  hud.setHealth(0.6);
+  assert.ok(trail.classList.contains('snap'), 'healing snaps trail forward');
+  assert.ok(!health.classList.contains('critical'));
+
+  const prompt = hud.element.querySelector('.interact');
+  hud.setInteract({ kind: 'door', label: 'Unlock', cost: 500, canAfford: true, progress: 0.4 });
+  assert.equal(prompt.classList.contains('holding'), true);
+  assert.equal(prompt.classList.contains('free'), false);
+  hud.setInteract({ kind: 'wardrobe', label: 'Wear', cost: 0, owned: true, canAfford: true, progress: 0 });
+  assert.equal(prompt.classList.contains('free'), true);
+  assert.equal(prompt.classList.contains('holding'), false);
+
+  const reloadBar = hud.element.querySelector('.ammo-reload-bar');
+  const reloadFill = hud.element.querySelector('.ammo-reload-fill');
+  hud.setAmmo({ def: { id: 'stapleGun', name: 'Staple Gun' }, magazine: 4, reserve: 20, isReloading: true, reloadTimer: 0.5, reloadDuration: 2 });
+  assert.equal(reloadBar.hidden, false);
+  assert.equal(reloadFill.style.transform, 'scaleX(0.75)');
+  hud.setAmmo({ def: { id: 'stapleGun', name: 'Staple Gun' }, magazine: 12, reserve: 12, isReloading: false, reloadTimer: 0, reloadDuration: 2 });
+  assert.equal(reloadBar.hidden, true);
+});

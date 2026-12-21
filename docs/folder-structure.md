@@ -1082,6 +1082,8 @@ tools/                  Dev scripts and pages (never bundled into the game). The
                         Node, no internet. The font licences (src/fonts/LICENSES.md and every licences/*.txt) ride along as one HTML comment at the
                         end of the body, as the file is shared on its own (a GitHub release). tests/singleFile.test.js builds it and
                         checks it is self-contained and carries them.
+  devServer.mjs         `npm run dev`: fast in-memory esbuild dev server (serves ~4 bundled files instead of Vite's 660+ unbundled modules), with CSS hot-swap,
+                        SSE live reload on JS edits, linked sourcemaps, and on-demand static streaming for .mp3 and .woff2 assets (`npm run dev:vite` keeps Vite).
   challengeReport.mjs   `npm run sim:challenges`: plays economyBot.js once per gun the bot can use (that gun bought early as its main gun), every challenge
                         target lifted in memory so the game's own counters show raw values: what a run to rounds 10/15/20 gives each challenge and so how many
                         runs it takes, what moved by accident, the bot's first death. Runs kept in scratch/challenge-report/.

@@ -181,8 +181,8 @@ test('with only a pad: the cursor shows at once, Y / X open Settings / Controls,
   keyed.detail = 0; // (a key on the focused button: the browser's click with no mouse behind it)
   button('playAgain').dispatchEvent(keyed);
   assert.deepEqual(fired.splice(0), [], 'A or a key right as the receipt appears: nothing (no accidental Play again)');
-  receipt.querySelector('[data-action="notices"]').click(); // ...a mouse click is deliberate and always counts
-  assert.deepEqual(fired.splice(0), [['notices', false]]);
+  receipt.querySelector('[data-action="mainMenu"]').click(); // ...a mouse click is deliberate and always counts
+  assert.deepEqual(fired.splice(0), [['mainMenu', false]]);
   clock += menuFeel.receiptGuardSeconds * 1000 + 1;
   button('mainMenu').dispatchEvent(keyed);
   assert.deepEqual(fired.splice(0), [['mainMenu', false]], 'a moment later keys work');
@@ -190,8 +190,10 @@ test('with only a pad: the cursor shows at once, Y / X open Settings / Controls,
   for (let i = 0; i < 10; i++) screens.padNav(padInput({ look: { x: 0, y: -1 } }));
   assert.ok(receipt.scrollTop > 100, `the right stick scrolls the receipt (${receipt.scrollTop}px)`);
   screens.padNav(padInput('PadRight'));
+  screens.padNav(padInput('PadRight'));
   screens.padNav(padInput('PadA'));
-  assert.deepEqual(fired.splice(0), [['notices', true]], 'Play again, then right: Notices');
+  assert.deepEqual(fired.splice(0), [['mainMenu', true]], 'Play again, right to Details, right to Main menu');
+  screens.padNav(padInput('PadLeft'));
   screens.padNav(padInput('PadLeft'));
   screens.padNav(padInput('PadA'));
   assert.deepEqual(fired.splice(0), [['playAgain', true]]);

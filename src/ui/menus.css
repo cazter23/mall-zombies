@@ -138,16 +138,108 @@ body:not([data-input="xbox"], [data-input="playstation"]) :is(.screen, .settings
 .order-form .order-column.active .order-row.selected b::before { color: #ff91b8; }
 
 /* Keep the printout intact behind Details, including unlocks and win choices. */
+.results-screen { place-items: safe center; }
+.results-screen .receipt-wrap {
+  width: min(calc(420 * var(--ui-space)), calc(100vw - 32px));
+  gap: 12px;
+  padding: 12px 0;
+}
+.results-screen.expanded .receipt-wrap {
+  width: min(calc(500 * var(--ui-space)), calc(100vw - 32px));
+  gap: 10px;
+  padding: 8px 0;
+}
+.results-screen .receipt { width: 100%; }
 .results-screen:not(.expanded) :is(.receipt-extra, .receipt-wearing, .receipt-date, .receipt-cashier,
   .receipt-eval-header, .receipt-eval-rating, .receipt-eval-comment, .receipt-incident,
   .receipt-death-rule, .receipt-thanks) { display: none; }
 .results-screen:not(.expanded) .receipt-review { margin: .5em 0; padding: 0; border: 0; }
 .results-screen .receipt-barcode { opacity: .28; }
-.results-screen .receipt-wrap > .menu-row {
-  background: #1e1628fa; padding: .4em; gap: 0; box-shadow: 0 6px 20px #10081660;
+
+/* Expanded detailed receipt: compact enough to fit on screen without scrolling. */
+.results-screen.expanded .receipt {
+  padding: 12px 18px 13px;
+  font-size: calc(16 * var(--ui-type));
+  line-height: 1.18;
 }
-.results-screen .menu-row .menu-btn { padding: .7em; flex: auto; }
-.results-screen .menu-row .menu-btn:is(:hover, :focus-visible, .focused) { color: #fff3de; background: #a02856; transform: none; }
+.results-screen.expanded .receipt-store { font-size: calc(22 * var(--ui-type)); }
+.results-screen.expanded .receipt-sub { font-size: calc(14 * var(--ui-type)); line-height: 1.15; }
+.results-screen.expanded .receipt-rule { margin: 5px 0; }
+.results-screen.expanded .receipt-lines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px 16px;
+}
+.results-screen.expanded .receipt-line { font-size: calc(16 * var(--ui-type)); line-height: 1.2; }
+.results-screen.expanded .receipt-wearing { margin: 4px 0 0; }
+.results-screen.expanded .receipt-total { font-size: calc(20 * var(--ui-type)); line-height: 1.2; }
+.results-screen.expanded .receipt-review,
+.results-screen.expanded .receipt-incident { margin: 2px 0; }
+.results-screen.expanded .receipt-eval-header,
+.results-screen.expanded .receipt-eval-rating,
+.results-screen.expanded .receipt-incident-header,
+.results-screen.expanded .receipt-incident-label {
+  font-size: calc(13 * var(--ui-type));
+  line-height: 1.15;
+}
+.results-screen.expanded .receipt-eval-title { font-size: calc(19 * var(--ui-type)); line-height: 1.15; margin: 1px 0; }
+.results-screen.expanded .receipt-incident-block { margin-top: 2px; }
+.results-screen.expanded .receipt-incident-cause { font-size: calc(16 * var(--ui-type)); line-height: 1.15; }
+.results-screen.expanded .receipt-eval-comment,
+.results-screen.expanded .receipt-incident-tip,
+.results-screen.expanded .receipt-career {
+  font-size: calc(15 * var(--ui-type));
+  line-height: 1.2;
+  margin-top: 2px;
+}
+.results-screen.expanded .receipt-validation { min-height: 46px; }
+.results-screen.expanded .receipt-validation .sunny { width: 44px; }
+.results-screen.expanded .receipt-barcode { height: 26px; }
+.results-screen.expanded .receipt-stamp { font-size: 20px; padding: 2px 10px; border-width: 2px; }
+.results-screen.expanded .receipt-thanks {
+  font-size: calc(13 * var(--ui-type));
+  line-height: 1.2;
+  margin-top: 3px;
+}
+
+.results-screen .receipt-wrap > .menu-row {
+  width: 100%;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  bottom: 10px;
+  padding: 7px;
+  gap: 6px;
+  background: linear-gradient(180deg, #2d1e38f5, #1e1428fa);
+  border: 1px solid #f4ebd633;
+  border-top: 2px solid var(--brass, #e0b86b);
+  box-shadow: 0 10px 28px #0d071488, 3px 3px 0 #140b1cb3;
+}
+.results-screen .menu-row .menu-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: .62em .55em;
+  text-align: center;
+  white-space: nowrap;
+  font-size: var(--ui-small);
+  background: #2f203b;
+  color: var(--paper);
+  border: 1px solid #f4ebd622;
+}
+.results-screen .menu-row .menu-btn.primary {
+  font-weight: 800;
+  letter-spacing: .06em;
+  background: var(--mint);
+  color: var(--plum);
+  border-color: transparent;
+}
+.results-screen .menu-row .menu-btn[hidden] { display: none; }
+.results-screen .menu-row .menu-btn:is(:hover, :focus-visible, .focused) {
+  color: var(--paper-light);
+  background: var(--raspberry);
+  border-color: var(--sunset-pink, #ff5994);
+  outline: none;
+  transform: none;
+}
 
 
 /* Sunny's staff bulletins. Keep ink off buttons, notices and important values. */

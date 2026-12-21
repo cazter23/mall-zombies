@@ -386,7 +386,6 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         <button class="menu-btn primary" data-action="clockOut" type="button">Clock out</button>
         <button class="menu-btn" data-action="overtime" type="button">Stay for overtime</button>
         <button class="menu-btn primary" data-action="playAgain" type="button">Play again</button>
-        <button class="menu-btn" data-action="notices" type="button">Notices</button>
         <button class="menu-btn" data-action="details" aria-expanded="false" type="button">Details</button>
         <button class="menu-btn" data-action="mainMenu" type="button">Main menu</button>
       </div>

@@ -44,7 +44,7 @@
   position: static; inset: auto; transform: none; box-sizing: border-box;
   max-width: 100%; min-width: 0;
 }
-.hud-left-stack .round-counter { align-self: flex-start; padding: 8px 14px 5px; }
+.hud-left-stack .round-counter { align-self: flex-start; padding: 0; }
 .closing-boxes {
   display: flex; align-self: flex-start; gap: .25em; padding: .2em .35em;
   background: var(--paper); color: var(--plum); box-shadow: 2px 3px 0 #39294066;
@@ -63,7 +63,7 @@
   letter-spacing: .12em;
 }
 .hud.dead .overtime-tag { display: none; }
-.round-value { font-size: calc(44 * var(--ui-space)); }
+.round-value { font-size: calc(56 * var(--ui-space)); }
 .hud-objective { font-size: var(--ui-caption); letter-spacing: .04em; }
 .hud-left-stack .incentive-hud, .hud-left-stack .ritual-hud { width: 100%; }
 .incentive-hud { font-size: var(--ui-caption); letter-spacing: .015em; padding: .65em .8em; }
@@ -89,20 +89,20 @@
 .hud-top-stack .round-banner.show { animation-name: compact-pa; }
 .bag-marker { font-size: var(--ui-body); white-space: normal; line-height: 1.4; letter-spacing: .02em; }
 .bag-arrow { flex: none; }
-.hud-right-stack .sale-tag { width: auto; max-width: 100%; font-size: var(--ui-body); padding: .55em .75em; }
+.hud-right-stack .sale-tag { width: auto; max-width: 100%; font-size: var(--ui-small); padding: .38em .7em; }
 .hud-right-stack .boss-voucher { font-size: var(--ui-small); margin: 0; }
-.hud-right-stack .announce-banner { width: 100%; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 8px; }
+.hud-right-stack .announce-banner { width: 100%; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; padding: 6px; }
 .hud-right-stack .announce-banner:not(.show) { display: none; }
 .hud-right-stack .announce-banner.show { animation-name: compact-pa; }
 .ui-expanded .hud-right-stack .announce-banner { grid-template-columns: minmax(0, 1fr); }
 .ui-expanded .pa-speaker { display: none; }
 .ui-expanded .announce-text { font-size: var(--ui-body); }
 .ui-expanded .incentive-effect span { font-size: var(--ui-small); }
-.pa-display { padding: 10px; }
+.pa-display { padding: 7px 10px; }
 .pa-header { font-size: calc(11 * var(--ui-type)); letter-spacing: .06em; flex-wrap: wrap; gap: 4px 8px; }
 .pa-indicator { font-size: calc(10 * var(--ui-type)); }
 .announce-kicker { font-size: var(--ui-caption); letter-spacing: .04em; }
-.announce-text { font-size: var(--ui-action); line-height: 1.4; }
+.announce-text { font-size: var(--ui-body); line-height: 1.4; }
 .hud-right-stack .birth-certificate { width: 100%; font-size: var(--ui-body); }
 .hud-right-stack .certificate-sub, .hud-right-stack .certificate-lines, .hud-right-stack .certificate-note { display: none; }
 .hud-right-stack:has(.announce-banner.show) .birth-certificate { display: none; }
@@ -125,7 +125,7 @@
 /* Bottom-right flows upward so wrapped upgrade chips and secondary ammo never collide with points or stamps. */
 .hud-bottom-right {
   position: absolute; right: var(--hud-margin); bottom: var(--hud-margin);
-  display: flex; flex-direction: column; align-items: flex-end; gap: calc(10 * var(--ui-space));
+  display: flex; flex-direction: column; align-items: flex-end; gap: calc(7 * var(--ui-space));
   pointer-events: none; max-width: min(calc(340 * var(--ui-space)), 38vw);
 }
 .hud-bottom-right > .purchase-stamp,
@@ -140,14 +140,14 @@
 .ammo-reserve { font-size: calc(26 * var(--ui-type)); }
 .ammo-name { font-size: var(--ui-caption); letter-spacing: .06em; line-height: 1.4; }
 .ammo-tier { font-size: var(--ui-caption); background: #241929ed; padding: 3px 7px; line-height: 1.4; }
-.points-value { font-size: calc(40 * var(--ui-space)); }
+.points-value { font-size: calc(36 * var(--ui-space)); }
 .purchase-stamp {
   font-size: var(--ui-small); line-height: 1.45;
   background: #241929ed; padding: 8px 10px; max-width: min(calc(330 * var(--ui-space)), 35vw);
 }
-.health { height: calc(9 * var(--ui-space)); }
+.health { height: calc(10 * var(--ui-space)); }
 .sprint { height: calc(4 * var(--ui-space)); }
-.health, .sprint { width: min(calc(220 * var(--ui-space)), 30vw); }
+.health, .sprint { width: min(calc(224 * var(--ui-space)), 30vw); }
 .prompt, .vault-prompt { font-size: var(--ui-action); line-height: 1.4; background: #241929ed; padding: .3em .65em; }
 .prompt { top: calc(50% + 24px); max-width: 75vw; white-space: normal; text-align: center; }
 .prompt:empty { display: none; }
@@ -155,8 +155,7 @@
 .prompt, .vault-prompt, .interact { letter-spacing: 0; }
 .interact {
   top: calc(50% + 74px); left: 48.5%; width: max-content; max-width: min(calc(680 * var(--ui-space)), 36vw);
-  padding: .6em .8em; background: #241929ed; border-left: 2px solid var(--mint);
-  text-shadow: none; text-align: left;
+  padding: .6em .85em; text-shadow: none; text-align: left;
 }
 .ui-expanded .interact { top: auto; bottom: var(--hud-margin); }
 .interact-text { gap: .3em .65em; }
@@ -319,8 +318,8 @@ kbd { font-size: .9em; }
   .hud-right-stack { width: 35vw; }
   .hud-top-stack { left: 32vw; right: 38vw; }
   .hud-right-stack .birth-certificate { display: none; } /* retained in pause archive */
-  .hud-left-stack .round-counter { padding: 6px 10px; }
-  .round-value { font-size: calc(38 * var(--ui-space)); }
+  .hud-left-stack .round-counter { padding: 0; }
+  .round-value { font-size: calc(44 * var(--ui-space)); }
   .boss-bar .boss-name, .boss-bar[data-boss] .boss-name { font-size: calc(25 * var(--ui-type)); }
   .boss-kicker:not([hidden]) { flex-wrap: wrap; }
   .settings-card { padding: 16px; }
@@ -395,8 +394,8 @@ kbd { font-size: .9em; }
   /* Short windows (a 960x540 laptop window): the side cards covered about a third of the view mid-fight. Slimmer cards,
      and the wardrobe rail only once something is worn (four empty tags say nothing). */
   .hud .outfit-hud:not(:has(.outfit-tag:not(.empty))) { display: none; }
-  .round-counter { padding: 5px 9px; }
-  .round-value { font-size: 44px; }
+  .round-counter { padding: 0; }
+  .round-value { font-size: 46px; }
   .incentive-hud { padding: 6px 8px; }
   .hud-right-stack .sale-tag { padding: .4em .6em; }
   .pa-display { padding: 7px 9px; }
@@ -424,3 +423,4 @@ kbd { font-size: .9em; }
 
 .ui-expanded .hud-left-stack { gap: 8px; }
 .ui-expanded .ritual-heading { display: none; } /* timer and quality take priority over the repeated gun label */
+
