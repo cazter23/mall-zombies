@@ -53,11 +53,35 @@ export function buildCinemaStairs({ kit, layout: c, cinema, floorY: Y, zones, pr
   box('upper_plate', S.minX, Y - .18, upper, S.maxX, Y, upper + plateau, C.step, false);
   kit.addCollider(S.minX, 0, upper, S.maxX, Y - c.supportClearance, upper + plateau);
   box('lower_plate', S.minX, -.15, lower - plateau, S.maxX, 0, lower, C.step);
+  const railMat = kit.mat(C.edge, { metalness: .6, roughness: .45 });
+  const housingMat = kit.mat(C.base);
+  const shaftMidX = (S.minX + S.maxX) / 2;
   for (const rx of [S.minX + .07, S.maxX - .07]) {
     const a = new THREE.Vector3(rx, 1, lower - plateau), b = new THREE.Vector3(rx, Y + 1, upper + plateau);
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, a.distanceTo(b), 6), kit.mat(C.edge, { metalness: .6, roughness: .45 }));
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, a.distanceTo(b), 6), railMat);
     rail.name = 'cinema_stairs_handrail'; rail.position.copy(a).add(b).multiplyScalar(.5);
     rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); kit.group.add(rail);
+    const isWest = rx < shaftMidX;
+    const wallX = isWest ? S.minX : S.maxX;
+    const flangeT = .052; // clears stair_water_streak (0.035) on west wall and stair_east_joint (0.041) on east wall
+    const [fx0, fx1] = isWest ? [wallX, wallX + flangeT] : [wallX - flangeT, wallX];
+    const [ax0, ax1] = isWest ? [wallX + flangeT, rx + .012] : [rx - .012, wallX - flangeT];
+    // 6 wall-mount bracket arms + wall flanges along every flight handrail
+    for (const t of [.08, .25, .42, .58, .75, .92]) {
+      const p = a.clone().lerp(b, t);
+      kit.box(rx - .014, p.y - .085, p.z - .014, rx + .014, p.y - .025, p.z + .014, railMat, { collide: false, name: 'cinema_stairs_bracket_stem' });
+      kit.box(ax0, p.y - .09, p.z - .015, ax1, p.y - .06, p.z + .015, railMat, { collide: false, name: 'cinema_stairs_bracket_arm' });
+      kit.box(fx0, p.y - .13, p.z - .055, fx1, p.y - .02, p.z + .055, housingMat, { collide: false, name: 'cinema_stairs_bracket_flange' });
+    }
+    // 90-degree wall return ends + end wall flanges at top and bottom of each handrail
+    for (const endPt of [a, b]) {
+      const ret = new THREE.Mesh(new THREE.CylinderGeometry(.042, .042, .072, 6), railMat);
+      ret.name = 'cinema_stairs_handrail_return';
+      ret.rotation.z = Math.PI / 2;
+      ret.position.set((rx + wallX) / 2, endPt.y, endPt.z);
+      kit.group.add(ret);
+      kit.box(fx0, endPt.y - .06, endPt.z - .06, fx1, endPt.y + .06, endPt.z + .06, housingMat, { collide: false, name: 'cinema_stairs_return_flange' });
+    }
   }
   const x = (S.minX + S.maxX) / 2;
   const link = { id: 'cinemaStairs', lower: { x, z: lower, floor: 0 }, upper: { x, z: upper, floor: 1 },
@@ -67,16 +91,39 @@ export function buildCinemaStairs({ kit, layout: c, cinema, floorY: Y, zones, pr
     opensZones: ['cinema', 'serviceCorridor'], zones,
     doorway: { minX: e.from, maxX: e.to, minZ: e.at, maxZ: e.at + T, height: e.top } });
 
-  // Wall-mounted lights and markings leave the entire flight and both turns clear.
+  // Wall-mounted bulkhead lights & ceiling batten fixtures with protective wire cages leave the flight and turns clear.
   const light = { emissive: C.exit, emissiveIntensity: .7 };
   for (const z of [-7, -1, 5, 9]) {
     const h = z < upper ? Y + 1.1 : Math.max(0, Math.min(Y, (lower - z - plateau) / slope * Y)) + 1.1;
-    box('wall_light', S.minX + .025, h, z - .35, S.minX + .06, h + .10, z + .35, C.exit, false, light);
+    // Bulkhead housing backplate + recessed diffuser + protective wire cage
+    kit.box(S.minX + .008, h - .04, z - .42, S.minX + .046, h + .14, z + .42, housingMat, { collide: false, name: 'cinema_stairs_wall_bulkhead' });
+    box('wall_light', S.minX + .046, h, z - .35, S.minX + .074, h + .10, z + .35, C.exit, false, light);
+    for (const dz of [-.32, -.11, .11, .32]) {
+      kit.box(S.minX + .046, h - .025, z + dz - .01, S.minX + .09, h + .125, z + dz + .01, railMat, { collide: false, name: 'cinema_stairs_light_cage' });
+    }
+    for (const dh of [.018, .082]) {
+      kit.box(S.minX + .082, h + dh - .008, z - .38, S.minX + .094, h + dh + .008, z + .38, railMat, { collide: false, name: 'cinema_stairs_light_cage' });
+    }
   }
-  for (const px of [-39, -33, -27]) {
-    box('return_light', px - .8, c.corridorHeight - .10, 8.5, px + .8, c.corridorHeight - .06, 8.7, C.exit, false, light);
-  }
-  box('connector_light', -22.5, c.corridorHeight - .10, 5.7, -21.1, c.corridorHeight - .06, 5.9, C.exit, false, light);
+  const ceilingBatten = (name, x0, x1, z0, z1) => {
+    const top = c.corridorHeight;
+    kit.box(x0 - .05, top - .06, z0 - .04, x1 + .05, top, z1 + .04, housingMat, { collide: false, name: `cinema_stairs_${name}_housing` });
+    for (const ex of [x0 - .05, x1 + .01]) {
+      kit.box(ex, top - .12, z0 - .03, ex + .04, top - .06, z1 + .03, housingMat, { collide: false, name: `cinema_stairs_${name}_cap` });
+    }
+    box(name, x0, top - .11, z0, x1, top - .06, z1, C.exit, false, light);
+    // Wire cage straps & longitudinal rails beneath the ceiling diffuser
+    const span = x1 - x0;
+    for (const t of [.12, .37, .63, .88]) {
+      const cx = x0 + span * t;
+      kit.box(cx - .01, top - .132, z0 - .03, cx + .01, top - .06, z1 + .03, railMat, { collide: false, name: 'cinema_stairs_light_cage' });
+    }
+    for (const cz of [z0 + .02, z1 - .02]) {
+      kit.box(x0 - .02, top - .136, cz - .008, x1 + .02, top - .122, cz + .008, railMat, { collide: false, name: 'cinema_stairs_light_cage' });
+    }
+  };
+  for (const px of [-39, -33, -27]) ceilingBatten('return_light', px - .8, px + .8, 8.5, 8.7);
+  ceilingBatten('connector_light', -22.5, -21.1, 5.7, 5.9);
   sign('← Service Corridor', -27, 2.45, H.maxZ - .035, 3.1, -1);
   sign('← Cinema', -38, 2.45, H.minZ + .035, 2.7, 1);
   sign('Cinema →', -21.8, 2.45, K.maxZ - .035, 2.5, -1);

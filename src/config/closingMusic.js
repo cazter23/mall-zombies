@@ -70,7 +70,10 @@ export const closingMusic = {
   volume: 0.9, // x the music volume setting
   fadeInSeconds: 1.2,
   fadeOutSeconds: 1.5, // when the run ends or resets with her still there
-  radioDuck: 0.25, // the radio's share of its volume while this plays
+  radioDuck: 0, // Galleria FM fades completely out during boss/finale scores (no key clash)
+  radioDuckOutSeconds: 0.9,
+  radioReturnDelaySeconds: 1.6, // brief quiet breath after the boss drops before the radio resumes
+  radioReturnFadeSeconds: 2.2,
   // Returned: the loop fades fast and a bright D major chord (the minor key, resolved) rings out on the same bus.
   resolveFadeSeconds: 0.35,
   resolve: [62, 66, 69, 74, 78].map((midi, i) => ({

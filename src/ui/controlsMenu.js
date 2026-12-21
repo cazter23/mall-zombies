@@ -35,7 +35,7 @@ export function createControlsMenu({ debugKeys = false } = {}) {
   const footer = el('div', 'settings-footer');
   const backButton = el('button', 'play', 'Back');
   footer.append(el('span'), backButton);
-  card.append(el('div', 'form-number', 'EMPLOYEE HANDBOOK · EQUIPMENT OPERATION'), el('h2', 'settings-title', 'Controls'), tabBar, viewBar, view);
+  card.append(el('h2', 'settings-title', 'Controls'), tabBar, viewBar, view);
 
   // Debug hints (only for the debug features that are switched on).
   // The debug keys are a table (config/debug.js) listed in the debug window (ui/debugPanel.js): just point at it.
@@ -66,7 +66,7 @@ export function createControlsMenu({ debugKeys = false } = {}) {
     const useList = mode === 'list' || (view.clientWidth > 0 && view.clientWidth < minimum);
     if (!useList) {
       view.append(buildControlsDiagram(tab, controlsHelp[tab]));
-      if (tab === 'gamepad') menuStrip();
+      menuStrip();
       return;
     }
     if (mode === 'diagram') view.append(el('p', 'controls-auto-note', 'List view keeps the controls readable at this size.'));
@@ -77,14 +77,18 @@ export function createControlsMenu({ debugKeys = false } = {}) {
       list.append(row);
     }
     view.append(list);
-    if (tab === 'gamepad') menuStrip();
+    menuStrip();
   }
   // Under the Controller tab, both views: how every menu works on a pad (config/controls.js controlsHelp.gamepadMenus).
   function menuStrip() {
     const strip = el('div', 'controls-menus');
     strip.append(el('h3', 'controls-menus-title', 'In menus'));
     const list = el('ul', 'controls-list');
-    for (const { keys, text } of controlsHelp.gamepadMenus) {
+    for (const { keys, text } of (tab === 'gamepad' ? controlsHelp.gamepadMenus : [
+      { keys: 'W A S D', text: 'Navigate and adjust' },
+      { keys: 'Q / E', text: 'Switch tabs' },
+      { keys: 'Enter / Esc', text: 'Select / Back' },
+    ])) {
       const row = el('li');
       row.append(el('kbd', null, keys), el('span', null, text));
       list.append(row);

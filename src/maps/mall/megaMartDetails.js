@@ -33,6 +33,8 @@ export function buildMegaMartDetails(kit, room) {
   const cream = mat(0xeee5ca), metal = mat(0x78868b, atmosphere.surfaces.metal), dark = mat(0x354044);
   const red = mat(0xc95045), blue = mat(0x4479a6), green = mat(0x638363);
   const cardboard = mat(0xb48b56, atmosphere.surfaces.cardboard), yellow = mat(0xe8bd56), white = mat(0xd8ded9);
+  const orange = mat(0xf58a39, { roughness: .6 }), navy = mat(0x263d5c);
+  const blisterGlass = mat(0xdceef5, { transparent: true, opacity: .34, roughness: .1, depthWrite: false });
   function shape(name, geometry, material, x, y, z, rotation = [0, 0, 0]) {
     const mesh = new THREE.Mesh(geometry, material); mesh.name = name;
     mesh.position.set(x, y, z); mesh.rotation.set(...rotation); meshes.push(mesh); return mesh;
@@ -99,10 +101,38 @@ export function buildMegaMartDetails(kit, room) {
           cursor = end + 0.06 + random() * 0.25;
         }
       }
+      // Continuous thin shelf-edge price-rail strips along all four shelf tiers.
+      for (const y0 of [0.12, 0.62, 1.12, 1.62]) {
+        box('shelf_price_rail', fixture.x + side * 0.506, y0 - 0.015, -13.75, 0.014, 0.032, 11.46, white);
+      }
       for (const [i, z] of [-17.5, -12.6, -9.0].entries()) {
-        const ticket = sign('mart_shelf_ticket', ['99c', '2 FOR 1', 'LAST FEW'][i], fixture.x + side * 0.512, 0.58, z,
+        const ticket = sign('mart_shelf_ticket', ['99c', '2 FOR 1', 'LAST FEW'][i], fixture.x + side * 0.516, 0.58, z,
           0.44, 0.10, side < 0 ? 'x-' : 'x+', '#e8d9ab', '#3a423d', 'priceTag');
         ticket.rotation.x = i === 1 ? -0.06 : 0;
+      }
+    }
+    // Narrow endcap wire dump-bin beneath the north SALE! sign (z = -8.0..-7.64, clear of the crossing aisle).
+    const ex = fixture.x, ez0 = -8.0, ez1 = -7.66, ezc = (ez0 + ez1) / 2, eW = 0.88, eD = ez1 - ez0;
+    box('endcap_base', ex, 0.05, ezc, eW, 0.10, eD, dark);
+    box('endcap_bin_floor', ex, 0.12, ezc, eW - 0.04, 0.025, eD - 0.04, metal);
+    for (const sx of [-eW / 2 + 0.02, eW / 2 - 0.02]) {
+      for (const sz of [ez0 + 0.02, ez1 - 0.02]) box('endcap_bin_post', ex + sx, 0.42, sz, 0.024, 0.66, 0.024, metal);
+      for (const ry of [0.32, 0.54, 0.74]) box('endcap_bin_rail', ex + sx, ry, ezc, 0.018, 0.018, eD, metal);
+    }
+    for (const ry of [0.32, 0.54, 0.74]) box('endcap_bin_front_rail', ex, ry, ez1 - 0.015, eW, 0.02, 0.02, metal);
+    for (let u = -0.32; u <= 0.33; u += 0.16) box('endcap_bin_bar', ex + u, 0.42, ez1 - 0.015, 0.014, 0.62, 0.014, metal);
+    // Clearance stock tucked inside the wire dump-bin.
+    const binRand = seededRandom(fixture.seed * 313);
+    const binMats = [red, yellow, blue, green, orange];
+    for (let b = 0; b < 5; b++) {
+      const bx = ex - 0.30 + b * 0.15 + (binRand() - 0.5) * 0.04;
+      const bh = 0.24 + binRand() * 0.18;
+      if (b % 2 === 0) {
+        box('endcap_bin_item', bx, 0.52 + bh * 0.35, ezc + (binRand() - 0.5) * 0.08,
+          0.14, bh, 0.18, binMats[b % binMats.length], [(binRand() - 0.5) * 0.3, (binRand() - 0.5) * 0.6, (binRand() - 0.5) * 0.35]);
+      } else {
+        cylinder('endcap_bin_can', bx, 0.52 + bh * 0.35, ezc + (binRand() - 0.5) * 0.08,
+          0.065, bh, binMats[b % binMats.length], [(binRand() - 0.5) * 0.35, 0, (binRand() - 0.5) * 0.35]);
       }
     }
   }
@@ -138,12 +168,26 @@ export function buildMegaMartDetails(kit, room) {
   for (const dx of [-0.8, 0.8]) box('rear_vent_frame', 21.8 + dx, 0.90, room.minZ + 0.08, 0.07, 1.62, 0.12, metal);
   for (const y of [0.12, 1.68]) box('rear_vent_frame', 21.8, y, room.minZ + 0.08, 1.67, 0.07, 0.12, metal);
 
-  // Wall buy: clear centre for the existing outline/weapon, with a toy-promotion surround.
-  sign('foam_promotion', 'TRY BEFORE YOU BUY', 31.5, 2.30, room.maxZ - 0.04, 2.2, 0.33, -1, '#944358');
-  sign('foam_promotion_note', 'FOAM DARTS. REAL CONSEQUENCES.', 31.5, 0.83, room.maxZ - 0.04, 2.2, 0.24, -1);
+  // Wall buy: clear centre for the existing outline/weapon, with a toy-promotion surround and 3D blister-pack dart cards.
+  box('foam_promo_back', 31.5, 2.30, room.maxZ - 0.025, 2.28, 0.39, 0.04, dark);
+  sign('foam_promotion', 'TRY BEFORE YOU BUY', 31.5, 2.30, room.maxZ - 0.05, 2.2, 0.33, -1, '#944358');
+  box('foam_promo_note_back', 31.5, 0.83, room.maxZ - 0.025, 2.28, 0.30, 0.04, dark);
+  sign('foam_promotion_note', 'FOAM DARTS. REAL CONSEQUENCES.', 31.5, 0.83, room.maxZ - 0.05, 2.2, 0.24, -1);
   for (const x of [30.55, 32.45]) {
-    box('toy_package', x, 1.5, room.maxZ - 0.05, 0.25, 0.70, 0.05, yellow);
-    box('toy_package_stripe', x, 1.49, room.maxZ - 0.085, 0.19, 0.25, 0.012, blue);
+    // Pegboard mount bar + chrome peg hook + stacked blister-pack backing cards with 3D foam darts inside translucent shells.
+    box('toy_peg_bar', x, 1.88, room.maxZ - 0.02, 0.36, 0.06, 0.03, metal);
+    cylinder('toy_peg_hook', x, 1.88, room.maxZ - 0.095, 0.009, 0.15, metal, [Math.PI / 2, 0, 0]);
+    cylinder('toy_peg_tip', x, 1.90, room.maxZ - 0.17, 0.009, 0.045, metal, [0.4, 0, 0]);
+    for (const depth of [0.06, 0.125]) {
+      const cz = room.maxZ - depth;
+      box('toy_pack_card', x, 1.54, cz, 0.27, 0.72, 0.014, yellow);
+      box('toy_pack_header', x, 1.78, cz - 0.009, 0.25, 0.18, 0.008, blue);
+      box('toy_pack_blister', x, 1.44, cz - 0.028, 0.21, 0.44, 0.042, blisterGlass);
+      for (const dx of [-0.055, 0, 0.055]) {
+        cylinder('toy_foam_dart', x + dx, 1.44, cz - 0.024, 0.015, 0.26, orange);
+        cylinder('toy_foam_tip', x + dx, 1.59, cz - 0.024, 0.016, 0.05, red);
+      }
+    }
   }
 
   // A dropped basket fits within an existing shelf end, rather than becoming a new aisle obstacle.
@@ -226,7 +270,7 @@ export function buildMegaMartDetails(kit, room) {
 
   // Overstock racks high on the side walls (MART_FIXTURES.overstock): orange uprights, navy beams, plywood decks, and boxed
   // stock in cardboard and the store's own colours, a few gaps where a box went missing.
-  const O = MART_FIXTURES.overstock, orange = mat(0xf58a39, { roughness: .6 }), navy = mat(0x263d5c), ply = mat(0xc9a06b);
+  const O = MART_FIXTURES.overstock, ply = mat(0xc9a06b);
   const stockColors = [cardboard, cardboard, cardboard, mat(0xd2b48c), blue, red, white];
   for (const rack of O.racks) {
     const east = rack.wall === 'east';
@@ -245,12 +289,19 @@ export function buildMegaMartDetails(kit, room) {
       let z = rack.z0 + .04;
       while (z < rack.z1 - .3) {
         const w = .32 + random() * .34, h = .24 + random() * .36, d = .3 + random() * (O.depth - .38);
-        if (random() > .14) box('overstock_box', wallX + out * (.04 + d / 2), y + .0175 + h / 2, z + w / 2, d, h, w,
-          stockColors[Math.floor(random() * stockColors.length)]);
+        if (random() > .14) {
+          const bx = wallX + out * (.04 + d / 2), by = y + .0175 + h / 2, bz = z + w / 2;
+          box('overstock_box', bx, by, bz, d, h, w, stockColors[Math.floor(random() * stockColors.length)]);
+          // Packing-tape strip along top seam and folding down the aisle-facing side.
+          box('overstock_tape_top', bx, by + h / 2 + .004, bz, d + .004, .008, .055, cream);
+          box('overstock_tape_side', bx + out * (d / 2 + .004), by + h * .28, bz, .008, h * .42, .055, cream);
+        }
         z += w + .03;
       }
     }
-    sign('overstock_sign', rack.sign, wallX + out * .025, O.signY, zc, Math.min(length - .2, 4.2), .42, east ? 'x-' : 'x+', '#182b49', '#ffe2a3', 'clearance');
+    const signW = Math.min(length - .2, 4.2);
+    box('overstock_sign_back', wallX + out * .025, O.signY, zc, .05, .48, signW + .10, navy);
+    sign('overstock_sign', rack.sign, wallX + out * .054, O.signY, zc, signW, .42, east ? 'x-' : 'x+', '#182b49', '#ffe2a3', 'clearance');
   }
 
   const batches = new Map();

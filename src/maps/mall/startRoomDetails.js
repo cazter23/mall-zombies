@@ -285,6 +285,26 @@ export function buildStartRoomDetails(kit, room) {
   box('flattened_carton', 3.5, 0.006, 9.04, 4.35, 0.018, 9.48, wood);
   box('carton_fold', 3.92, 0.019, 9.05, 3.94, 0.022, 9.47, tape);
 
+  // Dress the 3 Start Room cardboard crates (mall.js: [2.9..3.5, 0..0.6, 14.2..14.8], [3.6..4.1, 0..0.5, 14.3..14.8],
+  // [3.0..3.45, 0.6..1.05, 14.3..14.75]; z is room-relative to front=6) with top flap seams, packing tape, and labels.
+  for (const [x0, y0, z0, x1, y1, z1] of [
+    [2.9, 0, 8.2, 3.5, 0.6, 8.8],
+    [3.6, 0, 8.3, 4.1, 0.5, 8.8],
+    [3.0, 0.6, 8.3, 3.45, 1.05, 8.75],
+  ]) {
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    // Top center flap seam + folded flap crease lips
+    box('crate_seam', x0 + 0.01, y1, mz - 0.008, x1 - 0.01, y1 + 0.006, mz + 0.008, dark);
+    // Packing tape along the top seam and folding down both side edges
+    box('crate_tape_top', x0 - 0.005, y1 + 0.003, mz - 0.032, x1 + 0.005, y1 + 0.009, mz + 0.032, tape);
+    box('crate_tape_side', x0 - 0.006, y1 - 0.12, mz - 0.032, x0, y1 + 0.006, mz + 0.032, tape);
+    box('crate_tape_side', x1, y1 - 0.12, mz - 0.032, x1 + 0.006, y1 + 0.006, mz + 0.032, tape);
+    // White shipping / clearance label on the customer-facing (-Z) side + barcode accent strip
+    box('crate_label', mx - 0.10, y1 - 0.24, z0 - 0.006, mx + 0.10, y1 - 0.09, z0, cream);
+    box('crate_label_ink', mx - 0.075, y1 - 0.15, z0 - 0.009, mx + 0.06, y1 - 0.13, z0 - 0.006, dark);
+    box('crate_label_ink', mx - 0.075, y1 - 0.20, z0 - 0.009, mx + 0.03, y1 - 0.185, z0 - 0.006, red);
+  }
+
   // Broken ceiling fitting around the existing dead panel; the working panel gets a slim frame.
   for (const z of [3.4, 7]) {
     for (const x of [-1.05, 1.0]) box('light_housing', x, room.height - 0.11, z - 0.05, x + 0.05, room.height - 0.065, z + 1.05, metal);

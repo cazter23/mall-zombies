@@ -5,8 +5,9 @@ import { drawType } from '../../world/typeKit.js';
 
 export function buildCinemaLobbyDetails({ kit, layout: c, floorY: Y }) {
   const C = d.palette, { box, cyl, placard, panel, canvas } = cinemaDecorKit(kit, C, Y);
-  const brass = { metalness: .45, roughness: .4 }, glass = { transparent: true, opacity: .20, roughness: .2 };
+  const brass = { metalness: .45, roughness: .45 }, glass = { transparent: true, opacity: .20, roughness: .2 };
   const warm = { emissive: C.paper, emissiveIntensity: .35 };
+  const glow = { emissive: C.cream, emissiveIntensity: .65, roughness: .8 };
   // The concession machines sit inside the original enclosed counter footprint.
   const px = -41.38, pz = -1.65;
   box('popper_base', px, 1.05, pz, .60, .13, 1.05, C.red);
@@ -34,7 +35,14 @@ export function buildCinemaLobbyDetails({ kit, layout: c, floorY: Y }) {
   }
   box('napkin_case', -41.1, 1.08, .68, .24, .22, .26, C.metal, brass);
   box('napkins', -41.1, 1.31, .68, .18, .03, .20, C.cream);
-  box('waste_slot', c.concessions.maxX + .016, .58, .66, .018, .11, .36, C.ink);
+  // Recessed waste chute with stainless surround bezel, dark throat, and angled beveled push-flap
+  const wx = c.concessions.maxX;
+  box('waste_slot', wx + .012, .52, .66, .016, .18, .36, C.ink);
+  for (const wy of [.48, .70]) box('waste_bezel', wx + .032, wy, .66, .048, .04, .44, C.metal, brass);
+  for (const wz of [.46, .86]) box('waste_bezel', wx + .032, .52, wz, .048, .18, .04, C.metal, brass);
+  const flap = box('waste_push_flap', wx + .032, .54, .66, .018, .14, .32, C.metal, brass);
+  flap.rotation.z = -.24;
+  box('waste_flap_hinge', wx + .032, .685, .66, .016, .016, .34, C.gold, brass);
   // Soda fountain, three distinct flavours and three small taps.
   box('soda_base', px, 1.06, 1.28, .62, .15, .80, C.ink);
   box('soda_body', px - .05, 1.21, 1.28, .47, .72, .80, C.mint);
@@ -50,7 +58,7 @@ export function buildCinemaLobbyDetails({ kit, layout: c, floorY: Y }) {
   for (const [z, color] of [[2.26, C.red], [2.78, C.blue]]) {
     box('slush_base', px, 1.06, z, .55, .22, .43, C.metal);
     cyl('slush_glass', px, 1.61, z, .19, .62, 0xd3e6df, [0, 0, 0], glass);
-    cyl('slush_syrup', px, 1.55, z, .166, .45, color, [0, 0, 0], { roughness: .5 });
+    cyl('slush_syrup', px, 1.55, z, .166, .45, color);
     cyl('slush_cap', px, 1.94, z, .21, .055, C.ink);
     box('slush_tap', px + .25, 1.18, z, .12, .09, .07, C.ink);
   }
@@ -66,14 +74,31 @@ export function buildCinemaLobbyDetails({ kit, layout: c, floorY: Y }) {
       drawType(ctx, (i ? ['CANDY', 'SLUSH', 'SODA'] : ['SMALL', 'LARGE', 'REFILL'])[j], x, 205, { role: 'cinemaBody', size: 24, fill: '#efdfbb', maxWidth: 180, tracking: 0.1 });
       drawType(ctx, ['$1.25', '$2.50', '$0.75'][j], x, 231, { role: 'priceTag', size: 28, fill: '#efdfbb', maxWidth: 180 });
     }
-    panel('menu_illustration', cv, c.lobby.minX + .10, 3.77, i ? 1.85 : -.92, 2.45, .98, 'x+');
+    // Backlit 3D menu lightbox anchored flush to the west wall (L.minX = -42; bezel overhangs body by 15 mm)
+    const mz = i ? 1.85 : -.92, mx = c.lobby.minX;
+    box('menu_lightbox_body', mx + .06, 3.22, mz, .12, 1.10, 2.58, C.plum);
+    for (const my of [3.205, 4.295]) box('menu_lightbox_bezel', mx + .14, my, mz, .045, .045, 2.65, C.gold, brass);
+    for (const dz of [-1.30, 1.30]) box('menu_lightbox_bezel', mx + .14, 3.25, mz + dz, .045, 1.045, .045, C.gold, brass);
+    box('menu_lightbox_glow', mx + .13, 4.26, mz, .022, .022, 2.44, C.cream, glow);
+    panel('menu_illustration', cv, mx + .132, 3.77, mz, 2.45, .98, 'x+');
   }
-  // Box office: a real speaker grille, ticket printer and a stopped wall clock.
+  // Box office: stainless deal tray, framed brass pass-through arch, speaker grille, ticket printer and stopped wall clock.
   const tx = (c.ticketBooth.minX + c.ticketBooth.maxX) / 2, front = c.ticketBooth.maxZ;
+  // Recessed stainless deal tray built into the front counter pass-through
+  box('deal_tray_well', tx, 1.054, front + .01, .42, .014, .16, C.ink);
+  for (const dz of [-.095, .095]) box('deal_tray_rim', tx, 1.054, front + .01 + dz, .52, .026, .032, C.metal, brass);
+  for (const dx of [-.24, .24]) box('deal_tray_rim', tx + dx, 1.054, front + .01, .045, .026, .16, C.metal, brass);
+  // Framed brass pass-through arch in the front ticket glass below the speaker grille
+  for (const dx of [-.29, .29]) box('passthrough_jamb', tx + dx, 1.08, front + .018, .036, .38, .036, C.gold, brass);
+  for (const side of [-1, 1]) {
+    const haunch = box('passthrough_arch', tx + side * .20, 1.46, front + .018, .22, .036, .036, C.gold, brass);
+    haunch.rotation.z = side * -.48;
+  }
+  box('passthrough_keystone', tx, 1.535, front + .018, .22, .042, .042, C.gold, brass);
   box('ticket_printer', tx - .85, 1.06, -9.85, .43, .29, .35, C.mint);
   box('printer_slot', tx - .85, 1.22, -9.665, .27, .035, .018, C.ink);
   cyl('ticket_spool', tx - .85, 1.42, -9.84, .105, .23, C.paper, [0, 0, Math.PI / 2]);
-  box('ticket_tail', tx - .85, .89, front + .025, .18, .25, .018, C.paper);
+  box('ticket_tail', tx - .85, .89, front + .048, .18, .25, .018, C.paper);
   box('register', tx + .9, 1.07, -9.85, .53, .25, .35, C.ink);
   box('register_display', tx + .9, 1.34, -9.85, .38, .22, .10, C.mint);
   placard('register_readout', 'ADMIT ONE', tx + .9, 1.44, -9.79, .34, .09);

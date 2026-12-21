@@ -22,6 +22,7 @@ import { slabPiecesWithHoles } from '../../world/mapKit.js';
 import { COLORS } from './palette.js';
 import { buildPromenadeShop } from './promenadeShop.js';
 import { buildWorkshopRoom } from './workshopRoom.js';
+import { promenadeShopOpenings } from './promenadeStorefronts.js';
 
 const WALL = 0xf4dcc8; // warm peach
 const STRIPE = 0xff8a5c; // sunset coral
@@ -56,13 +57,35 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   const link = layout.atriumLink;
   const reserved = layout.expansionConnections;
   const openings = side => reserved.filter(c => c.wall === side).map(c => ({ from: c.from, to: c.to, top: c.top }));
+  const southShopOpenings = promenadeShopOpenings('south');
+  const northShopOpenings = promenadeShopOpenings('north');
+  const pretzelOpening = { from: 4.22, to: 9.78, top: 2.48 };
+  const vacantOpening = { from: -17.08, to: -13.12, top: 2.48 };
   const northOpenings = [...(link ? [{ from: link.from, to: link.to, top: link.top }] : []),
-    ...openings('north'), ...layout.shoeStore.entrances, ...layout.workshop.entrances, layout.workshop.window];
+    ...openings('north'), ...layout.shoeStore.entrances, ...layout.workshop.entrances, layout.workshop.window,
+    ...northShopOpenings, pretzelOpening, vacantOpening];
   kit.wall({
     along: 'x', from: rect.minX - T, to: rect.maxX + T, at0: rect.maxZ, at1: rect.maxZ + T, bottom: floorY, height: layout.height,
     openings: northOpenings,
   }, wallMat, { name: 'level2_wall_north' });
-  box(rect.minX - T, floorY, rect.minZ - T, rect.maxX + T, top, rect.minZ, wallMat, { name: 'level2_wall_south' });
+  kit.wall({
+    along: 'x', from: rect.minX - T, to: rect.maxX + T, at0: rect.minZ - T, at1: rect.minZ, bottom: floorY, height: layout.height,
+    openings: southShopOpenings,
+  }, wallMat, { name: 'level2_wall_south' });
+  // Continuous sealed-glass barriers for the recessed Concourse shops (solid, non-vaultable, shots blocked).
+  for (const o of southShopOpenings) {
+    const b = addCollider(o.from, floorY, rect.minZ - T, o.to, y(o.top), rect.minZ);
+    b.name = 'level2_sealed_shop'; b.vaultable = false;
+  }
+  for (const o of northShopOpenings) {
+    const b = addCollider(o.from, floorY, rect.maxZ, o.to, y(o.top), rect.maxZ + T);
+    b.name = 'level2_sealed_shop'; b.vaultable = false;
+  }
+  // Solid non-vaultable barriers sealing the recessed Pretzel Palace and vacant storefront bays.
+  for (const [o, name] of [[pretzelOpening, 'level2_sealed_pretzel'], [vacantOpening, 'level2_sealed_vacant']]) {
+    const b = addCollider(o.from, floorY, rect.maxZ, o.to, y(o.top), rect.maxZ + T);
+    b.name = name; b.vaultable = false;
+  }
   for (const side of ['west', 'east']) kit.wall({
     along: 'z', from: rect.minZ, to: rect.maxZ, at0: side === 'west' ? rect.minX - T : rect.maxX,
     at1: side === 'west' ? rect.minX : rect.maxX + T, bottom: floorY, height: layout.height, openings: openings(side),
@@ -74,10 +97,75 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
     const north = c.wall === 'north';
     const at = north ? rect.maxZ : c.wall === 'west' ? rect.minX : rect.maxX;
     const a = c.wall === 'west' ? at - T : at;
-    box(...(north ? [c.from, floorY, at, c.to, y(c.top), at + T]
-      : [a, floorY, c.from, a + T, y(c.top), c.to]), mat(TRIM), { name: `level2_reserved_${c.id}` });
-    if (!north) sign(c.label, { x: at + (c.wall === 'west' ? .025 : -.025), y: y(1.7), z: (c.from + c.to) / 2,
-      width: c.to - c.from - .2, height: .45, facing: c.wall === 'west' ? 'x+' : 'x-', background: '#3b2f44', color: '#f4dcc8' });
+    if (north) {
+      box(c.from, floorY, at, c.to, y(c.top), at + T, mat(TRIM), { name: `level2_reserved_${c.id}` });
+    } else {
+      // Solid non-vaultable closure collider preserved; dressed visually as a 1986 mall construction hoarding.
+      const col = addCollider(a, floorY, c.from, a + T, y(c.top), c.to);
+      col.name = `level2_reserved_${c.id}`;
+      const dir = c.wall === 'west' ? 1 : -1; // direction into the Promenade
+      const dx = (d0, d1) => [Math.min(at + dir * d0, at + dir * d1), Math.max(at + dir * d0, at + dir * d1)];
+      const hbox = (d0, h0, z0, d1, h1, z1, m, name) => {
+        const [x0, x1] = dx(d0, d1);
+        return box(x0, y(h0), z0, x1, y(h1), z1, m, { collide: false, ...(name ? { name } : {}) });
+      };
+      const trimMat = mat(TRIM);
+      const plywood = mat(0xc7a372, { roughness: 0.9 });
+      const batten = mat(0x9a7547, { roughness: 0.85 });
+      const studDark = mat(0x232028);
+      const hazardY = mat(0xf2bd2e);
+      const hazardB = mat(0x232028);
+      const plastic = mat(0xd8e4e8, { transparent: true, opacity: 0.28, roughness: 0.2, depthWrite: false });
+      const zMidC = (c.from + c.to) / 2;
+      const span = c.to - c.from;
+      // Recessed architectural portal frame (jambs + head soffit, protruding 0.14 m into walkway)
+      hbox(-0.04, 0, c.from - 0.12, 0.14, c.top + 0.14, c.from + 0.02, trimMat);
+      hbox(-0.04, 0, c.to - 0.02, 0.14, c.top + 0.14, c.to + 0.12, trimMat);
+      hbox(-0.04, c.top - 0.02, c.from, 0.14, c.top + 0.14, c.to, trimMat);
+      // Dark interior cavity behind peep-window (stud wall + hanging painter's plastic sheeting)
+      hbox(-T, 0, c.from, -T + 0.04, c.top, c.to, studDark, `level2_reserved_${c.id}`);
+      hbox(-T + 0.04, 0, c.from, -0.06, 0.04, c.to, studDark);
+      hbox(-T + 0.04, c.top - 0.04, c.from, -0.06, c.top, c.to, studDark);
+      for (const sz of [zMidC - 0.48, zMidC - 0.12, zMidC + 0.24, zMidC + 0.56]) {
+        hbox(-T + 0.05, 0.04, sz - 0.03, -T + 0.14, c.top - 0.04, sz + 0.03, batten);
+      }
+      hbox(-T + 0.16, 0.4, zMidC - 0.55, -T + 0.175, c.top - 0.15, zMidC + 0.55, plastic); // translucent drop sheet
+      // Plywood hoarding panels split around the plexiglass peep-window (y: 1.28..1.72, z: zMidC +- 0.36)
+      const pw0 = zMidC - 0.36, pw1 = zMidC + 0.36, py0 = 1.28, py1 = 1.72;
+      hbox(-0.08, 0.34, c.from + 0.02, -0.02, py0, c.to - 0.02, plywood); // lower plywood
+      hbox(-0.08, py1, c.from + 0.02, -0.02, c.top - 0.02, c.to - 0.02, plywood); // upper plywood
+      hbox(-0.08, py0, c.from + 0.02, -0.02, py1, pw0, plywood); // left of peep window
+      hbox(-0.08, py0, pw1, -0.02, py1, c.to - 0.02, plywood); // right of peep window
+      // Vertical timber batten seams dividing the plywood sheets
+      for (let i = 0; i <= 3; i++) {
+        const bz = c.from + 0.06 + (i * (span - 0.12)) / 3;
+        if (bz > pw0 - 0.04 && bz < pw1 + 0.04) {
+          hbox(-0.02, 0.34, bz - 0.025, 0.015, py0, bz + 0.025, batten);
+          hbox(-0.02, py1, bz - 0.025, 0.015, c.top - 0.02, bz + 0.025, batten);
+        } else {
+          hbox(-0.02, 0.34, bz - 0.025, 0.015, c.top - 0.02, bz + 0.025, batten);
+        }
+      }
+      // Framed plexiglass peep-window
+      hbox(-0.05, py0, pw0, -0.04, py1, pw1, plastic);
+      hbox(-0.03, py1, pw0 - 0.04, 0.025, py1 + 0.04, pw1 + 0.04, batten);
+      hbox(-0.03, py0 - 0.04, pw0 - 0.04, 0.025, py0, pw1 + 0.04, batten);
+      hbox(-0.03, py0, pw0 - 0.04, 0.025, py1, pw0, batten);
+      hbox(-0.03, py0, pw1, 0.025, py1, pw1 + 0.04, batten);
+      // Yellow/black hazard kickboard along bottom (y: 0..0.34)
+      const stripes = 8, sw = (span - 0.04) / stripes;
+      for (let i = 0; i < stripes; i++) {
+        const sz0 = c.from + 0.02 + i * sw;
+        hbox(-0.08, 0, sz0, 0.02, 0.34, sz0 + sw, i % 2 ? hazardB : hazardY);
+      }
+      hbox(-0.02, 0.34, c.from + 0.02, 0.03, 0.37, c.to - 0.02, batten); // kickboard cap rail
+      // Framed COMING SOON / EAST WING header board mounted cleanly proud of the hoarding
+      const signW = span - 0.28, signH = 0.44, signY = 2.18;
+      hbox(-0.02, signY - signH / 2 - 0.04, zMidC - signW / 2 - 0.04, 0.045, signY + signH / 2 + 0.04, zMidC + signW / 2 + 0.04, trimMat);
+      sign(c.label, { x: at + dir * 0.055, y: y(signY), z: zMidC,
+        width: signW, height: signH, facing: c.wall === 'west' ? 'x+' : 'x-', background: '#3b2f44', color: '#ffd9a8',
+        subtext: 'COMING SOON · PARDON OUR DUST' });
+    }
   }
   box(rect.minX - T, top, rect.minZ - T, rect.maxX + T, top + 0.3, rect.maxZ + T, mat(COLORS.ceiling), { name: 'level2_roof' });
   // Coral stripe + purple skirting round the inside (decoration, 2 cm proud of the wall)
@@ -90,11 +178,18 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
     cursor = opening.to;
   }
   if (cursor < rect.maxX) northBands.push([cursor, rect.maxZ - .02, rect.maxX, rect.maxZ]);
+  const southBands = [];
+  cursor = rect.minX;
+  for (const opening of [...southShopOpenings].sort((a, b) => a.from - b.from)) {
+    if (opening.from > cursor) southBands.push([cursor, rect.minZ, opening.from, rect.minZ + 0.02]);
+    cursor = opening.to;
+  }
+  if (cursor < rect.maxX) southBands.push([cursor, rect.minZ, rect.maxX, rect.minZ + 0.02]);
   const sideBands = [];
   for (const side of ['west', 'east']) {
     let start = rect.minZ;
     const x0 = side === 'west' ? rect.minX : rect.maxX - .02;
-    for (const opening of reserved.filter(c => c.wall === side && c.door).sort((a, b) => a.from - b.from)) {
+    for (const opening of reserved.filter(c => c.wall === side).sort((a, b) => a.from - b.from)) {
       if (opening.from > start) sideBands.push([x0, start, x0 + .02, opening.from]);
       start = opening.to;
     }
@@ -102,17 +197,30 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   }
   for (const [x0, z0, x1, z1] of [
     ...northBands,
-    [rect.minX, rect.minZ, rect.maxX, rect.minZ + 0.02], // south
+    ...southBands,
     ...sideBands, // live wing doorways must also cut the decorative stripe/skirting
   ]) {
     box(x0, y(1.05), z0, x1, y(1.2), z1, stripe, { collide: false });
     box(x0, floorY, z0, x1, y(0.12), z1, skirting, { collide: false });
   }
-  // Roof beams across the walkway, warm skylight strips between them (lit, no real lights)
+  // Roof beams across the walkway, warm skylight strips with coffer trim & mullion grids between them
   const beam = mat(COLORS.pillar);
+  const cofferMat = mat(TRIM);
+  const mullionMat = mat(COLORS.metal);
   for (let x = rect.minX + 4; x < rect.maxX; x += 8) box(x - 0.15, top - 0.2, rect.minZ, x + 0.15, top, rect.maxZ, beam, { collide: false });
   const glow = mat(0xffc58a, { emissive: 0xffa24d, emissiveIntensity: 1.2, roughness: 0.3 });
-  for (let x = rect.minX + 8; x < rect.maxX; x += 8) box(x - 2.2, top - 0.05, zMid - 1.6, x + 2.2, top, zMid + 1.6, glow, { collide: false });
+  for (let x = rect.minX + 8; x < rect.maxX; x += 8) {
+    const sx0 = x - 2.2, sx1 = x + 2.2, sz0 = zMid - 1.6, sz1 = zMid + 1.6;
+    box(sx0, top - 0.04, sz0, sx1, top, sz1, glow, { collide: false });
+    // Recessed coffer perimeter trim
+    box(sx0 - 0.1, top - 0.14, sz0 - 0.1, sx1 + 0.1, top, sz0, cofferMat, { collide: false });
+    box(sx0 - 0.1, top - 0.14, sz1, sx1 + 0.1, top, sz1 + 0.1, cofferMat, { collide: false });
+    box(sx0 - 0.1, top - 0.14, sz0, sx0, top, sz1, cofferMat, { collide: false });
+    box(sx1, top - 0.14, sz0, sx1 + 0.1, top, sz1, cofferMat, { collide: false });
+    // Aluminum cross-mullion grid across the glowing skylight strip
+    for (const mx of [x - 0.75, x + 0.75]) box(mx - 0.025, top - 0.08, sz0, mx + 0.025, top - 0.035, sz1, mullionMat, { collide: false });
+    box(sx0, top - 0.08, zMid - 0.025, sx1, top - 0.035, zMid + 0.025, mullionMat, { collide: false });
+  }
 
   // --- Railings round the escalator well (solid to walking, not to bullets) ----------------------------------------------------
   // The well's west end is the way on and off the escalator, so it stays open; the other three sides are fenced.
@@ -129,67 +237,67 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
     rail(v.maxX, v.minZ, v.maxX + edge, v.maxZ); // east
   }
 
-  // --- Empty shop fronts along the north wall -------------------------------------------------------------------------------------
-  const wallAt = rect.maxZ;
-  for (const shop of layout.shops) {
-    // The detail builder supplies these frontages; the shoe store has a real room.
-    if (['shoePer', 'workshop', 'pretzel'].includes(shop.id)) continue;
-    const w = shop.to - shop.from;
-    const mid = (shop.from + shop.to) / 2;
-    // Facade + dark window (0.12 / 0.15 m out from the wall), a sign band above, and its leftovers
-    box(shop.from, floorY, wallAt - 0.12, shop.to, y(3.0), wallAt, mat(shop.color), { collide: false, name: `level2_shop_${shop.id}` });
-    box(shop.from + 0.5, y(0.4), wallAt - 0.15, shop.to - 0.5, y(2.4), wallAt - 0.12, mat(COLORS.glass), { collide: false });
-    const frame = mat(COLORS.shopFrame);
-    for (let i = 1; i < 3; i++) {
-      const u = shop.from + 0.5 + ((w - 1) * i) / 3;
-      box(u - 0.04, y(0.4), wallAt - 0.18, u + 0.04, y(2.4), wallAt - 0.15, frame, { collide: false });
-    }
-    sign(shop.text, {
-      x: mid, y: y(2.72), z: wallAt - 0.13, width: w - 0.8, height: 0.5, facing: -1,
-      background: shop.signBackground, color: shop.signColor,
-    });
-    if (shop.gate) { // a steel roller gate, pulled down part of the way
-      box(shop.from + 0.4, y(2.4 - shop.gate), wallAt - 0.2, shop.to - 0.4, y(2.4), wallAt - 0.18, mat(0x8d949c, { roughness: 0.4, metalness: 0.5 }), { collide: false });
-    }
-    if (shop.note) { // a paper notice taped to the window
-      sign(shop.note, {
-        x: mid, y: y(1.35), z: wallAt - 0.185, width: Math.min(1.8, w - 1.2), height: 0.7, facing: -1,
-        background: '#f4f0e0', color: '#3b2f44',
-      });
-    }
-  }
   buildPromenadeShop({ kit, floorY, rect, layout });
   const workshop = buildWorkshopRoom({ kit, props, floorY, layout });
 
-  // --- Seating: a bench ring round a planter (east), benches along the south wall (west) --------------------------------
+  // --- Seating: a bench ring round a landmark (east), benches along the south wall (west) --------------------------------
   const wood = mat(COLORS.wood);
   const legs = mat(COLORS.metal);
   const bench = (x0, z0, x1, z1) => {
     const alongX = x1 - x0 > z1 - z0;
     if (alongX) {
-      box(x0 + 0.1, floorY, z0 + 0.05, x0 + 0.25, y(0.38), z1 - 0.05, legs, { collide: false });
-      box(x1 - 0.25, floorY, z0 + 0.05, x1 - 0.1, y(0.38), z1 - 0.05, legs, { collide: false });
+      for (const lx of [x0 + 0.12, x1 - 0.24]) {
+        box(lx, y(0.03), z0 + 0.06, lx + 0.12, y(0.36), z1 - 0.06, legs, { collide: false });
+        box(lx - 0.03, floorY, z0 + 0.03, lx + 0.15, y(0.03), z1 - 0.03, legs, { collide: false });
+      }
+      box(x0 + 0.08, y(0.36), z0 + 0.08, x1 - 0.08, y(0.395), z0 + 0.14, legs, { collide: false });
+      box(x0 + 0.08, y(0.36), z1 - 0.14, x1 - 0.08, y(0.395), z1 - 0.08, legs, { collide: false });
+      const slats = 4, gap = 0.022, slatW = ((z1 - z0) - gap * (slats - 1)) / slats;
+      for (let i = 0; i < slats; i++) {
+        const sz0 = z0 + i * (slatW + gap);
+        box(x0, y(0.395), sz0, x1, y(0.45), sz0 + slatW, wood, { collide: false, ...(i === 0 ? { name: 'level2_bench' } : {}) });
+      }
     } else {
-      box(x0 + 0.05, floorY, z0 + 0.1, x1 - 0.05, y(0.38), z0 + 0.25, legs, { collide: false });
-      box(x0 + 0.05, floorY, z1 - 0.25, x1 - 0.05, y(0.38), z1 - 0.1, legs, { collide: false });
+      for (const lz of [z0 + 0.12, z1 - 0.24]) {
+        box(x0 + 0.06, y(0.03), lz, x1 - 0.06, y(0.36), lz + 0.12, legs, { collide: false });
+        box(x0 + 0.03, floorY, lz - 0.03, x1 - 0.03, y(0.03), lz + 0.15, legs, { collide: false });
+      }
+      box(x0 + 0.08, y(0.36), z0 + 0.08, x0 + 0.14, y(0.395), z1 - 0.08, legs, { collide: false });
+      box(x1 - 0.14, y(0.36), z0 + 0.08, x1 - 0.08, y(0.395), z1 - 0.08, legs, { collide: false });
+      const slats = 4, gap = 0.022, slatW = ((x1 - x0) - gap * (slats - 1)) / slats;
+      for (let i = 0; i < slats; i++) {
+        const sx0 = x0 + i * (slatW + gap);
+        box(sx0, y(0.395), z0, sx0 + slatW, y(0.45), z1, wood, { collide: false, ...(i === 0 ? { name: 'level2_bench' } : {}) });
+      }
     }
-    box(x0, y(0.38), z0, x1, y(0.45), z1, wood, { collide: false, name: 'level2_bench' });
     addCollider(x0, floorY, z0, x1, y(0.45), z1).vaultable = true;
   };
   const { seating } = layout;
   const px = seating.planterX;
   const pz = seating.planterZ;
   const landmark = seating.landmark;
-  box(px - landmark.halfWidth, floorY, pz - landmark.halfDepth,
-    px + landmark.halfWidth, y(landmark.height), pz + landmark.halfDepth,
-    mat(TRIM), { name: 'level2_landmark' });
+  const lhw = landmark.halfWidth, lhd = landmark.halfDepth, lh = landmark.height;
+  // Low central landmark plinth: stepped base, recessed side coffers, brass corner pilasters, moulded coping cap.
+  addCollider(px - lhw, floorY, pz - lhd, px + lhw, y(lh), pz + lhd).name = 'level2_landmark';
+  const brassMat = mat(layout.details.colors.brass, { roughness: 0.4, metalness: 0.45 });
+  const cofferDark = mat(0x472a43);
+  const trimPlum = mat(TRIM);
+  box(px - lhw - 0.04, floorY, pz - lhd - 0.04, px + lhw + 0.04, y(0.09), pz + lhd + 0.04, cofferDark, { collide: false });
+  box(px - lhw, y(0.09), pz - lhd, px + lhw, y(lh - 0.07), pz + lhd, trimPlum, { collide: false, name: 'level2_landmark' });
+  // Recessed dark coffers on all 4 faces + brass corner pilasters
+  box(px - lhw + 0.11, y(0.16), pz - lhd - 0.012, px + lhw - 0.11, y(lh - 0.14), pz + lhd + 0.012, cofferDark, { collide: false });
+  box(px - lhw - 0.012, y(0.16), pz - lhd + 0.10, px + lhw + 0.012, y(lh - 0.14), pz + lhd - 0.10, cofferDark, { collide: false });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(px + sx * lhw - 0.045, y(0.09), pz + sz * lhd - 0.045, px + sx * lhw + 0.045, y(lh - 0.07), pz + sz * lhd + 0.045, brassMat, { collide: false });
+  }
+  box(px - lhw - 0.045, y(lh - 0.07), pz - lhd - 0.045, px + lhw + 0.045, y(lh), pz + lhd + 0.045, brassMat, { collide: false });
   for (const bounds of seating.loungeBenches) bench(...bounds);
   for (const [x0, x1] of seating.wallBenches) bench(x0, rect.minZ + 0.1, x1, rect.minZ + 0.6);
 
   // --- Signs and leftovers (decoration) ----------------------------------------------------------------------------------------------
   sign('Level 2 · Sunset Promenade', {
     x: rect.minX + 0.02, y: y(2.5), z: zMid + 3.5, width: 3.2, height: 0.6, facing: 'x+',
-    background: '#3b2f44', color: '#ffd23f', font: 'mallBrand',
+    background: '#3b2f44', color: '#ffd23f', style: 'wayfinding', font: 'mallBrand',
   });
   sign('Escalator · Level 1 ↓', {
     x: rect.minX + 0.02, y: y(2.5), z: zMid, width: 2.8, height: 0.5, facing: 'x+',
@@ -197,7 +305,7 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   });
   sign('Mind the Gap', {
     x: hole.maxX + edge - 0.03, y: y(0.55), z: (hole.minZ + hole.maxZ) / 2, width: 1.2, height: 0.35, facing: 'x+',
-    background: '#ffd23f', color: '#1d1626', font: 'hazard',
+    background: '#ffd23f', color: '#1d1626', style: 'hazard', font: 'hazard',
   });
   // (on the south soffit's face: the shopfront run sits under it, maps/mall/concourse.js)
   sign('Sunset Galleria · Level 2', {
@@ -206,15 +314,53 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   });
   sign('Restrooms → Not anymore', {
     x: 15.5, y: y(2.2), z: rect.minZ + 0.02, width: 2.6, height: 0.45, facing: 1,
-    background: '#3a3f47', color: '#ffd23f', font: 'official',
+    background: '#3a3f47', color: '#ffd23f', style: 'wayfinding', font: 'official',
   });
-  // A "wet floor" cone and a tipped shopping bag by the well
-  box(hole.maxX + 1.0, floorY, hole.maxZ + 0.7, hole.maxX + 1.3, y(0.55), hole.maxZ + 1.0, mat(0xffa21f), { collide: false });
-  box(hole.maxX + 1.05, y(0.2), hole.maxZ + 0.75, hole.maxX + 1.25, y(0.28), hole.maxZ + 0.95, mat(0xffffff), { collide: false });
+  // Tapered orange safety cone with weighted rubber base & proud reflective collar, plus a tipped shopping bag by the well.
+  const coneX = hole.maxX + 1.15, coneZ = hole.maxZ + 0.85;
+  const rubberMat = mat(0x232228);
+  const coneMat = mat(0xff6b1a, { roughness: 0.45 });
+  const collarMat = mat(0xf6f6f2, { emissive: 0xffffff, emissiveIntensity: 0.15, roughness: 0.3 });
+  box(coneX - 0.18, floorY, coneZ - 0.18, coneX + 0.18, y(0.04), coneZ + 0.18, rubberMat, { collide: false, name: 'level2_cone_base' });
+  const coneBody = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.135, 0.50, 10), coneMat);
+  coneBody.position.set(coneX, y(0.04 + 0.25), coneZ);
+  coneBody.name = 'level2_safety_cone';
+  const coneCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.094, 0.105, 10), collarMat);
+  coneCollar.position.set(coneX, y(0.04 + 0.30), coneZ);
+  const coneLip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.025, 10), coneMat);
+  coneLip.position.set(coneX, y(0.04 + 0.50), coneZ);
+  kit.group.add(coneBody, coneCollar, coneLip);
+  // Tipped shopping bag beside the cone with folded handles and spilled tissue paper
+  const bagGroup = new THREE.Group();
+  bagGroup.position.set(coneX + 0.38, y(0.09), coneZ + 0.10);
+  bagGroup.rotation.set(0.05, 0.42, -Math.PI / 2 + 0.08);
+  const bagMat = mat(0xd87a90);
+  const tissueMat = mat(0xf5eedc);
+  const bagBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.30, 0.24), bagMat);
+  bagBody.name = 'level2_tipped_bag';
+  const bagRim = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.03, 0.25), mat(0x56415d));
+  bagRim.position.y = 0.14;
+  bagGroup.add(bagBody, bagRim);
+  for (const sz of [-0.055, 0.055]) {
+    const hdl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.09, 0.02), tissueMat);
+    hdl.position.set(0, 0.19, sz);
+    bagGroup.add(hdl);
+  }
+  const hdlTop = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.13), tissueMat);
+  hdlTop.position.set(0, 0.23, 0);
+  bagGroup.add(hdlTop);
+  kit.group.add(bagGroup);
+  const spillTissue = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 0.15), tissueMat);
+  spillTissue.position.set(coneX + 0.58, y(0.015), coneZ + 0.02);
+  spillTissue.rotation.y = 0.65;
+  kit.group.add(spillTissue);
 
-  // --- Boarded vents (zombie spawns) ---------------------------------------------------------------------------------------------------
+  // --- Boarded vents (zombie spawns): recessed dark duct, flanged metal vent frame, bent louvers & crooked planks ----------
   const plank = mat(COLORS.plank);
-  const dark = mat(0x1b1b20);
+  const dark = mat(0x16161c);
+  const ventFrame = mat(COLORS.metal);
+  const louverMat = mat(COLORS.lockerVent);
+  const nailMat = mat(COLORS.shopFrame);
   const spawns = [];
   for (const v of layout.vents) {
     const alongX = v.wall === 'south' || v.wall === 'north';
@@ -223,8 +369,52 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
     const place = (u0, h0, u1, h1, d0, d1, m) => (alongX
       ? box(u0, y(h0), Math.min(out + facing * d0, out + facing * d1), u1, y(h1), Math.max(out + facing * d0, out + facing * d1), m, { collide: false })
       : box(Math.min(out + facing * d0, out + facing * d1), y(h0), u0, Math.max(out + facing * d0, out + facing * d1), y(h1), u1, m, { collide: false }));
-    place(v.at - 0.8, 0.3, v.at + 0.8, 1.5, 0, 0.03, dark); // the dark opening
-    for (const h of [0.45, 0.8, 1.15]) place(v.at - 0.7, h, v.at + 0.7, h + 0.2, 0.03, 0.08, plank);
+    const half = 0.78, vy0 = 0.30, vy1 = 1.48;
+    // Recessed dark duct cavity + 4-sided flanged metal vent frame
+    place(v.at - half + 0.06, vy0 + 0.06, v.at + half - 0.06, vy1 - 0.06, 0.022, 0.032, dark);
+    place(v.at - half, vy1 - 0.06, v.at + half, vy1, 0, 0.06, ventFrame);
+    place(v.at - half, vy0, v.at + half, vy0 + 0.06, 0, 0.06, ventFrame);
+    place(v.at - half, vy0 + 0.06, v.at - half + 0.06, vy1 - 0.06, 0, 0.06, ventFrame);
+    place(v.at + half - 0.06, vy0 + 0.06, v.at + half, vy1 - 0.06, 0, 0.06, ventFrame);
+    // Bent interior louver slats
+    const innerW = half * 2 - 0.14;
+    [0.48, 0.68, 0.88, 1.08, 1.28].forEach((lh, idx) => {
+      const slat = new THREE.Mesh(
+        new THREE.BoxGeometry(alongX ? innerW : 0.016, 0.055, alongX ? 0.016 : innerW),
+        louverMat,
+      );
+      if (alongX) {
+        slat.position.set(v.at, y(lh), out + facing * 0.048);
+        slat.rotation.x = facing * (idx === 2 ? -0.45 : 0.35);
+        if (idx === 2) slat.rotation.z = 0.07;
+      } else {
+        slat.position.set(out + facing * 0.048, y(lh), v.at);
+        slat.rotation.z = -facing * (idx === 2 ? -0.45 : 0.35);
+        if (idx === 2) slat.rotation.x = 0.07;
+      }
+      kit.group.add(slat);
+    });
+    // Three slightly crooked planks with nail heads
+    const plankW = half * 2 + 0.10;
+    const tilts = [-0.04, 0.035, -0.025];
+    [0.52, 0.88, 1.22].forEach((ph, idx) => {
+      const p = new THREE.Mesh(
+        new THREE.BoxGeometry(alongX ? plankW : 0.028, 0.17, alongX ? 0.028 : plankW),
+        plank,
+      );
+      if (alongX) {
+        p.position.set(v.at, y(ph), out + facing * 0.074);
+        p.rotation.z = tilts[idx];
+      } else {
+        p.position.set(out + facing * 0.074, y(ph), v.at);
+        p.rotation.x = tilts[idx];
+      }
+      kit.group.add(p);
+      for (const side of [-1, 1]) {
+        const nu = v.at + side * (half - 0.08);
+        place(nu - 0.014, ph - 0.014, nu + 0.014, ph + 0.014, 0.086, 0.095, nailMat);
+      }
+    });
     const inset = 0.8;
     spawns.push({
       name: `spawn_upstairs_${v.id}`, zone: 'upstairs',

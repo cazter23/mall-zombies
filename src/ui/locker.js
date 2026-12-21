@@ -5,6 +5,7 @@ import { weapons } from '../config/weapons.js';
 import { buildWeaponDisplay } from '../weapons/models/index.js';
 import { padBook } from './menuFocus.js';
 import { hintHtml } from './glyphs.js';
+import { sunny } from './sunny.js';
 
 function release(root) {
   if (!root) return;
@@ -83,8 +84,9 @@ export function createLocker({ save, onBack, createPreview = createLockerPreview
   element.style.setProperty('--locker-preview', '#' + cfg.preview.background.toString(16).padStart(6, '0'));
   element.innerHTML = `
     <div class="card locker-card">
-      <div class="form-number">${cfg.form}</div>
-      <div class="kicker">${cfg.kicker}</div><h1>${cfg.title}</h1>
+      <h1>${cfg.title}</h1>
+      ${sunny('goggles')}
+      <p class="file-memo">Company property. Mostly.</p>
       <div class="locker-layout">
         <section class="locker-equipment"><h2>${cfg.guns}</h2><div class="locker-guns"></div></section>
         <section class="locker-finishes"><div class="locker-preview"></div>

@@ -763,6 +763,8 @@ src/                    The game. Everything the browser loads starts at boot.js
       promenadeDetails.js The upper floor's fixed dressing: sunset medallion, upholstery, directory/phones/magazines, overhead signs, the Build-A-Blaster
                         frontage, a closed Pretzel Palace counter, shoe tickets. No collision, lights, purchases or timers.
       promenadeShop.js  SHOE-PER SALE: two entrances, perimeter shoe shelves, fitting mirror and bench, shoe boxes, a low island you can vault across.
+      promenadeStorefronts.js Four recessed 3D sealed display rooms for the Level 2 Concourse shops (Cassette City, Glamour Portraits, Ear-Resistible,
+                        Keys Cut); promenadeShopOpenings() supplies the wall openings for levelTwo.js.
       props.js          createMallProps(kit): the mall's props, each with its colliders: shopFront, pillar, bench (vaultable), planter, lightPanel, gondola,
                         checkout (vaultable), wallDoor, boardedVent, wallStripe, escalator({ bottomX, dir, minZ, maxZ, upperY, ceilingY }) (sealed or running;
                         returns { hole, topLanding, barrier, ramp, link... }), elevatorDoors, foodStall (one solid 1.2 m block), tableSet, trashCan, lockerBank,
@@ -850,6 +852,13 @@ src/                    The game. Everything the browser loads starts at boot.js
     spatial.js          Pure: toListener(listener, point) (listener space: +x right, +y up x elevationScale, -z ahead), distanceGain(d, profile),
                         occlusionOf(level), worseLevel, voiceScore / lowestVoice (the voice cap), segmentHitsBox (a line through an opening). Shared by
                         sound.js, game/soundStage.js and tools/auditionSpatial.js.
+    studioTracks.js     Imports the 12 generated Studio OST MP3s (src/audio/tracks/*.mp3?url) and exports `studioTracks` plus `bossTrackId(bossId)`
+                        for per-boss and Closing Time themes.
+    tracks/             The 12 locked-in Studio OST MP3 files (titleTheme, six Galleria FM songs, four boss themes, lastCall); inlined in build:single.
+    paClips.js          Imports the generated mall PA voice MP3s (src/audio/pa/*.mp3?url) and exports `paClips` keyed by exact announcement text.
+    pa/                 Generated overhead mall PA announcement MP3 clips (Perky Galleria Hostess voice); inlined in build:single.
+    sfxClips.js         Imports the curated CC0 1.0 one-shot MP3s (src/audio/sfx/*.mp3?url) and exports `sfxClips` keyed by sound recipe name (with optional `gain`/`layer`).
+    sfx/                41 trimmed, normalized CC0 1.0 MP3 sound effects (zombie vocals, impacts/doors/mall foley, fireworks/bangs, reloads/dry-fire) plus `CREDITS.md`; inlined in build:single.
   fx/                   Browser-side looks (several are DOM-free and tested): post-processing, culling, effects, the views of game objects.
     ballView.js         Draws `balls.list` (the Tennis Ball Launcher's balls) as a pool of tumbling tennis balls, interpolated (alpha).
     beacon.js           createBeacon({ color, ring, base }): an additive light column and a pulsing floor ring (2 draws; geometry shared by every beacon,
@@ -1010,9 +1019,11 @@ src/                    The game. Everything the browser loads starts at boot.js
                         setTextSize...). hud.screens = ui/screens.js; hud.minimap = ui/minimap.js.
     incentiveHud.js     The Employee of the Hour bar ('powerUpMeter': hidden before unlock or by setting, near-full glow + chime, dimmed when capped), the
                         uncollected pickup's countdown with its SVG icon (incentiveIconSvg), and active effect timers / charges.
+    launch.css          Left-rail layout over the live mall camera shared by Title, Run Mode, Extra Modes, Employee File and Pause.
     locker.js           The title screen's weapon locker: browse by mouse, keyboard or controller, equip at once (saved), a turning buildWeaponDisplay preview.
                         Its renderer, meshes, materials and textures exist only while open; main's idle-governed loop drives it.
     menuFocus.js        The DOM side of the menu model: menuNav (the one navigator every DOM menu reads; one menu per tick), createFocusList (the controller
+    menus.css           Staff-stationery menu theme, compact pause/receipt panels, tabbed record cards, Sunny mascot placement and mode preview signs.
                         cursor: class 'focused', DOM focus, scrolled into view, moved with spatialStep), padBook (the shared padNav of the locker, Survival
                         Guide and Challenges), scrollPage.
     minimap.css         The directory's look: brass frames with screw heads and glare, the corner's area strip and floor tab, the teal serif header and index
@@ -1054,6 +1065,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     settingsMenu.js     createSettingsMenu(settings): the options screen built from the settings list (tabs; checkbox / range + readout / select rows). Opened
                         from the pause screen (controller Y); Esc / Back / B closes. padNav(input) (core/menuNav.js): up/down move, left/right change (held:
                         repeat), A toggles, LB/RB tabs, B / Start back; main.js routes controller input to it while open.
+    sunny.js            Sunny mascot SVG poses (wave, break, headset, file, goggles, heart), hiring/return quips, mode preview signs and receipt courtesy lines.
     titleCamera.js      The title flyover: plays map.titleShots forever behind the main menu.
 tests/                  node:test files, one per system or area (each described in docs/tests.md); helpers/headlessGame.js = the real game running headless
                         (also used by the tools' bots), plus small helpers (gunMaterials, menuDom, padInput, weaponTrial).

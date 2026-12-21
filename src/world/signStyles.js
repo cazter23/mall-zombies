@@ -10,7 +10,7 @@ import { signKinds } from '../config/typefaces.js';
 import { drawType, fitSize } from './typeKit.js';
 import {
   ramp, bevel, rivet, bulbs, stripes, awning, checker, ornament, burst, roundedRect,
-  brushed, grain, scuffs, vignette, glare, lightbox, rng,
+  plaquePath, emblem, brushed, grain, scuffs, vignette, glare, lightbox, rng,
 } from './signKit.js';
 
 const role = (p, kind, which = 'main') => p.font || signKinds[kind][which];
@@ -467,7 +467,276 @@ function standard(p) {
   glare(ctx, w, h, 0.07);
 }
 
+/** Fashion boutique: refined tonal fascia, double hairline border, corner L-brackets, hanger emblem and editorial serif. */
+function boutique(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  const bg = p.background || '#3b2434';
+  const ink = p.color || '#fff4e4';
+  const accent = p.accent || '#e2b77e';
+  ramp(ctx, w, h, [bg, '#241420']);
+  // subtle vertical fabric sheen
+  const sheen = ctx.createLinearGradient(0, 0, w, 0);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0.08)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen; ctx.fillRect(0, 0, w, h);
+  // double hairline rule + corner L-brackets
+  ctx.strokeStyle = accent; ctx.lineWidth = 2;
+  ctx.strokeRect(12, 10, w - 24, h - 20);
+  ctx.lineWidth = 1; ctx.globalAlpha = 0.65;
+  ctx.strokeRect(20, 18, w - 40, h - 36);
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 4;
+  const L = Math.min(28, h * 0.25);
+  for (const [x, y, sx, sy] of [[12, 10, 1, 1], [w - 12, 10, -1, 1], [12, h - 10, 1, -1], [w - 12, h - 10, -1, -1]]) {
+    ctx.beginPath(); ctx.moveTo(x + sx * L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * L); ctx.stroke();
+  }
+  if (h >= 72) {
+    emblem(ctx, 'hanger', 66, cy, Math.min(26, h * 0.24), accent);
+    ornament(ctx, 'diamond', w - 66, cy, Math.min(10, h * 0.09), accent);
+  }
+  const hasSub = Boolean(p.subtext);
+  const nameY = h * (hasSub ? 0.42 : 0.51);
+  drawType(ctx, p.text, cx, nameY, { role: role(p, 'boutique'), size: Math.round(h * (hasSub ? 0.46 : 0.58)), maxWidth: w * 0.74, fill: [ink, '#f7dfc0'] });
+  if (hasSub) drawType(ctx, p.subtext, cx, h * 0.75, { role: signKinds.boutique.sub, size: Math.round(h * 0.16), maxWidth: w * 0.72, fill: accent });
+  vignette(ctx, w, h, 0.26);
+}
+
+/** Art Deco cosmetics / jewelry: corner sunburst fans, double gold rules and wide-tracked geometric caps. */
+function perfume(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  const bg = p.background || '#261b2f';
+  const ink = p.color || '#f9e3a8';
+  const gold = p.accent || '#d9b15f';
+  ramp(ctx, w, h, [bg, '#160f1d', bg]);
+  // Art Deco corner sunburst fans
+  ctx.save(); ctx.strokeStyle = gold; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.42;
+  const fanR = Math.min(92, h * 0.85);
+  for (const [fx, fy, a0, a1] of [[0, 0, 0, Math.PI / 2], [w, 0, Math.PI / 2, Math.PI], [w, h, Math.PI, Math.PI * 1.5], [0, h, Math.PI * 1.5, Math.PI * 2]]) {
+    for (let i = 0; i <= 5; i++) {
+      const a = a0 + (i / 5) * (a1 - a0);
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(a) * fanR, fy + Math.sin(a) * fanR); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.strokeStyle = gold; ctx.lineWidth = 2.5;
+  ctx.strokeRect(14, 12, w - 28, h - 24);
+  ctx.lineWidth = 1.2; ctx.strokeRect(22, 20, w - 44, h - 40);
+  if (h >= 72) {
+    emblem(ctx, 'perfume', 68, cy, Math.min(24, h * 0.24), gold);
+    emblem(ctx, 'gem', w - 68, cy, Math.min(20, h * 0.2), gold);
+  }
+  const hasSub = Boolean(p.subtext);
+  drawType(ctx, p.text, cx, h * (hasSub ? 0.41 : 0.5), { role: role(p, 'perfume'), size: Math.round(h * (hasSub ? 0.44 : 0.56)),
+    maxWidth: w * 0.72, fill: ['#fff7dc', ink, '#c99742'], shadow: { color: 'rgba(0,0,0,0.55)', dx: 0.02, dy: 0.04 } });
+  if (hasSub) drawType(ctx, p.subtext, cx, h * 0.74, { role: signKinds.perfume.sub, size: Math.round(h * 0.16), maxWidth: w * 0.72, fill: gold });
+  glare(ctx, w, h, 0.08);
+}
+
+/** 80s hi-fi / electronics faceplate: brushed anodized metal, flanking EQ meter bars, chrome pinstripe and glowing display type. */
+function hifi(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  const bg = p.background || '#16202e';
+  const ink = p.color || '#72f2eb';
+  const accent = p.accent || '#ff5e99';
+  ramp(ctx, w, h, [bg, '#0b1018']);
+  brushed(ctx, 0, 0, w, h, { seed: p.seed, alpha: 0.08 });
+  // chrome top and bottom trim bars
+  ramp2(ctx, 0, 0, w, 7, ['#e8edf2', '#7a8694', '#c5cdd6']);
+  ramp2(ctx, 0, h - 7, w, 7, ['#c5cdd6', '#56616e', '#e8edf2']);
+  ctx.fillStyle = accent; ctx.fillRect(0, 9, w, 3);
+  // flanking EQ level meters
+  const eqH = Math.min(h * 0.58, 74), eqTop = cy - eqH / 2, segs = 6, segH = (eqH - (segs - 1) * 3) / segs;
+  const r = rng(p.seed + 'eq');
+  for (const baseX of [32, w - 100]) {
+    for (let c = 0; c < 4; c++) {
+      const lit = 2 + Math.floor(r() * (segs - 1));
+      for (let s = 0; s < segs; s++) {
+        const y = eqTop + eqH - (s + 1) * segH - s * 3;
+        ctx.fillStyle = s >= lit ? 'rgba(255,255,255,0.1)' : (s === segs - 1 ? '#ff3b5c' : s >= segs - 2 ? '#ffd23f' : '#25e2a8');
+        ctx.fillRect(baseX + c * 17, y, 13, segH);
+      }
+    }
+  }
+  const hasSub = Boolean(p.subtext);
+  drawType(ctx, p.text, cx, h * (hasSub ? 0.43 : 0.51), { role: role(p, 'hifi'), size: Math.round(h * (hasSub ? 0.42 : 0.52)),
+    maxWidth: w * 0.68, fill: ['#ffffff', ink], glow: { color: ink, blur: 0.14 } });
+  if (hasSub) drawType(ctx, p.subtext, cx, h * 0.76, { role: signKinds.hifi.sub, size: Math.round(h * 0.16), maxWidth: w * 0.68, fill: '#d8e4f0' });
+  glare(ctx, w, h, 0.08);
+}
+
+/** Retro travel / luggage tag: stitched dashed border, brass rivets, diagonal accent bar, suitcase emblem and heavy slab type. */
+function luggage(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  const bg = p.background || '#4c6670';
+  const ink = p.color || '#fff3dc';
+  const accent = p.accent || '#e0a458';
+  ramp(ctx, w, h, [bg, '#2b3b42']);
+  // diagonal luggage-label stripe on the right
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+  ctx.fillStyle = accent; ctx.globalAlpha = 0.25;
+  ctx.beginPath(); ctx.moveTo(w * 0.78, 0); ctx.lineTo(w * 0.9, 0); ctx.lineTo(w * 0.82, h); ctx.lineTo(w * 0.7, h); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // stitched border
+  ctx.strokeStyle = 'rgba(255,243,220,0.65)'; ctx.lineWidth = 2.5; ctx.setLineDash([12, 8]);
+  roundedRect(ctx, 16, 14, w - 32, h - 28, 12); ctx.stroke(); ctx.setLineDash([]);
+  for (const [rx, ry] of [[28, 26], [w - 28, 26], [28, h - 26], [w - 28, h - 26]]) rivet(ctx, rx, ry, 6, { base: '#d9b15f', slot: true });
+  if (h >= 72) emblem(ctx, 'suitcase', 74, cy, Math.min(26, h * 0.25), accent);
+  const hasSub = Boolean(p.subtext);
+  drawType(ctx, p.text, cx + (h >= 72 ? 20 : 0), h * (hasSub ? 0.42 : 0.51), { role: role(p, 'luggage'), size: Math.round(h * (hasSub ? 0.42 : 0.52)),
+    maxWidth: w * 0.7, fill: ['#ffffff', ink] });
+  if (hasSub) drawType(ctx, p.subtext, cx + (h >= 72 ? 20 : 0), h * 0.75, { role: signKinds.luggage.sub, size: Math.round(h * 0.16), maxWidth: w * 0.7, fill: accent });
+  grain(ctx, w, h, { seed: p.seed, amount: 0.35 });
+}
+
+/** 80s portrait studio: warm diagonal pastel sunset stripes, camera viewfinder corner brackets and retro script. */
+function photo(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  const bg = p.background || '#4b284b';
+  const ink = p.color || '#fff3dc';
+  ramp(ctx, w, h, [bg, '#2b1530']);
+  // diagonal sunset ribbons on left and right
+  const stripeColors = ['#ff7aa2', '#ffb36b', '#ffe08a'];
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+  stripeColors.forEach((c, i) => {
+    ctx.fillStyle = c; ctx.globalAlpha = 0.85;
+    const x = 12 + i * 26;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 18, 0); ctx.lineTo(x - 16, h); ctx.lineTo(x - 34, h); ctx.closePath(); ctx.fill();
+    const rx = w - 30 - i * 26;
+    ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx + 18, 0); ctx.lineTo(rx - 16, h); ctx.lineTo(rx - 34, h); ctx.closePath(); ctx.fill();
+  });
+  ctx.restore();
+  // viewfinder corner brackets
+  ctx.strokeStyle = 'rgba(255,255,255,0.72)'; ctx.lineWidth = 3;
+  const bL = Math.min(26, h * 0.25);
+  for (const [x, y, sx, sy] of [[104, 16, 1, 1], [w - 104, 16, -1, 1], [104, h - 16, 1, -1], [w - 104, h - 16, -1, -1]]) {
+    ctx.beginPath(); ctx.moveTo(x + sx * bL, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * bL); ctx.stroke();
+  }
+  if (h >= 72) emblem(ctx, 'camera', w - 138, cy, Math.min(22, h * 0.22), '#ffd6e7');
+  const hasSub = Boolean(p.subtext);
+  drawType(ctx, p.text, cx - (h >= 72 ? 12 : 0), h * (hasSub ? 0.42 : 0.51), { role: role(p, 'photo'), size: Math.round(h * (hasSub ? 0.46 : 0.56)),
+    maxWidth: w * 0.68, fill: ['#fff8e6', ink, '#ffd0e2'] });
+  if (hasSub) drawType(ctx, p.subtext, cx - (h >= 72 ? 12 : 0), h * 0.77, { role: signKinds.photo.sub, size: Math.round(h * 0.16), maxWidth: w * 0.68, fill: '#ffe08a' });
+  glare(ctx, w, h, 0.06);
+}
+
+/** 80s synth / record shop: deep twilight sky, neon horizon lines, cassette emblem and glowing Monoton inline lettering. */
+function music(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  const bg = p.background || '#1d2247';
+  const ink = p.color || '#8ff7ff';
+  const pink = p.accent || '#ff4fa3';
+  ramp(ctx, w, h, ['#141432', bg, '#331642']);
+  // synthwave horizon scan lines
+  ctx.strokeStyle = pink; ctx.globalAlpha = 0.28; ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const ly = h * (0.64 + i * 0.09);
+    ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(w, ly); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = pink; ctx.lineWidth = 3; ctx.strokeRect(8, 8, w - 16, h - 16);
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.strokeRect(14, 14, w - 28, h - 28);
+  if (h >= 72) emblem(ctx, 'cassette', 76, cy, Math.min(24, h * 0.24), pink);
+  const hasSub = Boolean(p.subtext);
+  drawType(ctx, p.text, cx + (h >= 72 ? 22 : 0), h * (hasSub ? 0.41 : 0.51), { role: role(p, 'music'), size: Math.round(h * (hasSub ? 0.4 : 0.5)),
+    maxWidth: w * 0.72, fill: ['#ffffff', ink], glow: { color: ink, blur: 0.16 } });
+  if (hasSub) drawType(ctx, p.subtext, cx + (h >= 72 ? 22 : 0), h * 0.76, { role: signKinds.music.sub, size: Math.round(h * 0.18), maxWidth: w * 0.72, fill: pink });
+  vignette(ctx, w, h, 0.3);
+}
+
+/** 80s shoe / retail fascia: angled diagonal accent stripe band, shoe emblem and bold groovy italic wordmark. */
+function shoe(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  const bg = p.background || '#35263e';
+  const ink = p.color || '#f4dcf9';
+  const accent = p.accent || '#ff7eb6';
+  ramp(ctx, w, h, [bg, '#1d1424']);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+  for (const [offset, width, color] of [[0.06, 0.05, accent], [0.12, 0.025, '#ffd23f'], [0.88, 0.05, accent]]) {
+    ctx.fillStyle = color; ctx.globalAlpha = 0.85;
+    const x = w * offset;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w * width, 0); ctx.lineTo(x + w * width - h * 0.5, h); ctx.lineTo(x - h * 0.5, h); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(8, 8, w - 16, h - 16);
+  if (h >= 72) emblem(ctx, 'shoe', 102, cy, Math.min(26, h * 0.25), '#ffd23f');
+  drawType(ctx, p.text, cx + (h >= 72 ? 22 : 0), cy, { role: role(p, 'shoe'), size: Math.round(h * 0.6), maxWidth: w * 0.72,
+    fill: ['#fff6dc', ink, accent] });
+  glare(ctx, w, h, 0.08);
+}
+
+/** Kraft-paper lease / vacant-unit notice: warm paper grain, masking tape corners, dashed stamp frame and typewriter text. */
+function vacant(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  const bg = p.background || '#dfd1b3';
+  ramp(ctx, w, h, [bg, '#c8b691']);
+  ctx.strokeStyle = 'rgba(70,52,36,0.45)'; ctx.lineWidth = 3; ctx.setLineDash([14, 9]);
+  ctx.strokeRect(18, 16, w - 36, h - 32); ctx.setLineDash([]);
+  // corner masking tape strips
+  for (const [x, y, rot] of [[24, 18, -0.45], [w - 24, 18, 0.45], [24, h - 18, 0.4], [w - 24, h - 18, -0.4]]) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = 'rgba(242,232,198,0.86)'; ctx.fillRect(-32, -9, 64, 18);
+    ctx.restore();
+  }
+  const hasSub = Boolean(p.subtext);
+  drawType(ctx, p.text, cx, h * (hasSub ? 0.43 : 0.51), { role: role(p, 'vacant'), size: Math.round(h * (hasSub ? 0.36 : 0.44)),
+    maxWidth: w * 0.8, fill: p.color || '#2f2420' });
+  if (hasSub) drawType(ctx, p.subtext, cx, h * 0.74, { role: signKinds.vacant.sub, size: Math.round(h * 0.16), maxWidth: w * 0.78, fill: '#5b3c32' });
+  grain(ctx, w, h, { seed: p.seed, amount: 0.65 });
+  scuffs(ctx, w, h, { seed: p.seed, count: 10, alpha: 0.18 });
+}
+
+/** Shaped transparent oval plaque: dark lacquer clipped to an oval with bevelled brass rim, studs and 3-stop gold serif. */
+function ovalPlaque(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  ctx.clearRect(0, 0, w, h);
+  const ink = p.color || '#f6d692';
+  const gold = p.accent || '#d0a24c';
+  // outer shadow rim
+  ctx.save();
+  plaquePath(ctx, 'oval', 8, 8, w - 16, h - 16);
+  ctx.fillStyle = gold; ctx.fill();
+  ctx.restore();
+  // clipped dark lacquer interior
+  ctx.save();
+  plaquePath(ctx, 'oval', 20, 16, w - 40, h - 32);
+  ctx.clip();
+  ramp(ctx, w, h, [p.background || '#3d2433', '#21121c', p.background || '#341e2c']);
+  brushed(ctx, 0, 0, w, h, { seed: p.seed, alpha: 0.05 });
+  vignette(ctx, w, h, 0.32);
+  ctx.restore();
+  // inner brass hairline
+  ctx.strokeStyle = '#fff0c4'; ctx.lineWidth = 3;
+  plaquePath(ctx, 'oval', 26, 21, w - 52, h - 42); ctx.stroke();
+  for (const sx of [56, w - 56]) rivet(ctx, sx, cy, Math.min(8, h * 0.06), { base: '#f0cb72' });
+  const hasSub = Boolean(p.subtext);
+  drawType(ctx, p.text, cx, h * (hasSub ? 0.43 : 0.51), { role: role(p, 'ovalPlaque'), size: Math.round(h * (hasSub ? 0.36 : 0.44)),
+    maxWidth: w * 0.72, fill: ['#fff3c8', ink, '#b9883b'], shadow: { color: 'rgba(0,0,0,0.65)', dx: 0.025, dy: 0.04 } });
+  if (hasSub) drawType(ctx, p.subtext, cx, h * 0.72, { role: signKinds.ovalPlaque.sub, size: Math.round(h * 0.14), maxWidth: w * 0.62, fill: ink });
+}
+
+/** Shaped transparent ribbon banner: swallowtail folded-end banner with bold shadowed lettering. */
+function ribbon(p) {
+  const { ctx, width: w, height: h, cx, cy } = p;
+  ctx.clearRect(0, 0, w, h);
+  const bg = p.background || '#c92a4b';
+  const ink = p.color || '#fff4cf';
+  const accent = p.accent || '#ffd23f';
+  ctx.save();
+  plaquePath(ctx, 'ribbon', 8, h * 0.1, w - 16, h * 0.8);
+  ctx.clip();
+  ramp(ctx, w, h, [bg, '#7c1429']);
+  glare(ctx, w, h, 0.1);
+  ctx.restore();
+  ctx.strokeStyle = accent; ctx.lineWidth = 4;
+  plaquePath(ctx, 'ribbon', 8, h * 0.1, w - 16, h * 0.8); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5;
+  plaquePath(ctx, 'ribbon', 24, h * 0.16, w - 48, h * 0.68); ctx.stroke();
+  drawType(ctx, p.text, cx, cy, { role: role(p, 'ribbon'), size: Math.round(h * 0.46), maxWidth: w * 0.68, fill: ['#fffbe0', ink, accent] });
+}
+
+export const TRANSPARENT_SIGN_STYLES = new Set(['ovalPlaque', 'ribbon']);
+
 export const signStyles = {
   hoffmanBrand, martBrand, tech, varsity, toy, industrial, diner, wok, carnival, supermarket,
   clearance, pricetag, hazard, digital, handwritten, wayfinding, service, ammo, standard,
+  boutique, perfume, hifi, luggage, photo, music, shoe, vacant, ovalPlaque, ribbon,
 };

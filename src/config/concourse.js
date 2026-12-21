@@ -16,6 +16,7 @@ export const concourse = {
   // gate = how far the roller gate is down (0 = up, 1 = shut); lit = lights on inside.
   shopfronts: {
     depth: 0.26, // how far the front stands off the wall (under the player's 0.35 m radius: no collider needed)
+    interiorDepth: 2.25, // depth of each recessed 3D display room beyond the wall face
     top: 2.9, // header top, above the floor
     header: 0.42, // header band height
     sill: 0.32, // the kick plate under the glass
@@ -28,7 +29,7 @@ export const concourse = {
       { id: 'glamour', wall: 'south', from: 1.4, to: 7.2, name: 'GLAMOUR PORTRAITS', sub: 'SMILE. FOREVER.', kind: 'photo',
         color: 0x7a3f6b, ink: '#ffd1ec', light: 0xffb8d8, lit: true, gate: 0.35 },
       { id: 'earResistible', wall: 'south', from: 17.0, to: 19.8, name: 'EAR-RESISTIBLE', sub: 'PIERCING · NO REFUNDS', kind: 'jewelry',
-        color: 0xb08a3a, ink: '#fff0c0', light: 0xfff0c0, lit: false, gate: 1 },
+        color: 0xb08a3a, ink: '#fff0c0', light: 0xfff0c0, lit: false, gate: 0.45 },
       { id: 'keysCut', wall: 'north', from: -12.5, to: -10.25, name: 'KEYS CUT', sub: 'NONE RETURNED', kind: 'keys',
         color: 0x3a5a40, ink: '#d8ffd0', light: 0xd8ffd0, lit: true, gate: 0, note: 'BACK IN 5 MINUTES' },
     ],
@@ -99,7 +100,7 @@ export const concourse = {
     fountain: { wall: 'west', x: -20, z: 4.6, name: 'RESTROOMS →', signZ: 4.6 }, // beside the Service Corridor door (z 0.5..3.5)
     atm: { wall: 'south', x: 6.4, z: -2, width: 0.7 },
     pullStations: [ // red fire alarm pulls by the exits: wall, x, z (on the wall plane), y 1.2
-      { wall: 'west', x: -20, z: 0.1 }, { wall: 'east', x: 20, z: -1.4 }, { wall: 'south', x: -3.9, z: -2 },
+      { wall: 'west', x: -20, z: 0.1 }, { wall: 'south', x: 19.3, z: -2 }, { wall: 'south', x: -3.9, z: -2 },
     ],
     pillarWraps: { from: 0.9, to: 2.5, color: 0xd6dde4 }, // mirrored wraps on the Food Court pillars
     ashtrays: [ // sand-topped urns at the Level 2 bench ends: x, y, z

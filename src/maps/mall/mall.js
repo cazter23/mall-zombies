@@ -259,11 +259,19 @@ export function buildMall(scene, colliders) {
       { from: R.minX, to: R.maxX }, { from: LAYOUT.atrium.gate.from, to: LAYOUT.atrium.gate.to, top: LAYOUT.atrium.gate.height },
     ],
   }, hallWall, { name: 'hallway_wall_north' });
-  // South wall (shared with the Food Court), with the Food Court door in the middle.
+  // South wall (shared with the Food Court), with the Food Court door and the two recessed Hallway vitrine openings.
+  const vitrineOpenings = concourse.vitrines.map((v) => ({ from: v.from, to: v.to, top: v.top }));
   wall({
     along: 'x', from: H.minX - T, to: H.maxX, at0: H.minZ - T, at1: H.minZ, height: H.height,
-    openings: [{ from: FD.minX, to: FD.maxX, top: FD.height }],
+    openings: [{ from: FD.minX, to: FD.maxX, top: FD.height }, ...vitrineOpenings],
   }, hallWall, { name: 'hallway_wall_south' });
+  for (const v of concourse.vitrines) {
+    // Solid lower wall sill + non-vaultable sealed-glass barrier + thin Food Court back seal (keeps pod stores light-tight).
+    box(v.from, 0, H.minZ - T, v.to, v.sill, H.minZ, hallWall, { name: 'hallway_vitrine_sill' });
+    const b = kit.addCollider(v.from, v.sill, H.minZ - T, v.to, v.top, H.minZ);
+    b.name = 'hallway_vitrine_barrier'; b.vaultable = false;
+    box(v.from, v.sill, H.minZ - T, v.to, v.top, H.minZ - T + 0.03, hallWall, { collide: false, name: 'hallway_vitrine_seal' });
+  }
   // West wall: the Service Corridor door.
   wall({
     along: 'z', from: H.minZ, to: H.maxZ, at0: H.minX - T, at1: H.minX, height: H.height,
@@ -409,7 +417,7 @@ export function buildMall(scene, colliders) {
   tiledFloor(AT.martLink.from, LAYOUT.megaMart.maxZ, AT.martLink.to, AT.rect.minZ - T, { base: '#e6e8e6', grout: '#c4c9c6', variation: 8, seed: 22 }); // (under the Mart's wall)
   sign('GRAND ATRIUM', { // (Mart side, proud of the brand stripe)
     x: (AT.martLink.from + AT.martLink.to) / 2, y: 3.95, z: LAYOUT.megaMart.maxZ - 0.04, width: 3.2, height: 0.6, facing: -1,
-    background: '#6b3f5e', color: '#ffd9a8',
+    background: '#6b3f5e', color: '#ffd9a8', style: 'ovalPlaque',
   });
   sign('MEGA MART', {
     x: (AT.martLink.from + AT.martLink.to) / 2, y: 3.6, z: AT.rect.minZ + 0.02, width: 3.2, height: 0.6, facing: 1,
@@ -426,23 +434,120 @@ export function buildMall(scene, colliders) {
   const safe = closingTime.nightSafe;
   const safeWallX = deskSpot.center + safe.mountOffset;
   const safeZ = deskSpot.wallAt - safe.insetFromHallWall;
+  const safeSteel = mat(0x9aa6b0, { metalness: 0.6, roughness: 0.32 });
+  const safeArmor = mat(0x232934);
+  const safeBrass = mat(0xd1ae62, { metalness: 0.55, roughness: 0.35 });
+  // Armored beveled wall bezel framing the Night Safe
+  box(safeWallX - 0.01, 0.94, safeZ - 0.42, safeWallX + 0.05, 1.88, safeZ + 0.42, safeArmor, { collide: false, name: 'night_safe_bezel' });
+  box(safeWallX + 0.05, 0.97, safeZ - 0.39, safeWallX + 0.24, 1.85, safeZ + 0.39, safeArmor, { collide: false, name: 'night_safe_bezel' });
   for (const { name, min, max, color } of safe.parts) {
     kit.box(safeWallX + min[0], min[1], safeZ + min[2], safeWallX + max[0], max[1], safeZ + max[2],
       kit.mat(color), { name, collide: false });
   }
+  // Armored deposit-slot visor hood, rotary deposit handle, hinge barrels, and circular combination dial
+  box(safeWallX + 0.26, 1.43, safeZ - 0.23, safeWallX + 0.33, 1.465, safeZ + 0.23, safeSteel, { collide: false, name: 'night_safe_hood' });
+  for (const hy of [1.18, 1.41, 1.64]) { // 3 hinge barrels along the door's north edge
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.08, 8), safeSteel);
+    hinge.position.set(safeWallX + 0.275, hy, safeZ + 0.31);
+    hinge.name = 'night_safe_hinge';
+    group.add(hinge);
+  }
+  // Rotary deposit crank handle on the south side of the slot
+  const crankHub = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.06, 8), safeSteel);
+  crankHub.rotation.z = Math.PI / 2;
+  crankHub.position.set(safeWallX + 0.29, 1.38, safeZ - 0.26);
+  crankHub.name = 'night_safe_handle';
+  group.add(crankHub);
+  box(safeWallX + 0.30, 1.28, safeZ - 0.275, safeWallX + 0.325, 1.40, safeZ - 0.245, safeSteel, { collide: false, name: 'night_safe_handle' });
+  box(safeWallX + 0.32, 1.275, safeZ - 0.28, safeWallX + 0.37, 1.305, safeZ - 0.24, safeBrass, { collide: false, name: 'night_safe_handle' });
+  // Circular combination dial
+  const dialRing = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.025, 12), safeArmor);
+  dialRing.rotation.z = Math.PI / 2;
+  dialRing.position.set(safeWallX + 0.28, 1.20, safeZ + 0.02);
+  dialRing.name = 'night_safe_dial';
+  const dialKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.04, 10), safeSteel);
+  dialKnob.rotation.z = Math.PI / 2;
+  dialKnob.position.set(safeWallX + 0.30, 1.20, safeZ + 0.02);
+  dialKnob.name = 'night_safe_dial';
+  group.add(dialRing, dialKnob);
   const { text, offset, ...safeSign } = safe.sign;
   kit.sign(text, { ...safeSign, x: safeWallX + offset, z: safeZ, facing: 'x+' }).name = 'night_safe_sign';
 
-  // Returns Desk on the hallway wall east of Customer Service, clear of the safe, wardrobe and service windows.
+  // Returns Desk on the hallway wall east of Customer Service, grounded on a solid drop-bin pedestal with side cheeks & recessed CRT.
   const returns = closingTime.returnsDesk;
   const returnsX = deskSpot.center + returns.offsetFromBooth;
   const returnsWallZ = deskSpot.wallAt;
+  const retDark = mat(0x1b2630);
+  const retBody = mat(0x2d4a5a);
+  const retGlow = mat(0xffb86c, { emissive: 0xff9f43, emissiveIntensity: 0.65, roughness: 0.2 });
+  // Grounded drop-bin pedestal (recessed toe-kick, cabinet, recessed parcel-drop slot with stainless flap) + side cheeks
+  box(returnsX - 0.38, 0, returnsWallZ - 0.40, returnsX + 0.38, 0.09, returnsWallZ, retDark, { collide: false, name: 'returns_desk_kick' });
+  box(returnsX - 0.42, 0.09, returnsWallZ - 0.44, returnsX + 0.42, 0.98, returnsWallZ, retBody, { collide: false, name: 'returns_desk_pedestal' });
+  box(returnsX - 0.28, 0.56, returnsWallZ - 0.452, returnsX + 0.28, 0.80, returnsWallZ - 0.43, retDark, { collide: false, name: 'returns_desk_chute' });
+  const retFlap = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.19, 0.018), safeSteel);
+  retFlap.position.set(returnsX, 0.69, returnsWallZ - 0.445);
+  retFlap.rotation.x = 0.16;
+  retFlap.name = 'returns_desk_flap';
+  group.add(retFlap);
+  // Full-height architectural side cheeks framing the recessed CRT bay + top canopy lip
+  for (const side of [-1, 1]) {
+    box(returnsX + side * 0.42 - (side > 0 ? 0.045 : 0), 0.98, returnsWallZ - 0.44,
+      returnsX + side * 0.42 + (side > 0 ? 0 : 0.045), 1.88, returnsWallZ, retDark, { collide: false, name: 'returns_desk_cheek' });
+  }
+  box(returnsX - 0.44, 1.84, returnsWallZ - 0.45, returnsX + 0.44, 1.90, returnsWallZ, retDark, { collide: false, name: 'returns_desk_cap' });
   for (const { name, min, max, color } of returns.parts) {
     kit.box(returnsX + min[2], min[1], returnsWallZ + min[0], returnsX + max[2], max[1], returnsWallZ + max[0],
       kit.mat(color), { name, collide: false });
   }
+  // Recessed CRT screen glow inside bezel + small barcode scanner pad on counter tray
+  box(returnsX - 0.30, 1.24, returnsWallZ - 0.29, returnsX + 0.30, 1.52, returnsWallZ - 0.275, retGlow, { collide: false, name: 'returns_desk_crt' });
+  box(returnsX + 0.12, 1.04, returnsWallZ - 0.41, returnsX + 0.34, 1.07, returnsWallZ - 0.28, retDark, { collide: false, name: 'returns_desk_pad' });
   const { text: returnsText, offset: returnsOffset, ...returnsSign } = returns.sign;
   kit.sign(returnsText, { ...returnsSign, x: returnsX, z: returnsWallZ - returnsOffset, facing: -1 }).name = 'returns_desk_sign';
+
+  // Sealed Restrooms Alcove at the hallway's south-west end (x: -19.8 .. -17.7, z = H.minZ, near the drinking fountain & RESTROOMS → sign).
+  // Wall-mounted architectural portal (0.22 m deep, { collide: false }) with ceramic tile surround, Men's/Women's doors,
+  // backlit icon plaques, and angled OUT OF ORDER caution tape.
+  {
+    const rx0 = -19.8, rx1 = -17.7, rmid = (rx0 + rx1) / 2, rz = H.minZ;
+    const tileCream = mat(0xe6dfd0), tileTeal = mat(0x2f757c), rDark = mat(0x24262e);
+    const doorWood = mat(0x6b5349), rSteel = mat(0xb6c0c7, { metalness: 0.55, roughness: 0.32 });
+    const tapeYellow = mat(COLORS.safetyYellow);
+    const menGlow = mat(0x63c5ff, { emissive: 0x3ba4e8, emissiveIntensity: 0.75 });
+    const womenGlow = mat(0xff8ec4, { emissive: 0xe85a9c, emissiveIntensity: 0.75 });
+    // Stepped portal surround (0.22 m deep) & tiled alcove back
+    box(rx0, 0, rz, rx1, 2.72, rz + 0.035, tileCream, { collide: false, name: 'restrooms_tile_back' });
+    box(rx0, 0, rz + 0.035, rx1, 1.12, rz + 0.052, tileTeal, { collide: false, name: 'restrooms_tile_dado' });
+    box(rx0 - 0.04, 0, rz, rx0 + 0.12, 2.84, rz + 0.22, rDark, { collide: false, name: 'restrooms_pilaster' });
+    box(rx1 - 0.12, 0, rz, rx1 + 0.04, 2.84, rz + 0.22, rDark, { collide: false, name: 'restrooms_pilaster' });
+    box(rx0 - 0.04, 2.38, rz, rx1 + 0.04, 2.84, rz + 0.22, rDark, { collide: false, name: 'restrooms_header' });
+    box(rx0 + 0.12, 0, rz, rx1 - 0.12, 0.022, rz + 0.22, rSteel, { collide: false, name: 'restrooms_sill' });
+    // Center dividing mullion + two recessed restroom doors (MEN & WOMEN)
+    box(rmid - 0.045, 0.022, rz + 0.035, rmid + 0.045, 2.38, rz + 0.16, rDark, { collide: false, name: 'restrooms_mullion' });
+    for (const [d0, d1, glowMat] of [[rx0 + 0.16, rmid - 0.06, menGlow], [rmid + 0.06, rx1 - 0.16, womenGlow]]) {
+      const dc = (d0 + d1) / 2;
+      box(d0, 0.022, rz + 0.04, d1, 2.24, rz + 0.09, doorWood, { collide: false, name: 'restrooms_door' });
+      box(d0 + 0.02, 0.022, rz + 0.09, d1 - 0.02, 0.24, rz + 0.105, rSteel, { collide: false, name: 'restrooms_kickplate' });
+      box(dc + 0.22, 0.94, rz + 0.09, dc + 0.30, 1.24, rz + 0.11, rSteel, { collide: false, name: 'restrooms_pushplate' });
+      // Backlit Men's / Women's icon plaque mounted on upper door
+      box(dc - 0.14, 1.56, rz + 0.09, dc + 0.14, 1.88, rz + 0.12, rDark, { collide: false, name: 'restrooms_plaque_frame' });
+      box(dc - 0.11, 1.59, rz + 0.115, dc + 0.11, 1.85, rz + 0.128, glowMat, { collide: false, name: 'restrooms_plaque_glow' });
+      // Crisp 3D silhouette head + torso icon over the backlit plaque
+      box(dc - 0.025, 1.77, rz + 0.128, dc + 0.025, 1.82, rz + 0.136, rDark, { collide: false, name: 'restrooms_icon' });
+      box(dc - 0.045, 1.63, rz + 0.128, dc + 0.045, 1.75, rz + 0.136, rDark, { collide: false, name: 'restrooms_icon' });
+    }
+    // Angled OUT OF ORDER caution tape strips across the portal + backlit header sign
+    const tapeLen = (rx1 - rx0) - 0.06;
+    for (const [ty, tilt] of [[1.05, 0.10], [1.46, -0.09]]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(tapeLen, 0.075, 0.014), tapeYellow);
+      strip.position.set(rmid, ty, rz + 0.205);
+      strip.rotation.z = tilt;
+      strip.name = 'restrooms_caution_tape';
+      group.add(strip);
+    }
+    sign('RESTROOMS · OUT OF ORDER', { x: rmid, y: 2.61, z: rz + 0.232, width: 1.92, height: 0.32, facing: 1,
+      background: '#1d1626', color: '#ffd23f', style: 'wayfinding', font: 'wayfinding' }).name = 'restrooms_header_sign';
+  }
 
   // --- Main hallway dressing ---------------------------------------------------
 
@@ -469,9 +574,21 @@ export function buildMall(scene, colliders) {
 
   // --- Start room props (a closed-down store) -------------------------------
 
-  // Checkout counter
-  box(-4.2, 0, 13.6, -1.2, 0.95, 14.4, mat(COLORS.woodDark), { name: 'counter', vaultable: true });
-  box(-4.25, 0.95, 13.55, -1.15, 1.02, 14.45, mat(COLORS.wood), { collide: false });
+  // Checkout counter: preserve exact 0.95 m vaultable collider; recessed dark toe-kick + vertical wood-slat front paneling.
+  kit.addCollider(-4.2, 0, 13.6, -1.2, 0.95, 14.4).vaultable = true;
+  const counterKick = mat(0x282220);
+  const counterDark = mat(COLORS.woodDark);
+  const counterSlat = mat(0x8c6438);
+  const counterTop = mat(COLORS.wood);
+  box(-4.15, 0, 13.66, -1.25, 0.11, 14.38, counterKick, { collide: false, name: 'counter_kick' });
+  box(-4.2, 0.11, 13.6, -1.2, 0.95, 14.4, counterDark, { collide: false, name: 'counter' });
+  // Vertical wood-slat paneling along the customer-facing (-Z) side of the checkout counter
+  for (let sx = -4.14; sx <= -1.28; sx += 0.14) {
+    box(sx, 0.13, 13.575, sx + 0.095, 0.93, 13.60, counterSlat, { collide: false, name: 'counter_slat' });
+  }
+  box(-4.21, 0.11, 13.57, -4.16, 0.95, 13.62, counterTop, { collide: false, name: 'counter_trim' });
+  box(-1.24, 0.11, 13.57, -1.19, 0.95, 13.62, counterTop, { collide: false, name: 'counter_trim' });
+  box(-4.25, 0.95, 13.55, -1.15, 1.02, 14.45, counterTop, { collide: false });
 
   // Open shelves inside the same original collision box: unchanged walking and navigation space.
   kit.addCollider(-5, 0, 8, -4.4, 2.1, 11.5);
@@ -489,8 +606,10 @@ export function buildMall(scene, colliders) {
   // Clearance-store dressing and framed boarded vents; the existing collision layout stays intact.
   buildStartRoomDetails(kit, R);
 
+  // Framed EVERYTHING MUST GO! clearance sign flush to back wall
+  box(-2.31, 2.24, R.maxZ - 0.045, 2.31, 3.16, R.maxZ, mat(0x4a2422), { collide: false, name: 'start_clearance_frame' });
   sign('EVERYTHING MUST GO!', {
-    x: 0, y: 2.7, z: R.maxZ - 0.02, width: 4.5, height: 0.8, facing: -1,
+    x: 0, y: 2.7, z: R.maxZ - 0.052, width: 4.5, height: 0.8, facing: -1,
     background: '#d62839', color: '#ffffff',
   });
 
@@ -636,11 +755,24 @@ export function buildMall(scene, colliders) {
   props.boardedVent({ ...westWall, center: zAt(9) });
   props.lockerBank({ ...westWall, from: zAt(13), to: zAt(11) });
   props.pipeRun({ ...westWall, from: zAt(SC.length), to: service.points[1].z + SC.width / 2, y: SC.height - 0.45 });
-  // The dead end: boxes in the corner, a vent in the end wall, a sign.
+  // The dead end: boxes in the corner (with packing tape & shipping labels), a vent in the end wall, a sign.
   const endZ = zAt(SC.length);
   const westX = westWall.wallAt;
   box(westX, 0, endZ, westX + 0.7, 0.7, endZ + 0.6, mat(COLORS.cardboard), { name: 'crate' });
   box(westX + 0.05, 0.7, endZ + 0.05, westX + 0.55, 1.15, endZ + 0.5, mat(0xd2a86a), { name: 'crate' });
+  const crateSeam = mat(0x5a4326), crateTape = mat(0xdccaa2), crateLabel = mat(0xf2ede0), crateInk = mat(0x2b2d34);
+  for (const [x0, y0, z0, x1, y1, z1] of [
+    [westX, 0, endZ, westX + 0.7, 0.7, endZ + 0.6],
+    [westX + 0.05, 0.7, endZ + 0.05, westX + 0.55, 1.15, endZ + 0.5],
+  ]) {
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, w = x1 - x0, h = y1 - y0, d = z1 - z0;
+    box(x0 + 0.01, y1, mz - 0.005, x1 - 0.01, y1 + 0.004, mz + 0.005, crateSeam, { collide: false, name: 'crate_seam' });
+    box(x0 - 0.002, y1, mz - 0.032, x1 + 0.004, y1 + 0.008, mz + 0.032, crateTape, { collide: false, name: 'crate_tape' });
+    box(x1, y1 - Math.min(0.16, h * 0.35), mz - 0.032, x1 + 0.006, y1 + 0.006, mz + 0.032, crateTape, { collide: false, name: 'crate_tape' });
+    box(mx - 0.09, y0 + h * 0.42, z1, mx + 0.09, y0 + h * 0.68, z1 + 0.006, crateLabel, { collide: false, name: 'crate_label' });
+    box(mx - 0.06, y0 + h * 0.52, z1 + 0.006, mx + 0.05, y0 + h * 0.55, z1 + 0.009, crateInk, { collide: false, name: 'crate_label' });
+    box(x1, y0 + h * 0.38, mz - d * 0.24, x1 + 0.006, y0 + h * 0.62, mz + d * 0.06, crateLabel, { collide: false, name: 'crate_label' });
+  }
   props.boardedVent({ along: 'x', center: service.points[2].x, wallAt: endZ, facing: 1 });
   sign('NO LOITERING (ESPECIALLY THE UNDEAD)', {
     x: service.points[2].x, y: 2.3, z: endZ + 0.02, width: 2.4, height: 0.32, facing: 1,
@@ -724,10 +856,12 @@ export function buildMall(scene, colliders) {
   // Back of the store: three long shelf aisles (gondolas) running north-south. Aisles are 2.5m
   // (the west one 3.2m, meeting the Food Court shortcut), with a 4.5m
   // walkway at the back and a crossing at the front.
+  const martHousing = mat(look.megaMart.wainscot), martTrim = mat(look.megaMart.band), martRod = mat(COLORS.metal);
   MART_FIXTURES.gondolas.forEach(({ x }) => {
     props.gondola(x - 0.5, -19.5, x + 0.5, -8, { stock: false });
+    box(x - 0.44, 0.84, -8.0, x + 0.44, 1.32, -7.96, martHousing, { collide: false, name: 'mart_sale_back' });
     sign('SALE!', {
-      x, y: 1.0, z: -7.99, width: 0.8, height: 0.4, facing: 1,
+      x, y: 1.08, z: -7.955, width: 0.8, height: 0.4, facing: 1,
       background: '#e63946', color: '#ffffff',
     });
   });
@@ -738,9 +872,21 @@ export function buildMall(scene, colliders) {
     [32.75, 'HOUSEWARES'],
   ];
   for (const [i, [x, department]] of aisles.entries()) {
+    // Solid 0.04 m housing sandwiched between back-to-back aisle sign faces, suspended from ceiling drop rods.
+    box(x - 1.14, 3.06, -7.62, x + 1.14, 3.74, -7.58, martHousing, { collide: false, name: 'mart_aisle_housing' });
+    box(x - 1.15, 3.72, -7.625, x + 1.15, 3.76, -7.575, martTrim, { collide: false, name: 'mart_aisle_trim' });
+    box(x - 1.15, 3.04, -7.625, x + 1.15, 3.08, -7.575, martTrim, { collide: false, name: 'mart_aisle_trim' });
+    for (const dx of [-0.85, 0.85]) {
+      const rodH = M.height - 3.74;
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, rodH, 6), martRod);
+      rod.position.set(x + dx, 3.74 + rodH / 2, -7.6);
+      rod.name = 'mart_aisle_rod';
+      group.add(rod);
+      box(x + dx - 0.045, M.height - 0.04, -7.645, x + dx + 0.045, M.height, -7.555, martHousing, { collide: false, name: 'mart_aisle_flange' });
+    }
     for (const facing of [1, -1]) {
       sign(`AISLE 0${i + 1}`, {
-        x, y: 3.4, z: -7.6 + facing * 0.01, width: 2.2, height: .62, facing,
+        x, y: 3.4, z: -7.6 + facing * 0.025, width: 2.2, height: .62, facing,
         style: 'martBrand', subtext: department,
       });
     }
@@ -761,8 +907,12 @@ export function buildMall(scene, colliders) {
   const parking = buildParkingLot(kit, { zones, mallWallX: M.maxX, wallThickness: T });
   buildMallExterior(kit, LAYOUT);
   props.boardedVent({ along: 'z', center: -2, wallAt: M.maxX, facing: -1 });
+  // 3D framed fascia board behind the PARKING exit header.
+  box(M.maxX - 0.08, 4.3 - 0.45, 2.5 - 3.08, M.maxX - 0.002, 4.3 + 0.45, 2.5 + 3.08, martHousing, { collide: false, name: 'mart_parking_header_fascia' });
+  for (const dy of [-0.45, 0.45]) box(M.maxX - 0.095, 4.3 + dy - 0.03, 2.5 - 3.12, M.maxX - 0.008, 4.3 + dy + 0.03, 2.5 + 3.12, martTrim, { collide: false, name: 'mart_parking_header_trim' });
+  for (const dz of [-3.08, 3.08]) box(M.maxX - 0.095, 4.3 - 0.42, 2.5 + dz - 0.04, M.maxX - 0.008, 4.3 + 0.42, 2.5 + dz + 0.04, martTrim, { collide: false, name: 'mart_parking_header_trim' });
   sign('PARKING  >  ABANDON ALL HOPE', {
-    x: M.maxX - 0.02, y: 4.3, z: 2.5, width: 6, height: 0.8, facing: 'x-',
+    x: M.maxX - 0.085, y: 4.3, z: 2.5, width: 6, height: 0.8, facing: 'x-',
     background: '#264653', color: '#ffffff',
   });
 
@@ -1098,13 +1248,21 @@ export function buildMall(scene, colliders) {
     // its shutter blocks the view while closed). A mesh wholly inside a room is skipped when the camera can't see that room.
     cullAreas: [
       { id: 'startRoom', minX: R.minX, maxX: R.maxX, minY: 0, maxY: R.height + 0.3, minZ: H.maxZ + T, maxZ: R.maxZ },
-      { id: 'hallway', minX: H.minX, maxX: H.maxX, minY: 0, maxY: H.height, minZ: H.minZ, maxZ: H.maxZ },
-      { id: 'level2', ...LAYOUT.level2.rect, minY: upperY, maxY: upperY + LAYOUT.level2.height + 0.3 },
+      { id: 'hallway', minX: H.minX, maxX: H.maxX, minY: 0, maxY: H.height, minZ: H.minZ - T + 0.01, maxZ: H.maxZ },
+      { id: 'level2', ...LAYOUT.level2.rect, maxX: LAYOUT.level2.rect.maxX + T,
+        minZ: LAYOUT.level2.rect.minZ - concourse.shopfronts.interiorDepth - T - 0.1,
+        maxZ: LAYOUT.level2.rect.maxZ + T, minY: upperY, maxY: upperY + LAYOUT.level2.height + 0.3 },
+      // Recessed north alcoves on Level 2 (listed before atrium so Pretzel Palace's kitchen is never tagged as atrium).
+      { id: 'level2NorthWest', minX: -17.5, maxX: -10.3, minY: upperY, maxY: upperY + LAYOUT.level2.height + 0.3,
+        minZ: LAYOUT.level2.rect.maxZ + T, maxZ: LAYOUT.level2.rect.maxZ + concourse.shopfronts.interiorDepth + T + 0.1 },
+      { id: 'level2Pretzel', minX: 4.0, maxX: AT.rect.minX - atriumDetails.shopInterior.depth - 0.1, minY: upperY, maxY: upperY + LAYOUT.level2.height + 0.3,
+        minZ: LAYOUT.level2.rect.maxZ + T, maxZ: LAYOUT.level2.rect.maxZ + 2.5 },
       { id: 'shoePer', ...LAYOUT.level2.sections.find(s => s.id === 'shoePer'), minZ: LAYOUT.level2.rect.maxZ + T,
         minY: upperY, maxY: upperY + LAYOUT.level2.height + 0.3 },
       { id: 'workshop', ...LAYOUT.level2.sections.find(s => s.id === 'workshop'), minZ: LAYOUT.level2.rect.maxZ + T,
         minY: upperY, maxY: upperY + LAYOUT.level2.height + T },
       { id: 'workshopHall', ...LAYOUT.level2.sections.find(s => s.id === 'workshopHall'),
+        maxZ: LAYOUT.level2.workshop.hall.maxZ + 1.5, // covers the 1.38 m recessed Returns Chute tunnel behind hall_north
         minY: upperY, maxY: upperY + LAYOUT.level2.workshop.hall.height + T },
       { id: 'foodCourt', minX: F.minX, maxX: F.maxX, minY: 0, maxY: F.height + 0.3, minZ: F.minZ - 6, maxZ: F.maxZ }, // (+ the recessed stores)
       { id: 'megaMart', minX: M.minX + T, maxX: M.maxX, minY: 0, maxY: M.height + 0.3, minZ: M.minZ, maxZ: M.maxZ },
@@ -1124,6 +1282,13 @@ export function buildMall(scene, colliders) {
       ...cinemaConnection.portals,
       ...LAYOUT.level2.shoeStore.entrances.map(e => ({ a: 'level2', b: 'shoePer', minX: e.from, maxX: e.to,
         minY: upperY, maxY: upperY + e.top, minZ: LAYOUT.level2.rect.maxZ, maxZ: LAYOUT.level2.rect.maxZ + T })),
+      // Doorless portals into Level 2's recessed north storefront alcoves (KEYS CUT, YOUR STORE HERE!, PRETZEL PALACE).
+      { a: 'level2', b: 'level2NorthWest', minX: -17.1, maxX: -13.1, minY: upperY, maxY: upperY + 2.5,
+        minZ: LAYOUT.level2.rect.maxZ, maxZ: LAYOUT.level2.rect.maxZ + T },
+      { a: 'level2', b: 'level2NorthWest', minX: -12.3, maxX: -10.45, minY: upperY, maxY: upperY + 2.5,
+        minZ: LAYOUT.level2.rect.maxZ, maxZ: LAYOUT.level2.rect.maxZ + T },
+      { a: 'level2', b: 'level2Pretzel', minX: 4.22, maxX: 7.55, minY: upperY, maxY: upperY + 2.5,
+        minZ: LAYOUT.level2.rect.maxZ, maxZ: LAYOUT.level2.rect.maxZ + T },
       ...[...LAYOUT.level2.workshop.entrances, LAYOUT.level2.workshop.window].map(e => ({ a: 'level2', b: 'workshop',
         minX: e.from, maxX: e.to, minY: upperY + (e.sill ?? 0), maxY: upperY + e.top,
         minZ: LAYOUT.level2.rect.maxZ, maxZ: LAYOUT.level2.rect.maxZ + T })),
@@ -1152,7 +1317,7 @@ export function buildMall(scene, colliders) {
         { id: 'upper', label: 'Level 2',
           rooms: ['level2', 'shoePer', 'workshop', 'workshopHall', 'atrium', 'cinemaLobby', 'cinemaScreen', 'cinemaPassage', 'cinemaStairwell'] },
       ],
-      shapes: { atrium: AT.rect },
+      shapes: { atrium: AT.rect, workshopHall: LAYOUT.level2.sections.find(s => s.id === 'workshopHall') },
       voids: [
         ...[escalator.hole, ...LAYOUT.level2.voids].map((r) => ({ floor: 'upper', ...r })),
         { floor: 'upper', minX: AT.rect.minX + AT.ringDepth, maxX: AT.rect.maxX - AT.ringDepth, minZ: AT.rect.minZ + AT.ringDepth, maxZ: AT.rect.maxZ - AT.ringDepth },

@@ -155,32 +155,57 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
   }
 
   // Mall-owned signage shares a palette; store identities stay their own.
-  sign('SUNSET GALLERIA', { x: 0, y: 3.35, z: 15.94, width: 3.6, height: 0.48, facing: -1 });
+  // Framed SUNSET GALLERIA & TRADING HOURS signs in the Start Room (flush 3D backing & bezel frames).
+  box('start_sunset_frame', 0, 3.35, 15.972, 3.74, 0.60, 0.055, dark);
+  sign('SUNSET GALLERIA', { x: 0, y: 3.35, z: 15.938, width: 3.6, height: 0.48, facing: -1 });
   // (North of HOFFMAN'S side door, which took the stretch of wall this notice hung on.)
-  sign('TRADING HOURS: UNTIL FURTHER NOTICE', { x: -4.94, y: 2.65, z: 14.9, width: 2.0, height: 0.25, facing: 'x+' });
-  // (The directory hung at x -18 until HOFFMAN'S gate took that stretch of wall: now over the hallway's north-west vent.)
-  // (Raised 0.25 m: that vent is boarded with planks up to y 1.35 at the same z as these rows, so the lowest row flickered against them.)
-  const directoryRise = 0.25;
-  sign('Sunset Galleria / Directory', { x: -6.9, y: 2.6 + directoryRise, z: 5.95, width: 2.3, height: 0.34, facing: -1, font: 'wayfinding' });
+  box('start_hours_frame', -4.972, 2.65, 14.9, 0.055, 0.35, 2.12, dark);
+  sign('TRADING HOURS: UNTIL FURTHER NOTICE', { x: -4.938, y: 2.65, z: 14.9, width: 2.0, height: 0.25, facing: 'x+' });
+  // Main Hallway Directory: framed inside a recessed wall display case with brass perimeter trim & overhead light hood.
+  // (Raised 0.32 m so the lower case frame cleanly clears the north-west boarded vent's top flange at y = 1.44.)
+  const directoryRise = 0.32;
+  const dirX = -6.9, dirZ = 5.995, dirW = 2.46, dirY0 = 1.48, dirY1 = 3.16;
+  const dirBrass = kit.mat(0xc9a35a, { metalness: 0.45, roughness: 0.38 });
+  const dirGlow = kit.mat(0xffe7b8, { emissive: 0xffd27d, emissiveIntensity: 0.85, roughness: 0.25 });
+  // Place directory case pieces via kit.box so roomCulling tags them to the hallway layer (not global atmosphere batch).
+  const dirBox = (name, x, y, z, w, h, d, m) =>
+    kit.box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2, m, { collide: false, name });
+  dirBox('directory_case_back', dirX, (dirY0 + dirY1) / 2, dirZ - 0.02, dirW, dirY1 - dirY0, 0.04, dark);
+  dirBox('directory_case_top', dirX, dirY1 + 0.03, dirZ - 0.065, dirW + 0.08, 0.07, 0.13, dark);
+  dirBox('directory_case_lamp', dirX, dirY1 - 0.008, dirZ - 0.075, dirW - 0.16, 0.018, 0.06, dirGlow);
+  dirBox('directory_case_bot', dirX, dirY0 - 0.025, dirZ - 0.045, dirW + 0.08, 0.05, 0.09, dirBrass);
+  for (const side of [-1, 1]) {
+    dirBox('directory_case_side', dirX + side * (dirW / 2 + 0.0225), (dirY0 + dirY1) / 2, dirZ - 0.045, 0.045, dirY1 - dirY0, 0.09, dirBrass);
+  }
+  sign('Sunset Galleria / Directory', { x: dirX, y: 2.6 + directoryRise, z: 5.948, width: 2.3, height: 0.34, facing: -1, font: 'wayfinding' });
   for (const [i, text] of ['Food Court  ·  South', 'Mega Mart  ·  East', "Hoffman's  ·  North-West", 'Cinema  ·  Upstairs, West'].entries()) {
-    sign(text, { x: -6.9, y: 2.19 + directoryRise - i * 0.29, z: 5.94, width: 2.3, height: 0.25, facing: -1,
+    const ry = 2.19 + directoryRise - i * 0.29;
+    sign(text, { x: dirX, y: ry, z: 5.948, width: 2.3, height: 0.25, facing: -1,
       background: '#eee1c1', color: '#2e5158', font: 'wayfinding' });
+    dirBox('directory_divider', dirX, ry + 0.145, 5.955, 2.34, 0.014, 0.02, dirBrass);
   }
   sign('Please enjoy your stay', { x: 18.8, y: 3.6, z: 5.95, width: 1.8, height: 0.28, facing: -1, font: 'wayfinding' });
   sign('TABLES ARE FOR CUSTOMERS. MOSTLY.', { x: -16.9, y: 2.8, z: -14.25, width: 3.1, height: 0.3, facing: 1 });
   sign('RESTOCK IN PROGRESS', { x: 29.05, y: 2.1, z: -23.95, width: 1.8, height: 0.28, facing: 1 });
 
-  // (Hung under the bridge between the two balcony voids.)
-  const hanging = sign('Food Court  /  Mega Mart  →', { x: 0.5, y: 4.5, z: 2,
+  // (Hung under the bridge between the two balcony voids: solid housing board sandwiched between the two faces.)
+  const swaying = new THREE.Group();
+  swaying.name = 'hallway_hanging_sign';
+  swaying.userData.dynamic = true;
+  group.add(swaying);
+  const signHousing = new THREE.Mesh(new THREE.BoxGeometry(3.30, 0.50, 0.044), dark);
+  signHousing.name = 'hallway_hanging_sign_housing';
+  signHousing.position.set(0, 0, -0.026);
+  const hanging = sign('Food Court  /  Mega Mart  →', { x: 0.5, y: 4.5, z: 2.026,
     width: 3.2, height: 0.42, facing: 1, font: 'wayfinding' });
-  // A second face for the return trip; both pivot around the same centre.
-  const reverse = sign('←  Food Court  /  Mega Mart', { x: 0.5, y: 4.5, z: 1.98,
+  const reverse = sign('←  Food Court  /  Mega Mart', { x: 0.5, y: 4.5, z: 1.974,
     width: 3.2, height: 0.42, facing: -1, font: 'wayfinding' });
-  // The sign sways (pose() below), so its two faces hang in a group flagged userData.dynamic: everything else under the
-  // map has its matrix frozen after batching (world/staticBatch.js freezeStatic) and would stop moving.
-  const swaying = new THREE.Group(); swaying.name = 'hallway_hanging_sign'; swaying.userData.dynamic = true;
-  group.add(swaying); swaying.add(hanging, reverse);
-  for (const x of [-0.7, 1.7]) box('sign_suspension', x, 5.35, 2, 0.025, 1.3, 0.025, metal);
+  hanging.add(signHousing);
+  swaying.add(hanging, reverse);
+  for (const x of [-0.7, 1.7]) {
+    box('sign_suspension', x, 5.37, 2, 0.025, 1.26, 0.025, metal);
+    box('sign_ceiling_plate', x, 5.98, 2, 0.11, 0.03, 0.11, dark);
+  }
 
   // Interrupted lunch. Trays, cups and cartons stay on existing table tops.
   for (const [x, z, angle] of [[-9, -6.5, 0.2], [5.5, -10.6, -0.25]]) {
@@ -387,7 +412,9 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
     return atmosphere.motion.tubeMin + (1.2 - atmosphere.motion.tubeMin) * slow * stutter;
   }
   function pose() {
-    hanging.rotation.z = reverse.rotation.z = Math.sin(time * Math.PI * 2 / atmosphere.motion.signPeriod) * atmosphere.motion.signRadians;
+    const sway = Math.sin(time * Math.PI * 2 / atmosphere.motion.signPeriod) * atmosphere.motion.signRadians;
+    hanging.rotation.z = sway;
+    reverse.rotation.z = -sway;
     const tubeLevel = ballastWave(time);
     tubeMaterial.emissiveIntensity = tubeLevel;
     // The ambient extras can be switched off (weak computers): lights to zero (kept in the scene, so no shader

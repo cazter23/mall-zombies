@@ -46,8 +46,11 @@ test('Extra Modes: listed after Classic, opens the arena list (each with its lin
   for (const arena of arenas.list) assert.equal(arenaButton(arena.id).textContent, arena.name);
   assert.equal(document.activeElement, arenaButton('startRoom'), 'the first arena is focused the first time');
   const best = (id) => document.querySelector('[data-arena-best="' + id + '"]').textContent;
-  assert.equal(best('cinema'), arenas.menu.noBest);
+  screens.setArenaBests({});
+  const cinemaBest = document.querySelector('[data-arena-best="cinema"]');
+  assert.equal(cinemaBest.hidden, true);
   screens.setArenaBests({ cinema: 12 });
+  assert.equal(cinemaBest.hidden, false);
   assert.equal(best('cinema'), arenas.menu.best(12));
   assert.equal(best('parkingLot'), arenas.menu.noBest);
 

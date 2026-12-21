@@ -127,6 +127,7 @@ test('the board opens from the title, lists a gun\'s three challenges with progr
   assert.ok(feat.textContent.includes('Clear 50 zombies with the Nail Gun in one round.'));
   assert.ok(feat.textContent.includes(lockerWords.featProgress(31, 50)));
   assert.ok(feat.textContent.includes(cfg.slotTags[3]));
+  assert.equal(feat.querySelector('.challenge-meter').style.getPropertyValue('--progress'), '62%');
   assert.ok(t.book.element.querySelector('.challenge-pins').textContent.includes(cfg.pinCount(0, 3)));
 
   feat.click();

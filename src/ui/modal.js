@@ -1,19 +1,45 @@
-// Settings/Controls sit above another menu. Inert siblings prevent clicks and keyboard
-// activation behind the dialog; the focus trap also handles Tab wrapping and scripted focus.
+// Settings/Controls sit above another menu (and Controls can open on top of Settings).
+// A shared stack keeps only the topmost modal active, handles Escape/Tab for that modal alone,
+// and restores pre-modal inert states cleanly even when modals close in any order.
+const stack = [];
+let baselineInert = null;
+
+function syncInert() {
+  for (let i = stack.length - 1; i >= 0; i--) {
+    if (!document.body.children.includes(stack[i].root)) stack.splice(i, 1);
+  }
+  if (!stack.length) {
+    if (baselineInert) {
+      for (const [node, inert] of baselineInert) node.inert = inert;
+      baselineInert = null;
+    }
+    return;
+  }
+  if (!baselineInert) {
+    baselineInert = [...document.body.children].map((node) => [node, node.inert]);
+  }
+  const top = stack.at(-1).root;
+  for (const node of document.body.children) node.inert = node !== top;
+}
+
 export function createModal(root, onClose) {
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.tabIndex = -1;
   let previousFocus = null;
-  let blocked = null;
+  let openState = false;
+  const entry = { root };
   const controls = () => [...root.querySelectorAll('button, input, select, [tabindex]')]
     .filter((node) => !node.disabled && node.tabIndex >= 0 && node.getClientRects().length);
   const focusFirst = () => (controls()[0] ?? root).focus();
+  const isTop = () => stack.at(-1) === entry;
 
   function keydown(event) {
+    if (!isTop()) return;
     if (event.code === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
+      event.stopImmediatePropagation?.();
       onClose();
     } else if (event.code === 'Tab') {
       const nodes = controls();
@@ -25,28 +51,31 @@ export function createModal(root, onClose) {
     }
   }
   function focusin(event) {
+    if (!isTop()) return;
     if (!root.contains(event.target)) focusFirst();
   }
 
   return {
     open() {
-      if (blocked) return;
+      if (openState) return;
+      openState = true;
       previousFocus = document.activeElement;
       root.classList.remove('hidden');
-      blocked = [...document.body.children].filter((node) => node !== root)
-        .map((node) => [node, node.inert]);
-      for (const [node] of blocked) node.inert = true;
+      stack.push(entry);
+      syncInert();
       document.addEventListener('keydown', keydown, { capture: true });
       document.addEventListener('focusin', focusin, { capture: true });
       focusFirst();
     },
     close() {
-      if (!blocked) return;
+      if (!openState) return;
+      openState = false;
       document.removeEventListener('keydown', keydown, { capture: true });
       document.removeEventListener('focusin', focusin, { capture: true });
       root.classList.add('hidden');
-      for (const [node, inert] of blocked) node.inert = inert;
-      blocked = null;
+      const idx = stack.indexOf(entry);
+      if (idx >= 0) stack.splice(idx, 1);
+      syncInert();
       if (previousFocus?.isConnected && !previousFocus.closest('[inert], .hidden')) previousFocus.focus();
     },
   };

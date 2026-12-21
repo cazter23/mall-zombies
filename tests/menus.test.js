@@ -68,6 +68,36 @@ test('a modal isolates background menus, traps Tab in both directions, and resto
   assert.equal(document.activeElement, quit);
 });
 
+test('stacked modals (Controls opened from Settings) close one at a time on Escape and never leave the title inert', () => {
+  const { document, key } = menuDom();
+  const title = document.createElement('div');
+  const first = document.createElement('div');
+  first.className = 'hidden';
+  const second = document.createElement('div');
+  second.className = 'hidden';
+  document.body.append(title, first, second);
+  const m1 = createModal(first, () => m1.close());
+  const m2 = createModal(second, () => m2.close());
+
+  m1.open();
+  assert.equal(title.inert, true);
+  assert.equal(first.inert, false);
+  m2.open();
+  assert.equal(title.inert, true);
+  assert.equal(first.inert, true);
+  assert.equal(second.inert, false, 'top stacked modal is interactive');
+
+  key('Escape');
+  assert.equal(second.classList.contains('hidden'), true, 'first Escape closes only the top modal');
+  assert.equal(first.classList.contains('hidden'), false, 'underlying modal stays open');
+  assert.equal(first.inert, false, 'underlying modal becomes interactive again');
+  assert.equal(title.inert, true);
+
+  key('Escape');
+  assert.equal(first.classList.contains('hidden'), true, 'second Escape closes the underlying modal');
+  assert.equal(title.inert, false, 'title is interactive again');
+});
+
 test('controller preset navigation wraps; custom values choose an endpoint; only one preset is highlighted', () => {
   const t = settingsMenu();
   try {
@@ -312,4 +342,48 @@ test('starting from the chooser stores the mode and plays once: no reset, no Fre
   later.show('title');
   globalThis.document.querySelector('[data-action="play"]').click();
   assert.equal(globalThis.document.activeElement, globalThis.document.querySelector('[data-action="classic"]'));
+});
+
+test('Title groups reference screens under Employee file, and Settings hides advanced graphics behind a toggle and links Controls', () => {
+  const { document, key } = menuDom();
+  const screens = createScreens();
+  screens.show('title');
+  const titleActions = document.querySelector('.title-screen').querySelector('.menu-list').querySelectorAll('[data-action]')
+    .filter((b) => !b.hidden).map((b) => b.dataset.action);
+  assert.deepEqual(titleActions, ['play', 'locker', 'employeeFile', 'settings']);
+  document.querySelector('[data-action="employeeFile"]').click();
+  assert.equal(screens.current, 'employeeFile');
+  assert.equal(screens.showsFlyover, true);
+  // Escape backs out of Stats and How to play too.
+  let statsBackCount = 0;
+  screens.on('statsBack', () => { statsBackCount++; screens.show('employeeFile'); });
+  screens.show('stats', {});
+  assert.equal(key('Escape').defaultPrevented, true);
+  assert.equal(statsBackCount, 1);
+  assert.equal(screens.current, 'employeeFile');
+  document.querySelector('[data-action="help"]').click();
+  assert.equal(screens.current, 'help');
+  assert.equal(key('Escape').defaultPrevented, true);
+  assert.equal(screens.current, 'employeeFile');
+  assert.equal(key('Escape').defaultPrevented, true);
+  assert.equal(screens.current, 'title');
+  assert.equal(document.activeElement, document.querySelector('[data-action="employeeFile"]'));
+
+  let controlsOpened = 0;
+  const dom = menuDom();
+  const values = Object.fromEntries(settingDefs.map((def) => [def.id, def.default]));
+  const settings = { defs: settingDefs, get: (id) => values[id], set: (id, v) => { values[id] = v; }, reset: () => {}, onChange: () => {} };
+  const menu = createSettingsMenu(settings, { onOpenControls: () => { controlsOpened++; } });
+  menu.open();
+  const root = dom.document.body.children.at(-1);
+  try {
+    assert.deepEqual(settingsTabs, ['Graphics', 'Controls', 'Audio', 'Comfort']);
+    const collapsed = root.querySelectorAll('.settings-row').length;
+    root.querySelector('.settings-advanced-toggle').querySelector('button').click();
+    const expanded = root.querySelectorAll('.settings-row').length;
+    assert.ok(expanded > collapsed, 'Advanced graphics expands hidden engine rows');
+    root.querySelectorAll('.settings-tab').find((b) => b.textContent === 'Controls').click();
+    root.querySelector('.settings-action-row').querySelector('button').click();
+    assert.equal(controlsOpened, 1);
+  } finally { menu.close(); }
 });

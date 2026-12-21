@@ -857,6 +857,11 @@ export class Zombie {
       const def = sounds[key];
       if (!def) continue;
       this.soundRng ??= soundRandom(++soundSerial);
+      if (def.vocalChance !== undefined) {
+        this.soundMuted ??= {};
+        if (this.soundMuted[key] === undefined) this.soundMuted[key] = this.soundRng() >= def.vocalChance;
+        if (this.soundMuted[key]) continue;
+      }
       this.soundTimers ??= {};
       if (this.soundTimers[key] === undefined) this.soundTimers[key] = this.soundRng() * def.interval;
       this.soundTimers[key] -= dt;

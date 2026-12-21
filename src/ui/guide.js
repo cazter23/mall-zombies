@@ -118,7 +118,7 @@ export function createGuideScreen({ save, onBack, onTurn = null, createPreview =
   element.style.setProperty('--guide-preview', '#' + cfg.preview.background.toString(16).padStart(6, '0'));
   element.innerHTML = `
     <div class="guide-binder">
-      <header class="guide-label"><div class="kicker">${cfg.kicker}</div><h1>${cfg.title}</h1></header>
+      <header class="guide-label"><div class="letterhead">Sunset Galleria · Staff copy</div><h1>${cfg.title}</h1></header>
       <div class="guide-layout">
         <nav class="guide-index"></nav>
         <div class="guide-sheet">

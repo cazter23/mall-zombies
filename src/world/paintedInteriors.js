@@ -11,6 +11,7 @@
 
 const hex = (c) => (typeof c === 'number' ? `#${c.toString(16).padStart(6, '0')}` : c);
 import { drawType } from './typeKit.js';
+import { signStyles } from './signStyles.js';
 
 const ROOMS = {
   music: { wall: '#2c3550', floor: '#3b3048', side: '#262c44' },
@@ -132,7 +133,19 @@ export function paintInterior(ctx, w, h, { kind = 'vacant', light = 0xffffff, li
   }
 }
 
-export function paintShopSign(ctx, w, h, { name, sub = '', ground = '#2b2233', ink = '#ffd6ec', role = 'mallBrand', subRole = 'wayfinding' }) {
+export function paintShopSign(ctx, w, h, { name, sub = '', ground = '#2b2233', ink = '#ffd6ec', role = 'mallBrand', subRole = 'wayfinding', style } = {}) {
+  if (style && signStyles[style]) {
+    const pw = 1024;
+    const ph = Math.max(1, Math.round(pw * h / w));
+    ctx.save();
+    ctx.scale(w / pw, h / ph);
+    signStyles[style]({
+      ctx, text: name, subtext: sub || undefined, width: pw, height: ph, cx: pw / 2, cy: ph / 2,
+      background: hex(ground), color: ink ? hex(ink) : undefined, font: role, seed: `${style}:${name}`,
+    });
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = hex(ground);
   ctx.fillRect(0, 0, w, h);
   drawType(ctx, name, w / 2, sub ? h * 0.4 : h / 2, { role, size: Math.round(h * (sub ? 0.5 : 0.62)), maxWidth: w * 0.92, fill: hex(ink) });

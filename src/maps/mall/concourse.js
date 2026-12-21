@@ -23,9 +23,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { concourse as C, wayfinding } from '../../config/concourse.js';
 import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.js';
-import { paintInterior, paintShopSign, paintCampaign, paintMedallion } from '../../world/paintedInteriors.js';
+import { paintShopSign, paintCampaign, paintMedallion } from '../../world/paintedInteriors.js';
 import { atmosphere } from '../../config/environment.js';
 import { printedMaterial } from '../../world/mapKit.js';
+import { buildPromenadeStorefronts } from './promenadeStorefronts.js';
 
 const hexCss = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -54,24 +55,30 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
 
   // --- Shopfronts + vitrines: their painted panels (interiors and signs) all go on one atlas ---------------------------
   const S = C.shopfronts;
-  // each shop's own lettering (config/typefaces.js roles), by the kind of shop
-  const SHOP_ROLE = { music: ['neonBlock', 'wayfinding'], photo: ['hoffmanSerif', 'hoffmanSub'], jewelry: ['neonScript', 'wayfinding'], keys: ['industrial', 'typewriter'], electronics: ['terminal', 'wayfinding'], toys: ['toyBrand', 'toyBody'] };
-  const roleOf = (kind) => { const [role, subRole] = SHOP_ROLE[kind] ?? ['mallBrand', 'wayfinding']; return { role, subRole }; };
+  // each shop's own lettering and sign style (config/typefaces.js roles + world/signStyles.js), by the kind of shop
+  const SHOP_ROLE = {
+    music: { style: 'music', role: 'music80s', subRole: 'wayfinding' },
+    photo: { style: 'photo', role: 'groovy', subRole: 'wayfinding' },
+    jewelry: { style: 'perfume', role: 'neonScript', subRole: 'wayfinding' },
+    keys: { style: 'industrial', role: 'industrial', subRole: 'typewriter' },
+    electronics: { style: 'tech', role: 'terminal', subRole: 'wayfinding' },
+    toys: { style: 'toy', role: 'toyBrand', subRole: 'toyBody' },
+  };
+  const roleOf = (kind) => SHOP_ROLE[kind] ?? { style: 'standard', role: 'mallBrand', subRole: 'wayfinding' };
   const cells = [];
   const cell = (aspect, draw) => cells.push({ aspect, draw }) - 1;
   const shops = S.level2.map((shop) => {
-    const w = shop.to - shop.from - 2 * S.pilaster, glassH = S.top - S.header - S.sill;
+    const w = shop.to - shop.from - 2 * S.pilaster;
     return {
       ...shop, n: shop.wall === 'south' ? 1 : -1, wallZ: shop.wall === 'south' ? L2.minZ : L2.maxZ,
-      interior: cell(w / glassH, (ctx, cw, ch) => paintInterior(ctx, cw, ch, { kind: shop.kind, light: shop.light, lit: shop.lit, seed: shop.from * 31 + 7 })),
       header: cell((w - 0.2) / (S.header - 0.1), (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.name, sub: shop.sub, ground: hexCss(shop.color), ink: shop.ink, ...roleOf(shop.kind) })),
       blade: cell(S.blade.width / S.blade.height, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.name, ground: hexCss(shop.color), ink: shop.ink, ...roleOf(shop.kind) })),
-      note: shop.note ? cell(3, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.note, ground: '#f4f0e0', ink: '#3b2f44' })) : null,
+      note: shop.note ? cell(3, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.note, ground: '#f4f0e0', ink: '#3b2f44', style: 'handwritten', role: 'marker' })) : null,
     };
   });
+  buildPromenadeStorefronts({ kit, layout, upperY });
   const windows = C.vitrines.map((v) => ({
     ...v, n: v.wall === 'south' ? 1 : -1, wallZ: v.wall === 'south' ? layout.hallway.minZ : layout.hallway.maxZ,
-    interior: cell((v.to - v.from) / (v.top - v.sill), (ctx, cw, ch) => paintInterior(ctx, cw, ch, { kind: v.kind, light: v.light, lit: true, seed: v.from * 17 + 3 })),
     plate: cell(6, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: v.name, ground: hexCss(v.frame), ink: '#fff0d8', ...roleOf(v.kind) })),
   }));
   const atlas = createCanvasAtlas(cells);
@@ -97,28 +104,53 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
 
   const darkFrame = mat(0x2a2530);
   const chrome = metal(0xc9d2da);
+  const tapeMat = mat(0xe6dcc0);
   for (const shop of shops) {
     const n = shop.n, wb = wallBox(shop.wallZ, n, upperY), face = n > 0 ? 0 : Math.PI, P = S.pilaster, D = S.depth;
     const x0 = shop.from + P, x1 = shop.to - P, glassTop = S.top - S.header, mid = (x0 + x1) / 2, w = x1 - x0;
     wb(shop.from, x0, 0, S.top, 0, D, chrome, 'shopfront_pilaster');
     wb(x1, shop.to, 0, S.top, 0, D, chrome, 'shopfront_pilaster');
     wb(x0, x1, glassTop, S.top, 0.02, D, mat(shop.color), 'shopfront_header');
-    wb(x0, x1, 0, S.sill, 0.02, D - 0.03, darkFrame, 'shopfront_kick');
-    const panes = Math.max(1, Math.round(w / 1.6));
-    for (let i = 1; i < panes; i++) { // mullions
-      const u = x0 + (w * i) / panes;
+    // Stepped top cornice lip over header
+    wb(shop.from - 0.03, shop.to + 0.03, S.top, S.top + 0.055, 0, D + 0.045, chrome, 'shopfront_cornice');
+    // Identifiable double-framed glass entry door with chrome push-bar at the east end of each storefront
+    const doorW = Math.min(1.04, w * 0.44);
+    const doorL = x1 - doorW;
+    wb(x0, doorL, 0, S.sill, 0.02, D - 0.03, darkFrame, 'shopfront_kick');
+    // Outer door jambs, inner leaf stiles, top transom rail, bottom kick rail, and chrome push-bar
+    wb(doorL - 0.035, doorL + 0.02, 0, glassTop, D - 0.08, D - 0.02, darkFrame, 'shopfront_door_frame');
+    wb(x1 - 0.05, x1, 0, glassTop, D - 0.08, D - 0.02, darkFrame, 'shopfront_door_frame');
+    wb(doorL + 0.02, x1 - 0.05, 0, 0.14, D - 0.075, D - 0.025, darkFrame, 'shopfront_door_kick');
+    wb(doorL + 0.02, x1 - 0.05, glassTop - 0.34, glassTop - 0.28, D - 0.08, D - 0.02, darkFrame, 'shopfront_door_transom');
+    wb(doorL + 0.055, doorL + 0.095, 0.14, glassTop - 0.34, D - 0.065, D - 0.03, chrome, 'shopfront_door_stile');
+    wb(x1 - 0.115, x1 - 0.075, 0.14, glassTop - 0.34, D - 0.065, D - 0.03, chrome, 'shopfront_door_stile');
+    wb(doorL + 0.12, x1 - 0.14, 0.96, 1.01, D - 0.02, D + 0.025, chrome, 'shopfront_door_pushbar');
+    for (const bx of [doorL + 0.14, x1 - 0.18]) wb(bx, bx + 0.035, 0.965, 1.005, D - 0.05, D - 0.02, darkFrame, 'shopfront_door_bracket');
+    const winW = doorL - x0;
+    const panes = Math.max(1, Math.round(winW / 1.55));
+    for (let i = 1; i < panes; i++) { // mullions across the display glass
+      const u = x0 + (winW * i) / panes;
       wb(u - 0.025, u + 0.025, S.sill, glassTop, D - 0.07, D - 0.03, darkFrame, 'shopfront_mullion');
     }
-    if (shop.gate > 0) { // the roller gate, part (or all) of the way down, behind the glass
+    if (shop.gate > 0) { // the roller gate, part (or all) of the way down, just behind the glass pane
       const gateBottom = glassTop - shop.gate * (glassTop - S.sill);
-      wb(x0 + 0.04, x1 - 0.04, gateBottom, glassTop, 0.06, 0.08, metal(0x9aa3ab), 'shopfront_gate');
-      for (let y = gateBottom + 0.12; y < glassTop - 0.05; y += 0.16) wb(x0 + 0.04, x1 - 0.04, y, y + 0.02, 0.08, 0.09, darkFrame, 'shopfront_gate_slat');
+      wb(x0 + 0.04, x1 - 0.04, gateBottom, glassTop, D - 0.09, D - 0.07, metal(0x9aa3ab), 'shopfront_gate');
+      for (let y = gateBottom + 0.12; y < glassTop - 0.05; y += 0.16) wb(x0 + 0.04, x1 - 0.04, y, y + 0.02, D - 0.07, D - 0.06, darkFrame, 'shopfront_gate_slat');
     }
     const z = (d) => shop.wallZ + n * d;
-    quad('level2', shop.interior, w, glassTop - S.sill, mid, upperY + (S.sill + glassTop) / 2, z(0.03), face);
     pane(w, glassTop - S.sill, mid, upperY + (S.sill + glassTop) / 2, z(D - 0.05), face);
     quad('level2', shop.header, w - 0.2, S.header - 0.1, mid, upperY + S.top - S.header / 2, z(D + 0.012), face);
-    if (shop.note) quad('level2', shop.note, 0.9, 0.3, mid, upperY + 1.35, z(D - 0.04), face);
+    if (shop.note) {
+      quad('level2', shop.note, 0.9, 0.3, mid, upperY + 1.35, z(D - 0.038), face);
+      // Masking-tape strips holding the handwritten note to the glass
+      for (const side of [-1, 1]) {
+        const tape = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.008), tapeMat);
+        tape.position.set(mid + side * 0.38, upperY + 1.50, z(D - 0.034));
+        tape.rotation.z = side * -0.28;
+        tape.name = 'shopfront_note_tape';
+        group.add(tape);
+      }
+    }
     // The blade sign: out over the door end (east end), double-sided, on a bracket from the wall.
     const B = S.blade, bx = x1 - 0.35, by = upperY + B.y, bz = z(B.out + B.width / 2);
     box(bx - 0.012, by - B.height / 2, Math.min(z(B.out), z(B.out + B.width)), bx + 0.012, by + B.height / 2,
@@ -134,19 +166,116 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
         dir: [0, n], color: shop.light, strength: S.spill.strength });
     }
   }
+  // Main Hallway recessed 3D vitrines (BYTE ME ELECTRONICS & PLAY TIME TOYS): real 0.50 m deep display boxes
+  // recessed into the wall opening (d in [-0.26, +0.24]) behind sealed glass, replacing 2D paintInterior quads.
   for (const v of windows) {
     const n = v.n, wb = wallBox(v.wallZ, n, 0), face = n > 0 ? 0 : Math.PI, mid = (v.from + v.to) / 2, w = v.to - v.from;
-    const frame = mat(v.frame), t = 0.1;
-    wb(v.from - t, v.from, v.sill - t, v.top + t, 0, 0.2, frame, 'vitrine_frame');
-    wb(v.to, v.to + t, v.sill - t, v.top + t, 0, 0.2, frame, 'vitrine_frame');
-    wb(v.from, v.to, v.top, v.top + t, 0, 0.2, frame, 'vitrine_frame');
-    wb(v.from, v.to, v.sill - t, v.sill, 0, 0.2, frame, 'vitrine_frame');
+    const frame = mat(v.frame), t = 0.1, backD = -0.26, frontD = 0.24, inset = 0.016;
     const z = (d) => v.wallZ + n * d;
-    quad('hallway', v.interior, w, v.top - v.sill, mid, (v.sill + v.top) / 2, z(0.04), face);
-    pane(w, v.top - v.sill, mid, (v.sill + v.top) / 2, z(0.16), face);
-    quad('hallway', v.plate, Math.min(2.4, w * 0.7), 0.4, mid, v.sill - t - 0.25, z(0.025), face);
+    // Deep perimeter display surround (inset 1.6 cm inside the wall cutout so inner cheeks/head/sill never Z-fight with hallway_wall_south)
+    wb(v.from - t, v.from + inset, v.sill - t, v.top + t, backD, frontD, frame, 'vitrine_frame');
+    wb(v.to - inset, v.to + t, v.sill - t, v.top + t, backD, frontD, frame, 'vitrine_frame');
+    wb(v.from + inset, v.to - inset, v.top - inset, v.top + t, backD, frontD, frame, 'vitrine_frame');
+    wb(v.from + inset, v.to - inset, v.sill - t, v.sill + inset, backD, frontD, frame, 'vitrine_frame');
+    const backWallMat = mat(v.kind === 'electronics' ? 0x151e34 : 0x5c2d4a);
+    const deckMat = mat(v.kind === 'electronics' ? 0x263147 : 0xf4dca8);
+    const lightMat = mat(v.light, { emissive: v.light, emissiveIntensity: 0.95, roughness: 0.25 });
+    wb(v.from + inset, v.to - inset, v.sill + inset, v.top - inset, backD, backD + 0.04, backWallMat, 'vitrine_back');
+    wb(v.from + inset, v.to - inset, v.sill + inset, v.sill + 0.04, backD + 0.04, frontD - 0.04, deckMat, 'vitrine_deck');
+    wb(v.from + 0.12, v.to - 0.12, v.top - inset - 0.045, v.top - inset, -0.08, 0.12, lightMat, 'vitrine_light');
+    if (v.kind === 'electronics') {
+      const tvCase = mat(0x242833), crtGlow = mat(0x7fe8ff, { emissive: 0x5ad8ff, emissiveIntensity: 0.75, roughness: 0.2 });
+      const crtAlt = mat(0x88f5c8, { emissive: 0x4de0a8, emissiveIntensity: 0.65, roughness: 0.2 });
+      const riserMat = mat(0x364463), redLed = mat(0xff4242, { emissive: 0xff2b2b, emissiveIntensity: 0.9 });
+      // Stepped display risers
+      wb(v.from + 0.18, v.from + 1.18, v.sill + 0.04, v.sill + 0.28, -0.20, 0.12, riserMat, 'vitrine_riser');
+      wb(mid - 0.45, mid + 0.45, v.sill + 0.04, v.sill + 0.48, -0.20, 0.12, riserMat, 'vitrine_riser');
+      wb(v.to - 1.18, v.to - 0.18, v.sill + 0.04, v.sill + 0.24, -0.20, 0.12, riserMat, 'vitrine_riser');
+      // Two sculpted 3D CRT TVs (left + center) with recessed screens, dials, and V-shaped rabbit-ear antennas
+      for (const [tx, ty, tw, th, scr] of [
+        [v.from + 0.68, v.sill + 0.28, 0.56, 0.46, crtGlow],
+        [mid, v.sill + 0.48, 0.62, 0.50, crtAlt],
+      ]) {
+        wb(tx - tw / 2, tx + tw / 2, ty, ty + th, -0.18, 0.08, tvCase, 'vitrine_tv');
+        wb(tx - tw / 2 + 0.05, tx + tw / 2 - 0.14, ty + 0.06, ty + th - 0.06, 0.075, 0.095, scr, 'vitrine_tv_screen');
+        wb(tx + tw / 2 - 0.11, tx + tw / 2 - 0.04, ty + 0.08, ty + th - 0.18, 0.08, 0.095, chrome, 'vitrine_tv_grille');
+        wb(tx + tw / 2 - 0.095, tx + tw / 2 - 0.055, ty + th - 0.12, ty + th - 0.08, 0.08, 0.105, redLed, 'vitrine_tv_led');
+        for (const side of [-1, 1]) {
+          const ant = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.28, 0.014), chrome);
+          ant.position.set(tx + side * 0.08, ty + th + 0.12, z(-0.04));
+          ant.rotation.z = side * -0.42;
+          ant.name = 'vitrine_tv_antenna';
+          group.add(ant);
+        }
+      }
+      // 3D Boombox on the right riser (body + twin cylindrical speakers + chrome carry handle)
+      const bx = v.to - 0.68, by = v.sill + 0.24;
+      wb(bx - 0.32, bx + 0.32, by, by + 0.28, -0.14, 0.06, tvCase, 'vitrine_boombox');
+      wb(bx - 0.10, bx + 0.10, by + 0.06, by + 0.20, 0.06, 0.08, riserMat, 'vitrine_boombox_deck');
+      wb(bx - 0.22, bx + 0.22, by + 0.32, by + 0.35, -0.05, -0.02, chrome, 'vitrine_boombox_handle');
+      for (const side of [-1, 1]) {
+        wb(bx + side * 0.20 - 0.015, bx + side * 0.20 + 0.015, by + 0.28, by + 0.33, -0.05, -0.02, chrome, 'vitrine_boombox_handle');
+        const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.025, 10), chrome);
+        spk.rotation.x = Math.PI / 2;
+        spk.position.set(bx + side * 0.20, by + 0.14, z(0.07));
+        spk.name = 'vitrine_boombox_speaker';
+        group.add(spk);
+      }
+      // VCR & stacked software boxes along the shelf
+      wb(v.from + 0.26, v.from + 0.72, v.sill + 0.04, v.sill + 0.15, 0.02, 0.16, tvCase, 'vitrine_vcr');
+      wb(v.from + 0.60, v.from + 0.65, v.sill + 0.08, v.sill + 0.11, 0.16, 0.172, redLed, 'vitrine_vcr_led');
+      wb(v.to - 1.12, v.to - 0.88, v.sill + 0.52, v.sill + 0.76, -0.14, 0.02, mat(0xff8a3d), 'vitrine_box');
+      wb(v.to - 0.84, v.to - 0.62, v.sill + 0.52, v.sill + 0.72, -0.14, 0.02, mat(0x52c4b8), 'vitrine_box');
+    } else {
+      // PLAY TIME TOYS: pastel display shelf, giant alphabet blocks, 3D plush bear & duck, toy rocket, board games
+      const shelfMat = mat(0xffb8d2), blockR = mat(0xe63946), blockB = mat(0x3a86ff), blockY = mat(0xffd23f);
+      const plushBrown = mat(0xa87042), plushCream = mat(0xf6e6c8), duckY = mat(0xffcf33), orange = mat(0xff7b29);
+      wb(v.from + 0.16, v.to - 0.16, v.sill + 0.56, v.sill + 0.61, -0.22, 0.08, shelfMat, 'vitrine_toy_shelf');
+      // Stacked colorful toy blocks (left)
+      const blx = v.from + 0.48;
+      wb(blx - 0.18, blx + 0.12, v.sill + 0.04, v.sill + 0.34, -0.16, 0.12, blockR, 'vitrine_toy_block');
+      wb(blx + 0.16, blx + 0.44, v.sill + 0.04, v.sill + 0.32, -0.14, 0.12, blockB, 'vitrine_toy_block');
+      wb(blx - 0.02, blx + 0.26, v.sill + 0.34, v.sill + 0.56, -0.14, 0.10, blockY, 'vitrine_toy_block');
+      // 3D low-poly plush bear on upper shelf
+      const px = mid - 0.22, py = v.sill + 0.61, pz = z(-0.06);
+      const bearBody = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), plushBrown);
+      bearBody.position.set(px, py + 0.14, pz); bearBody.scale.set(1, 1.15, 0.9);
+      const bearHead = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), plushBrown);
+      bearHead.position.set(px, py + 0.36, pz);
+      const bearSnout = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), plushCream);
+      bearSnout.position.set(px, py + 0.34, pz + n * 0.09);
+      group.add(bearBody, bearHead, bearSnout);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), plushBrown);
+        ear.position.set(px + side * 0.085, py + 0.44, pz);
+        group.add(ear);
+      }
+      // 3D plush duck beside the bear
+      const dx = mid + 0.42;
+      const duckBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), duckY);
+      duckBody.position.set(dx, py + 0.11, pz); duckBody.scale.set(1.15, 0.9, 0.9);
+      const duckHead = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), duckY);
+      duckHead.position.set(dx, py + 0.25, pz + n * 0.03);
+      wb(dx - 0.035, dx + 0.035, py + 0.22, py + 0.26, -0.02, 0.09, orange, 'vitrine_duck_beak');
+      group.add(duckBody, duckHead);
+      // Toy rocket + stacked board-game boxes on lower deck right
+      const rx = v.to - 0.52, ry = v.sill + 0.04;
+      const rocket = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.30, 8), mat(0xf4f1e6));
+      rocket.position.set(rx, ry + 0.15, z(-0.04));
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.14, 8), blockR);
+      nose.position.set(rx, ry + 0.37, z(-0.04));
+      group.add(rocket, nose);
+      wb(mid - 0.15, mid + 0.42, v.sill + 0.04, v.sill + 0.14, -0.18, 0.10, mat(0x69b89d), 'vitrine_boardgame');
+      wb(mid - 0.10, mid + 0.38, v.sill + 0.14, v.sill + 0.23, -0.16, 0.08, blockY, 'vitrine_boardgame');
+    }
+    pane(w, v.top - v.sill, mid, (v.sill + v.top) / 2, z(0.20), face);
+    // Framed 3D nameplate box below the vitrine (clamped cleanly above y = 0 so it never clips the floor)
+    const plateW = Math.min(2.4, w * 0.7), plateH = 0.36;
+    const plateY = Math.max(plateH / 2 + 0.04, v.sill - t - 0.23);
+    wb(mid - plateW / 2 - 0.045, mid + plateW / 2 + 0.045, plateY - plateH / 2 - 0.03, plateY + plateH / 2 + 0.03, 0, 0.065, frame, 'vitrine_plate_box');
+    quad('hallway', v.plate, plateW, plateH, mid, plateY, z(0.072), face);
     const f = floorBelow(mid, 1, z(0.6));
-    if (f) streaks.add({ x: mid, y: f.y + C.glow.panels.lift, z: z(0.2 + 1.1), width: w, depth: 2.2, dir: [0, n], color: v.light, strength: S.spill.strength * 0.8 });
+    if (f) streaks.add({ x: mid, y: f.y + C.glow.panels.lift, z: z(0.24 + 1.1), width: w, depth: 2.2, dir: [0, n], color: v.light, strength: S.spill.strength * 0.8 });
   }
   const paintedMaterial = printedMaterial(atlas.texture, { glow: 0.45 });
   for (const [area, list] of Object.entries(painted)) {
@@ -283,23 +412,110 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
       }
     }
   }
-  // The drinking fountain on the hallway's west wall, and the restroom sign pointing to the Service Corridor.
-  const FO = X.fountain, ox = FO.x + 0.02;
-  box(ox, 0, FO.z - 0.22, ox + 0.18, 0.72, FO.z + 0.22, mat(0xb8bec6), { collide: false, name: 'fountain_pedestal' });
-  box(ox, 0.72, FO.z - 0.3, ox + 0.28, 0.9, FO.z + 0.3, chrome, { collide: false, name: 'fountain_basin' });
-  box(ox + 0.14, 0.9, FO.z - 0.03, ox + 0.2, 0.96, FO.z + 0.03, chrome, { collide: false, name: 'fountain_spout' });
-  kit.sign(FO.name, { x: FO.x + 0.025, y: 2.05, z: FO.signZ, width: 1.3, height: 0.32, facing: 'x+', ...wayfinding });
-  // The ATM: a slab of a machine against the hallway's south wall.
-  const A = X.atm, az = A.z;
-  box(A.x - A.width / 2, 0, az, A.x + A.width / 2, 1.62, az + 0.25, mat(0x3a4250), { collide: false, name: 'atm_body' });
-  box(A.x - 0.2, 1.12, az + 0.25, A.x + 0.2, 1.36, az + 0.262, mat(0x7fe0c4, { emissive: 0x7fe0c4, emissiveIntensity: 0.7 }), { collide: false, name: 'atm_screen' });
-  box(A.x - 0.22, 0.86, az + 0.25, A.x + 0.22, 0.98, az + 0.29, grille, { collide: false, name: 'atm_keypad' });
-  kit.sign('CASH · 24 HRS · SOMETIMES', { x: A.x, y: 1.5, z: az + 0.257, width: A.width - 0.06, height: 0.12, facing: 1, ...wayfinding });
-  for (const p of X.pullStations) { // red fire alarm pulls by the exits
-    const t = 0.04, red = mat(0xc8102e);
-    if (p.wall === 'west') box(p.x, 1.1, p.z - 0.06, p.x + t, 1.28, p.z + 0.06, red, { collide: false, name: 'fire_pull' });
-    else if (p.wall === 'east') box(p.x - t, 1.1, p.z - 0.06, p.x, 1.28, p.z + 0.06, red, { collide: false, name: 'fire_pull' });
-    else box(p.x - 0.06, 1.1, p.z, p.x + 0.06, 1.28, p.z + t, red, { collide: false, name: 'fire_pull' });
+  // Drinking fountain on the hallway's west wall: stainless backsplash, louvered cooler body, hollowed rimmed basin + drain grate,
+  // angled bubbler + chrome guard, front push-bar, and framed RESTROOMS → sign.
+  const FO = X.fountain, ox = FO.x + 0.015;
+  const coolerBody = mat(0xb8bec6);
+  const darkMetal = mat(0x282d33);
+  // Stainless backsplash + recessed base plinth + louvered cooler cabinet
+  box(ox, 0.88, FO.z - 0.34, ox + 0.028, 1.44, FO.z + 0.34, chrome, { collide: false, name: 'fountain_backsplash' });
+  box(ox + 0.02, 0, FO.z - 0.20, ox + 0.20, 0.06, FO.z + 0.20, darkMetal, { collide: false, name: 'fountain_plinth' });
+  box(ox, 0.06, FO.z - 0.24, ox + 0.23, 0.74, FO.z + 0.24, coolerBody, { collide: false, name: 'fountain_pedestal' });
+  for (let i = 0; i < 4; i++) { // side cooler louvers
+    const ly = 0.20 + i * 0.11;
+    box(ox + 0.04, ly, FO.z - 0.246, ox + 0.19, ly + 0.022, FO.z - 0.238, darkMetal, { collide: false, name: 'fountain_louver' });
+    box(ox + 0.04, ly, FO.z + 0.238, ox + 0.19, ly + 0.022, FO.z + 0.246, darkMetal, { collide: false, name: 'fountain_louver' });
+  }
+  // Hollowed rimmed stainless basin (4 perimeter walls around a recessed deck + circular drain grate)
+  box(ox, 0.74, FO.z - 0.30, ox + 0.29, 0.82, FO.z + 0.30, chrome, { collide: false, name: 'fountain_basin' });
+  box(ox, 0.82, FO.z - 0.30, ox + 0.29, 0.90, FO.z - 0.24, chrome, { collide: false, name: 'fountain_rim' });
+  box(ox, 0.82, FO.z + 0.24, ox + 0.29, 0.90, FO.z + 0.30, chrome, { collide: false, name: 'fountain_rim' });
+  box(ox, 0.82, FO.z - 0.24, ox + 0.06, 0.90, FO.z + 0.24, chrome, { collide: false, name: 'fountain_rim' });
+  box(ox + 0.23, 0.82, FO.z - 0.24, ox + 0.29, 0.90, FO.z + 0.24, chrome, { collide: false, name: 'fountain_rim' });
+  disc(0.042, 0.012, ox + 0.145, 0.825, FO.z, darkMetal, 'fountain_drain', 10);
+  // Angled chrome bubbler nozzle + protective guard hood + front push-bar
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.10, 8), chrome);
+  spout.position.set(ox + 0.16, 0.92, FO.z - 0.18);
+  spout.rotation.x = 0.45;
+  spout.name = 'fountain_spout';
+  group.add(spout);
+  box(ox + 0.13, 0.90, FO.z - 0.23, ox + 0.19, 0.97, FO.z - 0.20, chrome, { collide: false, name: 'fountain_guard' });
+  box(ox + 0.29, 0.76, FO.z - 0.18, ox + 0.315, 0.83, FO.z + 0.18, chrome, { collide: false, name: 'fountain_pushbar' });
+  box(FO.x, 1.87, FO.signZ - 0.68, FO.x + 0.025, 2.23, FO.signZ + 0.68, darkFrame, { collide: false, name: 'restroom_sign_frame' });
+  kit.sign(FO.name, { x: FO.x + 0.032, y: 2.05, z: FO.signZ, width: 1.3, height: 0.32, facing: 'x+', ...wayfinding });
+
+  // ATM against the hallway's south wall: stepped plinth, recessed cash dispenser, angled keypad deck,
+  // recessed CRT hood with privacy wings, card/receipt slots, and lit overhanging canopy.
+  const A = X.atm, az = A.z, aw = A.width;
+  const atmBody = mat(0x3a4250), atmDark = mat(0x1f242c), atmAccent = mat(0x274c54);
+  const atmScreen = mat(0x7fe0c4, { emissive: 0x7fe0c4, emissiveIntensity: 0.72, roughness: 0.2 });
+  const cardGlow = mat(0x47e88d, { emissive: 0x3ad67e, emissiveIntensity: 0.9 });
+  const atmRed = mat(0xd64045), atmGreen = mat(0x3ab870);
+  // Stepped plinth + main lower housing + recessed cash dispenser tray
+  box(A.x - aw / 2 - 0.03, 0, az, A.x + aw / 2 + 0.03, 0.12, az + 0.29, atmDark, { collide: false, name: 'atm_plinth' });
+  box(A.x - aw / 2, 0.12, az, A.x + aw / 2, 0.84, az + 0.25, atmBody, { collide: false, name: 'atm_body' });
+  box(A.x - 0.24, 0.64, az + 0.21, A.x + 0.24, 0.76, az + 0.26, atmDark, { collide: false, name: 'atm_dispenser' });
+  box(A.x - 0.26, 0.61, az + 0.25, A.x + 0.26, 0.645, az + 0.30, chrome, { collide: false, name: 'atm_dispenser_lip' });
+  // Angled recessed keypad deck + raised buttons
+  const kpDeck = new THREE.Mesh(new THREE.BoxGeometry(aw - 0.06, 0.18, 0.11), atmDark);
+  kpDeck.position.set(A.x, 0.92, az + 0.245);
+  kpDeck.rotation.x = -0.35;
+  kpDeck.name = 'atm_keypad';
+  group.add(kpDeck);
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
+    const kx = A.x - 0.16 + col * 0.095, ky = 0.87 + row * 0.042;
+    const kMat = col === 3 ? (row === 0 ? atmGreen : row === 2 ? atmRed : chrome) : white;
+    box(kx, ky, az + 0.285 - row * 0.015, kx + 0.055, ky + 0.025, az + 0.308 - row * 0.015, kMat, { collide: false, name: 'atm_key' });
+  }
+  // Upper fascia behind recessed CRT hood + deep side privacy wings + card/receipt slots
+  box(A.x - aw / 2, 1.00, az, A.x + aw / 2, 1.44, az + 0.20, atmBody, { collide: false, name: 'atm_upper' });
+  box(A.x - aw / 2, 1.00, az + 0.20, A.x - aw / 2 + 0.06, 1.44, az + 0.31, atmDark, { collide: false, name: 'atm_wing_l' });
+  box(A.x + aw / 2 - 0.06, 1.00, az + 0.20, A.x + aw / 2, 1.44, az + 0.31, atmDark, { collide: false, name: 'atm_wing_r' });
+  box(A.x - 0.24, 1.06, az + 0.195, A.x + 0.10, 1.38, az + 0.225, atmDark, { collide: false, name: 'atm_crt_bezel' });
+  box(A.x - 0.21, 1.09, az + 0.218, A.x + 0.07, 1.35, az + 0.232, atmScreen, { collide: false, name: 'atm_screen' });
+  // Card slot with lit green bezel + receipt slot beside screen
+  box(A.x + 0.14, 1.21, az + 0.20, A.x + 0.26, 1.29, az + 0.24, atmDark, { collide: false, name: 'atm_card_slot' });
+  box(A.x + 0.16, 1.24, az + 0.235, A.x + 0.24, 1.26, az + 0.25, cardGlow, { collide: false, name: 'atm_card_led' });
+  box(A.x + 0.14, 1.09, az + 0.20, A.x + 0.26, 1.14, az + 0.235, atmDark, { collide: false, name: 'atm_receipt_slot' });
+  // Overhanging lit canopy box
+  box(A.x - aw / 2 - 0.02, 1.44, az, A.x + aw / 2 + 0.02, 1.66, az + 0.31, atmAccent, { collide: false, name: 'atm_canopy' });
+  box(A.x - aw / 2 + 0.04, 1.425, az + 0.20, A.x + aw / 2 - 0.04, 1.445, az + 0.29, atmScreen, { collide: false, name: 'atm_canopy_glow' });
+  kit.sign('CASH · 24 HRS · SOMETIMES', { x: A.x, y: 1.55, z: az + 0.318, width: aw - 0.04, height: 0.13, facing: 1, background: '#0c1618', color: '#7fe0c4', style: 'digital' });
+
+  // Fire pull stations (3x): stepped housing, white T-bar pull, vertical conduit pipe, and red fire bell/strobe above.
+  const fireRed = mat(0xc8102e);
+  const strobeGlow = mat(0xff5a5a, { emissive: 0xff2b2b, emissiveIntensity: 0.85 });
+  for (const p of X.pullStations) {
+    const alongZ = p.wall === 'west' || p.wall === 'east';
+    const dir = p.wall === 'west' || p.wall === 'south' ? 1 : -1;
+    const fbox = (u0, u1, y0, y1, d0, d1, m, name) => {
+      if (alongZ) {
+        const xa = p.x + dir * d0, xb = p.x + dir * d1;
+        return box(Math.min(xa, xb), y0, p.z + u0, Math.max(xa, xb), y1, p.z + u1, m, { collide: false, name });
+      }
+      const za = p.z + dir * d0, zb = p.z + dir * d1;
+      return box(p.x + u0, y0, Math.min(za, zb), p.x + u1, y1, Math.max(za, zb), m, { collide: false, name });
+    };
+    // Stepped die-cast housing + recessed dark pocket + white T-bar pull (clears 3.5 cm hallway wainscot chrome rail)
+    fbox(-0.075, 0.075, 1.07, 1.31, 0.038, 0.052, darkMetal, 'fire_pull_plate');
+    fbox(-0.06, 0.06, 1.09, 1.29, 0.052, 0.088, fireRed, 'fire_pull');
+    fbox(-0.042, 0.042, 1.13, 1.24, 0.084, 0.094, darkMetal, 'fire_pull_pocket');
+    fbox(-0.048, 0.048, 1.195, 1.22, 0.090, 0.110, white, 'fire_pull_tbar');
+    fbox(-0.015, 0.015, 1.14, 1.20, 0.090, 0.107, white, 'fire_pull_tbar');
+    // Vertical metallic conduit pipe up to fire bell + strobe housing
+    const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.06, 6), chrome);
+    conduit.position.set(alongZ ? p.x + dir * 0.022 : p.x, 1.84, alongZ ? p.z : p.z + dir * 0.022);
+    conduit.name = 'fire_conduit';
+    group.add(conduit);
+    // Circular red fire alarm bell + strobe beacon box at y = 2.42
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.055, 12), fireRed);
+    bell.position.set(alongZ ? p.x + dir * 0.04 : p.x, 2.42, alongZ ? p.z : p.z + dir * 0.04);
+    if (alongZ) bell.rotation.z = -dir * Math.PI / 2;
+    else bell.rotation.x = dir * Math.PI / 2;
+    bell.name = 'fire_bell';
+    group.add(bell);
+    fbox(-0.045, 0.045, 2.55, 2.66, 0, 0.045, fireRed, 'fire_strobe_box');
+    fbox(-0.028, 0.028, 2.575, 2.635, 0.045, 0.065, strobeGlow, 'fire_strobe_lens');
   }
   for (const [x, y, z] of X.ashtrays) { // sand-topped urns (solid, like the trash cans)
     const f = floorBelow(x, y + 1, z);
@@ -409,7 +625,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
       const h = row.height, w = K.pennant.width, cy = row.y - h / 2;
       flag(w, h, x, cy, row.z + 0.006, 0); // both faces (+Z and -Z), back to back
       flag(w, h, x, cy, row.z - 0.006, Math.PI);
-      box(x - w / 2 - 0.03, row.y, row.z - 0.012, x + w / 2 + 0.03, row.y + 0.03, row.z + 0.012, chrome, { collide: false, name: 'pennant_rod' });
+      box(x - w / 2 - 0.03, row.y - 0.026, row.z - 0.012, x + w / 2 + 0.03, row.y + 0.004, row.z + 0.012, chrome, { collide: false, name: 'pennant_rod' });
     }
   }
   for (const p of K.posters) {
@@ -435,12 +651,28 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     }
   }
 
-  // --- Wayfinding: a directory totem with YOU ARE HERE on both faces (2.2 m: too tall to stand on) ----------------------
+  // --- Wayfinding: a directory totem with plinth, brass pilasters, recessed display bezels, and a lit cap (2.2 m tall) ---
+  const totemPlum = mat(0x2b2233);
+  const totemStone = mat(0x403846);
+  const totemBrass = mat(0xcfa85c, { metalness: 0.5, roughness: 0.35 });
+  const totemGlow = mat(0xffe2a8, { emissive: 0xffcc70, emissiveIntensity: 0.85, roughness: 0.25 });
   for (const t of C.totems) {
-    box(t.x - 0.36, 0, t.z - 0.12, t.x + 0.36, 2.2, t.z + 0.12, mat(0x2b2233), { name: 'directory_totem' });
+    addCollider(t.x - 0.36, 0, t.z - 0.12, t.x + 0.36, 2.2, t.z + 0.12).name = 'directory_totem';
+    // Stepped stone & brass base plinth
+    box(t.x - 0.42, 0, t.z - 0.18, t.x + 0.42, 0.11, t.z + 0.18, totemStone, { collide: false, name: 'directory_totem_plinth' });
+    box(t.x - 0.38, 0.11, t.z - 0.15, t.x + 0.38, 0.18, t.z + 0.15, totemBrass, { collide: false, name: 'directory_totem_plinth' });
+    // Main column body + brass side pilasters
+    box(t.x - 0.35, 0.18, t.z - 0.11, t.x + 0.35, 2.10, t.z + 0.11, totemPlum, { collide: false, name: 'directory_totem' });
+    for (const side of [-1, 1]) {
+      box(t.x + side * 0.35 - 0.035, 0.18, t.z - 0.135, t.x + side * 0.35 + 0.035, 2.12, t.z + 0.135, totemBrass, { collide: false, name: 'directory_totem_pilaster' });
+    }
+    // Stepped lit crown cap
+    box(t.x - 0.41, 2.10, t.z - 0.16, t.x + 0.41, 2.14, t.z + 0.16, totemBrass, { collide: false, name: 'directory_totem_cap' });
+    box(t.x - 0.37, 2.14, t.z - 0.13, t.x + 0.37, 2.19, t.z + 0.13, totemGlow, { collide: false, name: 'directory_totem_light' });
+    box(t.x - 0.42, 2.19, t.z - 0.17, t.x + 0.42, 2.24, t.z + 0.17, totemStone, { collide: false, name: 'directory_totem_cap' });
     for (const n of [1, -1]) {
-      looks.poster('mallMap', { caption: 'YOU ARE HERE. THE EXITS ARE DECORATIVE.' }, t.x, 1.45, t.z + n * 0.13, 0.6, 0.9, n);
-      kit.sign('DIRECTORY', { x: t.x, y: 2.02, z: t.z + n * 0.125, width: 0.62, height: 0.2, facing: n, ...wayfinding });
+      looks.poster('mallMap', { caption: 'YOU ARE HERE. THE EXITS ARE DECORATIVE.' }, t.x, 1.42, t.z + n * 0.125, 0.58, 0.88, n, { frameColor: 0xcfa85c, border: 0.022 });
+      kit.sign('DIRECTORY', { x: t.x, y: 2.00, z: t.z + n * 0.12, width: 0.60, height: 0.18, facing: n, ...wayfinding });
     }
   }
 

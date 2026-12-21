@@ -19,6 +19,7 @@
 //                       ducking, waving and turning to `viewer` (a world point: the camera), the bubble, the demo Sentry's spinner
 // =============================================================================
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kiosk, productOf } from '../../config/kiosk.js';
 import { look } from '../../config/look.js';
 import { createBeacon } from '../../fx/beacon.js';
@@ -36,7 +37,7 @@ const FRAMES = {
 
 const nameOf = (id) => productOf(id)?.name ?? kiosk.bubbleWrap.name;
 
-const glow = (color) => new THREE.MeshBasicMaterial({ color });
+const glow = (kit, color) => kit.mat(color, { emissive: color, emissiveIntensity: 0.9, roughness: 0.3, flatShading: false });
 
 /**
  * The cart's looks, all static decoration (none of it collides: the cart's one collider covers it), in the cart's frame (u across, v out to the front):
@@ -44,10 +45,11 @@ const glow = (color) => new THREE.MeshBasicMaterial({ color });
  * valance, a pegboard behind Kevin, a bulb-lit KIOSK KEVIN marquee on the roof, and a hanging board behind the notice strip.
  * `box(u0, y0, v0, u1, y1, v1, material, options)` and `signAt(text, u, y, v, w, h, background, color)` are the cart's own helpers.
  */
-function dressCart({ kit, box, signAt, half, front, back, height, signWidth }) {
+function dressCart({ kit, box, signAt, half, front, back, height, signWidth, slotSpacing, productY }) {
   const own = { collide: false };
   const purple = kit.mat(0x45246e), plum = kit.mat(0x2d1750), gold = kit.mat(0xf1cc70);
   const teal = kit.mat(0x34a9a1), pink = kit.mat(0xd23f8e);
+  const chrome = kit.mat(0xc9ced4);
 
   // Front: a plinth, a harlequin panel (teal and pink diamonds in squares), and a gold rail under the product labels.
   box(-half, 0, front + .005, half, .12, front + .03, plum, own);
@@ -56,6 +58,17 @@ function dressCart({ kit, box, signAt, half, front, back, height, signWidth }) {
     rows.forEach((y, j) => box(-half + .1 + i * cw, y, front + .005, -half + .1 + (i + 1) * cw - .012, y + .18, front + .02, (i + j) % 2 ? pink : teal, own));
   }
   box(-half + .04, .7, front + .005, half - .04, .735, front + .03, gold, own);
+
+  // 3D gold frame & divider mullions around the 3 product label slots (`kevin_labels` sits at v = front + 0.025).
+  const labelsHalf = (kiosk.slots.length * slotSpacing - .04) / 2;
+  const ly0 = productY - .075, ly1 = productY + .075;
+  box(-labelsHalf - .025, ly1, front + .005, labelsHalf + .025, ly1 + .022, front + .044, gold, own); // top bar
+  box(-labelsHalf - .025, ly0 - .02, front + .005, labelsHalf + .025, ly0, front + .044, gold, own); // bottom bar
+  box(-labelsHalf - .025, ly0, front + .005, -labelsHalf, ly1, front + .044, gold, own); // left jamb
+  box(labelsHalf, ly0, front + .005, labelsHalf + .025, ly1, front + .044, gold, own); // right jamb
+  for (const divU of [-slotSpacing / 2, slotSpacing / 2]) {
+    box(divU - .016, ly0, front + .005, divU + .016, ly1, front + .044, gold, own); // inner slot divider
+  }
 
   // Product shelf: a gold lip past the counter edge where the three products sit.
   box(-.95, height + .02, front + .015, .95, height + .06, front + .2, gold, own);
@@ -75,24 +88,43 @@ function dressCart({ kit, box, signAt, half, front, back, height, signWidth }) {
     if (i % 2 === 0) box(u0 + .02, 2.05, front + .2, u0 + sw - .02, 2.12, front + .22, purple, own); // scallop
   }
   // The roof's underside lights the counter: a warm strip with a few bulbs along it.
-  box(-half + .2, roofY - .02, front - .1, half - .2, roofY, front + .1, glow(0xffe9b0), own);
+  box(-half + .2, roofY - .02, front - .1, half - .2, roofY, front + .1, glow(kit, 0xffe9b0), own);
 
-  // The notice strip (the dynamic plane at height + .09) gets a dark hanging board behind it.
-  box(-signWidth / 2 - .06, height + .01, front + .01, signWidth / 2 + .06, height + .17, front + .035, kit.mat(0x1d1626), own);
+  // The notice strip (the dynamic plane at height + .09, v = front + .05) gets a dark backing board + slim gold bezel.
+  const nh = signWidth / 2 + .05;
+  box(-nh - .01, height + .01, front + .01, nh + .01, height + .17, front + .035, kit.mat(0x1d1626), own);
+  box(-nh - .02, height + .156, front + .035, nh + .02, height + .178, front + .062, gold, own); // top bezel
+  box(-nh - .02, height + .024, front + .035, -nh, height + .156, front + .062, gold, own); // left bezel
+  box(nh, height + .024, front + .035, nh + .02, height + .156, front + .062, gold, own); // right bezel
+  box(-nh - .02, height + .004, front + .035, nh + .02, height + .018, front + .062, gold, own); // bottom bezel
 
-  // Pegboard behind Kevin, with hung stock.
-  box(-half + .2, height + .02, back + .01, half - .2, 2.1, back + .05, kit.mat(0x3a2160), own);
+  // Rear pegboard behind Kevin: framed board, metal peg hooks, and varied-depth hung stock items.
+  const pbU0 = -half + .2, pbU1 = half - .2, pbY0 = height + .02, pbY1 = 2.1;
+  box(pbU0, pbY0, back + .01, pbU1, pbY1, back + .05, kit.mat(0x3a2160), own);
+  box(pbU0 - .02, pbY1, back + .01, pbU1 + .02, pbY1 + .025, back + .058, gold, own); // pegboard top trim
+  box(pbU0 - .02, pbY0, back + .01, pbU0, pbY1, back + .058, gold, own); // left trim
+  box(pbU1, pbY0, back + .01, pbU1 + .02, pbY1, back + .058, gold, own); // right trim
   const hung = [0xd23f8e, 0xffe14d, 0xfff3d6, 0xff7a3d, 0x8b5cf6];
+  const cardMat = kit.mat(0xf4ecd8);
   for (let i = 0; i < 9; i++) {
-    const u = -half + .3 + i * ((half * 2 - .6) / 8), y = 1.35 + (i % 3) * .22;
-    box(u, y, back + .05, u + .16, y + .14, back + .07, kit.mat(hung[i % hung.length]), own);
+    const itemW = .13 + (i % 3) * .02;
+    const itemH = .12 + ((i + 1) % 3) * .024;
+    const itemD = .028 + (i % 4) * .018;
+    const u = pbU0 + .06 + i * ((pbU1 - pbU0 - .28) / 8), y = 1.32 + (i % 3) * .23;
+    // Small metal peg hook projecting from the board above the card
+    const hu = u + itemW / 2;
+    box(hu - .008, y + itemH + .022, back + .05, hu + .008, y + itemH + .036, back + .13, chrome, own); // hook stem
+    box(hu - .008, y + itemH + .036, back + .118, hu + .008, y + itemH + .056, back + .13, chrome, own); // upturned tip
+    // Backing blister card + varied-depth 3D product pack on the hook
+    box(u, y, back + .05, u + itemW, y + itemH + .016, back + .066, cardMat, own);
+    box(u + .018, y + .014, back + .066, u + itemW - .018, y + itemH - .015, back + .066 + itemD, kit.mat(hung[i % hung.length]), own);
   }
 
   // The marquee on the roof: a purple board with a gold frame, bulbs round the edge, KIOSK KEVIN in the middle.
   const my = roofY + .09, mh = .62, mv = front - .3;
   box(-1.02, my, mv - .02, 1.02, my + mh, mv + .03, gold, own);
   box(-.98, my + .04, mv + .03, .98, my + mh - .04, mv + .05, plum, own);
-  const bulbA = glow(0xffe14d), bulbB = glow(0xff6fb5);
+  const bulbA = glow(kit, 0xffe14d), bulbB = glow(kit, 0xff6fb5);
   for (let u = -.94, k = 0; u <= .94; u += .17, k++) {
     box(u, my + mh - .035, mv + .05, u + .05, my + mh - .005, mv + .07, k % 2 ? bulbA : bulbB, own);
     box(u, my + .005, mv + .05, u + .05, my + .035, mv + .07, k % 2 ? bulbB : bulbA, own);
@@ -133,7 +165,7 @@ export function buildKioskCart(kit, site) {
   dressCart({ kit, box, signAt: (text, u, y, v, w, h, background, color) => {
     const [x, z] = at(u, v);
     return kit.sign(text, { x, y: fy + y, z, width: w, height: h, facing: frame.sign, background, color, font: 'kevin' });
-  }, half, front, back, height, signWidth });
+  }, half, front, back, height, signWidth, slotSpacing, productY });
   const slots = kiosk.slots.map((_, index) => ({ position: point((index - 1) * slotSpacing, height + .1, front + .09) }));
 
   const rig = new THREE.Group();
@@ -208,6 +240,30 @@ export function buildKioskCart(kit, site) {
   lid.rotation.order = 'YXZ'; // (turned to the cart's facing first, then swung about its own hinge)
   lid.rotation.y = frame.yaw;
   lid.add(lidMesh);
+  // Physical raised horizontal slat ribs across the roll-top lid (framing the central notice text) + chrome pull handle.
+  // Merged into 2 static-within-lid geometries so the dynamic lid costs only 2 extra draw calls instead of 11.
+  const ribMat = kit.mat(kiosk.lid.slatDark, { metalness: .35, roughness: .45 });
+  const handleMat = kit.mat(0xd5dae0, { metalness: .75, roughness: .22 });
+  const lidW = width + .06;
+  const ribParts = [];
+  for (const frac of [.06, .16, .26, .74, .84, .94]) {
+    ribParts.push(new THREE.BoxGeometry(lidW - .04, .012, .02).translate(0, .006, lidLength * frac));
+  }
+  for (const side of [-1, 1]) {
+    ribParts.push(new THREE.BoxGeometry(.02, .014, lidLength - .02).translate(side * (lidW / 2 - .01), .007, lidLength / 2));
+  }
+  const ribsMesh = new THREE.Mesh(mergeGeometries(ribParts, false), ribMat);
+  ribsMesh.name = 'kevin_lid_rib';
+  lid.add(ribsMesh);
+  const handleZ = lidLength - .045;
+  const handleParts = [
+    new THREE.BoxGeometry(.018, .036, .018).translate(-.14, .018, handleZ),
+    new THREE.BoxGeometry(.018, .036, .018).translate(.14, .018, handleZ),
+    new THREE.BoxGeometry(.31, .018, .02).translate(0, .045, handleZ),
+  ];
+  const handleMesh = new THREE.Mesh(mergeGeometries(handleParts, false), handleMat);
+  handleMesh.name = 'kevin_lid_handle';
+  lid.add(handleMesh);
   rig.add(lid);
   const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
   function drawLid(text) {

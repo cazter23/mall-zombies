@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { cinemaDetails as d } from '../../config/cinemaDetails.js';
 import { cinemaPrint } from './cinemaPrint.js';
 import { drawType } from '../../world/typeKit.js';
@@ -17,19 +18,26 @@ export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y 
       box('acoustic_flute', front, 1.52, z + offset, .025, 1.75, .035, C.rose);
     for (const z of d.auditorium.speakerZ) {
       box('speaker_cabinet', wall - side * .095, 3.57, z, .17, .55, .44, C.ink);
-      cyl('speaker_woofer', wall - side * .19, 3.80, z, .15, .025, C.metal, [0, 0, Math.PI / 2]);
-      cyl('speaker_cone', wall - side * .21, 3.80, z, .105, .025, C.ink, [0, 0, Math.PI / 2]);
-      cyl('speaker_tweeter', wall - side * .21, 4.02, z, .035, .025, C.gold, [0, 0, Math.PI / 2]);
+      cyl('speaker_woofer', wall - side * .19, 3.80, z, .15, .025, C.metal, [0, 0, Math.PI / 2], {}, 8);
+      cyl('speaker_cone', wall - side * .21, 3.80, z, .105, .025, C.ink, [0, 0, Math.PI / 2], {}, 8);
+      cyl('speaker_tweeter', wall - side * .21, 4.02, z, .035, .025, C.gold, [0, 0, Math.PI / 2], {}, 6);
     }
   }
   for (const z of d.auditorium.ceilingZ) for (const x of [-38, -33, -28]) {
     box('ceiling_acoustic_fin', x, 4.34, z, 2.7, .14, .55, C.plum);
     box('ceiling_fin_trim', x, 4.31, z - .26, 2.7, .02, .025, C.gold);
   }
-  // A sealed service window behind the projector, without a new sightline.
-  box('projection_hatch_frame', -33, 3.28, A.minZ + .075, 3.1, 1.06, .12, C.gold);
-  box('projection_hatch', -33, 3.34, A.minZ + .15, 2.95, .94, .025, C.ink);
-  for (const x of [-34.35, -33, -31.65]) box('projection_mullion', x, 3.34, A.minZ + .18, .035, .94, .025, C.metal);
+  // Recessed projection booth hatch behind its gold surround: dark interior depth, dual cylindrical projector port rings, and glass (in cinema_detail_case_glass).
+  const glow = { emissive: C.cream, emissiveIntensity: .65, roughness: .8 };
+  box('projection_hatch_back', -33, 3.30, A.minZ + .02, 2.98, 1.00, .025, C.ink);
+  for (const hy of [3.26, 4.28]) box('projection_hatch_frame', -33, hy, A.minZ + .11, 3.16, .08, .22, C.gold, metal);
+  for (const hx of [-34.54, -31.46]) box('projection_hatch_frame', hx, 3.34, A.minZ + .11, .08, .94, .22, C.gold, metal);
+  box('projection_booth_lamp', -33, 4.23, A.minZ + .065, 2.6, .025, .035, C.cream, glow);
+  for (const px of [-33.85, -32.15]) {
+    cyl('projection_port_ring', px, 3.81, A.minZ + .085, .22, .11, C.metal, [Math.PI / 2, 0, 0], metal, 10);
+    cyl('projection_port_bore', px, 3.81, A.minZ + .125, .155, .04, C.ink, [Math.PI / 2, 0, 0], {}, 10);
+  }
+  for (const x of [-34.35, -33, -31.65]) box('projection_mullion', x, 3.34, A.minZ + .208, .035, .94, .025, C.metal, metal);
   placard('projection_notice', 'PROJECTOR 01 / RUNNING', -33, 4.48, A.minZ + .08, 2.6, .18);
 
   // Small geometric seat numbers batch into one material instead of 84 textures.
@@ -47,11 +55,19 @@ export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y 
         rowCtx.fillStyle = '#49354d'; rowCtx.fillRect(0, 0, 128, 128);
         rowCtx.strokeStyle = '#efdfbf'; rowCtx.lineWidth = 4; rowCtx.strokeRect(7, 7, 114, 114);
         drawType(rowCtx, String.fromCharCode(65 + rowId), 64, 68, { role: 'marquee', size: 90, fill: '#efdfbf', maxWidth: 90, tracking: 0 });
-        printPanel('row_letter', rowArt, x0 + .13, .84, z - .325, .16, .14, -1);
+        // Mount each row letter on a slim angled brass aisle stanchion plaque (clear of aisles & inter-row gaps)
+        const sx = x0 - .09, sz = z - .21;
+        box('row_stanchion_base', sx, .005, sz, .08, .024, .08, C.gold, metal);
+        box('row_stanchion_post', sx, .029, sz, .028, .70, .028, C.gold, metal);
+        const plaque = box('row_stanchion_plaque', sx, .71, sz - .01, .19, .17, .024, C.plum);
+        plaque.rotation.x = .32;
+        const letter = printPanel('row_letter', rowArt, sx, .801, sz - .029, .16, .14, -1);
+        letter.rotation.x = .32;
         for (let i = 0; i < c.seats.perRow; i++) {
           const x = x0 + spacing * (i + .5), hx = x + spacing * .45;
-          cyl('cupholder_lip', hx, .642, z + .16, .043, .018, C.gold, [0, 0, 0], metal, 8);
-          cyl('cupholder_well', hx, .654, z + .16, .031, .008, C.ink, [0, 0, 0], {}, 8);
+          cyl('cupholder_lip', hx, .642, z + .16, .043, .018, C.gold, [0, 0, 0], metal, 6);
+          const well = new THREE.Mesh(new THREE.CircleGeometry(.031, 6), kit.mat(C.ink));
+          well.name = 'cinema_decor_cupholder_well'; well.position.set(hx, y(.656), z + .16); well.rotation.x = -Math.PI / 2; kit.group.add(well);
           for (const digit of digits[i + 1]) {
             // Viewed from the lobby (-Z), screen-right points toward world -X.
             const [dx, dy, w, height] = strokes[digit]; box('seat_number', x - dx, .77 + dy, z - .302, w, height, .008, C.paper);

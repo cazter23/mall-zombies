@@ -112,7 +112,11 @@ export function drawType(ctx, text, x, y, o) {
   if (o.alpha !== undefined) ctx.globalAlpha *= o.alpha;
 
   const fillStyle = Array.isArray(o.fill)
-    ? (() => { const g = ctx.createLinearGradient(0, -size * 0.5, 0, size * 0.5); g.addColorStop(0, o.fill[0]); g.addColorStop(1, o.fill[1]); return g; })()
+    ? (() => {
+        const g = ctx.createLinearGradient(0, -size * 0.5, 0, size * 0.5);
+        o.fill.forEach((c, i) => g.addColorStop(o.fill.length === 1 ? 0 : i / (o.fill.length - 1), c));
+        return g;
+      })()
     : (o.fill ?? '#ffffff');
 
   ctx.lineJoin = 'round';

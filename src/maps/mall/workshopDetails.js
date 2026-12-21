@@ -15,6 +15,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { workshopStuffings, workshopNames } from '../../config/workshop.js';
 import { seededRandom } from '../../world/textures.js';
 
@@ -123,7 +124,7 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   d.balloons.forEach(([x, h, color], i) => {
     const z = front + .35 + i * .12;
     box('balloon_string', x - .004, h + .14, z - .004, x + .004, ceiling - .01, z + .004, c.paper);
-    const balloon = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 1), kit.mat(color, { roughness: .45 }));
+    const balloon = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 1), kit.mat(color));
     balloon.position.set(x, y(h), z);
     balloon.scale.set(1, .7 + .1 * i, .9); // half deflated, sagging
     balloon.name = 'workshop_detail_balloon';
@@ -144,6 +145,22 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   };
   plush('mascot_west', from + .26, 2.47, front + d.mascotZ[0], Math.PI / 2, c.plush);
   plush('mascot_east', to - .26, 2.47, front + d.mascotZ[1], -Math.PI / 2, c.plushAlt);
+
+  // Storefront baseboard & wainscoting along west and east walls (clear of cubbies, slatwall and heart accessories).
+  // Uses default kit.mat() so every strip merges into the existing workshop wall batch with zero extra draw calls.
+  const shopBackZ = layout.rect.maxZ + shop.depth;
+  const cubbyZ0 = layout.rect.maxZ + 2.23, cubbyZ1 = layout.rect.maxZ + 5.42;
+  for (const [z0, z1] of [[front, cubbyZ0], [cubbyZ1, shopBackZ]]) {
+    box('storefront_baseboard', from, 0, z0, from + .032, .11, z1, c.ink);
+    box('storefront_baseboard', to - .032, 0, z0, to, .11, z1, c.ink);
+    box('storefront_wainscot', to - .02, .11, z0, to, .66, z1, c.plum);
+    box('storefront_wainscot_rail', to - .035, .66, z0, to, .70, z1, 0xc9a14a);
+  }
+  for (const [z0, z1] of [[front, skins.z0 - .02], [skins.z1 + .02, cubbyZ0], [cubbyZ1, shopBackZ]]) {
+    if (z1 <= z0 + .02) continue;
+    box('storefront_wainscot', from, .11, z0, from + .02, .95, z1, c.plum);
+    box('storefront_wainscot_rail', from, .95, z0, from + .035, .99, z1, 0xc9a14a);
+  }
 
   // Ceiling grid, sprinklers and exit signs: the boring things that make a shop a shop.
   const grid = d.ceilingGrid;
@@ -168,16 +185,63 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   looks.bands({ along: 'x', from: west, to: east, wallAt: north, facing: -1, gaps: [[H.chute.x - H.chute.width / 2 - .15, H.chute.x + H.chute.width / 2 + .15], [d.returnsBin.x0 - .02, d.returnsBin.x1 + .02]], ...wainscot });
   looks.bands({ along: 'x', from: west, to: east, wallAt: south, facing: 1, gaps: [[from - .02, to + .02]], ...wainscot });
 
-  // The stuffing hoppers: one per stuffing on the north wall, high up, piped into a header and across to the tank's lid.
+  // The stuffing hoppers: tapered CylinderGeometry frustums + recessed sight-glass bays with visible colored fluff behind glass.
   const hp = d.hoppers, ids = Object.keys(workshopStuffings);
+  const funnelGeo = new THREE.CylinderGeometry(hp.width * .43, .085, .36, 12);
+  const funnelCollarGeo = new THREE.CylinderGeometry(hp.width * .46, hp.width * .46, .03, 12);
+  const funnelNozzleGeo = new THREE.CylinderGeometry(.10, .10, .04, 10);
+  const puffGeo = new THREE.IcosahedronGeometry(.052, 0);
+  const hopperGlassGeos = [];
   ids.forEach((id, i) => {
     const x = hp.firstX + i * hp.spacing, half = hp.width / 2, color = workshopStuffings[id].color;
-    box('hopper', x - half, hp.bottom, north - hp.depth, x + half, hp.top, north - .02, color, { roughness: .5 });
-    box('hopper_window', x - half + .08, hp.bottom + .18, north - hp.depth - .006, x + half - .08, hp.top - .3, north - hp.depth, c.glass, { roughness: .1 });
-    box('hopper_funnel', x - .12, hp.bottom - .32, north - hp.depth + .08, x + .12, hp.bottom, north - .1, c.metal);
-    sign('hopper_label', workshopStuffings[id].name.toUpperCase(), x, hp.top - .14, north - hp.depth - .012, hp.width - .06, .1, -1, '#fff0cb', '#253c87', 'toyBody');
+    const zFront = north - hp.depth, zRecess = zFront + .13, wy0 = hp.bottom + .16, wy1 = hp.top - .28;
+    const wx0 = x - half + .07, wx1 = x + half - .07;
+    // Main hopper body behind the recessed sight-glass bay + 4 perimeter front cheeks framing the window opening
+    box('hopper', x - half, hp.bottom, zRecess, x + half, hp.top, north - .02, color, { roughness: .5 });
+    box('hopper', x - half, hp.bottom, zFront, x + half, wy0, zRecess, color, { roughness: .5 });
+    box('hopper', x - half, wy1, zFront, x + half, hp.top, zRecess, color, { roughness: .5 });
+    box('hopper', x - half, wy0, zFront, wx0, wy1, zRecess, color, { roughness: .5 });
+    box('hopper', wx1, wy0, zFront, x + half, wy1, zRecess, color, { roughness: .5 });
+    // Dark recessed interior backing + visible colored fluff clusters packed inside the sight-glass window
+    box('hopper_interior', wx0 + .006, wy0 + .006, zRecess - .014, wx1 - .006, wy1 - .006, zRecess, c.ink);
+    for (let k = 0; k < 5; k++) {
+      const puff = new THREE.Mesh(puffGeo, kit.mat(color));
+      puff.name = 'workshop_detail_hopper_fluff';
+      const px = x + ((k % 3) - 1) * .09 + (k >= 3 ? .03 : 0);
+      const py = wy0 + .09 + Math.floor(k / 3) * .16 + (k % 2) * .04;
+      const pz = zFront + .065 + (k % 2) * .02;
+      puff.position.set(px, y(py), pz);
+      puff.scale.set(1.15, .95, .85);
+      puff.rotation.set(k * .7, k * 1.1, k * .4);
+      kit.group.add(tag(puff));
+    }
+    // Queue translucent sight-glass pane for a single merged draw call across all 6 hoppers
+    const pane = new THREE.BoxGeometry(wx1 - wx0 - .008, wy1 - wy0 - .008, .006);
+    pane.translate(x, y((wy0 + wy1) / 2), zFront + .016);
+    hopperGlassGeos.push(pane.index ? pane.toNonIndexed() : pane);
+    // Tapered frustum funnel + flange collar + discharge nozzle below the hopper
+    const funnel = new THREE.Mesh(funnelGeo, kit.mat(c.metal));
+    funnel.name = 'workshop_detail_hopper_funnel';
+    funnel.position.set(x, y(hp.bottom - .18), north - hp.depth / 2 - .01);
+    kit.group.add(tag(funnel));
+    const collar = new THREE.Mesh(funnelCollarGeo, kit.mat(c.pipe));
+    collar.name = 'workshop_detail_hopper_collar';
+    collar.position.set(x, y(hp.bottom - .015), north - hp.depth / 2 - .01);
+    kit.group.add(tag(collar));
+    const nozzle = new THREE.Mesh(funnelNozzleGeo, kit.mat(c.ink));
+    nozzle.name = 'workshop_detail_hopper_nozzle';
+    nozzle.position.set(x, y(hp.bottom - .37), north - hp.depth / 2 - .01);
+    kit.group.add(tag(nozzle));
+    sign('hopper_label', workshopStuffings[id].name.toUpperCase(), x, hp.top - .14, zFront - .012, hp.width - .06, .1, -1, '#fff0cb', '#253c87', 'toyBody');
     box('hopper_riser', x - .04, hp.top, north - .3, x + .04, hp.pipeY, north - .22, c.pipe);
   });
+  if (hopperGlassGeos.length) {
+    const mergedHopperGlass = mergeGeometries(hopperGlassGeos, false);
+    for (const g of hopperGlassGeos) g.dispose();
+    const hgMesh = new THREE.Mesh(mergedHopperGlass, kit.mat(c.glass, { transparent: true, opacity: .26, roughness: .12, depthWrite: false }));
+    hgMesh.name = 'workshop_detail_hopper_glass';
+    kit.group.add(tag(hgMesh));
+  }
   const lastX = hp.firstX + (ids.length - 1) * hp.spacing, tankX = H.tank.x;
   box('pipe_header', hp.firstX - .06, hp.pipeY - .02, north - .32, lastX + .06, hp.pipeY + .1, north - .2, c.pipe);
   box('pipe_main', tankX - .07, hp.pipeY - .02, H.tank.z + hp.dropOffset, tankX + .07, hp.pipeY + .1, north - .32, c.pipe);
@@ -228,26 +292,83 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
     sign('name_tag', name.toUpperCase(), x, h, B.minZ - .036, .19, .1, -1, '#fff6e6', '#c64140', 'marker');
   });
 
-  // Family portraits by the booth: the guns that went home (frames with a name under each).
+  // Family portraits by the booth: framed portraits with cream mats and subtle 3D toy-blaster reliefs inside each frame.
   const fp = d.portraits;
   box('portrait_board', east - .04, fp.bottom, fp.z0, east - .02, fp.bottom + 1.1, fp.z1, c.plum);
-  sign('portrait_title', 'FAMILY PORTRAITS', east - .045, fp.bottom + .98, (fp.z0 + fp.z1) / 2, 1.4, .14, 'x-', '#ffe39b', '#253c87', 'hoffmanBrand');
+  sign('portrait_title', 'FAMILY PORTRAITS', east - .048, fp.bottom + .98, (fp.z0 + fp.z1) / 2, 1.4, .14, 'x-', '#ffe39b', '#253c87', 'hoffmanBrand');
+  const blasterColors = [c.red, c.plum, c.metal, 0x3d6b8a, c.wood, 0x6b4f73];
   for (let i = 0; i < 6; i++) {
     const z = fp.z0 + .3 + (i % 3) * ((fp.z1 - fp.z0 - .6) / 2), h = fp.bottom + .52 - Math.floor(i / 3) * .42;
-    box('portrait_frame', east - .07, h, z - .16, east - .045, h + .3, z + .16, c.wood);
-    box('portrait_photo', east - .078, h + .04, z - .12, east - .07, h + .26, z + .12, c.fabric[i % c.fabric.length]);
-    sign('portrait_name', workshopNames[(i + 8) % workshopNames.length].toUpperCase(), east - .072, h - .05, z, .3, .07, 'x-', 'transparent', '#fff0cb', 'hoffmanSub');
+    // 4-sided recessed wood picture frame around a cream mat & pastel portrait backdrop
+    box('portrait_frame', east - .072, h + .26, z - .16, east - .044, h + .30, z + .16, c.wood);
+    box('portrait_frame', east - .072, h, z - .16, east - .044, h + .04, z + .16, c.wood);
+    box('portrait_frame', east - .072, h + .04, z - .16, east - .044, h + .26, z - .12, c.wood);
+    box('portrait_frame', east - .072, h + .04, z + .12, east - .044, h + .26, z + .16, c.wood);
+    box('portrait_mat', east - .056, h + .04, z - .12, east - .044, h + .26, z + .12, c.paper);
+    box('portrait_photo', east - .064, h + .065, z - .095, east - .056, h + .235, z + .095, c.fabric[i % c.fabric.length]);
+    // Miniature 3D toy-blaster relief inside the portrait (receiver, barrel, grip, stock & mini heart badge)
+    const bcol = blasterColors[i % blasterColors.length];
+    const flip = i % 2 ? 1 : -1;
+    box('portrait_blaster', east - .082, h + .13, z - .045, east - .064, h + .175, z + .045, bcol); // receiver
+    box('portrait_blaster', east - .080, h + .142, z + (flip > 0 ? .045 : -.088), east - .064, h + .166, z + (flip > 0 ? .088 : -.045), c.metal); // barrel
+    box('portrait_blaster', east - .080, h + .088, z + (flip > 0 ? -.032 : .004), east - .064, h + .13, z + (flip > 0 ? -.004 : .032), c.wood); // grip
+    box('portrait_blaster_heart', east - .088, h + .142, z - .014, east - .082, h + .164, z + .014, c.heart); // heart crest
+    sign('portrait_name', workshopNames[(i + 8) % workshopNames.length].toUpperCase(), east - .076, h - .05, z, .3, .07, 'x-', 'transparent', '#fff0cb', 'hoffmanSub');
   }
 
-  // Safety board and fire extinguisher (south and west walls), and the returns policy by the chute.
-  sign('days_board', 'DAYS WITHOUT INCIDENT', d.safetyBoardX, 2.32, south + .03, 1.4, .18, 1, '#294679', '#fff0cb', 'industrial');
-  box('days_board_back', d.safetyBoardX - .75, 1.55, south + .005, d.safetyBoardX + .75, 2.45, south + .02, c.cream);
-  sign('days_count', '0', d.safetyBoardX, 1.85, south + .03, .5, .5, 1, '#fff6e6', '#c64140', 'industrial');
+  // Framed safety board, hollow recessed fire extinguisher cabinet (with 3D tank/hose/valve behind glass), and framed returns policy.
+  const sx = d.safetyBoardX;
+  box('days_board_back', sx - .75, 1.55, south + .006, sx + .75, 2.45, south + .022, c.cream);
+  box('days_board_frame', sx - .79, 2.45, south + .006, sx + .79, 2.49, south + .036, c.plum);
+  box('days_board_frame', sx - .79, 1.51, south + .006, sx + .79, 1.55, south + .036, c.plum);
+  box('days_board_frame', sx - .79, 1.55, south + .006, sx - .75, 2.45, south + .036, c.plum);
+  box('days_board_frame', sx + .75, 1.55, south + .006, sx + .79, 2.45, south + .036, c.plum);
+  for (const rx of [sx - .14, sx + .14]) box('days_ring', rx - .015, 2.08, south + .022, rx + .015, 2.14, south + .04, c.metal);
+  sign('days_board', 'DAYS WITHOUT INCIDENT', sx, 2.32, south + .032, 1.4, .18, 1, '#294679', '#fff0cb', 'industrial');
+  sign('days_count', '0', sx, 1.85, south + .032, .5, .5, 1, '#fff6e6', '#c64140', 'industrial');
+  // Hollow recessed steel fire extinguisher cabinet with real red cylinder tank, black hose, and brass valve behind glass
   const fx = d.extinguisherZ;
-  box('extinguisher_cabinet', west + .02, 1.0, fx - .2, west + .16, 1.65, fx + .2, c.red);
-  box('extinguisher_glass', west + .16, 1.06, fx - .16, west + .166, 1.59, fx + .16, c.glass, { roughness: .1 });
-  sign('extinguisher_sign', 'FIRE', west + .025, 1.82, fx, .36, .14, 'x+', '#c64140', '#ffffff', 'stencil');
-  sign('returns_policy', 'RETURN POLICY: NO QUESTIONS ASKED. NONE.', west + .025, 1.75, d.returnsPolicyZ, 1.5, .18, 'x+', '#fff6e6', '#c64140', 'typewriter');
+  box('extinguisher_back', west + .02, 1.028, fx - .172, west + .038, 1.632, fx + .172, c.ink);
+  box('extinguisher_cabinet', west + .02, 1.632, fx - .20, west + .185, 1.66, fx + .20, c.red); // top
+  box('extinguisher_cabinet', west + .02, 1.00, fx - .20, west + .185, 1.028, fx + .20, c.red); // bottom
+  box('extinguisher_cabinet', west + .02, 1.028, fx - .20, west + .185, 1.632, fx - .172, c.red); // south wall
+  box('extinguisher_cabinet', west + .02, 1.028, fx + .172, west + .185, 1.632, fx + .20, c.red); // north wall
+  // 3D red extinguisher tank, rounded shoulder dome, instruction label, brass valve/lever, and black rubber hose
+  const tankCyl = new THREE.Mesh(new THREE.CylinderGeometry(.054, .054, .36, 12), kit.mat(c.red));
+  tankCyl.name = 'workshop_detail_extinguisher_tank';
+  tankCyl.position.set(west + .105, y(1.23), fx - .015);
+  kit.group.add(tag(tankCyl));
+  const tankDome = new THREE.Mesh(new THREE.SphereGeometry(.054, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), kit.mat(c.red));
+  tankDome.name = 'workshop_detail_extinguisher_dome';
+  tankDome.position.set(west + .105, y(1.41), fx - .015);
+  kit.group.add(tag(tankDome));
+  const tankLabel = new THREE.Mesh(new THREE.CylinderGeometry(.056, .056, .11, 10), kit.mat(c.paper));
+  tankLabel.name = 'workshop_detail_extinguisher_label';
+  tankLabel.position.set(west + .105, y(1.25), fx - .015);
+  kit.group.add(tag(tankLabel));
+  const valveNeck = new THREE.Mesh(new THREE.CylinderGeometry(.016, .022, .055, 8), kit.mat(0xc9a14a));
+  valveNeck.name = 'workshop_detail_extinguisher_valve';
+  valveNeck.position.set(west + .105, y(1.48), fx - .015);
+  kit.group.add(tag(valveNeck));
+  box('extinguisher_lever', west + .095, 1.505, fx - .085, west + .115, 1.522, fx + .02, 0xc9a14a);
+  box('extinguisher_lever', west + .095, 1.525, fx - .075, west + .115, 1.545, fx - .005, 0xc9a14a);
+  const hose = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .34, 8), kit.mat(c.ink));
+  hose.name = 'workshop_detail_extinguisher_hose';
+  hose.position.set(west + .105, y(1.31), fx + .075);
+  kit.group.add(tag(hose));
+  const horn = new THREE.Mesh(new THREE.CylinderGeometry(.012, .026, .07, 8), kit.mat(c.ink));
+  horn.name = 'workshop_detail_extinguisher_nozzle';
+  horn.position.set(west + .105, y(1.11), fx + .075);
+  kit.group.add(tag(horn));
+  box('extinguisher_hose_top', west + .096, 1.47, fx + .005, west + .114, 1.49, fx + .085, c.ink);
+  // Transparent glass door pane + chrome pull handle
+  box('extinguisher_glass', west + .174, 1.032, fx - .168, west + .180, 1.628, fx + .168, c.glass, { transparent: true, opacity: .26, roughness: .12, depthWrite: false });
+  box('extinguisher_handle', west + .185, 1.28, fx - .19, west + .202, 1.38, fx - .175, c.metal);
+  // Framed FIRE & RETURN POLICY signs (Return Policy mounted cleanly above the west pegboard at y = 2.48)
+  box('extinguisher_sign_board', west + .006, 1.73, fx - .20, west + .022, 1.91, fx + .20, c.ink);
+  sign('extinguisher_sign', 'FIRE', west + .03, 1.82, fx, .36, .14, 'x+', '#c64140', '#ffffff', 'stencil');
+  box('returns_policy_board', west + .006, 2.36, d.returnsPolicyZ - .78, west + .022, 2.58, d.returnsPolicyZ + .78, c.plum);
+  sign('returns_policy', 'RETURN POLICY: NO QUESTIONS ASKED. NONE.', west + .03, 2.47, d.returnsPolicyZ, 1.5, .18, 'x+', '#fff6e6', '#c64140', 'typewriter');
   // Posters on the bare stretches of the side walls, 3 cm proud.
   for (const p of d.wallPosters) {
     const onWest = p.wall === 'west';

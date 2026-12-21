@@ -73,7 +73,7 @@ export const spatialAudio = {
   //   level = maxGain x (1 - e^(-weight / knee)); weight = the sum of each zombie's 'voice' gain x its occlusion gain.
   //   Silent below minZombies. It sits where the horde is (the weighted direction, `distance` m out); surrounded = in front.
   crowd: {
-    minZombies: 4, range: 30, maxGain: 0.32, knee: 3, distance: 3, updateSeconds: 0.1, smoothSeconds: 0.6,
+    minZombies: 10, range: 18, maxGain: 0.09, knee: 6, distance: 3, updateSeconds: 0.1, smoothSeconds: 0.6,
     seconds: 6, voices: 9, volume: 1, send: 0.08,
   },
 

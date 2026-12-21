@@ -66,7 +66,7 @@ export const clawMachine = {
   // tickets (never points, never g.pricing). `site` passed the same headless checks as the cabinets (tests/prizeCounter.test.js).
   prizeCounter: {
     name: 'REDEMPTION',
-    site: { zone: 'hallway', back: { x: -13, z: 6 }, faces: '-z', floorY: 0 }, // the Hallway's north wall, between the boarded vent (x -7) and HOFFMAN'S gate (x 3.65 is the Gold Card rack's now)
+    site: { zone: 'hallway', back: { x: -13, z: 6 }, faces: '-z', floorY: 0 }, // the Hallway's north wall, clear of HOFFMAN'S vitrine (ends -14.41) and boarded vent (x -7)
     size: { width: 2.6, depth: 0.9, height: 2.3 },
     prizes: [ // left to right as you face it
       { id: 'ammo', name: 'Ammo refill', tickets: 60, blurb: 'Refills the gun in your hand, like a RESTOCK-O-MATIC' },

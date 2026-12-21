@@ -23,7 +23,7 @@ export function createNoticesMenu(history) {
   hint.setAttribute('data-hint', 'notices'); // (ui/glyphs.js: the buttons of the device used last)
   hint.innerHTML = hintHtml('notices');
   footer.append(hint, back);
-  card.append(el('div', 'form-number', 'SG / PERSONNEL · SHIFT CORRESPONDENCE'), el('h2', 'settings-title', 'Notices & certificates'), content, footer);
+  card.append(el('h2', 'settings-title', 'Notices & certificates'), content, footer);
   root.append(card);
   root.setAttribute('aria-label', 'Notices and certificates');
   document.body.append(root);

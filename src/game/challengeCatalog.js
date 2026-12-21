@@ -1,6 +1,6 @@
 // Every challenge the game offers, for the Challenges board and the tracker (DOM-free). One CATEGORY per kind of reward: today the weapon
 // finishes (config/skins.js, counted by game/challenges.js). Another unlockable adds its own category here, with entries of the same shape:
-//   { id, category, group, name, tag, text, done(ctx), progress(ctx), track(ctx) }
+//   { id, category, group, name, tag, text, done(ctx), fraction(ctx), progress(ctx), track(ctx) }
 // where ctx = { save, challenges, guideSave }: the skins' permanent record, the run's live counters, and the Survival Guide's record (which
 // holds lost property). `id` is what game/challengePins.js stores. An entry must cope with a ctx that lacks the record it reads.
 import { skins, gunSkin, closingRewards, challengeText, locker as lockerWords } from '../config/skins.js';
@@ -24,6 +24,7 @@ function skinEntry(gunId, skin) {
     id: skinPinId(gunId, skin.id), category: 'skins', group: gunId, gunId, skinId: skin.id,
     name: skin.name, tag: cfg.slotTags[skin.slot], text: challengeText(challenge, gunName),
     done: ({ save }) => save.unlocked(gunId, skin.id),
+    fraction: ({ save }) => save.progress(gunId, skin.id) / challenge.count,
     progress: ({ save }) => (feat ? lockerWords.featProgress : lockerWords.progress)(save.progress(gunId, skin.id), challenge.count),
     /** The tracker's line: the title, and how it stands now (a feat: the attempt in progress this run). */
     track({ save, challenges }) {
@@ -46,6 +47,7 @@ function lostFoundEntry() {
     id: LOST_FOUND_PIN, category: 'collections', group: 'lostFound',
     name: words.name, tag: words.tag, text: words.text(lostFound.items.length),
     done: (ctx) => standing(ctx).complete,
+    fraction: (ctx) => { const { found, total } = standing(ctx); return found / total; },
     progress: (ctx) => { const { found, total } = standing(ctx); return words.progress(found, total); },
     track(ctx) {
       const { found, total, complete } = standing(ctx);

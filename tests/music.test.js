@@ -72,7 +72,7 @@ function fakeAudio() {
     exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime(v) { this.value = v; } });
   const make = kind => {
     const n = { kind, gain: param(), frequency: param(), pan: param(), Q: param(), threshold: param(), ratio: param(),
-      attack: param(), release: param(), knee: param(), detune: param(),
+      attack: param(), release: param(), knee: param(), detune: param(), delayTime: param(),
       connect() {}, disconnect() { this.disconnected = true; }, start(...args) { this.started = args; },
       stop(at) { this.stopped = at; } };
     nodes.push(n); if (kind === 'source' || kind === 'oscillator') sources.push(n); return n;
@@ -87,6 +87,7 @@ function fakeAudio() {
     createDynamicsCompressor() { return make('compressor'); }
     createGain() { return make('gain'); }
     createBiquadFilter() { return make('filter'); }
+    createDelay() { return make('delay'); }
     createStereoPanner() { return make('pan'); }
     createBufferSource() { return make('source'); }
     createOscillator() { return make('oscillator'); }
@@ -289,4 +290,137 @@ test('the now-playing card shows the station and the song', async () => {
   assert.ok(ticker.element.textContent.includes(radio.station));
   ticker.show(trackById('foodCourtFunk')); // (a second song restarts the card's timer)
   assert.equal(ticker.title, 'Food Court Funk');
+});
+
+test('soundtrack setting is saved/restored and switches live between Studio and Classic synth', () => {
+  const savedStorage = globalThis.localStorage, previousMode = audio.soundtrack;
+  const saved = {}, switched = [];
+  globalThis.localStorage = { getItem: key => saved[key] ?? null, setItem: (key, value) => { saved[key] = value; } };
+  const ctx = { renderer: { setPixelRatio() {} }, hud: { setFpsVisible() {} }, sound: { setMasterVolume() {}, setMusicVolume() {}, setSoundtrack: (m) => switched.push(m) } };
+  try {
+    const s = createSettings(ctx);
+    assert.equal(s.get('soundtrack'), 'studio');
+    s.set('soundtrack', 'synth');
+    assert.equal(audio.soundtrack, 'synth');
+    assert.equal(switched.at(-1), 'synth');
+    assert.equal(createSettings(ctx).get('soundtrack'), 'synth');
+    s.reset('Audio');
+    assert.equal(s.get('soundtrack'), 'studio');
+  } finally {
+    globalThis.localStorage = savedStorage;
+    audio.soundtrack = previousMode;
+  }
+});
+
+test('Studio OST plays title theme and per-boss scores, and stops cleanly when switching to Classic synth', async () => {
+  const f = fakeAudio();
+  const prevAC = window.AudioContext, prevFetch = globalThis.fetch, prevMode = audio.soundtrack;
+  window.AudioContext = class extends f.AudioContext {
+    async decodeAudioData() {
+      return { duration: 90, numberOfChannels: 2, getChannelData: () => new Float32Array(16) };
+    }
+  };
+  const fetched = [];
+  globalThis.fetch = async (url) => { fetched.push(url); return { ok: true, async arrayBuffer() { return new ArrayBuffer(8); } }; };
+  const fakeTracks = {
+    titleTheme: 'mock://titleTheme.mp3',
+    bossJanitor: 'mock://bossJanitor.mp3',
+    lastCall: 'mock://lastCall.mp3',
+  };
+  try {
+    audio.soundtrack = 'studio';
+    const sound = createSound({ studioTracks: fakeTracks, renderMusic: () => pcm(20) });
+    sound.unlock();
+    sound.playTitleMusic();
+    await settle();
+    assert.equal(fetched[0], 'mock://titleTheme.mp3');
+    assert.equal(f.sources.length, 1);
+    const titleSource = f.sources[0];
+    assert.equal(titleSource.loop, true);
+    sound.stopTitleMusic();
+    assert.ok(titleSource.stopped > f.context().currentTime);
+
+    sound.playScore('bossJanitor');
+    await settle();
+    assert.equal(fetched[1], 'mock://bossJanitor.mp3');
+    assert.equal(sound.scorePlaying, true);
+    const bossSource = f.sources.at(-1);
+    assert.equal(bossSource.loop, true);
+
+    sound.setSoundtrack('synth');
+    assert.ok(bossSource.stopped > f.context().currentTime, 'switching to synth stops the Studio boss score');
+    sound.stopScore();
+    assert.equal(sound.scorePlaying, false);
+  } finally {
+    window.AudioContext = prevAC;
+    globalThis.fetch = prevFetch;
+    audio.soundtrack = prevMode;
+  }
+});
+
+test('PA voice setting persists Full/Minimal/Off across reloads and Audio tab reset', () => {
+  const savedStorage = globalThis.localStorage, prevPa = audio.paVoice;
+  const saved = {}, switched = [];
+  globalThis.localStorage = { getItem: key => saved[key] ?? null, setItem: (key, value) => { saved[key] = value; } };
+  const ctx = { renderer: { setPixelRatio() {} }, hud: { setFpsVisible() {} }, sound: { setMasterVolume() {}, setMusicVolume() {}, setPaVoice: (v) => switched.push(v) } };
+  try {
+    const s = createSettings(ctx);
+    assert.equal(s.get('paVoice'), 'full');
+    s.set('paVoice', 'minimal');
+    assert.equal(audio.paVoice, 'minimal');
+    assert.equal(switched.at(-1), 'minimal');
+    assert.equal(createSettings(ctx).get('paVoice'), 'minimal');
+    s.set('paVoice', 'off');
+    assert.equal(audio.paVoice, 'off');
+    assert.equal(switched.at(-1), 'off');
+    s.reset('Audio');
+    assert.equal(s.get('paVoice'), 'full');
+  } finally {
+    globalThis.localStorage = savedStorage;
+    audio.paVoice = prevPa;
+  }
+});
+
+test('PA voice fetches, routes through ceiling-speaker FX, honors delay and Minimal mode, and stops cleanly when disabled', async () => {
+  const f = fakeAudio();
+  const prevAC = window.AudioContext, prevFetch = globalThis.fetch, prevPa = audio.paVoice;
+  window.AudioContext = class extends f.AudioContext {
+    async decodeAudioData() {
+      return { duration: 3, numberOfChannels: 1, getChannelData: () => new Float32Array(16) };
+    }
+  };
+  const fetched = [];
+  globalThis.fetch = async (url) => { fetched.push(url); return { ok: true, async arrayBuffer() { return new ArrayBuffer(8); } }; };
+  const fakePa = { 'Attention shoppers.': 'mock://pa_test.mp3', 'Boss spawned.': 'mock://pa_boss.mp3' };
+  try {
+    audio.paVoice = 'full';
+    const sound = createSound({ paClips: fakePa, renderMusic: () => pcm(20) });
+    sound.unlock();
+    assert.equal(sound.playPA('Unknown line.'), false);
+    assert.equal(sound.playPA('Attention shoppers.', { delay: 0.52 }), true);
+    await settle();
+    assert.equal(fetched[0], 'mock://pa_test.mp3');
+    const paSource = f.sources.at(-1);
+    assert.ok(Math.abs(paSource.started[0] - (f.context().currentTime + 0.52)) < 1e-6);
+    assert.ok(f.nodes.some((n) => n.kind === 'delay'), 'ceiling speaker slapback delay node created');
+
+    // Switching to Minimal stops non-important clips and only allows important ones.
+    sound.setPaVoice('minimal');
+    assert.equal(audio.paVoice, 'minimal');
+    assert.ok(paSource.disconnected, 'switching to minimal stops a routine active clip');
+    assert.equal(sound.playPA('Attention shoppers.', { important: false }), false);
+    assert.equal(sound.playPA('Boss spawned.', { important: true }), true);
+    await settle();
+    assert.equal(fetched[1], 'mock://pa_boss.mp3');
+    const bossSource = f.sources.at(-1);
+
+    sound.setPaVoice('off');
+    assert.equal(audio.paVoice, 'off');
+    assert.ok(bossSource.disconnected, 'setting PA voice to off stops and disconnects the active clip');
+    assert.equal(sound.playPA('Boss spawned.', { important: true }), false);
+  } finally {
+    window.AudioContext = prevAC;
+    globalThis.fetch = prevFetch;
+    audio.paVoice = prevPa;
+  }
 });

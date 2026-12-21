@@ -46,6 +46,7 @@ import { survivorLine } from '../config/workshop.js';
 import { getDeathReport } from '../config/deathReports.js';
 import { createFocusList, menuNav, scrollPage, TICK } from './menuFocus.js';
 import { hintHtml, glyphHtml } from './glyphs.js';
+import { sunny, courtesyLine, returnLine, hiringLine, modeSigns } from './sunny.js';
 
 export { getDeathReport };
 
@@ -174,33 +175,44 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   const emit = (action, pad = false) => handlers[action]?.({ pad });
 
   // --- Title -----------------------------------------------------------------------
-  const title = el('div', 'screen title-screen hidden', `
+  const title = el('div', 'screen title-screen launch hidden', `
     <div class="title-fade"></div>
     <div class="title-shade"></div>
     <div class="title-panel">
       <div class="directory-brand" aria-hidden="true">
         <svg class="directory-sun" viewBox="0 0 120 80"><defs><clipPath id="sun-disc"><circle cx="60" cy="39" r="35" /></clipPath></defs><g clip-path="url(#sun-disc)" fill="currentColor"><path d="M20 0h80v40H20zM20 45h80v6H20zM20 56h80v5H20zM20 66h80v4H20zM20 75h80v3H20z" /></g></svg>
-        <span>Shopping · Dining · Eternal employment</span>
       </div>
-      <div class="kicker">Welcome to your forever mall</div>
       <h1 class="title-logo">Sunset<br />Galleria</h1>
-      <p class="tagline">The mall is closed. The shoppers didn't get the memo.</p>
       <p class="tagline title-note" hidden></p>
-      <div class="directory-heading">Galleria directory <span>You are here ↓</span></div>
-      <div class="menu-list directory-list">
+      <div class="menu-list">
         <button class="menu-btn primary save-continue" data-action="continue" type="button">Continue</button>
         <button class="menu-btn primary" data-action="play" type="button">Play</button>
-        <button class="menu-btn" data-action="help" type="button">How to play</button>
-        <button class="menu-btn" data-action="stats" type="button">Statistics</button>
         <button class="menu-btn" data-action="locker" type="button">${lockerCfg.menu}</button>
-        ${challenges ? `<button class="menu-btn" data-action="challenges" type="button">${boardCfg.menu}</button>` : ''}
-        <button class="menu-btn" data-action="guide" type="button">${guideCfg.menu}</button>
+        <button class="menu-btn" data-action="employeeFile" type="button">Employee file</button>
         <button class="menu-btn" data-action="settings" type="button">Settings</button>
-        <button class="menu-btn" data-action="controls" type="button">Controls</button>
       </div>
       ${hintLine('title')}
     </div>
-    <div class="title-footer"><b>OPEN UNTIL FURTHER NOTICE</b><span>Notice will not be provided. · Now hiring · Must provide own staples</span></div>
+    <div class="hiring">${sunny('wave')}<div><b>Now hiring!</b><span></span></div></div>
+  `);
+  const recruiting = title.querySelector('.hiring').querySelector('span');
+  let lastReview = null;
+  // EMPLOYEE FILE: groups the reference & meta-progression screens off the title so the directory stays uncluttered.
+  const employeeFile = el('div', 'screen title-screen launch hidden', `
+    <div class="title-fade"></div>
+    <div class="title-shade"></div>
+    <div class="title-panel">
+      <h1>Employee file</h1>
+      <p class="fine-print">This will go on your permanent record.</p>
+      <div class="menu-list">
+        <button class="menu-btn" data-action="help" type="button">How to play</button>
+        <button class="menu-btn" data-action="stats" type="button">Statistics</button>
+        ${challenges ? `<button class="menu-btn" data-action="challenges" type="button">${boardCfg.menu}</button>` : ''}
+        <button class="menu-btn" data-action="guide" type="button">${guideCfg.menu}</button>
+        <button class="menu-btn" data-action="fileBack" type="button">Back</button>
+      </div>
+      ${hintLine('runMode')}
+    </div>
   `);
   const modeCfg = closingTime.modes;
   const modeIds = modeCfg.list.map(({ id }) => id);
@@ -208,11 +220,10 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   let preferredMode = modeCfg.default; // focused on the chooser and drawn as its primary button (setRunMode: the remembered choice)
   let preferredArena = null; // the arena chosen last (setArenaChoice): Extra Modes is focused instead, and this arena inside it
   let startRequested = false; // a mode was confirmed and play has not started yet (the mouse lock can be refused)
-  const runMode = el('div', 'screen title-screen hidden', `
+  const runMode = el('div', 'screen title-screen launch hidden', `
     <div class="title-fade"></div>
     <div class="title-shade"></div>
     <div class="title-panel">
-      <div class="kicker">${modeCfg.kicker}</div>
       <h1>${modeCfg.title}</h1>
       <div class="menu-list">${modeCfg.list.map(({ id, label, description }) => `
         <button class="menu-btn" data-action="${id}" aria-describedby="${id}-description" type="button">${label}</button>
@@ -223,17 +234,18 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       </div>
       ${hintLine('runMode')}
     </div>
+    ${modeSigns()}
   `);
   // EXTRA MODES (config/arenas.js): arena survival, one button per arena with its line and the best round filed in it.
-  const arenaMode = el('div', 'screen title-screen hidden', `
+  const arenaMode = el('div', 'screen title-screen launch hidden', `
     <div class="title-fade"></div>
     <div class="title-shade"></div>
     <div class="title-panel">
-      <div class="kicker">${arenaCfg.kicker}</div>
       <h1>${arenaCfg.title}</h1>
+      <p class="fine-print">Please use the nearest available exit. Good luck.</p>
       <div class="menu-list">${arenas.list.map(({ id, name, description }) => `
         <button class="menu-btn" data-action="arena" data-arena="${id}" aria-describedby="arena-${id}-description" type="button">${name}</button>
-        <p id="arena-${id}-description">${description}<br /><small class="arena-best" data-arena-best="${id}">${arenaCfg.noBest}</small></p>`).join('')}
+        <p id="arena-${id}-description">${description} <small hidden class="arena-best" data-arena-best="${id}">${arenaCfg.noBest}</small></p>`).join('')}
         <button class="menu-btn" data-action="arenaBack" type="button">${arenaCfg.back}</button>
       </div>
       ${hintLine('runMode')}
@@ -246,10 +258,17 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     for (const button of arenaButtons) button.classList.toggle('primary', button.dataset.arena === preferredArena);
   }
   markPreferredMode();
-  const fades = [title, runMode, arenaMode].map((screen) => screen.querySelector('.title-fade'));
+  const fades = [title, runMode, arenaMode, employeeFile].map((screen) => screen.querySelector('.title-fade'));
   function backFromMode() {
     api.show('title');
     buttonsOf('title')[0].focus({ preventScroll: true });
+  }
+  function backFromFile() {
+    api.show('title');
+    const buttons = buttonsOf('title');
+    const index = Math.max(0, buttons.findIndex((b) => b.dataset.action === 'employeeFile'));
+    cursor.set(index, { show: cursor.shown });
+    buttons[index].focus({ preventScroll: true });
   }
   // Back from the arena list: the run-mode screen, its cursor on Extra Modes.
   function backFromArena() {
@@ -261,38 +280,49 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   }
 
   document.addEventListener('keydown', (event) => {
-    if ((current !== 'runMode' && current !== 'arenaMode') || event.code !== 'Escape') return;
-    event.preventDefault();
-    if (current === 'arenaMode') backFromArena();
-    else backFromMode();
+    if (event.code !== 'Escape') return;
+    if (current === 'arenaMode') { event.preventDefault(); backFromArena(); }
+    else if (current === 'employeeFile') { event.preventDefault(); backFromFile(); }
+    else if (current === 'runMode') { event.preventDefault(); backFromMode(); }
+    else if (current === 'stats') { event.preventDefault(); emit('statsBack', false); }
+    else if (current === 'help') { event.preventDefault(); api.show(helpReturn); }
   });
 
   // --- Pause -----------------------------------------------------------------------
-  const pause = el('div', 'screen pause-screen hidden', `
-    <div class="card pause-card">
-      <div class="form-number">SG / PERSONNEL · FORM 02-B</div>
-      <div class="kicker pause-kicker">Paused</div>
+  const pause = el('div', 'screen pause-screen launch hidden', `
+    <div class="pause-card title-panel">
+      <div class="kicker pause-kicker"></div>
       <h1 class="pause-title">On break</h1>
+      <p class="fine-print break-note">Break time is not billable.</p>
+      ${sunny('break')}
       <div class="pause-stats"></div>
-      <div class="pause-outfit"><div class="outfit-head">ON YOU</div></div>
-      <section class="pause-closing">
-        <h2 class="outfit-head">${closingTime.title}</h2>
-        <ul class="closing-list"></ul>
-      </section>
-      <p class="paper-note">Your absence has been noted. Please return to the sales floor.</p>
       <div class="menu-list">
         <button class="menu-btn primary" data-action="resume" type="button">Resume</button>
-        <button class="menu-btn" data-action="restart" data-confirm="Restart? Press again" type="button">Restart run</button>
-        <button class="menu-btn" data-action="notices" type="button">Notices &amp; certificates</button>
+        <button class="menu-btn" data-action="loadout" aria-expanded="false" type="button">Loadout</button>
+        <div class="shift-info" hidden>
+          <div class="pause-outfit"><div class="outfit-head">Equipment</div></div>
+          <section class="pause-closing">
+            <h2 class="outfit-head">${closingTime.title}</h2>
+            <ul class="closing-list"></ul>
+          </section>
+        </div>
+        <button class="menu-btn" data-action="notices" type="button">Notices</button>
         <button class="menu-btn" data-action="settings" type="button">Settings</button>
-        <button class="menu-btn" data-action="controls" type="button">Controls</button>
+        <button class="menu-btn" data-action="restart" data-confirm="Restart? Press again" type="button">Restart run</button>
         <button class="menu-btn save-quit" data-action="saveQuit" data-confirm="Save &amp; quit? Press again" type="button">Save &amp; quit</button>
         <button class="menu-btn danger" data-action="quit" data-confirm="Quit? Press again" type="button">Quit to title</button>
       </div>
-      <p class="paper-note save-note">Saves your shift as it was when this round began. One save; it is used up when you continue.</p>
+      <p class="paper-note save-note">Resume from the start of this round. Continuing uses up the save.</p>
       ${hintLine('pause')}
     </div>
   `);
+  const loadout = pause.querySelector('[data-action="loadout"]');
+  const shiftInfo = pause.querySelector('.shift-info');
+  const pauseNotices = pause.querySelector('[data-action="notices"]');
+  function expandLoadout(open) {
+    loadout.setAttribute('aria-expanded', String(open));
+    shiftInfo.hidden = pauseNotices.hidden = !open;
+  }
   const pauseKicker = pause.querySelector('.pause-kicker');
   const pauseTitle = pause.querySelector('.pause-title');
   const pauseStats = pause.querySelector('.pause-stats');
@@ -315,7 +345,6 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     <div class="receipt-wrap">
       <div class="receipt">
         <div class="receipt-store">SUNSET GALLERIA</div>
-        <div class="receipt-sub">Store #013 · Register 4</div>
         <div class="receipt-sub receipt-date"></div>
         <div class="receipt-art" hidden="hidden">${receiptArtHtml()}</div>
         <h1 class="receipt-shift-heading" hidden="hidden">${closingTime.receipt.shiftComplete}</h1>
@@ -323,6 +352,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         <div class="receipt-return" hidden="hidden">${returnSlipHtml()}</div>
         <div class="receipt-rule"></div>
         <div class="receipt-lines"></div>
+        <div class="receipt-line courtesy"><span class="courtesy-name"></span><i></i><span class="courtesy-value"></span></div>
         <div class="receipt-wearing"><div class="receipt-wearing-head"></div></div>
         <div class="receipt-rule"></div>
         <div class="receipt-total"><span>Points earned</span><span class="receipt-total-value"></span></div>
@@ -348,6 +378,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         <div class="receipt-career"></div>
         <div class="receipt-rule"></div>
         <div class="receipt-validation">
+          ${sunny('heart')}
           <div class="receipt-barcode"></div>
           <div class="receipt-stamp">Clocked out</div>
         </div>
@@ -358,7 +389,8 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         <button class="menu-btn primary" data-action="clockOut" type="button">Clock out</button>
         <button class="menu-btn" data-action="overtime" type="button">Stay for overtime</button>
         <button class="menu-btn primary" data-action="playAgain" type="button">Play again</button>
-        <button class="menu-btn" data-action="notices" type="button">Notices &amp; certificates</button>
+        <button class="menu-btn" data-action="notices" type="button">Notices</button>
+        <button class="menu-btn" data-action="details" aria-expanded="false" type="button">Details</button>
         <button class="menu-btn" data-action="mainMenu" type="button">Main menu</button>
       </div>
       ${hintLine('results')}
@@ -392,16 +424,16 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   const kill = economy.killValues.shopper;
   const help = el('div', 'screen help-screen hidden', `
     <div class="card help-card">
-      <div class="form-number">ORIENTATION · RETAIN FOR YOUR ENTIRE EMPLOYMENT</div>
-      <div class="kicker">Employee handbook</div>
+      <div class="letterhead">Sunset Galleria · Orientation</div>
+      ${sunny('goggles')}
       <h1 class="help-title">How to play</h1>
       <div class="help-grid">
-        <div><b>Survive</b><p>Zombies come in rounds. Every round brings more of them, and tougher. You have one life.</p></div>
-        <div><b>Earn</b><p>+${pay.nonLethalHit} for every hit, +${kill} for a kill. Headshot kills +${pay.headshotKillBonus} more, box cutter kills +${pay.meleeKillBonus}.</p></div>
-        <div><b>Spend</b><p>Hold ${glyphHtml('interact')} to buy: shutters open new parts of the mall, guns hang on the walls, the RESTOCK-O-MATIC refills ammo.</p></div>
-        <div><b>Upgrade</b><p>Buy more damage with an Extended Warranty at Customer Service. Fit attachments at the Food Court stores.</p><p>At Build-A-Blaster on the Promenade, choose a Stuffing and a Heart. Hand over your gun, then fight in the room to fill its tank.</p></div>
-        <div><b>Listen</b><p>The PA warns before Flash Sales begin: discounts appear on the directory and over each deal. Watch for rare Doorbusters: one item nearby, steeply cut. Buying it draws a rush of shoppers.</p></div>
-        <div><b>Move</b><p>Sprint and tap ${glyphHtml('crouch')} to slide. Jump with ${glyphHtml('jump')} to vault counters. Slash with the box cutter (${glyphHtml('melee')}).</p><p>${glyphHtml('prone')} goes prone; ${glyphHtml('jump')} stands up. Keep moving to avoid being surrounded.</p></div>
+        <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3L35 9V19Q35 30 20 37Q5 30 5 19V9ZM14 20L18 24L27 14"/></svg><b>Survive</b><p>One life. Each round brings more zombies and tougher fights.</p><p class="safety-note">Replacement staff are on back order.</p></div>
+        <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M34 20A14 14 0 1 1 6 20A14 14 0 1 1 34 20M20 10V30M25 14H18Q11 17 18 20H22Q29 23 22 26H15"/></svg><b>Earn</b><p>+${pay.nonLethalHit} for every hit, +${kill} for a kill. Headshot kills +${pay.headshotKillBonus} more, box cutter kills +${pay.meleeKillBonus}.</p></div>
+        <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 14H33L35 35H5ZM14 18V11A6 6 0 0 1 26 11V18"/></svg><b>Spend</b><p>Hold ${glyphHtml('interact')} to open shutters, buy wall guns or refill ammo at a RESTOCK-O-MATIC.</p></div>
+        <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 19L20 4L35 19H26V29H14V19ZM14 35H26"/></svg><b>Upgrade</b><p>Get a damage boost at Customer Service and attachments in the Food Court.</p><p>At Build-A-Blaster, pick a Stuffing and Heart. Fight in the room to fill the tank.</p></div>
+        <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 16H12L22 7V33L12 24H6ZM28 14Q34 20 28 26M33 8Q43 20 33 32"/></svg><b>Listen</b><p>Listen for Flash Sales and check the directory for discounts. Buying a Doorbuster draws a crowd.</p></div>
+        <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 32H37M4 23H10M2 17H8M17 14A4 4 0 1 1 17 6A4 4 0 1 1 17 14M17 18L24 27L34 23L36 26M21 22L13 26"/></svg><b>Move</b><p>Sprint and tap ${glyphHtml('crouch')} to slide. Jump with ${glyphHtml('jump')} to vault counters. Press ${glyphHtml('melee')} to slash with the box cutter.</p><p>${glyphHtml('prone')} goes prone. ${glyphHtml('jump')} stands up.</p></div>
       </div>
       <div class="menu-list menu-row">
         <button class="menu-btn primary" data-action="back" type="button">Back</button>
@@ -413,25 +445,26 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   // --- Statistics ------------------------------------------------------------------
   const stats = el('div', 'screen stats-screen hidden', `
     <div class="card stats-card">
-      <div class="file-tab">Personnel / 013</div>
-      <div class="kicker">Human resources · Permanent file</div>
+      <div class="letterhead">Sunset Galleria · Personnel</div>
       <h1 class="stats-title">Employee record</h1>
-      <div class="stats-empty">No completed shifts yet. Try not to make that permanent.</div>
+      ${sunny('file')}
+      <div class="stats-empty">Finish a shift to see your record.</div>
+      <div class="record-tabs">
+        ${['Career', 'Bests', 'Arenas', 'Recent'].map((text, i) =>
+          `<button class="menu-btn" type="button" data-action="recordTab" data-record="${i}">${text}</button>`).join('')}
+      </div>
       <div class="stats-content">
-        <section>
-          <h2>Employment record</h2>
+        <section class="record-page">
           <div class="stats-grid stats-totals"></div>
+          <div class="evaluation"><b></b><span></span></div>
         </section>
-        <section>
-          <h2>Best shifts</h2>
+        <section class="record-page">
           <div class="stats-grid stats-bests"></div>
         </section>
-        <section>
-          <h2>${arenas.statsTitle}</h2>
+        <section class="record-page">
           <div class="stats-grid stats-arenas"></div>
         </section>
-        <section>
-          <h2>Recent shifts</h2>
+        <section class="record-page">
           <div class="ledger-scroll"><table class="shift-ledger"><thead><tr><th scope="col">Filed</th><th scope="col">Round</th><th scope="col">Shift length</th><th scope="col">Cleared</th><th scope="col">Accuracy</th></tr></thead><tbody class="stats-recent"></tbody></table></div>
         </section>
       </div>
@@ -442,6 +475,14 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       ${hintLine('stats')}
     </div>
   `);
+  const recordTabs = [...stats.querySelectorAll('[data-record]')];
+  const recordPages = [...stats.querySelectorAll('.record-page')];
+  function selectRecord(index) {
+    recordTabs.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === Number(index)));
+      recordPages[i].hidden = i !== Number(index);
+    });
+  }
   const statsEmpty = stats.querySelector('.stats-empty');
   const statsContent = stats.querySelector('.stats-content');
   const statsTotals = stats.querySelector('.stats-totals');
@@ -449,7 +490,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   const statsRecent = stats.querySelector('.stats-recent');
   const statsArenas = stats.querySelector('.stats-arenas');
 
-  const screens = { title, runMode, arenaMode, pause, results, help, stats, ...(locker ? { locker: locker.element } : {}), ...(guide ? { guide: guide.element } : {}),
+  const screens = { title, runMode, arenaMode, employeeFile, pause, results, help, stats, ...(locker ? { locker: locker.element } : {}), ...(guide ? { guide: guide.element } : {}),
     ...(challenges ? { challenges: challenges.element } : {}) };
   for (const node of Object.values(screens)) document.body.append(node);
   let current = null;
@@ -482,8 +523,22 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       button.classList.remove('armed');
     }
     const action = button.dataset.action;
+    if (['resume', 'directed', 'classic', 'arena', 'continue', 'playAgain'].includes(action)) handlers.cue?.('menuPunch');
+    else if (['help', 'stats', 'recordTab', 'challenges', 'guide', 'settings'].includes(action)) handlers.cue?.('pageTurn');
+    else handlers.cue?.(/back$|^mainMenu$/i.test(action) ? 'menuBack' : 'menuScan');
+    if (action === 'loadout') return expandLoadout(shiftInfo.hidden);
+    if (action === 'details') {
+      const open = results.classList.toggle('expanded');
+      button.setAttribute('aria-expanded', String(open));
+      button.textContent = open ? 'Summary' : 'Details';
+      results.scrollTop = 0;
+      return;
+    }
+    if (action === 'recordTab') return selectRecord(button.dataset.record);
     if (action === 'play') return api.show('runMode');
     if (action === 'modeBack') return backFromMode();
+    if (action === 'employeeFile') return api.show('employeeFile');
+    if (action === 'fileBack') return backFromFile();
     if (action === 'extraModes') return api.show('arenaMode');
     if (action === 'arenaBack') return backFromArena();
     if (modeIds.includes(action)) {
@@ -526,8 +581,16 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     saveQuitButton.disabled = !canSave?.ok;
     saveQuitButton.textContent = canSave?.ok ? 'Save & quit' : `Save & quit · ${canSave?.reason ?? ''}`;
     pauseRail.set(outfit);
-    pauseKicker.textContent = (fresh ? 'Fresh shift' : 'Paused') + (arena ? ` · ${arena}` : ''); // (an arena run names its arena)
+    pauseKicker.textContent = arena ?? '';
+    loadout.hidden = fresh;
+    loadout.textContent = closing === null ? 'Loadout & notices' : 'Loadout & objectives';
+    expandLoadout(false);
+    pause.scrollTop = 0;
     pauseTitle.textContent = fresh ? 'Back to work' : 'On break';
+    pause.classList.toggle('fresh-shift', fresh);
+    pause.querySelector('.break-note').textContent = fresh ? 'Please clock in before screaming.' :
+      kills >= 100 ? 'Please wash your hands before returning to work.' :
+      round === 1 ? 'Already?' : 'Break time is not billable.';
     resumeButton.textContent = fresh ? 'Start shift' : 'Resume';
     pauseStats.innerHTML = fresh ? '' : [
       ['Round', round], ['Points', points.toLocaleString('en-US')], ['Time', clock(time)], ['Kills', kills],
@@ -535,7 +598,15 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   }
 
   function fillResults(r) {
+    results.classList.remove('expanded');
+    const details = results.querySelector('[data-action="details"]');
+    details.textContent = 'Details';
+    details.setAttribute('aria-expanded', 'false');
     const shiftComplete = Boolean(r.shiftComplete);
+    lastReview = returnLine(r);
+    const [charge, amount] = courtesyLine(r);
+    results.querySelector('.courtesy-name').textContent = charge;
+    results.querySelector('.courtesy-value').textContent = amount;
     shiftHeading.hidden = !shiftComplete;
     const words = closingTime.receipt;
     cashier.textContent = shiftComplete ? words.cashier : 'Cashier: YOU (deceased)';
@@ -553,8 +624,9 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     const now = new Date();
     receiptDate.textContent = `${now.toLocaleDateString('en-US')} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
     const lines = receiptLinesFor(r);
+    const secondary = new Set(['  Box cutter', 'Bosses defeated', 'Second Chance', 'Prize tickets won', 'Sunny keychains']);
     receiptLines.innerHTML = lines
-      .map(([label, value]) => `<div class="receipt-line"><span>${label.replace(/^ {2}/, '&nbsp;&nbsp;')}</span><i></i><span>${value}</span></div>`)
+      .map(([label, value]) => `<div class="receipt-line${secondary.has(label) ? ' receipt-extra' : ''}"><span>${label.replace(/^ {2}/, '&nbsp;&nbsp;')}</span><i></i><span>${value}</span></div>`)
       .join('');
     receiptWearing.hidden = !r.wearing; // (older summaries have none)
     wearingRail.set(Object.entries(r.wearing ?? {}).map(([slot, id]) => ({ slot, id })));
@@ -591,9 +663,19 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     const bests = data.bests ?? {};
     const recent = data.recentRuns ?? [];
     const empty = !(totals.runs > 0);
+    for (const button of recordTabs) button.hidden = empty;
+    stats.querySelector('[data-action="clearStats"]').hidden = empty;
+    selectRecord(0);
     statsEmpty.classList.toggle('hidden', !empty);
     statsContent.classList.toggle('hidden', empty);
     if (empty) return;
+    const [rating, memo] = totals.wins > 0 || bests.round >= 15
+      ? ['Exceptional', 'Your productivity has made several positions redundant.']
+      : bests.round >= 5 || totals.kills >= 100
+        ? ['Satisfactory', 'Management has elected to retain your services.']
+        : ['In training', 'Please make a greater effort to remain alive.'];
+    stats.querySelector('.evaluation').querySelector('b').textContent = rating;
+    stats.querySelector('.evaluation').querySelector('span').textContent = memo;
     statsTotals.innerHTML = statCards([
       ['Shifts worked', totals.runs.toLocaleString('en-US')],
       [closingTime.stats.wins, (totals.wins ?? 0).toLocaleString('en-US')],
@@ -636,10 +718,10 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       return current;
     },
 
-    // Should the title flyover be drawn behind? (the title itself, or How to play opened from it)
+    // Should the title flyover be drawn behind? (the title itself, or submenus / books opened from it)
     get showsFlyover() {
-      return current === 'title' || current === 'runMode' || current === 'arenaMode' || current === 'stats' || current === 'locker' || current === 'guide' || current === 'challenges'
-        || (current === 'help' && helpReturn === 'title');
+      return current === 'title' || current === 'runMode' || current === 'arenaMode' || current === 'employeeFile' || current === 'stats' || current === 'locker' || current === 'guide' || current === 'challenges'
+        || (current === 'help' && (helpReturn === 'title' || helpReturn === 'employeeFile'));
     },
 
     on(action, fn) {
@@ -647,6 +729,11 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     },
 
     show(name, data) {
+      if (name === 'title') {
+        recruiting.textContent = lastReview ?? hiringLine();
+        lastReview = null;
+      }
+      if (name === 'pause' || name === 'results') handlers.cue?.(name === 'pause' ? 'menuPunch' : 'menuPrint');
       const leaving = books[current] && name !== current ? current : null;
       if (leaving) books[leaving].close();
       for (const [key, node] of Object.entries(screens)) node.classList.toggle('hidden', key !== name);
@@ -667,6 +754,12 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         cursor.set(focus, { show: false });
         buttons[focus].focus({ preventScroll: true });
       }
+      if (name === 'employeeFile') {
+        const buttons = buttonsOf('employeeFile');
+        const focus = leaving ? Math.max(0, buttons.findIndex((b) => b.dataset.action === leaving)) : 0;
+        cursor.set(focus, { show: false });
+        buttons[focus]?.focus({ preventScroll: true });
+      }
       if (name === 'pause') fillPause(data);
       if (name === 'results') {
         fillResults(data);
@@ -675,12 +768,14 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         buttonsOf(name)[0]?.focus?.({ preventScroll: true });
       }
       if (name === 'help') helpReturn = data?.from ?? 'title';
-      if (name === 'stats') fillStats(data);
+      if (name === 'stats') { stats.scrollTop = 0; fillStats(data); }
       if (books[name]) books[name].open();
       if (leaving && name === 'title') {
-        const back = title.querySelector(`[data-action="${leaving}"]`);
-        back.focus();
-        cursor.set(Math.max(0, buttonsOf('title').indexOf(back)), { show: false }); // (the pad cursor comes back to it too)
+        const back = title.querySelector(`[data-action="${leaving}"]`) ?? title.querySelector('[data-action="employeeFile"]');
+        if (back) {
+          back.focus();
+          cursor.set(Math.max(0, buttonsOf('title').indexOf(back)), { show: false }); // (the pad cursor comes back to it too)
+        }
       }
     },
 
@@ -701,6 +796,12 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       preferredArena = arenaById(id) ? id : null;
       markPreferredMode();
     },
+    get arenaPreview() {
+      if (current !== 'arenaMode') return null;
+      const hovered = document.body.classList.contains('menu-keys') ? null : arenaMode.querySelector('[data-arena]:hover');
+      const button = hovered ?? arenaMode.querySelector('[data-arena]:focus');
+      return button?.dataset.arena ?? preferredArena ?? arenas.list[0].id;
+    },
     get arenaChoice() {
       return preferredArena;
     },
@@ -711,6 +812,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       for (const node of arenaMode.querySelectorAll('[data-arena-best]')) {
         const entry = bests[node.dataset.arenaBest];
         const round = typeof entry === 'number' ? entry : entry?.best;
+        node.hidden = !(round > 0);
         node.textContent = round > 0 ? arenaCfg.best(round) : arenaCfg.noBest;
       }
     },
@@ -747,12 +849,24 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       const nav = menuNav.read(input, TICK);
       // A controller in use: the cursor shows straight away (where it is; the receipt isn't scrolled to the buttons).
       if (input.device === 'gamepad' && !cursor.shown) cursor.set(cursor.index, { show: true, scroll: false });
-      if (nav.x || nav.y) cursor.move(nav.x, nav.y);
+      if (current === 'stats' && nav.tab && !recordTabs[0].hidden) {
+        const active = recordTabs.findIndex(button => button.getAttribute('aria-pressed') === 'true');
+        const next = (active + nav.tab + recordTabs.length) % recordTabs.length;
+        handlers.cue?.('pageTurn');
+        selectRecord(next);
+        cursor.set(next, { show: true });
+      }
+      if (nav.x || nav.y) {
+        const focused = buttonsOf(current).indexOf(document.activeElement);
+        if (focused >= 0 && focused !== cursor.index) cursor.set(focused, { show: false });
+        cursor.move(nav.x, nav.y);
+      }
       scrollPage(screens[current], nav.scroll); // (the receipt, a long pause card, the record)
       const shortcuts = current === 'title' || current === 'pause';
       if (nav.back) {
         if (current === 'runMode') return backFromMode();
         if (current === 'arenaMode') return backFromArena();
+        if (current === 'employeeFile') return backFromFile();
         if (current === 'help') return api.show(helpReturn);
         if (current === 'stats') return emit('statsBack', true);
         if (current === 'pause') return emit('resume', true);
@@ -765,7 +879,8 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       if (shortcuts && nav.option2) return emit('controls', true);
       if (nav.confirm && cursor.current) {
         cursor.show();
-        press(cursor.current, true);
+        const keyboard = input.device === 'keyboard';
+        press(cursor.current, !keyboard, keyboard);
       }
     },
   };

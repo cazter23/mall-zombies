@@ -10,6 +10,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS } from './palette.js';
 import { workshopHearts, workshopRitual, workshopStuffings } from '../../config/workshop.js';
 import { seededRandom } from '../../world/textures.js';
@@ -76,37 +77,80 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   box('roof', from - t, height, front + t, to + t, height + t, back, c.cream, solid);
   addFloor('workshop_checkerboard', from, front, to, hall.minZ);
 
-  // Both entrances stay open. Only the central display window blocks crossing.
+  // Both entrances stay open. Only the central display window blocks crossing (preserve exact window collider).
   box('sill', window.from, 0, front, window.to, window.sill, front + t, c.plum, solid);
-  box('glass', window.from, window.sill, front + .11, window.to, window.top, front + .15, c.glass,
-    { collide: true, transparent: true, opacity: .18, roughness: .18 });
-  box('window_mullion', center - .025, window.sill, front + .067, center + .025, window.top, front + .095, c.plum);
+  kit.addCollider(window.from, floorY + window.sill, front + .11, window.to, floorY + window.top, front + .15);
+  // Perimeter window framing: jambs, head transom, and overhanging sill ledge
+  box('window_jamb_west', window.from, window.sill + .016, front + .035, window.from + .055, window.top, front + t - .02, c.plum);
+  box('window_jamb_east', window.to - .055, window.sill + .016, front + .035, window.to, window.top, front + t - .02, c.plum);
+  box('window_head', window.from + .055, window.top - .06, front + .035, window.to - .055, window.top, front + t - .02, c.plum);
+  box('window_sill_ledge', window.from - .035, window.sill - .04, front - .04, window.to + .035, window.sill + .016, front + t + .04, c.cabinet);
+  const glassGeos = [];
+  const mainGlass = new THREE.BoxGeometry((window.to - .056) - (window.from + .056), (window.top - .062) - (window.sill + .018), .04);
+  mainGlass.translate((window.from + window.to) / 2, floorY + (window.sill + .018 + window.top - .062) / 2, front + .13);
+  glassGeos.push(mainGlass.index ? mainGlass.toNonIndexed() : mainGlass);
+  box('window_mullion', center - .025, window.sill + .018, front + .067, center + .025, window.top - .062, front + .095, c.plum);
   for (const entry of shop.entrances) {
-    // The roller sits above each opening, with staggered bands suggesting coiled slats.
+    // The roller cassette above each opening, ribbed slats, and vertical side guide tracks down both jambs.
     box('shutter_housing', entry.from + .04, entry.top + .025, front - .13, entry.to - .04, entry.top + .18, front - .015, c.metal);
     box('shutter_lip', entry.from + .07, entry.top + .035, front - .16, entry.to - .07, entry.top + .07, front - .132, c.cabinet);
+    for (const dy of [.085, .125, .155]) {
+      box('shutter_slat', entry.from + .06, entry.top + dy, front - .142, entry.to - .06, entry.top + dy + .016, front - .13, c.plum);
+    }
+    box('shutter_track_w', entry.from - .012, 0, front - .058, entry.from + .042, entry.top + .035, front - .006, c.metal);
+    box('shutter_track_e', entry.to - .042, 0, front - .058, entry.to + .012, entry.top + .035, front - .006, c.metal);
   }
   sign('CHOOSE  •  BUILD  •  NAME YOUR BLASTER', center, 1.38, front + .1, 1.48, .16, 'transparent', '#fff4dc');
   box('display_deck', window.from + .09, .69, front + .24, window.to - .09, .77, front + .65, c.plum);
   for (const [i, color] of [c.red, 0x74c9bb, c.cabinet].entries()) {
     const x = center + (i - 1) * .48;
-    const top = .98 + (i % 2) * .13;
-    box('display_kit', x - .17, .78, front + .30, x + .17, top, front + .56, color);
-    sign('MAKE KIT', x, top - .08, front + .274, .28, .09, '#fff0cb', '#253c87');
+    const top = 1.04 + (i % 2) * .12;
+    const b0 = .775, bx0 = x - .17, bx1 = x + .17, bz0 = front + .30, bz1 = front + .56;
+    // Blister-window display kit box: hollow recessed front bay holding miniature 3D blaster parts
+    box('display_kit', bx0, b0, front + .46, bx1, top, bz1, color); // back half
+    box('display_kit', bx0, b0, bz0, bx1, b0 + .035, front + .46, color); // bottom rail
+    box('display_kit', bx0, top - .07, bz0, bx1, top, front + .46, color); // top header
+    box('display_kit', bx0, b0 + .035, bz0, bx0 + .032, top - .07, front + .46, color); // west cheek
+    box('display_kit', bx1 - .032, b0 + .035, bz0, bx1, top - .07, front + .46, color); // east cheek
+    box('display_kit_tray', bx0 + .034, b0 + .037, front + .44, bx1 - .034, top - .072, front + .458, c.cream);
+    // Mini 3D toy blaster parts + mini heart mounted inside the blister cavity
+    const partColor = [c.plum, c.red, 0x253c87][i];
+    const midY = (b0 + top - .04) / 2;
+    box('display_kit_part', x - .09, midY - .015, front + .36, x + .04, midY + .03, front + .41, partColor); // receiver
+    box('display_kit_part', x + .04, midY, front + .37, x + .115, midY + .022, front + .40, c.metal); // barrel
+    box('display_kit_part', x - .07, midY - .065, front + .37, x - .035, midY - .015, front + .40, c.wood); // grip
+    box('display_kit_heart', x + .04, midY - .055, front + .37, x + .08, midY - .02, front + .40, 0xe04a68); // mini heart
+    const pane = new THREE.BoxGeometry(bx1 - bx0 - .068, top - b0 - .11, .006);
+    pane.translate(x, floorY + (b0 + .035 + top - .07) / 2, bz0 + .018);
+    glassGeos.push(pane.index ? pane.toNonIndexed() : pane);
+    sign('MAKE KIT', x, top - .035, bz0 - .008, .28, .062, '#fff0cb', '#253c87');
   }
+  const mergedGlass = mergeGeometries(glassGeos, false);
+  for (const g of glassGeos) g.dispose();
+  const glassMesh = new THREE.Mesh(mergedGlass, kit.mat(c.glass, { transparent: true, opacity: .18, roughness: .18, depthWrite: false }));
+  glassMesh.name = 'workshop_glass';
+  kit.group.add(glassMesh);
   for (const side of [-1, 1]) {
-    const x = side < 0 ? from + .035 : to - .035;
+    const frameX0 = side < 0 ? from + .036 : to - .048;
+    const frameX1 = frameX0 + .012;
+    const x = side < 0 ? from + .056 : to - .056;
     const facing = side < 0 ? 'x+' : 'x-';
+    // Framed backing boards behind the storefront wall signs (cleanly proud of the west slatwall rails)
+    box('wall_sign_frame', frameX0, 1.54, front + .66, frameX1, 2.23, front + 1.90, c.plum);
     sign(side < 0 ? 'CHOOSE YOUR BLASTER' : 'THE HEART CEREMONY', x, 2.03,
       front + 1.28, 1.16, .32, '#294679', '#fff0cb', facing);
     sign(side < 0 ? 'EVERY ONE NEEDS A HOME' : 'WARM IT · MAKE A WISH', x, 1.69,
       front + 1.28, 1.16, .23, '#ffe39b', '#253c87', facing);
   }
 
-  // The order bench, in the middle of the storefront with a lane either side. Everything on the counter is over its footprint.
+  // The order bench, in the middle of the storefront with a lane either side. Exact footprint collider preserved;
+  // visuals gain a recessed toe-kick and an overhanging butcher-block countertop lip.
   const left = center - bench.halfWidth, right = center + bench.halfWidth;
-  box('bench_base', left, 0, benchFront, right, bench.height - .07, benchBack, c.cabinet, solid);
-  box('bench_top', left, bench.height - .07, benchFront, right, bench.height, benchBack, c.wood, solid);
+  kit.addCollider(left, floorY, benchFront, right, floorY + bench.height, benchBack);
+  box('bench_toekick', left + .04, 0, benchFront + .055, right - .04, .11, benchBack - .055, c.plum);
+  box('bench_base', left, .11, benchFront, right, bench.height - .085, benchBack, c.cabinet);
+  box('bench_shadow_trim', left + .015, bench.height - .085, benchFront + .015, right - .015, bench.height - .07, benchBack - .015, c.plum);
+  box('bench_top', left - .05, bench.height - .07, benchFront - .05, right + .05, bench.height, benchBack + .05, c.wood);
   for (let i = 0; i < 2; i++) {
     const x = left + .13 + i * .99;
     box('drawer_face', x, .28, benchFront - .025, x + .88, .8, benchFront - .008, c.cream);
@@ -171,14 +215,52 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
     lamp.visible = false;
     return { id, position: new THREE.Vector3(cubbyFace + .1, floorY + B0.promptHeight, z), lamp };
   });
-  // The Heart wall: one per Heart, on the back of the east cubby.
+  // The Heart wall: 3D sculpted beveled hearts inside glowing recessed display niches + brass nameplates.
+  const heartShape = new THREE.Shape();
+  heartShape.moveTo(0, -0.105);
+  heartShape.bezierCurveTo(-0.02, -0.075, -0.115, -0.01, -0.115, 0.048);
+  heartShape.bezierCurveTo(-0.115, 0.102, -0.048, 0.12, 0, 0.068);
+  heartShape.bezierCurveTo(0.048, 0.12, 0.115, 0.102, 0.115, 0.048);
+  heartShape.bezierCurveTo(0.115, -0.01, 0.02, -0.075, 0, -0.105);
+  const heartGeo = new THREE.ExtrudeGeometry(heartShape, {
+    depth: 0.042, bevelEnabled: true, bevelThickness: 0.016, bevelSize: 0.014, bevelSegments: 2, curveSegments: 8,
+  });
+  heartGeo.center();
+  const heartNicheGlow = kit.mat(0xff9eb5, { emissive: 0xff6fae, emissiveIntensity: .45 });
+  const heartBrass = 0xc9a14a;
+  const heartStemGeo = new THREE.CylinderGeometry(.012, .018, .08, 6);
   const hearts = Object.keys(workshopHearts).map((id, i) => {
     const z = front + HW.firstOffsetZ + i * HW.spacing, half = HW.size / 2;
-    box('heart_plaque', heartFace + .1, HW.height - half - .08, z - half - .08, heartFace + .44, HW.height + half + .08, z + half + .08, c.plum);
-    kit.sign('♥', { x: heartFace + .08, y: floorY + HW.height + .05, z, width: HW.size, height: HW.size, facing: 'x-', background: 'transparent', color: '#e04a68', font: 'toyBody' });
-    kit.sign(workshopHearts[id].name.toUpperCase(), { x: heartFace + .072, y: floorY + HW.height - half + .02, z, width: HW.size + .12, height: .09, facing: 'x-', background: 'transparent', color: '#fff0cb', font: 'toyBody' });
+    const ny0 = HW.height - half - .02, ny1 = HW.height + half + .05;
+    const nz0 = z - half - .06, nz1 = z + half + .06;
+    const nx0 = heartFace + .08, nx1 = heartFace + .39;
+    // Recessed 4-sided display niche box (hollow front facing -X)
+    box('heart_niche_back', nx1 - .06, ny0 + .035, nz0 + .035, nx1 - .02, ny1 - .035, nz1 - .035, 0xff9eb5, { emissive: 0xff6fae, emissiveIntensity: .45 });
+    box('heart_plaque', nx0, ny1 - .035, nz0, nx1, ny1, nz1, c.plum); // top
+    box('heart_plaque', nx0, ny0, nz0, nx1, ny0 + .035, nz1, c.plum); // bottom
+    box('heart_plaque', nx0, ny0 + .035, nz0, nx1, ny1 - .035, nz0 + .035, c.plum); // south cheek
+    box('heart_plaque', nx0, ny0 + .035, nz1 - .035, nx1, ny1 - .035, nz1, c.plum); // north cheek
+    // Slim gold front bezel surrounding the niche opening
+    box('heart_bezel', nx0 - .012, ny1 - .035, nz0, nx0, ny1, nz1, heartBrass);
+    box('heart_bezel', nx0 - .012, ny0, nz0, nx0, ny0 + .035, nz1, heartBrass);
+    box('heart_bezel', nx0 - .012, ny0 + .035, nz0, nx0, ny1 - .035, nz0 + .035, heartBrass);
+    box('heart_bezel', nx0 - .012, ny0 + .035, nz1 - .035, nx0, ny1 - .035, nz1, heartBrass);
+    // 3D beveled heart on a small brass pedestal inside the glowing recess
+    const stem = new THREE.Mesh(heartStemGeo, kit.mat(heartBrass));
+    stem.name = 'workshop_heart_stem';
+    stem.position.set(heartFace + .22, floorY + ny0 + .075, z);
+    kit.group.add(stem);
+    const heartMesh = new THREE.Mesh(heartGeo, kit.mat(0xe04a68));
+    heartMesh.name = 'workshop_heart_3d';
+    heartMesh.position.set(heartFace + .22, floorY + HW.height + .04, z);
+    heartMesh.rotation.y = -Math.PI / 2;
+    kit.group.add(heartMesh);
+    // Brass nameplate mounted cleanly below the niche
+    box('heart_nameplate', heartFace + .068, ny0 - .11, z - half - .06, heartFace + .092, ny0 - .01, z + half + .06, heartBrass);
+    kit.sign(workshopHearts[id].name.toUpperCase(), { x: heartFace + .06, y: floorY + ny0 - .06, z, width: HW.size + .08, height: .08, facing: 'x-', background: '#c9a14a', color: '#251a2e', font: 'toyBody' });
     return { id, position: new THREE.Vector3(heartFace - .1, floorY + HW.promptHeight, z) };
   });
+  void heartNicheGlow;
 
   // Tucked beside the bench, outside the route between the doors.
   const stool = box('overturned_stool', right + .1, .11, benchBack - .46, right + .53, .20, benchBack, c.red);
@@ -187,12 +269,17 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
 
   // --- Back hall ----------------------------------------------------------------------------------------------------------
   const H = hall, H0 = H.minZ - t, H1 = H.maxZ + t;
+  const C = H.chute, chuteLeft = C.x - C.width / 2, chuteRight = C.x + C.width / 2;
   addFloor('workshop_hall_checkerboard', H.minX, H.minZ, H.maxX, H.maxZ);
   kit.wall({ along: 'x', from: H.minX - t, to: H.maxX + t, at0: H0, at1: H.minZ, bottom: floorY, height: H.height,
     openings: [{ from, to, top: H.mouthTop }] }, kit.mat(c.wall), { name: 'workshop_hall_front' });
   box('hall_west', H.minX - t, 0, H.minZ, H.minX, H.height, H.maxZ, c.hallWall, solid); // (workshop grey: the factory floor)
   box('hall_east', H.maxX, 0, H.minZ, H.maxX + t, H.height, H.maxZ, c.hallWall, solid);
-  box('hall_north', H.minX - t, 0, H.maxZ, H.maxX + t, H.height, H1, c.hallWall, solid);
+  // Cut a real opening in hall_north for the Returns Chute tunnel, plus the sill below it and a sealing collider across the opening.
+  kit.wall({ along: 'x', from: H.minX - t, to: H.maxX + t, at0: H.maxZ, at1: H1, bottom: floorY, height: H.height,
+    openings: [{ from: chuteLeft, to: chuteRight, top: C.top }] }, kit.mat(c.hallWall), { name: 'workshop_hall_north' });
+  box('hall_north_sill', chuteLeft, 0, H.maxZ, chuteRight, C.sill, H1, c.hallWall, solid);
+  kit.addCollider(chuteLeft, floorY + C.sill, H.maxZ, chuteRight, floorY + C.top, H1);
   box('hall_roof', H.minX - t, H.height, H0, H.maxX + t, H.height + t, H1, c.hallRoof, solid);
   for (const [x, z] of H.panels) props.lightPanel(x - 1.1, z - .55, x + 1.1, z + .55, floorY + H.height, { tint: c.lamp, glow: 1.4 });
 
@@ -208,9 +295,55 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
     box('guard_rail', x0 - .02, 1, z0 - .02, x1 + .02, 1.08, z1 + .02, COLORS.balustradeRail);
   }
   const belt = H.conveyor, bx0 = I.minX + belt.inset, bx1 = I.maxX - belt.inset, bz0 = I.minZ + belt.inset, bz1 = I.maxZ - belt.inset;
-  box('conveyor_south', bx0, 0, bz0, bx1, belt.height, bz0 + belt.width, c.metal, solid);
-  box('conveyor_west', bx0, 0, bz0 + belt.width, bx0 + belt.width, belt.height, bz1 - belt.width, c.metal, solid);
-  box('conveyor_north', bx0, 0, bz1 - belt.width, bx1, belt.height, bz1, c.metal, solid);
+  // Preserve conveyor low colliders; rebuild visuals as a steel bed on open tubular legs with an under-deck motor housing.
+  kit.addCollider(bx0, floorY, bz0, bx1, floorY + belt.height, bz0 + belt.width);
+  kit.addCollider(bx0, floorY, bz0 + belt.width, bx0 + belt.width, floorY + belt.height, bz1 - belt.width);
+  kit.addCollider(bx0, floorY, bz1 - belt.width, bx1, floorY + belt.height, bz1);
+  const bedBot = belt.height - .17;
+  box('conveyor_south', bx0, bedBot, bz0, bx1, belt.height, bz0 + belt.width, c.metal);
+  box('conveyor_west', bx0, bedBot, bz0 + belt.width, bx0 + belt.width, belt.height, bz1 - belt.width, c.metal);
+  box('conveyor_north', bx0, bedBot, bz1 - belt.width, bx1, belt.height, bz1, c.metal);
+  // Open tubular legs, circular footplates, and cross-braces under the three conveyor runs
+  const legGeo = new THREE.CylinderGeometry(.032, .032, bedBot, 8);
+  const footGeo = new THREE.CylinderGeometry(.06, .068, .024, 8);
+  const addLegPair = (xA, zA, xB, zB) => {
+    for (const [lx, lz] of [[xA, zA], [xB, zB]]) {
+      const leg = new THREE.Mesh(legGeo, kit.mat(c.metal));
+      leg.name = 'workshop_conveyor_leg';
+      leg.position.set(lx, floorY + bedBot / 2, lz);
+      kit.group.add(leg);
+      const foot = new THREE.Mesh(footGeo, kit.mat(c.plum));
+      foot.name = 'workshop_conveyor_foot';
+      foot.position.set(lx, floorY + .024, lz);
+      kit.group.add(foot);
+    }
+    const minLx = Math.min(xA, xB), maxLx = Math.max(xA, xB), minLz = Math.min(zA, zB), maxLz = Math.max(zA, zB);
+    box('conveyor_brace', minLx - .018, .24, minLz - .018, maxLx + .018, .28, maxLz + .018, c.metal);
+  };
+  for (let x = bx0 + .22; x <= bx1 - .18; x += 1.45) {
+    addLegPair(x, bz0 + .1, x, bz0 + belt.width - .1);
+    addLegPair(x, bz1 - belt.width + .1, x, bz1 - .1);
+  }
+  for (let z = bz0 + belt.width + .75; z <= bz1 - belt.width - .5; z += 1.55) {
+    addLegPair(bx0 + .1, z, bx0 + belt.width - .1, z);
+  }
+  // Industrial drive motor, gearbox, and yellow belt guard suspended beneath the west conveyor turn
+  const motorX = bx0 + belt.width / 2, motorZ = (bz0 + bz1) / 2;
+  const motorBarrel = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .42, 12), kit.mat(0x2b3648));
+  motorBarrel.name = 'workshop_conveyor_motor';
+  motorBarrel.rotation.x = Math.PI / 2;
+  motorBarrel.position.set(motorX, floorY + .52, motorZ);
+  kit.group.add(motorBarrel);
+  for (const dz of [-.14, -.06, .02, .10]) {
+    const fin = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .025, 12), kit.mat(c.metal));
+    fin.name = 'workshop_conveyor_motor_fin';
+    fin.rotation.x = Math.PI / 2;
+    fin.position.set(motorX, floorY + .52, motorZ + dz);
+    kit.group.add(fin);
+  }
+  box('conveyor_gearbox', motorX - .14, .42, motorZ + .21, motorX + .14, .68, motorZ + .42, c.plum);
+  box('conveyor_guard', motorX - .18, .50, motorZ + .34, motorX - .11, bedBot, motorZ + .46, c.cabinet); // yellow drive-belt guard
+  box('conveyor_motor_mount', motorX - .12, .66, motorZ - .16, motorX + .12, bedBot, motorZ + .16, c.metal);
   // Hazard lips down both edges of the belt, then the belt itself: one texture, three strips, so a single offset runs them all.
   for (const [x0, z0, x1, z1] of [[bx0, bz0, bx1, bz0 + .05], [bx0 + belt.width, bz0 + belt.width - .05, bx1, bz0 + belt.width],
     [bx0, bz1 - .05, bx1, bz1], [bx0 + belt.width, bz1 - belt.width, bx1, bz1 - belt.width + .05],
@@ -315,11 +448,83 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
 
   // Past the end of the conveyor: a gantry carries the gun over the lane to the Naming Booth's counter, and the lever is further along the wall.
   const B = H.booth, L = H.lever, A = H.arm, boothZ = (B.minZ + B.maxZ) / 2, armStartX = bx1 - .3;
-  box('naming_booth', B.minX, 0, B.minZ, B.maxX, B.height, B.maxZ, c.cabinet, solid);
+  // Preserve exact outer booth collider; carve upper booth (counterHeight..height-0.45) into a real 1.08 m-deep lit interior cabin.
+  kit.addCollider(B.minX, floorY, B.minZ, B.maxX, floorY + B.height, B.maxZ);
+  const cabinTop = B.height - .45, winZ0 = B.minZ + .48, winZ1 = B.maxZ - .48, backX = B.maxX - .12;
+  // Lower cabinet with recessed dark-plum toe-kick and decorative front panels
+  box('booth_toekick', B.minX + .05, 0, B.minZ + .05, B.maxX - .02, .10, B.maxZ - .05, c.plum);
+  box('naming_booth', B.minX, .10, B.minZ, B.maxX, B.counterHeight, B.maxZ, c.cabinet);
+  for (const pz of [B.minZ + .65, boothZ, B.maxZ - .65]) {
+    box('booth_panel_trim', B.minX - .014, .22, pz - .36, B.minX - .002, .86, pz + .36, c.plum);
+    box('booth_panel_inlay', B.minX - .022, .27, pz - .30, B.minX - .014, .81, pz + .30, c.cream);
+  }
+  // Upper header fascia + south/north cabin cheeks (preserving south exterior wall for the name-tag board)
+  box('booth_header', B.minX, cabinTop, B.minZ, B.maxX, B.height, B.maxZ, c.cabinet);
+  box('booth_cheek_south', B.minX, B.counterHeight, B.minZ, B.maxX, cabinTop, winZ0, c.cabinet);
+  box('booth_cheek_north', B.minX, B.counterHeight, winZ1, B.maxX, cabinTop, B.maxZ, c.cabinet);
+  // Interior cabin back wall, inner wood work desk, certificate shelves, framed certificates & overhead interior lamp
+  box('booth_cabin_back', backX, B.counterHeight, winZ0, B.maxX, cabinTop, winZ1, c.cream);
+  box('booth_cabin_liner_s', B.minX + .06, B.counterHeight, winZ0, backX, cabinTop, winZ0 + .018, c.cream);
+  box('booth_cabin_liner_n', B.minX + .06, B.counterHeight, winZ1 - .018, backX, cabinTop, winZ1, c.cream);
+  box('booth_cabin_desk', B.minX + .02, B.counterHeight - .04, winZ0 + .018, backX, B.counterHeight + .012, winZ1 - .018, c.wood);
+  box('booth_deal_tray', B.minX - .08, B.counterHeight + .004, boothZ - .32, B.minX + .14, B.counterHeight + .02, boothZ + .32, c.metal);
+  // Certificate shelves + supplies + framed certificates on the cabin back wall
+  for (const sy of [1.46, 1.80]) {
+    box('booth_shelf', backX - .26, sy - .025, winZ0 + .12, backX - .006, sy, winZ1 - .12, c.wood);
+    for (let k = 0; k < 4; k++) {
+      const sz = winZ0 + .30 + k * .46;
+      const col = [c.paper, c.red, 0x74c9bb, c.cabinet][(k + (sy > 1.6 ? 1 : 0)) % 4];
+      box('booth_cert_box', backX - .22, sy, sz - .13, backX - .03, sy + .11 + (k % 2) * .04, sz + .13, col);
+    }
+  }
+  for (const cz of [boothZ - .55, boothZ + .55]) {
+    box('booth_cert_frame', backX - .032, 1.86, cz - .16, backX - .008, 2.08, cz + .16, c.wood);
+    box('booth_cert_paper', backX - .038, 1.89, cz - .13, backX - .032, 2.05, cz + .13, c.paper);
+  }
+  // Overhead interior cabin lamp lighting the booth space
+  box('booth_lamp_housing', B.minX + .44, cabinTop - .06, boothZ - .48, B.minX + .68, cabinTop - .008, boothZ + .48, c.metal);
+  box('booth_lamp_glow', B.minX + .47, cabinTop - .085, boothZ - .44, B.minX + .65, cabinTop - .06, boothZ + .44, c.lamp,
+    { emissive: c.lamp, emissiveIntensity: 1.4 });
+  // Pass-through window frame, upper transparent glass pane (leaving open pass-through slot below), and speaking grille
+  box('booth_win_frame', B.minX + .01, cabinTop - .045, winZ0, B.minX + .065, cabinTop, winZ1, c.plum);
+  box('booth_win_frame', B.minX + .01, B.counterHeight, winZ0, B.minX + .065, cabinTop - .045, winZ0 + .045, c.plum);
+  box('booth_win_frame', B.minX + .01, B.counterHeight, winZ1 - .045, B.minX + .065, cabinTop - .045, winZ1, c.plum);
+  box('booth_win_transom', B.minX + .01, B.counterHeight + .30, winZ0 + .045, B.minX + .065, B.counterHeight + .34, winZ1 - .045, c.plum);
+  box('booth_window', B.minX + .03, B.counterHeight + .34, winZ0 + .048, B.minX + .048, cabinTop - .048, winZ1 - .048, c.glass,
+    { transparent: true, opacity: .24, roughness: .12, depthWrite: false });
+  const grille = new THREE.Mesh(new THREE.CylinderGeometry(.095, .095, .026, 12), kit.mat(0xc9ccd1));
+  grille.name = 'workshop_booth_grille';
+  grille.rotation.z = Math.PI / 2;
+  grille.position.set(B.minX + .038, floorY + B.counterHeight + .64, boothZ);
+  kit.group.add(grille);
+  for (const dy of [-.04, 0, .04]) {
+    box('booth_grille_bar', B.minX + .02, B.counterHeight + .64 + dy - .007, boothZ - .065, B.minX + .056, B.counterHeight + .64 + dy + .007, boothZ + .065, c.plum);
+  }
   box('booth_counter', B.minX - .28, B.counterHeight - .08, B.minZ + .3, B.minX, B.counterHeight, B.maxZ - .3, c.wood, solid);
-  box('booth_window', B.minX - .02, B.counterHeight + .15, B.minZ + .55, B.minX, B.height - .45, B.maxZ - .55, 0x1b1b20);
-  box('booth_awning', B.minX - .36, B.height - .1, B.minZ - .05, B.minX, B.height, B.maxZ + .05, c.red);
-  sign('NAMING BOOTH', B.minX - .03, B.height - .3, boothZ, 2.4, .3, '#294679', '#fff0cb', 'x-');
+  // Sloped striped awning (red & cream panels) with scalloped front valance and diagonal metal side brackets
+  const stripeCount = 8;
+  const awningZ0 = B.minZ - .06, awningZ1 = B.maxZ + .06, stripeW = (awningZ1 - awningZ0) / stripeCount;
+  const scallopGeo = new THREE.CylinderGeometry(stripeW * .46, stripeW * .46, .024, 8);
+  for (let i = 0; i < stripeCount; i++) {
+    const sz0 = awningZ0 + i * stripeW, sz1 = sz0 + stripeW, scol = i % 2 ? c.cream : c.red;
+    const panel = box('booth_awning', B.minX - .56, B.height - .12, sz0, B.minX + .02, B.height - .06, sz1, scol);
+    panel.rotation.z = .38;
+    // Scalloped front valance tab along the outer drip edge
+    box('booth_valance', B.minX - .57, B.height - .27, sz0 + .004, B.minX - .545, B.height - .185, sz1 - .004, scol);
+    const disc = new THREE.Mesh(scallopGeo, kit.mat(scol));
+    disc.name = 'workshop_booth_scallop';
+    disc.rotation.z = Math.PI / 2;
+    disc.position.set(B.minX - .558, floorY + B.height - .275, (sz0 + sz1) / 2);
+    kit.group.add(disc);
+  }
+  for (const bz of [B.minZ + .05, B.maxZ - .05]) {
+    const brace = box('booth_awning_brace', B.minX - .46, B.height - .26, bz - .02, B.minX - .02, B.height - .22, bz + .02, c.metal);
+    brace.rotation.z = -.46;
+  }
+  // Framed NAMING BOOTH header board seated cleanly atop the booth above the striped awning
+  box('booth_sign_board', B.minX - .05, B.height + .04, boothZ - 1.26, B.minX + .04, B.height + .42, boothZ + 1.26, c.plum);
+  box('booth_sign_cap', B.minX - .06, B.height + .42, boothZ - 1.28, B.minX + .05, B.height + .455, boothZ + 1.28, c.cabinet);
+  sign('NAMING BOOTH', B.minX - .058, B.height + .23, boothZ, 2.4, .3, '#294679', '#fff0cb', 'x-');
   box('stamp_base', B.minX - .22, B.counterHeight, B.maxZ - .75, B.minX - .04, B.counterHeight + .09, B.maxZ - .5, c.plum);
   box('stamp_arm', B.minX - .16, B.counterHeight + .09, B.maxZ - .66, B.minX - .1, B.counterHeight + .3, B.maxZ - .6, c.metal);
   box('arm_rail', armStartX - .1, A.railHeight, boothZ - .07, B.minX + .4, A.railHeight + .14, boothZ + .07, c.metal);
@@ -361,16 +566,36 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   box('lever_box', H.maxX - L.depth, L.height - .45, L.z - .3, H.maxX, L.height + .45, L.z + .3, c.plum);
   sign('FINISH EARLY', H.maxX - L.depth - .025, L.height + .7, L.z, 1.2, .24, '#ffe39b', '#253c87', 'x-');
 
-  // The Returns Chute: a steel frame in the north wall, a slide, and a flap that swings while it is taking returns.
-  const C = H.chute, chuteLeft = C.x - C.width / 2, chuteRight = C.x + C.width / 2, hatch = H.maxZ - .06;
-  box('chute_hatch', chuteLeft, C.sill, hatch, chuteRight, C.top, H.maxZ, 0x1b1b20);
+  // The Returns Chute: real cut opening in hall_north leading into a 1.3 m-deep dark sheet-metal tunnel with ribs, rails & dim warning lamp.
+  const tunnelDepth = 1.3, tz0 = H.maxZ + .008, tz1 = H.maxZ + tunnelDepth;
+  const chuteDark = 0x20242e, chuteSteel = 0x2e3545;
+  // Tunnel shell (inset 8 mm from the cut hall_north opening edges so no face shares a plane with the wall)
+  box('chute_tunnel_west', chuteLeft + .008, C.sill + .008, tz0, chuteLeft + .065, C.top - .008, tz1, chuteDark);
+  box('chute_tunnel_east', chuteRight - .065, C.sill + .008, tz0, chuteRight - .008, C.top - .008, tz1, chuteDark);
+  box('chute_tunnel_top', chuteLeft + .065, C.top - .065, tz0, chuteRight - .065, C.top - .008, tz1, chuteDark);
+  box('chute_tunnel_floor', chuteLeft + .065, C.sill + .008, tz0, chuteRight - .065, C.sill + .065, tz1, chuteSteel);
+  box('chute_tunnel_back', chuteLeft, C.sill, tz1, chuteRight, C.top, tz1 + .08, 0x13161d);
+  // Interior sheet-metal ribs and side guide rails receding into the chute
+  for (const rz of [H.maxZ + .34, H.maxZ + .72, H.maxZ + 1.08]) {
+    box('chute_rib', chuteLeft + .065, C.top - .12, rz - .03, chuteRight - .065, C.top - .065, rz + .03, chuteSteel);
+    box('chute_rib', chuteLeft + .065, C.sill + .065, rz - .03, chuteLeft + .12, C.top - .12, rz + .03, chuteSteel);
+    box('chute_rib', chuteRight - .12, C.sill + .065, rz - .03, chuteRight - .065, C.top - .12, rz + .03, chuteSteel);
+  }
+  box('chute_rail', chuteLeft + .12, C.sill + .14, tz0, chuteLeft + .17, C.sill + .22, tz1 - .02, c.metal);
+  box('chute_rail', chuteRight - .17, C.sill + .14, tz0, chuteRight - .12, C.sill + .22, tz1 - .02, c.metal);
+  // Dim red warning lamp inside the tunnel ceiling, revealed when the flap swings open
+  box('chute_lamp_base', C.x - .12, C.top - .10, H.maxZ + .82, C.x + .12, C.top - .065, H.maxZ + 1.02, c.metal);
+  box('chute_lamp_lens', C.x - .08, C.top - .145, H.maxZ + .86, C.x + .08, C.top - .10, H.maxZ + .98, 0xff4b3e,
+    { emissive: 0xff4b3e, emissiveIntensity: 1.6 });
+  // Exterior steel surround frame, slide, signs, and animated swinging red flap
   for (const [x0, x1] of [[chuteLeft - .12, chuteLeft], [chuteRight, chuteRight + .12]]) box('chute_frame', x0, C.sill - .12, H.maxZ - .14, x1, C.top + .12, H.maxZ, c.metal);
   box('chute_frame', chuteLeft, C.top, H.maxZ - .14, chuteRight, C.top + .12, H.maxZ, c.metal);
   box('chute_frame', chuteLeft, C.sill - .12, H.maxZ - .14, chuteRight, C.sill, H.maxZ, c.metal);
   const slide = box('chute_slide', chuteLeft, .24, H.maxZ - .62, chuteRight, .29, H.maxZ - .02, c.metal);
   slide.rotation.x = -C.slideAngle;
-  sign('RETURNS', C.x, C.top + .34, H.maxZ - .03, 1.5, .34, '#c64140', '#fff0cb');
-  sign('NO RECEIPT? NO PROBLEM.', C.x, C.top + .1, H.maxZ - .155, 1.7, .13, 'transparent', '#fff0cb');
+  box('chute_sign_board', C.x - .79, C.top + .15, H.maxZ - .036, C.x + .79, C.top + .53, H.maxZ - .008, c.plum);
+  sign('RETURNS', C.x, C.top + .34, H.maxZ - .044, 1.5, .34, '#c64140', '#fff0cb');
+  sign('NO RECEIPT? NO PROBLEM.', C.x, C.top + .06, H.maxZ - .155, 1.7, .11, 'transparent', '#fff0cb');
   const flap = new THREE.Group();
   flap.name = 'workshop_chute_flap';
   flap.userData.dynamic = true;
@@ -401,9 +626,13 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   bulbRig.add(bulbs);
   kit.group.add(bulbRig);
 
-  // Work-order board on the north wall, opposite the mouth.
+  // Work-order board on the north wall, opposite the mouth (framed wood surround + framed header sign).
   const boardX = (H.minX + H.maxX) / 2 + 3, boardZ = H.maxZ;
   box('pegboard', boardX - 1.55, 1.38, boardZ - .09, boardX + 1.55, 2.44, boardZ - .04, c.wood);
+  box('pegboard_frame', boardX - 1.60, 2.44, boardZ - .10, boardX + 1.60, 2.49, boardZ - .03, c.plum);
+  box('pegboard_frame', boardX - 1.60, 1.33, boardZ - .10, boardX + 1.60, 1.38, boardZ - .03, c.plum);
+  box('pegboard_frame', boardX - 1.60, 1.38, boardZ - .10, boardX - 1.55, 2.44, boardZ - .03, c.plum);
+  box('pegboard_frame', boardX + 1.55, 1.38, boardZ - .10, boardX + 1.60, 2.44, boardZ - .03, c.plum);
   for (let i = 0; i < 8; i++) {
     const x = boardX - 1.4 + i * .37;
     for (const y of [1.56, 1.82, 2.08, 2.30]) box('peg', x, y, boardZ - .11, x + .036, y + .036, boardZ - .094, c.metal);
@@ -411,7 +640,8 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
     box('tool_handle', x - .01, 1.65 + i % 2 * .1, boardZ - .155, x + .056, 2.05, boardZ - .115, i % 2 ? c.metal : c.red);
     box('tool_head', x - .048, 2.05, boardZ - .15, x + .102, 2.13, boardZ - .117, c.metal);
   }
-  sign('CUSTOM WORK ORDERS · WHILE YOU WAIT', boardX, 2.78, boardZ - .055, 3.9, .42);
+  box('work_order_sign_board', boardX - 2.0, 2.53, boardZ - .052, boardX + 2.0, 3.03, boardZ - .02, c.plum);
+  sign('CUSTOM WORK ORDERS · WHILE YOU WAIT', boardX, 2.78, boardZ - .06, 3.9, .42);
   sign('WORK ORDER 018', boardX - 1.01, 1.57, boardZ - .183, .72, .19, '#f5ebd6', '#593c50');
 
   // The Limited Editions shelf is empty: the Limited Editions were retired (15 November 2026).

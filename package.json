@@ -28,5 +28,21 @@
   },
   "devDependencies": {
     "vite": "^5.4.11"
-  }
+  },
+  "description": "<p align=\"center\">\r   <img src=\"src/icons/icon-64.png\" alt=\"Sunset Galleria\" width=\"96\" />\r </p>",
+  "main": "vite.config.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cazter23/mall-zombies.git"
+  },
+  "keywords": [],
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/cazter23/mall-zombies/issues"
+  },
+  "homepage": "https://github.com/cazter23/mall-zombies#readme"
 }

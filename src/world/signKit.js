@@ -168,6 +168,137 @@ export function roundedRect(ctx, x, y, w, h, r) {
   else ctx.rect(x, y, w, h);
 }
 
+/** Shaped plaque paths: 'oval', 'pill', 'ribbon' (swallowtail banner), 'notched' (clipped architectural corners). */
+export function plaquePath(ctx, shape, x, y, w, h) {
+  ctx.beginPath();
+  if (shape === 'oval') {
+    ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  } else if (shape === 'pill') {
+    const r = Math.min(w, h) / 2;
+    roundedRect(ctx, x, y, w, h, r);
+  } else if (shape === 'ribbon') {
+    const notch = Math.min(h * 0.45, w * 0.08);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w - notch, y + h / 2);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x + notch, y + h / 2);
+    ctx.closePath();
+  } else if (shape === 'notched') {
+    const c = Math.min(h * 0.28, w * 0.08);
+    ctx.moveTo(x + c, y);
+    ctx.lineTo(x + w - c, y);
+    ctx.lineTo(x + w, y + c);
+    ctx.lineTo(x + w, y + h - c);
+    ctx.lineTo(x + w - c, y + h);
+    ctx.lineTo(x + c, y + h);
+    ctx.lineTo(x, y + h - c);
+    ctx.lineTo(x, y + c);
+    ctx.closePath();
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
+/** Crisp geometric shop emblems: 'hanger', 'perfume', 'suitcase', 'camera', 'cassette', 'tv', 'shoe', 'sunburst', 'gem'. */
+export function emblem(ctx, kind, x, y, r, color = '#ffd166') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, r * 0.14);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (kind === 'hanger') {
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.52, r * 0.18, Math.PI, Math.PI * 0.15, false);
+    ctx.lineTo(0, -r * 0.25);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.25);
+    ctx.lineTo(-r * 0.9, r * 0.42);
+    ctx.lineTo(r * 0.9, r * 0.42);
+    ctx.closePath();
+    ctx.stroke();
+  } else if (kind === 'perfume') {
+    ctx.beginPath(); ctx.rect(-r * 0.52, -r * 0.12, r * 1.04, r * 0.85); ctx.stroke();
+    ctx.fillRect(-r * 0.22, -r * 0.42, r * 0.44, r * 0.28);
+    ctx.fillRect(-r * 0.34, -r * 0.72, r * 0.68, r * 0.24);
+    ctx.globalAlpha *= 0.45;
+    ctx.fillRect(-r * 0.36, r * 0.18, r * 0.72, r * 0.4);
+  } else if (kind === 'suitcase') {
+    roundedRect(ctx, -r * 0.78, -r * 0.36, r * 1.56, r * 1.02, r * 0.12);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.3, -r * 0.36); ctx.lineTo(-r * 0.3, -r * 0.68);
+    ctx.lineTo(r * 0.3, -r * 0.68); ctx.lineTo(r * 0.3, -r * 0.36);
+    ctx.stroke();
+    ctx.fillRect(-r * 0.42, -r * 0.36, r * 0.14, r * 1.02);
+    ctx.fillRect(r * 0.28, -r * 0.36, r * 0.14, r * 1.02);
+  } else if (kind === 'camera') {
+    roundedRect(ctx, -r * 0.82, -r * 0.42, r * 1.64, r * 1.02, r * 0.16);
+    ctx.stroke();
+    ctx.fillRect(-r * 0.32, -r * 0.64, r * 0.64, r * 0.22);
+    ctx.beginPath(); ctx.arc(0, r * 0.09, r * 0.34, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, r * 0.09, r * 0.14, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === 'cassette') {
+    roundedRect(ctx, -r * 0.88, -r * 0.56, r * 1.76, r * 1.12, r * 0.12);
+    ctx.stroke();
+    ctx.fillRect(-r * 0.66, -r * 0.36, r * 1.32, r * 0.42);
+    for (const sx of [-r * 0.34, r * 0.34]) {
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath(); ctx.arc(sx, -r * 0.15, r * 0.13, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.52, r * 0.56); ctx.lineTo(-r * 0.4, r * 0.28);
+    ctx.lineTo(r * 0.4, r * 0.28); ctx.lineTo(r * 0.52, r * 0.56);
+    ctx.stroke();
+  } else if (kind === 'tv') {
+    roundedRect(ctx, -r * 0.82, -r * 0.44, r * 1.64, r * 1.06, r * 0.14);
+    ctx.stroke();
+    ctx.strokeRect(-r * 0.62, -r * 0.24, r * 0.94, r * 0.66);
+    for (const dy of [-r * 0.1, r * 0.2]) {
+      ctx.beginPath(); ctx.arc(r * 0.56, dy, r * 0.1, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.4, -r * 0.82); ctx.lineTo(0, -r * 0.44); ctx.lineTo(r * 0.4, -r * 0.82);
+    ctx.stroke();
+  } else if (kind === 'shoe') {
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.82, r * 0.34);
+    ctx.lineTo(-r * 0.72, -r * 0.34);
+    ctx.lineTo(-r * 0.18, -r * 0.12);
+    ctx.lineTo(r * 0.36, r * 0.04);
+    ctx.quadraticCurveTo(r * 0.92, r * 0.08, r * 0.88, r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(-r * 0.84, r * 0.38, r * 1.74, r * 0.18);
+  } else if (kind === 'sunburst') {
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI + (i / 8) * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.3);
+      ctx.lineTo(Math.cos(a) * r, r * 0.3 + Math.sin(a) * r);
+      ctx.stroke();
+    }
+  } else if (kind === 'gem') {
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.52, -r * 0.42);
+    ctx.lineTo(r * 0.52, -r * 0.42);
+    ctx.lineTo(r * 0.88, -r * 0.04);
+    ctx.lineTo(0, r * 0.78);
+    ctx.lineTo(-r * 0.88, -r * 0.04);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.88, -r * 0.04); ctx.lineTo(r * 0.88, -r * 0.04);
+    ctx.moveTo(-r * 0.3, -r * 0.42); ctx.lineTo(0, r * 0.78); ctx.lineTo(r * 0.3, -r * 0.42);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- finishing passes: the last layers of a sign, under or over the lettering -------------------------------------
 
 /** Brushed metal: faint horizontal hairlines across the rectangle. */

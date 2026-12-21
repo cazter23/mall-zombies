@@ -70,13 +70,13 @@ export const atmosphere = {
       wind: { noise: true, frequency: 95, filterHz: 650, gain: .028 },
       treeRustle: { noise: true, frequency: 440, filterHz: 1500, gain: .018 },
       distantTraffic: { noise: true, frequency: 100, filterHz: 340, gain: .025 },
-      ventilation: { noise: true, frequency: 180, gain: 0.045 },
+      ventilation: { noise: true, frequency: 180, gain: 0.028 },
       fountain: { noise: true, frequency: 880, filterHz: 2200, gain: 0.035 },
       projector: { noise: true, frequency: 110, filterHz: 950, gain: .028 },
       projectorRelay: { noise: true, frequency: 110, filterHz: 1700, gain: .012, clickEverySeconds: 7, clickSeconds: .018 },
-      refrigerator: { noise: false, frequency: 60, gain: 0.035 },
-      fluorescentBuzz: { noise: false, wave: 'sawtooth', frequency: 120, gain: 0.038 },
-      clawHum: { noise: false, wave: 'triangle', frequency: 110, filterHz: 420, gain: 0.03 }, // GRAB-A-GUN, while it's live (it follows the machine)
+      refrigerator: { noise: false, frequency: 60, gain: 0.022 },
+      fluorescentBuzz: { noise: false, wave: 'sawtooth', frequency: 120, gain: 0.02 },
+      clawHum: { noise: false, wave: 'triangle', frequency: 110, filterHz: 420, gain: 0.02 }, // GRAB-A-GUN, while it's live (it follows the machine)
     },
   },
 };

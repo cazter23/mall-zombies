@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { shutters } from '../config/shutters.js';
 import { drawType } from './typeKit.js';
-import { signStyles } from './signStyles.js';
+import { signStyles, TRANSPARENT_SIGN_STYLES } from './signStyles.js';
 
 function finish(canvas, { repeat = false } = {}) {
   const texture = new THREE.CanvasTexture(canvas);
@@ -121,12 +121,13 @@ export function detectSignStyle(text, background = '') {
   if (upper.includes('MEGA MART') || upper.startsWith('AISLE') || upper.includes('EXPRESS') || upper.includes('HOLIDAY') || upper.includes('HOUSEWARES') || upper.includes('SNACKS') || upper.includes('OUTDOOR') || upper.includes('THANK YOU FOR SHOPPING')) return 'supermarket';
   if (upper === '99C' || upper === 'SOLD' || upper === '99¢' || (upper.startsWith('$') && upper.length <= 6)) return 'pricetag';
   if (upper.includes('BUSINESS') || upper.includes('MUST GO') || upper.includes('ALL SALES FINAL') || upper.includes('MARKDOWN') || upper.includes('70% OFF') || upper.includes('NO REFUNDS') || upper.includes('SALE!')) return 'clearance';
-  if (upper.includes('DANGER') || upper.includes('HIGH VOLTAGE')) return 'hazard';
+  if (upper.includes('DANGER') || upper.includes('HIGH VOLTAGE') || upper.includes('KEEP CLEAR')) return 'hazard';
+  if (upper.includes('FITTING ROOMS')) return 'hoffmanBrand';
   if (upper.includes('NOW SERVING') || upper === '0.00' || upper.includes('REGISTER_SCREEN')) return 'digital';
   if (upper.includes('OUT OF ORDER') || upper.includes('BACK IN 5') || upper.includes('STILL WAITING') || upper.includes('NO LOITERING') || upper.includes('HANDS') || upper.includes('TABLES ARE FOR CUSTOMERS')) return 'handwritten';
   if (upper.includes('CUSTOMER SERVICE') || upper.includes('WARRANTY')) return 'service';
   if (upper.includes('RESTOCK') || upper.startsWith('AMMO')) return 'ammo';
-  if (upper.startsWith('EXIT') || upper.includes('FOOD COURT') || upper.includes('MAIN HALL') || upper.includes('STAFF ONLY') || upper.includes('GALLERIA') || upper.includes('PARKING') || upper.includes('ESCALATOR') || upper.includes('ELEVATOR') || upper.includes('DIRECTORY')) return 'wayfinding';
+  if (upper.startsWith('EXIT') || upper.includes('FOOD COURT') || upper.includes('MAIN HALL') || upper.includes('STAFF ONLY') || upper.includes('GALLERIA') || upper.includes('PARKING') || upper.includes('ESCALATOR') || upper.includes('ELEVATOR') || upper.includes('DIRECTORY') || upper.includes('PROMENADE') || upper.includes('LEVEL 2') || upper.includes('RESTROOMS')) return 'wayfinding';
   return 'standard';
 }
 
@@ -151,7 +152,9 @@ export function makeSignTexture(text, { background, color, aspect = 6, style, su
   const paint = signStyles[detectedStyle] || signStyles.standard;
   paint({ ctx, text, subtext, width, height, cx: width / 2, cy: height / 2, background, color, accent: accentColor, font, seed: `${detectedStyle}:${text}` });
 
-    return finish(canvas);
+  const texture = finish(canvas);
+  if (TRANSPARENT_SIGN_STYLES.has(detectedStyle)) texture.userData.transparent = true;
+  return texture;
 }
 
 /** Painted shutter curtain. Aspect and slat pitch follow metres; tracks/housing are real stationary geometry. */

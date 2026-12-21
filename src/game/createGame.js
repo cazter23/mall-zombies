@@ -26,6 +26,7 @@
 // =============================================================================
 
 import { feel } from '../config/feel.js';
+import { audio } from '../config/audio.js';
 import { checkColliderGrid } from '../world/colliderGrid.js';
 import { Vector3 } from 'three';
 import { powerUps as incentiveConfig } from '../config/powerUps.js';
@@ -466,6 +467,7 @@ export function createGame({
     if (status !== 'used') return;
     hud.showAnnouncement({ kicker: 'Customer Service', text: 'Second Chance redeemed. Please return to your shift.', priority: 4 });
     sound.play('paChime');
+    sound.playPA?.('Second Chance redeemed. Please return to your shift.', { delay: audio.pa.chimeLeadSeconds, important: true });
   });
 
   rounds = createRounds({
@@ -515,6 +517,7 @@ export function createGame({
     if (runFrozen() || again || zombie.noRewards || !earned) return;
     wallet.award(economy.payouts.helmetPopBonus);
     hud.showAnnouncement({ ...zombie.type.mascot.helmetPopLine, priority: 0 });
+    sound.playPA?.(zombie.type.mascot.helmetPopLine.text);
   });
   // A hard landing (feel.fall): the same hurt as a zombie's swing, without a zombie.
   player.onFall = ({ drop, damage }) => {
@@ -534,11 +537,13 @@ export function createGame({
   events.on('mascotReclaim', ({ zombie }) => {
     hud.showAnnouncement({ ...zombie.type.mascot.reclaim.line, priority: 1 });
     sound.play('paChime');
+    sound.playPA?.(zombie.type.mascot.reclaim.line.text, { delay: audio.pa.chimeLeadSeconds });
   });
   // An Employee of the Month on the floor (its guaranteed drop: game/powerUps.js).
   events.on('mascotGold', () => {
     hud.showAnnouncement({ ...mascotGold.spawnLine, priority: 1 });
     sound.play('paChime');
+    sound.playPA?.(mascotGold.spawnLine.text, { delay: audio.pa.chimeLeadSeconds, important: true });
   });
   // The costume twists that reach past the zombie (Poppy Corn's blast...): game/mascotCostumes.js.
   const mascotCostumes = createMascotCostumes({ events, scene, zombies, player, colliders, effects, surfaces, state, sound });
@@ -602,7 +607,10 @@ export function createGame({
   events.on('bossDefeated', ({ zombie }) => {
     runStats.bossesDefeated += 1;
     updateBossBar(null);
-    if (zombie.type.defeatBanner) hud.showAnnouncement({ ...zombie.type.defeatBanner, priority: bossTiming.introPriority });
+    if (zombie.type.defeatBanner) {
+      hud.showAnnouncement({ ...zombie.type.defeatBanner, priority: bossTiming.introPriority });
+      sound.playPA?.(zombie.type.defeatBanner.text, { important: true });
+    }
   });
   // Register after the defeat banner so the key-drop PA queues behind it.
   const closing = createClosingTime({

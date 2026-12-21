@@ -19,7 +19,13 @@ export function buildCinema({ kit, layout: c, floorY: Y, promenade, zones, price
     at0: at, at1: at + T, bottom: Y, height: c.height, openings }, mat(color), { name });
   wallX('cinema_south', L.minX - T, L.maxX, L.minZ - T, C.lobbyWall,
     c.futureScreens.map(s => ({ ...s, top: 2.8 })));
-  for (const s of c.futureScreens) box(s.from, Y, L.minZ - T, s.to, y(2.8), L.minZ, mat(C.trim), { name: 'cinema_future_screen' });
+  // Recess Screen 2 / Screen 3 double door panels 7 cm inside their jambs while keeping the full wall collider sealed.
+  for (const s of c.futureScreens) {
+    kit.addCollider(s.from, Y, L.minZ - T, s.to, y(2.8), L.minZ);
+    box(s.from, Y + .02, L.minZ - T, s.to, y(2.74), L.minZ - .07, mat(C.trim), { collide: false, name: 'cinema_future_screen' });
+    box(s.from, Y, L.minZ - .07, s.to, Y + .02, L.minZ + .03, mat(C.brass, { metalness: .45, roughness: .45 }), { collide: false, name: 'cinema_future_threshold' });
+    box(s.from, y(2.74), L.minZ - .07, s.to, y(2.8), L.minZ, mat(C.trim), { collide: false, name: 'cinema_future_soffit' });
+  }
   wallZ('cinema_west', L.minZ, L.maxZ, L.minX - T, C.lobbyWall, [c.stairsEntry]);
   // The Promenade already owns the shared wall and its opening. Build only
   // the lobby's extension below it, plus the taller wall above the old roof.

@@ -107,8 +107,9 @@ function createScreen() {
 
 export function buildRestockMachine({ kit, center, wallAt, facing, floorY = 0, spec = RESTOCK }) {
   const { width, depth, height, colors } = spec;
-  const solid = (hex, options = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, ...options });
-  const glow = (hex) => new THREE.MeshBasicMaterial({ color: hex });
+  const solid = (hex, options = {}) => kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
+  const glow = (hex) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.9, roughness: 0.3, flatShading: false });
+  const glassMat = kit.mat(0xc9ecff, { transparent: true, opacity: 0.16, roughness: 0.08, depthWrite: false, flatShading: false });
   const d = (offset) => wallAt + facing * offset;
   // u = x along the wall, a..b = z away from it
   const place = (u0, y0, u1, y1, a, b, material, options = { collide: false }) =>
@@ -120,74 +121,142 @@ export function buildRestockMachine({ kit, center, wallAt, facing, floorY = 0, s
   const hazard = new THREE.MeshStandardMaterial({ map: hazardTexture(), roughness: 0.7 });
   hazard.map.repeat.set(width / 0.5, 1);
 
-  // --- The solid body (the only collider), a darker base plinth, a cap that overhangs ---
-  place(u0, 0, u1, height - 0.02, d(-.01), d(depth), solid(colors.body), { collide: true, name: 'restock_body' }); // Recess the back behind the trim to avoid shared faces.
-  place(u0 - 0.03, 0, u1 + 0.03, 0.22, d(0), d(depth + 0.03), hazard); // hazard kick-plate across the bottom
-  place(u0 - 0.05, height - 0.34, u1 + 0.05, height, d(0), d(depth + 0.06), solid(colors.trim)); // the cap
-  place(u0 - 0.06, height - 0.36, u1 + 0.06, height - 0.34, d(0), d(depth + 0.07), glow(colors.glow)); // glowing edge under the cap
-  for (const side of [u0 - 0.012, u1]) place(side, 0.22, side + 0.012, height - 0.34, d(0.04), d(depth - 0.04), solid(colors.bodyDark)); // side panels
+  const bodyMat = solid(colors.body);
+  const trimMat = solid(colors.trim);
+  const metalMat = solid(colors.metal);
+  const slotMat = solid(colors.slot);
+  const glowMat = glow(colors.glow);
+
+  // --- ONE solid collider covering the whole cabinet footprint ---
+  kit.addCollider(u0, floorY, Math.min(d(-0.01), d(depth)), u1, floorY + height - 0.02, Math.max(d(-0.01), d(depth)));
+
+  // --- Cabinet shell split around a real 0.25 m recessed display bay and recessed delivery chute ---
+  const recess = 0.25;
+  const bayBack = depth - recess;
+  const winU0 = u0 + 0.1;
+  const winU1 = u0 + width * 0.6;
+  const winY0 = 0.50;
+  const winY1 = 1.84;
+  const chuteU0 = u0 + 0.14;
+  const chuteU1 = u1 - 0.12;
+  const chuteY0 = 0.16;
+  const chuteY1 = 0.42;
+
+  place(u0, 0, u1, height - 0.02, d(-0.01), d(bayBack), bodyMat, { collide: false, name: 'restock_body' }); // back core
+  place(u0, 0, winU0, height - 0.02, d(bayBack), d(depth), bodyMat); // left cheek
+  place(winU1, chuteY1, u1, height - 0.02, d(bayBack), d(depth), bodyMat); // right control column
+  place(chuteU1, 0, u1, chuteY1, d(bayBack), d(depth), bodyMat); // right of chute
+  place(winU0, 0, chuteU1, chuteY0, d(bayBack), d(depth), bodyMat); // below chute
+  place(winU0, chuteY0, chuteU0, chuteY1, d(bayBack), d(depth), bodyMat); // left of chute
+  place(winU0, chuteY1, winU1, winY0, d(bayBack), d(depth), bodyMat); // mid rail between chute and window
+  place(winU0, winY1, winU1, height - 0.02, d(bayBack), d(depth), bodyMat); // header band above window
+
+  // Base kick-plate, cap, glowing lip, side accent panels
+  place(u0 - 0.03, 0, u1 + 0.03, 0.15, d(0), d(depth + 0.03), hazard); // hazard kick-plate across the bottom
+  place(u0 - 0.05, height - 0.34, u1 + 0.05, height, d(0), d(depth + 0.06), trimMat); // the cap
+  place(u0 - 0.06, height - 0.36, u1 + 0.06, height - 0.34, d(0), d(depth + 0.07), glowMat); // glowing edge under the cap
+  for (const side of [u0 - 0.014, u1]) place(side, 0.15, side + 0.014, height - 0.36, d(0.04), d(depth - 0.04), solid(colors.bodyDark)); // side panels
 
   // --- Header: the big glowing name, then a tagline strip ---
   const header = { y: height - 0.17, width: width - 0.14, height: 0.26 };
   sign(spec.name, { ...signAt(center, header.y, depth + 0.075), width: header.width, height: header.height, background: '#1d1626', color: '#ffe14d', font: 'stencil' });
-  sign('AMMO  ·  REFILLS  ·  NO QUESTIONS', { ...signAt(center, height - 0.41, depth + 0.03), width: width - 0.14, height: 0.13, background: '#b83f06', color: '#fff3d6', font: 'wayfinding' });
+  sign('AMMO  ·  REFILLS  ·  NO QUESTIONS', { ...signAt(center, height - 0.425, depth + 0.025), width: width - 0.14, height: 0.10, background: '#b83f06', color: '#fff3d6', font: 'wayfinding' });
 
-  // --- Window: lit, with shelves of boxes of rounds ---
-  const winU0 = u0 + 0.1;
-  const winU1 = u0 + width * 0.6;
-  place(winU0 - 0.04, 0.48, winU1 + 0.04, 1.86, d(depth), d(depth + 0.012), solid(colors.trim)); // frame
-  place(winU0, 0.52, winU1, 1.82, d(depth + 0.012), d(depth + 0.025), glow(colors.glow)); // the lit back wall
-  const shelf = solid(colors.metal);
+  // --- Recessed 0.25 m display bay: dark interior liner, lit back wall, 4 shelves + ammo boxes behind framed glass ---
+  place(winU0 + 0.015, winY0 + 0.015, winU1 - 0.015, winY1 - 0.015, d(bayBack + 0.002), d(bayBack + 0.018), glowMat); // lit back wall
+  place(winU0, winY0, winU0 + 0.015, winY1, d(bayBack), d(depth - 0.025), trimMat); // left inner liner
+  place(winU1 - 0.015, winY0, winU1, winY1, d(bayBack), d(depth - 0.025), trimMat); // right inner liner
+  place(winU0 + 0.015, winY0, winU1 - 0.015, winY0 + 0.015, d(bayBack), d(depth - 0.025), trimMat); // bottom inner liner
+  place(winU0 + 0.015, winY1 - 0.015, winU1 - 0.015, winY1, d(bayBack), d(depth - 0.025), trimMat); // top inner liner
+
   let boxIndex = 0;
   for (let row = 0; row < 4; row++) {
-    const y = 0.6 + row * 0.3;
-    place(winU0, y + 0.19, winU1, y + 0.215, d(depth + 0.025), d(depth + 0.2), shelf);
+    const sy = winY0 + 0.06 + row * 0.31;
+    place(winU0 + 0.016, sy, winU1 - 0.016, sy + 0.02, d(bayBack + 0.02), d(depth - 0.052), metalMat); // shelf inside bay
+    place(winU0 + 0.016, sy - 0.01, winU1 - 0.016, sy + 0.026, d(depth - 0.052), d(depth - 0.042), trimMat); // front price-rail lip
     const count = 4;
     const each = (winU1 - winU0 - 0.1) / count;
     for (let i = 0; i < count; i++) {
       const color = colors.boxes[boxIndex++ % colors.boxes.length];
-      const h = 0.15 + ((i + row) % 3) * 0.015;
-      place(winU0 + 0.06 + i * each, y + 0.215 - 0.025 + 0.025, winU0 + 0.06 + (i + 0.82) * each, y + 0.215 + h, d(depth + 0.04), d(depth + 0.14), solid(color, { roughness: 0.6 }));
+      const h = 0.145 + ((i + row) % 3) * 0.016;
+      const bx0 = winU0 + 0.055 + i * each;
+      const bx1 = winU0 + 0.055 + (i + 0.8) * each;
+      place(bx0, sy + 0.02, bx1, sy + 0.02 + h, d(bayBack + 0.04), d(depth - 0.085), solid(color, { roughness: 0.6 }));
+      place(bx0 + 0.015, sy + 0.02 + h, bx1 - 0.015, sy + 0.02 + h + 0.012, d(bayBack + 0.055), d(depth - 0.10), solid(colors.trim)); // lid cap
     }
   }
+  // Framed transparent glass pane sealing the recessed display bay
+  place(winU0 + 0.004, winY0 + 0.004, winU1 - 0.004, winY1 - 0.004, d(depth - 0.024), d(depth - 0.014), glassMat);
+  place(winU0 - 0.032, winY1, winU1 + 0.032, winY1 + 0.024, d(depth), d(depth + 0.018), trimMat); // top frame
+  place(winU0 - 0.032, winY0 - 0.028, winU1 + 0.032, winY0, d(depth), d(depth + 0.018), trimMat); // bottom frame
+  place(winU0 - 0.032, winY0, winU0, winY1, d(depth), d(depth + 0.018), trimMat); // left frame
+  place(winU1, winY0, winU1 + 0.032, winY1, d(depth), d(depth + 0.018), trimMat); // right frame
 
-  // --- Control column: live screen, keypad, card reader, coin slot, delivery chute ---
+  // --- Control column: deepened LCD bezel, keypad, card reader, coin slot ---
   const colU0 = u0 + width * 0.66;
   const colU1 = u1 - 0.08;
   const colMid = (colU0 + colU1) / 2;
   const screen = createScreen();
-  place(colU0 - 0.03, 1.5, colU1 + 0.03, 1.87, d(depth), d(depth + 0.02), solid(colors.trim)); // screen bezel
-  place(colU0, 1.53, colU1, 1.84, d(depth + 0.02), d(depth + 0.022), new THREE.MeshBasicMaterial({ map: screen.texture }));
-  place(colU0, 0.98, colU1, 1.44, d(depth), d(depth + 0.02), solid(colors.trim)); // keypad panel
+  // Deepened 4-sided LCD bezel + glare hood around recessed live screen
+  place(colU0 - 0.035, 1.84, colU1 + 0.035, 1.88, d(depth), d(depth + 0.065), trimMat); // top glare hood
+  place(colU0 - 0.035, 1.49, colU1 + 0.035, 1.53, d(depth), d(depth + 0.048), trimMat); // bottom bezel
+  place(colU0 - 0.035, 1.53, colU0, 1.84, d(depth), d(depth + 0.052), trimMat); // left bezel
+  place(colU1, 1.53, colU1 + 0.035, 1.84, d(depth), d(depth + 0.052), trimMat); // right bezel
+  place(colU0, 1.53, colU1, 1.84, d(depth + 0.008), d(depth + 0.018), new THREE.MeshBasicMaterial({ map: screen.texture }));
+
+  place(colU0, 0.98, colU1, 1.44, d(depth), d(depth + 0.022), trimMat); // keypad panel
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 3; c++) {
       const w = (colU1 - colU0 - 0.08) / 3;
       const ku = colU0 + 0.04 + c * w + 0.01;
-      place(ku, 1.02 + r * 0.1, ku + w - 0.03, 1.02 + r * 0.1 + 0.07, d(depth + 0.02), d(depth + 0.04), solid(colors.metal));
+      place(ku, 1.02 + r * 0.1, ku + w - 0.03, 1.02 + r * 0.1 + 0.07, d(depth + 0.022), d(depth + 0.042), metalMat);
     }
   }
-  place(colU0, 0.84, colU1, 0.94, d(depth), d(depth + 0.025), solid(colors.trim)); // card reader
-  place(colU0 + 0.05, 0.88, colU0 + 0.11, 0.9, d(depth + 0.025), d(depth + 0.03), glow(colors.led)); // its green LED
-  place(colU0 + 0.16, 0.885, colU1 - 0.04, 0.895, d(depth + 0.025), d(depth + 0.03), solid(colors.slot)); // card slot
+  place(colU0, 0.84, colU1, 0.94, d(depth), d(depth + 0.026), trimMat); // card reader
+  place(colU0 + 0.05, 0.88, colU0 + 0.11, 0.9, d(depth + 0.026), d(depth + 0.034), glow(colors.led)); // its green LED
+  place(colU0 + 0.16, 0.885, colU1 - 0.04, 0.895, d(depth + 0.026), d(depth + 0.034), slotMat); // card slot
   place(colU0, 0.62, colU1, 0.78, d(depth), d(depth + 0.02), hazard); // striped coin-return plate
-  place(u0 + 0.14, 0.14, u1 - 0.12, 0.4, d(depth), d(depth + 0.05), solid(colors.slot)); // delivery chute...
-  place(u0 + 0.14, 0.4, u1 - 0.12, 0.43, d(depth + 0.05), d(depth + 0.06), glow(colors.glow)); // ...with a lit lip
+
+  // --- Recessed delivery chute with hinged push-flap and lit header lip ---
+  place(chuteU0, chuteY0, chuteU1, chuteY1, d(bayBack), d(bayBack + 0.02), slotMat); // chute back wall
+  place(chuteU0, chuteY0, chuteU1, chuteY0 + 0.015, d(bayBack + 0.02), d(depth), slotMat); // chute floor
+  place(chuteU0, chuteY1 - 0.015, chuteU1, chuteY1, d(bayBack + 0.02), d(depth), slotMat); // chute ceiling
+  place(chuteU0, chuteY0 + 0.015, chuteU0 + 0.015, chuteY1 - 0.015, d(bayBack + 0.02), d(depth), slotMat); // chute left wall
+  place(chuteU1 - 0.015, chuteY0 + 0.015, chuteU1, chuteY1 - 0.015, d(bayBack + 0.02), d(depth), slotMat); // chute right wall
+  // Chute perimeter bezel
+  place(chuteU0 - 0.025, chuteY1, chuteU1 + 0.025, chuteY1 + 0.024, d(depth), d(depth + 0.025), glowMat); // lit top lip
+  place(chuteU0 - 0.025, chuteY0 - 0.015, chuteU1 + 0.025, chuteY0, d(depth), d(depth + 0.022), trimMat); // bottom sill
+  place(chuteU0 - 0.025, chuteY0, chuteU0, chuteY1, d(depth), d(depth + 0.022), trimMat); // left jamb
+  place(chuteU1, chuteY0, chuteU1 + 0.025, chuteY1, d(depth), d(depth + 0.022), trimMat); // right jamb
+  // Hinged push-flap hanging slightly inward inside the chute mouth
+  place(chuteU0 + 0.02, chuteY1 - 0.03, chuteU1 - 0.02, chuteY1 - 0.014, d(depth - 0.06), d(depth - 0.04), metalMat); // hinge bar
+  const flapW = (chuteU1 - chuteU0) - 0.05;
+  const flapH = (chuteY1 - chuteY0) - 0.055;
+  const pushFlap = new THREE.Mesh(new THREE.BoxGeometry(flapW, flapH, 0.016), metalMat);
+  pushFlap.position.set((chuteU0 + chuteU1) / 2, floorY + chuteY0 + 0.03 + flapH / 2, d(depth - 0.075));
+  pushFlap.rotation.x = facing * 0.22;
+  pushFlap.name = 'restock_chute_flap';
+  kit.group.add(pushFlap);
 
   // --- Side signs, so it reads when you walk past along the wall ---
   sign('AMMO', { x: u0 - 0.025, y: 1.5, z: d(depth / 2), facing: 'x-', width: depth - 0.1, height: 0.5, background: '#b83f06', color: '#fff3d6', font: 'stencil' });
   sign('AMMO', { x: u1 + 0.025, y: 1.5, z: d(depth / 2), facing: 'x+', width: depth - 0.1, height: 0.5, background: '#b83f06', color: '#fff3d6', font: 'stencil' });
 
-  // --- The blade sign: a double-sided glowing "AMMO" arm sticking out of the wall above the machine ---
+  // --- The blade sign: a double-sided glowing "AMMO" arm with solid 0.06 m cabinet core + end-caps ---
   const bladeY = height + 0.95;
   const bladeLen = 1.15;
-  const bladeCenter = d(0.1 + bladeLen / 2);
-  place(center - 0.03, bladeY - 0.05, center + 0.03, bladeY + 0.02, d(0), d(0.1 + bladeLen), solid(colors.trim)); // the arm
-  place(center - 0.02, bladeY - 0.6, center + 0.02, bladeY - 0.05, d(0.1), d(0.14), solid(colors.trim)); // wall bracket
-  place(center - 0.02, bladeY - 0.6, center + 0.02, bladeY - 0.56, d(0.1), d(0.1 + bladeLen), solid(colors.trim)); // bottom rail
+  const bladeStart = 0.14;
+  const bladeEnd = 0.1 + bladeLen;
+  const bladeCenter = d((bladeStart + bladeEnd - 0.03) / 2);
+  place(center - 0.036, bladeY - 0.05, center + 0.036, bladeY + 0.02, d(0), d(bladeEnd + 0.02), trimMat); // top arm
+  place(center - 0.036, bladeY - 0.60, center + 0.036, bladeY - 0.05, d(0.08), d(bladeStart), trimMat); // wall end-cap bracket
+  place(center - 0.036, bladeY - 0.60, center + 0.036, bladeY - 0.55, d(0.08), d(bladeEnd + 0.02), trimMat); // bottom rail
+  place(center - 0.036, bladeY - 0.55, center + 0.036, bladeY - 0.05, d(bladeEnd - 0.03), d(bladeEnd + 0.02), trimMat); // outer end-cap
+  place(center - 0.03, bladeY - 0.55, center + 0.03, bladeY - 0.05, d(bladeStart), d(bladeEnd - 0.03), solid(colors.bodyDark)); // 0.06 m solid cabinet core
   for (const faceSide of [-1, 1]) {
     sign('AMMO ▸ ▸', {
-      x: center + faceSide * 0.035, y: bladeY - 0.3, z: bladeCenter, facing: faceSide < 0 ? 'x-' : 'x+',
-      width: bladeLen - 0.1, height: 0.46, background: '#ff6a13', color: '#1d1626', font: 'stencil',
+      x: center + faceSide * 0.038, y: bladeY - 0.3, z: bladeCenter, facing: faceSide < 0 ? 'x-' : 'x+',
+      width: bladeEnd - bladeStart - 0.06, height: 0.46, background: '#ff6a13', color: '#1d1626', font: 'stencil',
     });
   }
 

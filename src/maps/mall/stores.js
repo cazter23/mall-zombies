@@ -90,6 +90,100 @@ function dressExterior(kit, store, { x, sideMin, sideMax }) {
   }
 }
 
+// Byte Me Electronics' west pod exterior wall facing the Food Court seating area: purely decorative ({ collide: false }),
+// shallow (<= 0.14 m proud) so corridor width and colliders stay untouched. Framed tech promo display + recessed 3D CRT showcase + conduit trim.
+function dressByteMeWestWall(kit, { x, sideMin, sideMax }) {
+  const zc = (sideMin + sideMax) / 2;
+  const darkCase = kit.mat(0x161e30);
+  const bayBack = kit.mat(0x0d1322);
+  const crtBody = kit.mat(0x232834);
+  const beigePc = kit.mat(0xd8d2c2);
+  const trimMetal = kit.mat(0x8d9aa8, atmosphere.surfaces.metal);
+  const screenGlow = kit.mat(0x63e6ff, { emissive: 0x63e6ff, emissiveIntensity: 0.7 });
+  const accentPink = kit.mat(0xff7bd5);
+  const accentMint = kit.mat(0x63ff9b);
+
+  // Recessed CRT showcase cabinet (x - 0.13 .. x, opening recessed 0.09 m deep)
+  const z0 = zc - 1.60, z1 = zc + 1.60;
+  const y0 = 1.08, y1 = 2.68;
+  kit.box(x - 0.03, y0 + 0.06, z0 + 0.06, x, y1 - 0.06, z1 - 0.06, bayBack, NC); // recessed back wall
+  kit.box(x - 0.13, y0, z0, x, y0 + 0.06, z1, darkCase, NC); // bottom frame
+  kit.box(x - 0.13, y1 - 0.06, z0, x, y1, z1, darkCase, NC); // top frame
+  kit.box(x - 0.13, y0 + 0.06, z0, x, y1 - 0.06, z0 + 0.06, darkCase, NC); // south cheek
+  kit.box(x - 0.13, y0 + 0.06, z1 - 0.06, x, y1 - 0.06, z1, darkCase, NC); // north cheek
+  // Slim outer metallic perimeter flange (1 cm proud of cabinet face, no coplanar overlap)
+  kit.box(x - 0.14, y0, z0, x - 0.13, y0 + 0.03, z1, trimMetal, NC);
+  kit.box(x - 0.14, y1 - 0.03, z0, x - 0.13, y1, z1, trimMetal, NC);
+  kit.box(x - 0.14, y0 + 0.03, z0, x - 0.13, y1 - 0.03, z0 + 0.03, trimMetal, NC);
+  kit.box(x - 0.14, y0 + 0.03, z1 - 0.03, x - 0.13, y1 - 0.03, z1, trimMetal, NC);
+  // Mid shelf dividing the recessed showcase into upper CRT row and lower PC/deck row
+  kit.box(x - 0.115, 1.84, z0 + 0.06, x - 0.03, 1.88, z1 - 0.06, trimMetal, NC);
+
+  // Upper shelf: 3 miniature recessed-bezel 3D CRT displays
+  for (let i = 0; i < 3; i++) {
+    const mz = zc + (i - 1) * 0.96;
+    const my0 = 1.90, my1 = 2.48;
+    // CRT cabinet shell + recessed glowing screen + right-side tuning knobs
+    kit.box(x - 0.115, my0, mz - 0.34, x - 0.035, my1, mz + 0.34, crtBody, NC);
+    kit.box(x - 0.125, my0 + 0.06, mz - 0.27, x - 0.115, my1 - 0.06, mz + 0.16, screenGlow, NC);
+    for (const ky of [my0 + 0.14, my0 + 0.26, my0 + 0.38]) {
+      kit.box(x - 0.126, ky - 0.02, mz + 0.21, x - 0.115, ky + 0.02, mz + 0.28, trimMetal, NC);
+    }
+  }
+  // Lower shelf: vintage beige PC monitor + floppy deck + stereo receiver unit
+  for (let i = 0; i < 3; i++) {
+    const mz = zc + (i - 1) * 0.96;
+    if (i === 1) {
+      // Beige desktop PC + monitor
+      kit.box(x - 0.115, 1.15, mz - 0.32, x - 0.035, 1.32, mz + 0.32, beigePc, NC); // desktop chassis
+      kit.box(x - 0.124, 1.21, mz + 0.06, x - 0.115, 1.26, mz + 0.26, darkCase, NC); // floppy slot
+      kit.box(x - 0.112, 1.33, mz - 0.24, x - 0.035, 1.72, mz + 0.24, beigePc, NC); // CRT monitor
+      kit.box(x - 0.122, 1.39, mz - 0.18, x - 0.112, 1.66, mz + 0.18, screenGlow, NC);
+    } else {
+      // Hi-fi stereo / arcade boombox deck with twin speaker cones & accent bar
+      kit.box(x - 0.115, 1.18, mz - 0.34, x - 0.035, 1.62, mz + 0.34, crtBody, NC);
+      kit.box(x - 0.124, 1.50, mz - 0.28, x - 0.115, 1.56, mz + 0.28, i === 0 ? accentMint : accentPink, NC);
+      for (const dz of [-0.18, 0.18]) {
+        const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.018, 10), trimMetal);
+        spk.position.set(x - 0.12, 1.34, mz + dz);
+        spk.rotation.z = Math.PI / 2;
+        kit.group.add(spk);
+      }
+    }
+  }
+
+  // Framed tech promo display header above the CRT showcase
+  const hy0 = 2.98, hy1 = 3.86;
+  kit.box(x - 0.08, hy0, z0, x, hy1, z1, darkCase, NC); // backing housing
+  kit.box(x - 0.11, hy0, z0, x - 0.08, hy0 + 0.05, z1, trimMetal, NC); // bottom bezel
+  kit.box(x - 0.11, hy1 - 0.05, z0, x - 0.08, hy1, z1, trimMetal, NC); // top bezel
+  kit.box(x - 0.11, hy0 + 0.05, z0, x - 0.08, hy1 - 0.05, z0 + 0.05, trimMetal, NC); // south bezel
+  kit.box(x - 0.11, hy0 + 0.05, z1 - 0.05, x - 0.08, hy1 - 0.05, z1, trimMetal, NC); // north bezel
+  kit.sign('BYTE ME · CRTS · PC · HI-FI', {
+    x: x - 0.092, y: (hy0 + hy1) / 2, z: zc, width: 3.02, height: 0.72, facing: 'x-',
+    background: '#0b1d3a', color: '#63e6ff', style: 'hifi',
+  }).name = 'store_byteMe_side_ad';
+
+  // Conduit trim: horizontal upper/lower conduit runs + vertical risers + junction boxes & clamps
+  const conduitLen = (sideMax - sideMin) - 0.4;
+  for (const cy of [0.84, 4.08]) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, conduitLen, 8), trimMetal);
+    pipe.position.set(x - 0.045, cy, zc);
+    pipe.rotation.x = Math.PI / 2;
+    kit.group.add(pipe);
+  }
+  for (const cz of [z0 - 0.22, z1 + 0.22]) {
+    const vPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 3.88, 8), trimMetal);
+    vPipe.position.set(x - 0.045, 2.14, cz);
+    kit.group.add(vPipe);
+    for (const jy of [0.84, 2.82, 4.08]) {
+      kit.box(x - 0.08, jy - 0.055, cz - 0.055, x - 0.01, jy + 0.055, cz + 0.055, trimMetal, NC); // junction box
+    }
+  }
+  // Subtle lower baseboard rail to ground the pod wall
+  kit.box(x - 0.035, 0, sideMin + 0.02, x, 0.12, sideMax - 0.02, darkCase, NC);
+}
+
 export function buildStores({ kit, props, court, thickness: T, stores }) {
   const { box, mat, sign, addCollider, group } = kit;
   const spots = [];
@@ -138,8 +232,9 @@ export function buildStores({ kit, props, court, thickness: T, stores }) {
     box(from - T, 0, sideMin, from, WALL_H, sideMax, wallMat, { name: `store_${store.id}_wall` });
     box(to, 0, sideMin, to + T, WALL_H, sideMax, wallMat, { name: `store_${store.id}_wall` });
     if (store.exterior) dressExterior(kit, store, { x: store.exterior.side === 'east' ? to + T : from - T, sideMin, sideMax });
+    if (store.id === 'byteMe') dressByteMeWestWall(kit, { x: from - T, sideMin, sideMax });
     if (south) box(from - T, 0, zBack - T, to + T, WALL_H, zBack, wallMat, { name: `store_${store.id}_wall` });
-    else B(from, 0, 0, to, CEIL_Y, 0.01, wallMat, { collide: false }); // paint the hallway wall in the store's color (1cm: things hung on it sit proud)
+    else B(from, 0.006, 0, to, CEIL_Y, 0.01, wallMat, { collide: false }); // paint the hallway wall in the store's color (clears 4 mm carpet)
     // The front wall: a pod builds its own (a recessed store's is the Food Court wall, opened by storeOpenings).
     if (!south) {
       kit.wall({ along: 'x', from: from - T, to: to + T, at0: zOut, at1: zIn, height: WALL_H, openings: [opening] }, wallMat, { name: `store_${store.id}_front` });

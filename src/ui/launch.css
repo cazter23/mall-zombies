@@ -1,0 +1,99 @@
+/* The three launch screens share a left rail over the live mall camera. */
+.launch .title-shade {
+  position: fixed;
+  background: linear-gradient(90deg, #150e20f5, #190f23ca 26%, transparent 70%);
+}
+.launch .title-panel {
+  margin: auto 5vw auto 8vw;
+  padding: 5vh 0;
+  width: min(84vw, calc(470 * var(--ui-space)));
+  max-width: none;
+}
+.launch .directory-sun {
+  color: #ff9467;
+  width: clamp(76px, 15vh, 156px);
+  height: auto;
+  margin-left: clamp(-32px, -3.1vh, -16px);
+  filter: drop-shadow(0 0 14px #ff625477);
+}
+.launch h1 {
+  font: 400 min(11vw, 7vh, calc(56 * var(--ui-type)))/1 var(--font-display);
+  color: #fff3de;
+  text-transform: uppercase;
+  letter-spacing: -.025em;
+  text-shadow: 2px 3px #a42a58;
+  margin: 0 0 3vh;
+}
+.launch .title-logo {
+  font-size: min(16vw, 10vh, calc(88 * var(--ui-type)));
+  line-height: .92;
+  transform-origin: left;
+}
+.launch .menu-list {
+  gap: 0;
+  align-items: stretch;
+}
+.launch .menu-list::before {
+  content: '';
+  width: 78%;
+  height: 2px;
+  background: linear-gradient(90deg, #ff986a, #ff5288 56%, transparent);
+  margin-bottom: 2vh;
+}
+.launch .menu-list .menu-btn,
+.launch .menu-list .menu-btn:is(:hover, :focus, :focus-visible, .focused, .primary, .danger, .armed) {
+  background: transparent;
+  outline: none;
+  border: none;
+  box-shadow: none;
+}
+.launch .menu-list .menu-btn {
+  text-align: left;
+  color: #f7eedc;
+  font: 700 calc(22 * var(--ui-type))/1.25 var(--font-ui);
+  letter-spacing: .055em;
+  text-transform: uppercase;
+  padding: clamp(7px, 1.2vh, 16px) 0;
+  transform: none;
+  transition: color .14s, padding-left .14s;
+}
+.launch .menu-list .menu-btn::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  border: .29em solid transparent;
+  border-left: .45em solid currentColor;
+  filter: drop-shadow(0 0 6px #ff5288);
+  opacity: 0;
+}
+.launch .menu-list .menu-btn:hover:where(:not(.menu-keys *)),
+.launch .menu-list:not(:has(.menu-btn:hover:where(:not(.menu-keys *)))) .menu-btn:is(:focus, :focus-visible, .focused),
+.launch .menu-list:not(:has(.menu-btn:hover:where(:not(.menu-keys *)), .menu-btn:focus, .menu-btn.focused)) .menu-btn.primary {
+  color: #ff709e;
+  text-shadow: 0 0 16px #ff528877;
+  padding-left: 1em;
+}
+.launch .menu-list .menu-btn:hover:where(:not(.menu-keys *))::before,
+.launch .menu-list:not(:has(.menu-btn:hover:where(:not(.menu-keys *)))) .menu-btn:is(:focus, :focus-visible, .focused)::before,
+.launch .menu-list:not(:has(.menu-btn:hover:where(:not(.menu-keys *)), .menu-btn:focus, .menu-btn.focused)) .menu-btn.primary::before {
+  opacity: 1;
+}
+.launch .menu-list p {
+  color: #e2d6df;
+  margin: 0 0 1.8vh;
+  font: 500 var(--ui-body)/1.4 var(--font-ui);
+  text-shadow: 0 1px 4px #120919;
+}
+.launch .arena-best { color: var(--mint); font-size: inherit; margin-left: .6em; }
+.launch .menu-list [data-action$="Back"] { font-size: var(--ui-action); margin-top: 1vh; }
+@media (max-width: 800px) {
+  .launch .title-shade { background: linear-gradient(90deg, #150e20f5, #150e2099); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch .menu-list .menu-btn { transition: none; }
+}
+
+body:not([data-input="xbox"], [data-input="playstation"]) .launch .pad-hint { display: none; }
+.launch .directory-brand { display: flex; }

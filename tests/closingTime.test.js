@@ -28,10 +28,10 @@ import { padInput } from './helpers/padInput.js';
 const bossIds = Object.keys(closingTime.lines);
 
 function fixture(t) {
-  const scene = new Scene();
-  const game = headlessGame({ scene });
+  let scene = new Scene();
+  let game = headlessGame({ scene });
   t.mock.method(Math, 'random', () => 0.12);
-  t.after(() => { game.g.resetRun(); game.g.map.dispose(); });
+  t.after(() => { game.g.resetRun(); game.g.map.dispose(); game = null; scene = null; });
   game.tick();
   return { ...game, props: scene.getObjectByName('closingKeys') };
 }

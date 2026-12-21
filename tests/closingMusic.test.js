@@ -46,8 +46,9 @@ function fakeAudio() {
     nodes.push(n);
     return n;
   };
+  let ctx = null;
   class AudioContext {
-    constructor() { this.state = 'running'; this.currentTime = 10; this.destination = {}; }
+    constructor() { ctx = this; this.state = 'running'; this.currentTime = 10; this.destination = {}; }
     createBuffer(channels, length, rate) {
       const data = Array.from({ length: channels }, () => new Float32Array(length));
       return { duration: length / rate, numberOfChannels: channels, getChannelData: (n) => data[n] };
@@ -59,7 +60,7 @@ function fakeAudio() {
     createBufferSource() { return make('source'); }
     createOscillator() { return make('oscillator'); }
   }
-  return { AudioContext, nodes };
+  return { AudioContext, nodes, get ctx() { return ctx; } };
 }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const pcm = () => ({ left: new Float32Array(160), right: new Float32Array(160), sampleRate: 16 });
@@ -103,6 +104,9 @@ test('the sound service plays it looped at the music volume, ducks the radio, an
     const chordVoices = f.nodes.slice(before).filter((n) => n.kind === 'oscillator' || n.kind === 'source');
     assert.equal(chordVoices.length, closingMusic.resolve.length);
     sound.setAmbience(mix);
+    assert.ok(Math.abs(radioGain.gain.value - radioDef.gain * 0.2 * closingMusic.radioDuck) < 1e-9, 'radio stays ducked during resolve delay');
+    f.ctx.currentTime += closingMusic.radioReturnDelaySeconds;
+    sound.setAmbience(mix);
     assert.ok(Math.abs(radioGain.gain.value - radioDef.gain * 0.2) < 1e-9, 'the radio back to its volume');
     sound.stopScore(); // harmless when already stopped
 
@@ -112,8 +116,9 @@ test('the sound service plays it looped at the music volume, ducks the radio, an
     const again = f.nodes.filter((n) => n.kind === 'source' && n.buffer?.numberOfChannels === 2).at(-1);
     assert.notEqual(again, loop);
     const count = f.nodes.length;
+    const stopAt = f.ctx.currentTime;
     sound.stopScore();
-    assert.equal(again.stopped, 10 + closingMusic.fadeOutSeconds);
+    assert.equal(again.stopped, stopAt + closingMusic.fadeOutSeconds);
     assert.equal(f.nodes.length, count, 'no chord');
   } finally { window.AudioContext = previous; audio.musicVolume = volume; }
 });

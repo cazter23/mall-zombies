@@ -16,6 +16,13 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
     box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2,
       material, { name: `parking_${name}`, collide: false });
   const concrete = mat(C.concrete), paint = mat(C.stripe), metal = mat(C.fence, { metalness: .45 });
+  const darkTrim = mat(0x343741), teal = mat(0x628c8c), warmGlow = mat(0xffe6b8);
+  const rubber = mat(C.rubber), chrome = mat(C.chrome, { roughness: .4, metalness: .65 });
+  const glass = mat(C.glass, { roughness: .3, metalness: .35 }), rimSteel = mat(0x3a3d46);
+  const cyl = (name, rt, rb, h, segs, x, y, z, material, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), material);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.name = `parking_${name}`; group.add(m); return m;
+  };
   const asphalt = asphaltMaterial();
   buildParkingSurroundings(kit);
   buildParkingStreetDetails(kit);
@@ -27,13 +34,65 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
     detail('sidewalk_joint', R.minX + P.sidewalkWidth / 2, .02, z, P.sidewalkWidth, .006, .025, metal);
   }
   // The shared mall wall has the opening; this thin exterior finish clears its outer face.
-  kit.wall({ along: 'z', from: R.minZ, to: R.maxZ, at0: R.minX + .015, at1: R.minX + .13,
+  const wallX = R.minX + .13;
+  kit.wall({ along: 'z', from: R.minZ, to: R.maxZ, at0: R.minX + .015, at1: wallX,
     height: 6.4, openings: [{ from: G.from, to: G.to, top: G.height }] }, mat(C.wall), { name: 'parking_facade' });
-  detail('facade_band', R.minX + .16, 4.1, (R.minZ + R.maxZ) / 2, .07, .5, R.maxZ - R.minZ - .04, mat(0x628c8c));
-  detail('facade_coping', R.minX + .12, 6.45, (R.minZ + R.maxZ) / 2, .32, .16, R.maxZ - R.minZ, concrete);
-  sign('MEGA MART · CUSTOMER PARKING', { x: R.minX + .21, y: 4.95, z: -8,
+  detail('facade_band', wallX + .035, 4.1, (R.minZ + R.maxZ) / 2, .07, .5, R.maxZ - R.minZ - .04, teal);
+  detail('facade_coping', R.minX + .20, 6.26, (R.minZ + R.maxZ) / 2, .36, .16, R.maxZ - R.minZ, concrete);
+  detail('facade_cornice', wallX + .09, 6.14, (R.minZ + R.maxZ) / 2, .18, .10, R.maxZ - R.minZ - .04, mat(C.wall));
+
+  // Vertical concrete pilasters every ~5-6 m breaking up the 30 m Mega Mart east facade (clear of vents, notices, downpipes & sign).
+  for (const [pz, topY] of [[-23.7, 6.14], [-15.8, 6.14], [-7.0, 4.38], [-1.75, 6.14], [5.70, 6.14]]) {
+    detail('facade_pilaster_base', wallX + .11, topY / 2, pz, .22, topY, .44, mat(C.wall));
+    detail('facade_pilaster_rib', wallX + .25, topY / 2, pz, .12, Math.max(.4, topY - .2), .22, concrete);
+    detail('facade_pilaster_plinth', wallX + .16, .22, pz, .34, .44, .50, concrete);
+    detail('facade_pilaster_cap', wallX + .16, topY - .12, pz, .34, .22, .50, concrete);
+  }
+
+  // Recessed service-door alcove on the Mega Mart east facade (z = -3.2, clear of -4.5 vent & -1.75 pilaster).
+  const sdZ = -3.2;
+  detail('service_alcove_back', wallX + .02, 1.20, sdZ, .04, 2.32, 1.14, darkTrim);
+  detail('service_alcove_left', wallX + .13, 1.24, sdZ - .64, .26, 2.48, .14, concrete);
+  detail('service_alcove_right', wallX + .13, 1.24, sdZ + .64, .26, 2.48, .14, concrete);
+  detail('service_alcove_head', wallX + .14, 2.42, sdZ, .28, .16, 1.44, concrete);
+  detail('service_alcove_sill', wallX + .13, .02, sdZ, .26, .04, 1.16, metal);
+  detail('service_door_leaf', wallX + .065, 1.16, sdZ, .05, 2.26, 1.06, metal);
+  detail('service_door_kick', wallX + .095, .21, sdZ, .016, .32, 1.02, chrome);
+  detail('service_door_bar', wallX + .125, 1.02, sdZ, .05, .055, .84, chrome);
+  detail('service_door_glass_rim', wallX + .098, 1.66, sdZ + .22, .022, .42, .26, darkTrim);
+  detail('service_door_glass', wallX + .116, 1.66, sdZ + .22, .012, .34, .18, glass);
+  detail('service_bulkhead_base', wallX + .18, 2.66, sdZ, .14, .16, .30, darkTrim);
+  detail('service_bulkhead_lens', wallX + .25, 2.66, sdZ, .04, .10, .22, warmGlow);
+
+  // Cantilevered entrance canopy above the Mega Mart entrance vestibule (y = 3.04..3.28, clear of vestibule roof at 2.95).
+  const canZ0 = -.15, canZ1 = 5.15, canZc = (canZ0 + canZ1) / 2, canLen = canZ1 - canZ0, canD = 2.22;
+  detail('canopy_deck', wallX + canD / 2, 3.16, canZc, canD, .22, canLen, darkTrim);
+  detail('canopy_fascia', wallX + canD + .02, 3.18, canZc, .06, .28, canLen + .06, teal);
+  for (const cz of [canZ0 - .02, canZ1 + .02]) detail('canopy_fascia_side', wallX + canD / 2, 3.18, cz, canD + .06, .28, .06, teal);
+  for (const cz of [canZ0 + .4, canZc - .9, canZc + .9, canZ1 - .4]) {
+    detail('canopy_soffit_rib', wallX + canD / 2, 3.03, cz, canD - .12, .05, .08, concrete);
+  }
+  for (const cz of [canZ0 + .55, canZc, canZ1 - .55]) {
+    detail('canopy_anchor', wallX + .04, 4.32, cz, .08, .20, .20, darkTrim);
+    const a = new THREE.Vector3(wallX + .06, 4.32, cz), b = new THREE.Vector3(wallX + canD - .22, 3.26, cz);
+    const delta = b.clone().sub(a);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, delta.length(), 6), metal);
+    rod.position.copy(a).add(b).multiplyScalar(.5);
+    rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+    rod.name = 'parking_canopy_tierod'; group.add(rod);
+  }
+
+  // 3D backlit MEGA MART sign cabinet + framed RETURN TO MEGA MART fascia box.
+  detail('facade_sign_cab', wallX + .12, 4.95, -8, .24, 1.06, 12.26, darkTrim);
+  detail('facade_sign_trim_top', wallX + .15, 5.48, -8, .30, .08, 12.34, chrome);
+  detail('facade_sign_trim_bot', wallX + .15, 4.42, -8, .30, .08, 12.34, chrome);
+  for (const dz of [-6.14, 6.14]) detail('facade_sign_trim_side', wallX + .15, 4.95, -8 + dz, .30, .98, .08, chrome);
+  detail('facade_sign_glow_top', wallX + .23, 5.41, -8, .05, .05, 12.06, warmGlow);
+  detail('facade_sign_glow_bot', wallX + .23, 4.49, -8, .05, .05, 12.06, warmGlow);
+  sign('MEGA MART · CUSTOMER PARKING', { x: wallX + .246, y: 4.95, z: -8,
     width: 12, height: .85, facing: 'x+', background: '#264653', color: '#ffe2a3', font: 'martBrand' }).name = 'parking_facade_sign';
-  sign('RETURN TO MEGA MART', { x: R.minX + .21, y: 3.55, z: 2.5,
+  detail('return_sign_cab', wallX + .06, 3.55, 2.5, .12, .50, 3.54, darkTrim);
+  sign('RETURN TO MEGA MART', { x: wallX + .126, y: 3.55, z: 2.5,
     width: 3.4, height: .4, facing: 'x+', background: '#264653', color: '#fff0ce', font: 'wayfinding' }).name = 'parking_return_sign';
   const door = kit.shutterDoor({ id: 'parkingLot', label: 'Customer Parking', price: economy.doors.parkingLot,
     opensZone: 'parkingLot', zones, doorway: { minX: mallWallX, maxX: mallWallX + wallThickness,
@@ -56,14 +115,18 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
       1.83, alongX ? (z0 + z1) / 2 : z0 + at, .045, 3.06, .045, metal);
   }
   // A locked vehicle gate makes the perimeter's dead end legible.
+  detail('exit_notice_back', 51, 2.1, R.minZ + .07, 6.48, .66, .03, metal);
   sign('EXIT CLOSED · PLEASE REMAIN A CUSTOMER', { x: 51, y: 2.1, z: R.minZ + .09,
     width: 6.4, height: .6, facing: 1, background: '#93566b', color: '#ffe7bb', font: 'stencil' }).name = 'parking_exit_notice';
   for (const spawn of P.spawns) {
     const east = spawn.id === 'eastFence';
+    detail(`spawn_notice_back_${spawn.id}`, east ? R.maxX - .07 : spawn.x, .72,
+      east ? spawn.z : spawn.z > 0 ? R.maxZ - .07 : R.minZ + .07,
+      east ? .03 : 1.66, .34, east ? 1.66 : .03, metal);
     sign('KEEP CLEAR', { x: east ? R.maxX - .09 : spawn.x, y: .72,
       z: east ? spawn.z : spawn.z > 0 ? R.maxZ - .09 : R.minZ + .09,
       width: 1.6, height: .3, facing: east ? 'x-' : spawn.z > 0 ? -1 : 1,
-      background: '#d6b16e', color: '#3f3543', font: 'hazard' }).name = `parking_spawn_notice_${spawn.id}`;
+      background: '#d6b16e', color: '#3f3543', style: 'hazard', font: 'hazard' }).name = `parking_spawn_notice_${spawn.id}`;
   }
 
   // One row with empty bays between the vehicles and broad lanes on all four sides.
@@ -78,27 +141,67 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
 
   function buildVehicle(v) {
     const { x, z, width: w, length: d, height: h } = v;
+    const front = z + d / 2, back = z - d / 2, hoodLen = .28;
     const body = mat(v.color, { roughness: .66, metalness: .18 }), trim = mat(v.stripe);
-    const chrome = mat(C.chrome, { roughness: .4, metalness: .65 }), glass = mat(C.glass, { roughness: .3, metalness: .35 });
     // Full-height body silhouettes and matching colliders prevent safe spots on roofs.
     solid(`${v.id}_body`, x - w / 2, .25, z - d / 2, x + w / 2, h, z + d / 2, body);
     detail(`${v.id}_roof`, x, h + .045, z, w + .08, .09, d + .06, trim);
+
+    // Stepped front hood nose (+Z end) + recessed grille cavity with horizontal slats + headlights.
+    detail('car_hood', x, .79, front + hoodLen / 2, w - .10, .74, hoodLen, body);
+    detail('car_hood_lip', x, 1.18, front + hoodLen * .42, w - .16, .06, hoodLen * .84, trim);
+    detail('car_grille_recess', x, .83, front + hoodLen + .005, w * .48, .28, .025, darkTrim);
+    for (const gy of [.76, .83, .90]) detail('car_grille_slat', x, gy, front + hoodLen + .022, w * .44, .022, .018, chrome);
+    // Heavy front & rear bumpers with black rubber bumperettes.
+    detail('car_bumper_front', x, .44, front + hoodLen + .055, w + .06, .18, .11, chrome);
+    detail('car_bumper_rear', x, .44, back - .055, w + .08, .18, .10, chrome);
+    for (const bx of [-w * .28, w * .28]) {
+      detail('car_bumperette', x + bx, .46, front + hoodLen + .11, .11, .21, .04, rubber);
+      detail('car_bumperette', x + bx, .46, back - .11, .11, .21, .04, rubber);
+    }
+
+    // Slightly raked recessed front windshield + dark perimeter frame.
+    const wsY = h - .54, wsZ = front + .075, wsW = w - .24, wsH = .72;
+    const wsFrame = detail('car_windshield_frame', x, wsY, wsZ - .012, wsW + .10, wsH + .09, .045, darkTrim);
+    wsFrame.rotation.x = -.15;
+    const wsPane = detail('car_windshield', x, wsY, wsZ + .012, wsW, wsH, .016, glass);
+    wsPane.rotation.x = -.15;
+    const wsPillar = detail('car_windshield_pillar', x, wsY, wsZ + .022, .045, wsH + .04, .02, darkTrim);
+    wsPillar.rotation.x = -.15;
+    // Framed rear window.
+    detail('car_rear_window_frame', x, h - .55, back - .012, w - .20, .74, .03, darkTrim);
+    detail('car_rear_window', x, h - .55, back - .030, w - .30, .64, .016, glass);
+
+    // Front headlights & amber turn signals on the hood nose; rear tail lights on the back face.
+    for (const dx of [-w * .36, w * .36]) {
+      detail('car_light_bezel', x + dx, .88, front + hoodLen + .014, .38, .26, .03, darkTrim);
+      detail('car_light', x + dx, .88, front + hoodLen + .03, .30, .20, .025, mat(0xe7ce8e));
+      detail('car_taillight_bezel', x + dx, .90, back - .015, .36, .25, .03, darkTrim);
+      detail('car_taillight', x + dx, .90, back - .03, .28, .19, .025, mat(0xa24c60));
+    }
+
     for (const side of [-1, 1]) {
-      detail('car_bumper', x, .45, z + side * (d / 2 + .045), w + .08, .18, .09, chrome);
-      detail('car_windshield', x, h - .55, z + side * (d / 2 + .014), w - .26, .68, .018, glass);
-      detail('car_grille', x, .85, z + d / 2 + .018, w * .42, .25, .024, metal);
-      for (const dx of [-w * .34, w * .34]) {
-        detail('car_light', x + dx, .9, z + side * (d / 2 + .03), .32, .22, .04,
-          mat(side > 0 ? 0xe7ce8e : 0xa24c60));
-      }
-      detail('car_side_stripe', x + side * (w / 2 + .016), .83, z, .024, .24, d - .15, trim);
+      const sx = x + side * (w / 2);
+      detail('car_side_stripe', sx + side * .016, .83, z, .024, .24, d - .15, trim);
+      // Rotated CylinderGeometry wheels (outer tyre + recessed rim + hubcap + wheel-arch flares).
       for (const dz of [-d * .29, d * .29]) {
-        detail('car_tyre', x + side * (w / 2 + .035), .31, z + dz, .08, .62, .62, mat(C.rubber));
-        detail('car_hubcap', x + side * (w / 2 + .083), .31, z + dz, .025, .3, .3, chrome);
+        const wz = z + dz;
+        cyl('car_tyre', .32, .32, .16, 12, sx + side * .015, .32, wz, rubber, 0, 0, Math.PI / 2);
+        cyl('car_rim', .20, .20, .175, 12, sx + side * .022, .32, wz, rimSteel, 0, 0, Math.PI / 2);
+        cyl('car_hubcap', .11, .13, .19, 10, sx + side * .028, .32, wz, chrome, 0, 0, Math.PI / 2);
+        // 3-piece wheel-arch flare framing the tyre.
+        detail('car_arch_top', sx + side * .045, .67, wz, .09, .065, .52, darkTrim);
+        const fCheek = detail('car_arch_cheek', sx + side * .045, .51, wz + .32, .085, .34, .065, darkTrim);
+        fCheek.rotation.x = -.42;
+        const rCheek = detail('car_arch_cheek', sx + side * .045, .51, wz - .32, .085, .34, .065, darkTrim);
+        rCheek.rotation.x = .42;
       }
+      // Framed side windows + chrome door handles.
       for (const dz of [-d * .29, 0, d * .29]) {
-        detail('car_window', x + side * (w / 2 + .017), h - .55, z + dz, .024, .65, d * .22, glass);
-        detail('car_handle', x + side * (w / 2 + .04), h - 1.03, z + dz + .3, .045, .045, .23, chrome);
+        const winL = d * .22;
+        detail('car_window_frame', sx + side * .014, h - .55, z + dz, .028, .72, winL + .08, darkTrim);
+        detail('car_window', sx + side * .025, h - .55, z + dz, .016, .62, winL, glass);
+        detail('car_handle', sx + side * .04, h - 1.03, z + dz + .3, .045, .045, .23, chrome);
       }
     }
     if (v.id === 'delivery') sign('SUNSET GALLERIA · SAME DAY DELIVERY*', { x: x + w / 2 + .04, y: 1.12, z,
@@ -122,7 +225,13 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
 
   const lamps = P.lamps.map(l => {
     solid('lamp_post', l.x - .11, 0, l.z - .11, l.x + .11, l.y + .3, l.z + .11, metal);
+    // Octagonal concrete bumper base (~0.52 m tall) + hazard collar + luminaire brace.
+    cyl('lamp_bumper', .28, .32, .50, 8, l.x, .25, l.z, concrete);
+    cyl('lamp_bumper_cap', .22, .28, .06, 8, l.x, .53, l.z, concrete);
+    cyl('lamp_bumper_band', .295, .30, .08, 8, l.x, .40, l.z, paint);
     detail('lamp_arm', l.x + .55, l.y + .2, l.z, 1.2, .14, .15, metal);
+    const brace = detail('lamp_brace', l.x + .38, l.y - .02, l.z, .64, .06, .06, metal);
+    brace.rotation.z = .62;
     detail('lamp_housing', l.x + 1.1, l.y + .1, l.z, .8, .22, .5, metal);
     detail('lamp_lens', l.x + 1.1, l.y - .025, l.z, .66, .025, .4,
       mat(l.color, { emissive: l.color, emissiveIntensity: .7 }));

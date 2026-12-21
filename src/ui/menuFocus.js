@@ -14,6 +14,29 @@ import { feel } from '../config/feel.js';
 export const menuNav = createMenuNav();
 export const TICK = 1 / feel.simulation.tickRate; // padNav runs on the fixed tick
 
+const menuKeys = {
+  KeyW: 'uiUp', KeyS: 'uiDown', KeyA: 'uiLeft', KeyD: 'uiRight',
+  KeyQ: 'uiTabPrev', KeyE: 'uiTabNext', Enter: 'uiConfirm', NumpadEnter: 'uiConfirm',
+};
+
+// Dispatch synchronously so a keyboard start can request pointer lock in the user gesture.
+export function menuKey(event, menu) {
+  const action = menuKeys[event.code];
+  if (!menu || !action || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey) return false;
+  const target = event.target;
+  if (target?.isContentEditable || target?.matches?.('textarea, input:not([type="range"], [type="checkbox"])')) return false;
+  if (action === 'uiConfirm') {
+    if (event.repeat) { event.preventDefault(); return false; }
+    // Focused buttons already receive a native keyboard click.
+    if (target?.matches?.('button, select, a[href]')) return false;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  menu.padNav({ device: 'keyboard', consumeAction: id => id === action });
+  return true;
+}
+
 const rectOf = (node) => node.getBoundingClientRect?.() ?? null;
 
 export function createFocusList({ items, onFocus = null, focusClass = 'focused' }) {

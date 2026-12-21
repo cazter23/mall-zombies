@@ -18,6 +18,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 
 export function createTitleCamera(shots, { shotSeconds = 9, fadeSeconds = 0.8 } = {}) {
   if (!shots?.length) throw new Error('titleCamera: the map has no titleShots');
+  let preview = null;
   let index = 0;
   let time = 0;
   const pos = new THREE.Vector3();
@@ -26,8 +27,8 @@ export function createTitleCamera(shots, { shotSeconds = 9, fadeSeconds = 0.8 } 
   const b = new THREE.Vector3();
 
   function pose(out, outLook) {
-    const shot = shots[index];
-    const t = smooth(Math.min(1, time / shotSeconds));
+    const shot = preview ?? shots[index];
+    const t = preview ? (1 - Math.cos(Math.PI * time / shotSeconds)) / 2 : smooth(Math.min(1, time / shotSeconds));
     out.copy(a.fromArray(shot.from)).lerp(b.fromArray(shot.to), t);
     outLook.copy(a.fromArray(shot.lookFrom)).lerp(b.fromArray(shot.lookTo), t);
   }
@@ -40,7 +41,13 @@ export function createTitleCamera(shots, { shotSeconds = 9, fadeSeconds = 0.8 } 
       return time;
     },
 
-    update(dt) {
+    update(dt, shot = null) {
+      if (preview !== shot) {
+        preview = shot;
+        time = 0;
+      }
+      // Glide back and forth without cutting away from the selected arena.
+      if (preview) { time += dt; return; }
       time += dt;
       while (time >= shotSeconds) {
         time -= shotSeconds;
@@ -54,11 +61,13 @@ export function createTitleCamera(shots, { shotSeconds = 9, fadeSeconds = 0.8 } 
       camera.position.copy(pos);
       camera.up.set(0, 1, 0);
       camera.lookAt(look);
+      if (preview) return 0;
       const edge = Math.min(time, shotSeconds - time);
       return edge >= fadeSeconds ? 0 : 1 - edge / fadeSeconds;
     },
 
     restart() {
+      preview = null;
       index = 0;
       time = 0;
     },

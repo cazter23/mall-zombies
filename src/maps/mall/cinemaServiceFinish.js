@@ -63,12 +63,41 @@ export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y 
     u.box('print_case', f.x + .03, .095, z, .35, .49, .65, C.blue);
     u.box('case_handle', f.x - .16, .32, z, .035, .07, .18, C.metal);
   }
+  // Mount printed wall forms onto 3D masonite clipboards with stacked paper sheets, metallic spring clip & wall nail.
+  function clipboard(helper, name, lines, wallAt, y, u, w, h, facing) {
+    const isX = facing === 'x+';
+    const dir = isX ? 1 : -1;
+    const baseOff = isX ? .045 : .085;
+    const bx = isX ? wallAt + baseOff : u, bz = isX ? u : wallAt + dir * baseOff;
+    const px = isX ? wallAt + baseOff + .016 : u, pz = isX ? u : wallAt + dir * (baseOff + .016);
+    const fx = isX ? wallAt + baseOff + .028 : u, fz = isX ? u : wallAt + dir * (baseOff + .028);
+    const cx = isX ? wallAt + baseOff + .034 : u, cz = isX ? u : wallAt + dir * (baseOff + .034);
+    helper.box(`${name}_board`, bx, y - h / 2 - .05, bz, isX ? .020 : w + .09, h + .14, isX ? w + .09 : .020, 0x7b5c43);
+    helper.box(`${name}_paper`, px, y - h / 2 - .005, pz, isX ? .012 : w + .012, h + .012, isX ? w + .012 : .012, C.paper);
+    helper.box(`${name}_clip_plate`, cx, y + h / 2 - .01, cz, isX ? .018 : .22, .075, isX ? .22 : .018, C.metal, metal);
+    helper.box(`${name}_clip_lever`, isX ? cx + .016 : u, y + h / 2 + .035, isX ? u : cz + dir * .016,
+      isX ? .024 : .12, .048, isX ? .12 : .024, C.metal, metal);
+    helper.cyl(`${name}_hook`, isX ? wallAt + .025 : u, y + h / 2 + .095, isX ? u : wallAt + dir * .065,
+      .012, .045, C.ink, isX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0], {}, 6);
+    return helper.form(name, lines, fx, y, fz, w, h, facing);
+  }
   u.label('rewind_station', 'PRINT 01', 'REWIND / INSPECT / REPEAT', P.maxX - .10, 2.23, f.z, 2.1, .65, 'x-');
-  u.form('print_log', D.forms[0], D.access.x + .015, 2.28, D.access.z - 1.45, .64, .8, 'x+');
-  u.box('access_frame', D.access.x, .20, D.access.z, .10, 2.1, 1.3, C.ink);
-  u.box('access_door', D.access.x + .06, .24, D.access.z, .025, 2.02, 1.22, C.metal);
-  for (let i = 0; i < 6; i++) u.box('access_louvre', D.access.x + .08, .51 + i * .08, D.access.z, .015, .024, .86, C.ink);
-  u.label('access_number', 'AHU 01', 'AIR HANDLING / KEEP CLEAR', D.access.x + .09, 1.85, D.access.z, .92, .30, 'x+');
+  clipboard(u, 'print_log', D.forms[0], P.minX, 2.28, D.access.z - 1.45, .64, .8, 'x+');
+  // Deepened access door (16 cm steel surround framing an 8 cm recessed leaf, angled louvers, 3 barrel hinges, lever handle)
+  const ax = P.minX, az = D.access.z;
+  for (const hy of [.18, 2.24]) u.box('access_frame', ax + .08, hy, az, .16, .08, 1.36, C.ink);
+  for (const dz of [-.64, .64]) u.box('access_frame', ax + .08, .26, az + dz, .16, 1.98, .08, C.ink);
+  u.box('access_door', ax + .075, .26, az, .035, 1.98, 1.20, C.metal, metal);
+  for (let i = 0; i < 6; i++) {
+    const slat = u.box('access_louvre', ax + .10, .50 + i * .08, az, .022, .024, .88, C.ink);
+    slat.rotation.z = -.25;
+  }
+  for (const hy of [.56, 1.26, 1.94]) u.cyl('access_hinge', ax + .125, hy, az - .59, .020, .11, C.ink, [0, 0, 0], {}, 6);
+  u.box('access_latch_plate', ax + .102, 1.06, az + .48, .016, .22, .065, C.ink);
+  u.box('access_handle_stem', ax + .128, 1.15, az + .48, .048, .026, .026, C.gold, metal);
+  u.box('access_lever', ax + .152, 1.15, az + .41, .022, .028, .15, C.gold, metal);
+  u.cyl('access_lock', ax + .11, 1.22, az + .48, .018, .016, C.gold, [0, 0, Math.PI / 2], metal, 6);
+  u.label('access_number', 'AHU 01', 'AIR HANDLING / KEEP CLEAR', ax + .104, 1.85, az, .92, .30, 'x+');
   // Lower return: blockwork, enamel kick rail, overhead services and framed bays.
   const H = s.returnHall;
   for (const [z, facing] of [[H.minZ + .014, 1], [H.maxZ - .014, -1]]) {
@@ -102,10 +131,10 @@ export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y 
     g.box('meter_feed', meter.x + dx, 2.06, meter.z, .045, .90, .045, C.metal);
   }
   g.label('meter_warning', 'CINEMA SUPPLY', 'ISOLATE ONLY AFTER FINAL SHOW', meter.x, 2.75, meter.z + .08, 1.6, .40, 1, '#42544e');
-  // Shallow docket tray below the existing delivery hatch, no crate in the route.
+  // Shallow docket tray below the existing delivery hatch, no crate in the route; forms mounted on 3D clipboards.
   g.box('delivery_shelf', D.shipping.x, .62, D.shipping.z - .05, 1.5, .07, .25, C.ink);
-  g.form('delivery_docket', D.forms[0], D.shipping.x + 1.15, 1.70, H.maxZ - .11, .62, .80, -1);
-  g.form('cleaning_checklist', D.forms[1], -26.25, 1.85, H.maxZ - .10, .68, .88, -1);
+  clipboard(g, 'delivery_docket', D.forms[0], H.maxZ, 1.70, D.shipping.x + 1.15, .62, .80, -1);
+  clipboard(g, 'cleaning_checklist', D.forms[1], H.maxZ, 1.85, -26.25, .68, .88, -1);
   for (const x of [-36, -35.6, -35.2]) {
     g.box('delivery_envelope', x, .70, D.shipping.z - .05, .29, .18, .04, C.paper);
     g.box('envelope_band', x, .76, D.shipping.z - .08, .18, .025, .012, C.red);

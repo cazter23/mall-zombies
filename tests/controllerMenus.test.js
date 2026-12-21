@@ -181,7 +181,7 @@ test('with only a pad: the cursor shows at once, Y / X open Settings / Controls,
   keyed.detail = 0; // (a key on the focused button: the browser's click with no mouse behind it)
   button('playAgain').dispatchEvent(keyed);
   assert.deepEqual(fired.splice(0), [], 'A or a key right as the receipt appears: nothing (no accidental Play again)');
-  button('notices').click(); // ...a mouse click is deliberate and always counts
+  receipt.querySelector('[data-action="notices"]').click(); // ...a mouse click is deliberate and always counts
   assert.deepEqual(fired.splice(0), [['notices', false]]);
   clock += menuFeel.receiptGuardSeconds * 1000 + 1;
   button('mainMenu').dispatchEvent(keyed);
@@ -195,4 +195,70 @@ test('with only a pad: the cursor shows at once, Y / X open Settings / Controls,
   screens.padNav(padInput('PadLeft'));
   screens.padNav(padInput('PadA'));
   assert.deepEqual(fired.splice(0), [['playAgain', true]]);
+});
+
+test('WASD moves the menu cursor and keyboard confirmation starts a mouse run', async () => {
+  const { menuKey } = await import('../src/ui/menuFocus.js');
+  const { document } = menuDom();
+  const screens = createScreens();
+  screens.show('title');
+  const key = (code, extra = {}) => menuKey({
+    code, preventDefault() {}, stopPropagation() {}, ...extra,
+  }, screens);
+  key('KeyS');
+  assert.equal(document.activeElement.dataset.action, 'locker');
+  key('KeyW');
+  assert.equal(document.activeElement.dataset.action, 'play');
+  key('Enter');
+  assert.equal(screens.current, 'runMode');
+  key('KeyD');
+  assert.equal(document.activeElement.dataset.action, 'classic');
+  key('KeyA');
+  assert.equal(document.activeElement.dataset.action, 'directed');
+  assert.equal(key('KeyS', { target: { isContentEditable: true } }), false);
+  assert.equal(key('KeyS', { ctrlKey: true }), false);
+  assert.equal(key('Enter', { repeat: true }), false);
+  assert.equal(key('Enter', { target: { matches: sel => sel.includes('button') } }), false);
+  let choice;
+  screens.on('startRun', run => { choice = run; });
+  key('Enter');
+  assert.deepEqual(choice, { mode: 'directed', arena: null, pad: false });
+});
+
+test('pause and receipt open compactly every time, without losing detail', () => {
+  const { document } = menuDom();
+  const screens = createScreens();
+  const button = action => document.querySelector(`[data-action="${action}"]`);
+  screens.show('pause', { canSave: { ok: true } });
+  const info = document.querySelector('.shift-info');
+  assert.equal(info.hidden, true);
+  button('loadout').click();
+  assert.equal(info.hidden, false);
+  assert.equal(button('notices').hidden, false);
+  screens.show('pause', { closing: null });
+  assert.equal(info.hidden, true);
+  assert.equal(document.querySelector('.pause-closing').hidden, true);
+  const run = { pointsEarned: 500, timeAlive: 32, round: 2, kills: 9, accuracy: .5, meleeKills: 1, headshotKills: 3 };
+  screens.show('results', run);
+  const receipt = document.querySelector('.results-screen');
+  assert.ok(receipt.querySelector('.receipt-extra'));
+  button('details').click();
+  assert.equal(receipt.classList.contains('expanded'), true);
+  screens.show('results', run);
+  assert.equal(receipt.classList.contains('expanded'), false);
+});
+
+test('record tabs show one page and empty records have no clear action', async () => {
+  const { menuKey } = await import('../src/ui/menuFocus.js');
+  const { document } = menuDom();
+  const screens = createScreens();
+  screens.show('stats', { totals: { runs: 1, kills: 2, headshotKills: 1, meleeKills: 0,
+    pointsEarned: 100, pointsSpent: 0, timeAlive: 15 }, bests: { pointsEarned: 100, timeAlive: 15 } });
+  assert.match(document.querySelector('.evaluation').textContent, /In training/);
+  const pages = document.querySelectorAll('.record-page');
+  assert.deepEqual(pages.map(p => p.hidden), [false, true, true, true]);
+  menuKey({ code: 'KeyQ', preventDefault() {}, stopPropagation() {} }, screens);
+  assert.deepEqual(pages.map(p => p.hidden), [true, true, true, false]);
+  screens.show('stats');
+  assert.equal(document.querySelector('[data-action="clearStats"]').hidden, true);
 });

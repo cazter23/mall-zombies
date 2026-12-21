@@ -16,8 +16,8 @@
 
 export const arenas = {
   menu: {
-    label: 'Extra Modes',
-    description: 'Arena survival: one part of the mall, the exits sealed, as long as you last.',
+    label: 'Arenas',
+    description: 'Survive endless rounds in one sealed location.',
     kicker: 'Extra Modes',
     title: 'Arena survival',
     back: 'Back',
@@ -33,7 +33,7 @@ export const arenas = {
     {
       id: 'startRoom',
       name: 'Everything Must Go',
-      description: 'The closed-down store. A Price Gun, a refill machine and no exits.',
+      description: 'Closed store',
       zones: ['startRoom'],
       pa: { kicker: 'Attention shoppers', text: 'This store is closing down. Everything must go. The doors will not be going anywhere.' },
       playerSpawn: { at: [0, 0, 12], yaw: Math.PI },
@@ -48,7 +48,7 @@ export const arenas = {
     {
       id: 'cinema',
       name: 'Last Showing',
-      description: 'Sealed in the Sunset Cinema. The feature runs until you stop.',
+      description: 'Sunset Cinema',
       zones: ['cinema'],
       pa: { kicker: 'Attention patrons', text: 'Tonight is the last showing. Please remain seated. The exits have been told to do the same.' },
       playerSpawn: { at: [-29, 6.3, -4.5], yaw: 0 },
@@ -72,7 +72,7 @@ export const arenas = {
     {
       id: 'parkingLot',
       name: 'Lot Full',
-      description: 'Locked out in Customer Parking. Every space is taken.',
+      description: 'Customer Parking',
       zones: ['parkingLot'],
       pa: { kicker: 'Attention customers', text: 'Customer Parking is now full. Please do not leave your vehicle. Your vehicle is not leaving either.' },
       playerSpawn: { at: [45, 0, 0], yaw: Math.PI },

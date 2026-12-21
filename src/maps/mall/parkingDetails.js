@@ -13,15 +13,21 @@ export function buildParkingDetails({ kit, looks }) {
   const d = createParkingDetailKit(kit), { box, rod, sign, plane, mat } = d;
   const metal = mat(0x8f989e, { roughness: .55, metalness: .4 }), dark = mat(0x343741);
   const cream = mat(0xd5c4a7), rust = mat(0x806354), paper = mat(0xdacdb6), teal = mat(0x739c96);
+  const rubber = mat(0x24232c), chrome = mat(0xa5afb4, { roughness: .4, metalness: .65 });
+  const rimSteel = mat(0x3a3d46);
+  const cyl = (name, rt, rb, h, segs, x, y, z, material, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), material);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.name = `parking_detail_${name}`; kit.group.add(m); return m;
+  };
   const random = seededRandom(D.seed);
   surfaceWear(); facadeDetails(); P.vehicles.forEach(vehicleDetails); abandonedScenes(); realism(); landmarks();
 
   // Painted light follows the existing Neon glow setting and needs no extra lamps.
   for (const l of P.lamps) {
-    looks.pool(l.x + 1.1, .044, l.z, 10, 10, 'floor', l.color, D.atmosphere.lampPoolOpacity);
-    looks.pool(l.x + 1.1, .047, l.z, 3.6, 3.6, 'floor', l.color, D.atmosphere.lampPoolOpacity * .6);
+    looks.pool(l.x + 1.1, .009, l.z, 10, 10, 'floor', l.color, D.atmosphere.lampPoolOpacity);
+    looks.pool(l.x + 1.1, .010, l.z, 3.6, 3.6, 'floor', l.color, D.atmosphere.lampPoolOpacity * .6);
   }
-  looks.pool(60, .043, -12, 6, 13, 'floor', 0x7f9ab3, D.atmosphere.coolPoolOpacity);
+  looks.pool(60, .009, -12, 6, 13, 'floor', 0x7f9ab3, D.atmosphere.coolPoolOpacity);
 
   const haze = new THREE.Group(); haze.name = 'parking_distant_haze'; haze.userData.dynamic = true; kit.group.add(haze);
   const hazeCanvas = document.createElement('canvas'); hazeCanvas.width = 4; hazeCanvas.height = 128;
@@ -70,11 +76,12 @@ export function buildParkingDetails({ kit, looks }) {
     const F = L.facadeNeon, wallX = P.rect.minX + .15; // (the cladding's face, as the facade details use)
     neon.sign({ text: F.text, style: 'deco', x: wallX + .08, y: F.y, z: F.z, facing: 'x+', height: F.height, color: 0xffd9a8, backing: true, border: 0xff5ea8 });
     // Gloss over the painted puddles: low roughness, so the lamps leave a highlight on the wet asphalt.
-    const wet = mat(L.gloss.color, { roughness: L.gloss.roughness, metalness: .1 });
+    const wet = mat(L.gloss.color, { roughness: L.gloss.roughness, metalness: .1,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     for (const [x, z, w, h] of D.wear.puddles) {
       const mesh = new THREE.Mesh(new THREE.CircleGeometry(.5, 20).rotateX(-Math.PI / 2), wet);
       mesh.scale.set(w * .9, 1, h * .9);
-      mesh.position.set(x, L.gloss.y, z);
+      mesh.position.set(x, .008, z);
       mesh.name = 'parking_detail_puddle_gloss';
       kit.group.add(mesh);
     }
@@ -91,15 +98,64 @@ export function buildParkingDetails({ kit, looks }) {
       cone.traverse((o) => { if (o.isMesh) o.name = 'parking_detail_cone'; });
       kit.group.add(cone);
     }
-    // The box truck: cab and box, wheels, a windscreen, the mall's name on its side. Solid, and too tall to stand on.
+    // The box truck: cab and box, cylindrical wheels, cab doors, side windows, grille, lights, bumpers, mirrors & rear roll-up door.
     const T = L.truck, len = T.x1 - T.x0, width = T.z1 - T.z0, zc = (T.z0 + T.z1) / 2;
     const bodyX0 = T.x0 + T.cabLength;
+    const truckGlass = mat(0x344a60, { roughness: .15, metalness: .3 });
+    const headLight = mat(0xe7ce8e), amberLight = mat(0xe89a40), tailLight = mat(0xa24c60);
     box('truck_box', (bodyX0 + T.x1) / 2, .45 + (T.bodyHeight - .45) / 2, zc, T.x1 - bodyX0, T.bodyHeight - .45, width, mat(T.body, { roughness: .7 }));
-    box('truck_cab', T.x0 + T.cabLength / 2, .4 + (T.cabHeight - .4) / 2, zc, T.cabLength - .08, T.cabHeight - .4, width - .1, mat(T.cab, { roughness: .55 }));
-    box('truck_windscreen', T.x0 + .02, T.cabHeight - .55, zc, .04, .6, width - .4, mat(0x344a60, { roughness: .15, metalness: .3 }));
+    box('truck_box_cap', (bodyX0 + T.x1) / 2, T.bodyHeight + .03, zc, T.x1 - bodyX0 + .06, .06, width + .06, metal);
+    box('truck_cab', T.x0 + T.cabLength / 2, .42 + (T.cabHeight - .42) / 2, zc, T.cabLength - .08, T.cabHeight - .42, width - .1, mat(T.cab, { roughness: .55 }));
+    // Framed front windshield + wipers.
+    box('truck_ws_frame', T.x0 + .02, T.cabHeight - .52, zc, .05, .72, width - .30, dark);
+    box('truck_windscreen', T.x0 - .008, T.cabHeight - .52, zc, .025, .60, width - .42, truckGlass);
+    box('truck_ws_mullion', T.x0 - .024, T.cabHeight - .52, zc, .02, .62, .05, dark);
+    // Front grille recess + horizontal chrome slats + headlights + turn signals + heavy bumper.
+    box('truck_grille_back', T.x0 + .01, 1.02, zc, .04, .42, width - .90, dark);
+    for (const gy of [.88, .97, 1.06, 1.15]) box('truck_grille_slat', T.x0 - .015, gy, zc, .025, .026, width - .98, chrome);
+    for (const dz of [-width * .34, width * .34]) {
+      box('truck_headlight_bezel', T.x0 + .01, .96, zc + dz, .04, .22, .34, dark);
+      box('truck_headlight', T.x0 - .01, .96, zc + dz, .025, .15, .20, headLight);
+      box('truck_turn_signal', T.x0 - .01, .96, zc + dz + Math.sign(dz) * .148, .025, .15, .07, amberLight);
+    }
+    box('truck_bumper_front', T.x0 - .06, .52, zc, .14, .22, width + .04, chrome);
+    for (const dz of [-width * .28, width * .28]) box('truck_bumperette', T.x0 - .14, .52, zc + dz, .04, .26, .11, rubber);
+    // Cab doors, framed side windows, door handles, entry steps & side mirrors (kept strictly < -21.0 on +Z side).
+    for (const side of [-1, 1]) {
+      const cabZ = zc + side * (width - .1) / 2;
+      box('truck_cab_door_outline', T.x0 + .96, 1.25, cabZ + side * .012, 1.12, 1.54, .02, dark);
+      box('truck_cab_door_panel', T.x0 + .96, .88, cabZ + side * .018, 1.04, .74, .02, mat(T.cab, { roughness: .55 }));
+      box('truck_cab_win_frame', T.x0 + .94, T.cabHeight - .52, cabZ + side * .018, .92, .66, .028, dark);
+      box('truck_cab_window', T.x0 + .94, T.cabHeight - .52, cabZ + side * .036, .82, .56, .016, truckGlass);
+      box('truck_cab_handle', T.x0 + 1.38, 1.12, cabZ + side * .038, .18, .045, .035, chrome);
+      box('truck_cab_step', T.x0 + .95, .44, cabZ + side * .045, .62, .05, .08, metal);
+      // Side mirror on compact bracket (max z = T.z1 + 0.14 = -21.11, clear of z = -21 route).
+      rod('truck_mirror_arm_top', [T.x0 + .42, T.cabHeight - .32, cabZ], [T.x0 + .42, T.cabHeight - .32, zc + side * (width / 2 + .11)], .014, metal);
+      rod('truck_mirror_arm_bot', [T.x0 + .42, T.cabHeight - .72, cabZ], [T.x0 + .42, T.cabHeight - .72, zc + side * (width / 2 + .11)], .014, metal);
+      box('truck_mirror', T.x0 + .42, T.cabHeight - .52, zc + side * (width / 2 + .11), .08, .44, .05, dark);
+      // Cab wheel-arch flare over front axle.
+      box('truck_cab_arch', T.x0 + .55, .86, cabZ + side * .04, .88, .07, .09, dark);
+    }
+    // Rear roll-up door ribbing, lock handle, tail lights & steel step bumper on T.x1 face.
+    box('truck_rear_frame', T.x1 + .015, 1.60, zc, .05, 2.08, width - .26, dark);
+    box('truck_rear_door', T.x1 + .040, 1.60, zc, .03, 1.94, width - .40, metal);
+    for (let ry = .72; ry <= 2.45; ry += .22) {
+      box('truck_rear_rib', T.x1 + .058, ry, zc, .025, .035, width - .44, dark);
+    }
+    box('truck_rear_handle', T.x1 + .072, .86, zc, .04, .06, .26, chrome);
+    box('truck_bumper_rear', T.x1 + .09, .45, zc, .16, .14, width - .12, dark);
+    for (const dz of [-width * .36, width * .36]) {
+      box('truck_taillight', T.x1 + .025, .56, zc + dz, .04, .12, .26, tailLight);
+    }
     box('truck_chassis', (T.x0 + T.x1) / 2, .32, zc, len - .2, .16, width - .3, dark);
+    // Rotated CylinderGeometry wheels (tyre + recessed rim + chrome hubcap) + mudflaps.
     for (const x of [T.x0 + .55, bodyX0 + .9, T.x1 - .7]) {
-      for (const z of [T.z0 + .25, T.z1 - .25]) box('truck_wheel', x, .4, z, .8, .8, .3, mat(0x24232c));
+      for (const side of [-1, 1]) {
+        const wz = side < 0 ? T.z0 + .16 : T.z1 - .16;
+        cyl('truck_tyre', .40, .40, .24, 12, x, .40, wz, rubber, Math.PI / 2, 0, 0);
+        cyl('truck_rim', .25, .25, .26, 12, x, .40, wz + side * .006, rimSteel, Math.PI / 2, 0, 0);
+        cyl('truck_hubcap', .13, .14, .28, 10, x, .40, wz + side * .012, chrome, Math.PI / 2, 0, 0);
+      }
     }
     for (const [z, facing] of [[T.z1 + .012, 1], [T.z0 - .012, -1]]) {
       sign('truck_logo', T.logo, { x: (bodyX0 + T.x1) / 2, y: 1.75, z, width: Math.min(4.2, T.x1 - bodyX0 - .4), height: .5,
@@ -144,16 +200,17 @@ export function buildParkingDetails({ kit, looks }) {
       const [u, v] = point(vehicle.x, vehicle.z + vehicle.length * .22);
       c.fillStyle = 'rgba(20,23,28,.45)'; c.beginPath(); c.ellipse(u, v, sx * .5, sz * .7, .2, 0, Math.PI * 2); c.fill();
     }
-    plane('asphalt_wear', (R.minX + R.maxX) / 2, .036, (R.minZ + R.maxZ) / 2,
-      width, depth, d.labelMaterial(canvas));
+    plane('asphalt_wear', (R.minX + R.maxX) / 2, .005, (R.minZ + R.maxZ) / 2,
+      width, depth, d.labelMaterial(canvas, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     const water = new THREE.MeshStandardMaterial({ color: 0x73818a, roughness: .18, metalness: .35,
-      transparent: true, opacity: .52, depthWrite: false });
+      transparent: true, opacity: .52, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const sheenMat = new THREE.MeshBasicMaterial({ color: 0xd1bdb0, transparent: true, opacity: .18, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     for (const [x, z, w, h] of D.wear.puddles) {
       const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 11), water);
       mesh.name = 'parking_detail_puddle'; mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(x, .041, z); mesh.scale.set(w / 2, h / 2, 1); kit.group.add(mesh);
-      plane('puddle_sheen', x, .043, z, w * .55, h * .12,
-        new THREE.MeshBasicMaterial({ color: 0xd1bdb0, transparent: true, opacity: .18, depthWrite: false }));
+      mesh.position.set(x, .006, z); mesh.scale.set(w / 2, h / 2, 1); kit.group.add(mesh);
+      plane('puddle_sheen', x, .007, z, w * .55, h * .12, sheenMat);
     }
     for (const [x, z] of D.wear.drains) {
       box('drain_frame', x, .022, z, .72, .025, .46, dark);
@@ -223,17 +280,17 @@ export function buildParkingDetails({ kit, looks }) {
     for (const side of [-1, 1]) {
       for (const dz of [-length * .29, 0, length * .29]) {
         for (const offset of [-length * .085, length * .085]) {
-          box('rv_curtain', x + side * (w / 2 + .045), h - .55, z + dz + offset,
-            .018, .59, .12, curtain);
+          box('rv_curtain', x + side * (w / 2 + .035), h - .55, z + dz + offset,
+            .016, .58, .11, curtain);
         }
       }
       rod('mirror_arm', [x + side * w / 2, h - .8, front - .25],
         [x + side * (w / 2 + .23), h - .8, front - .25], .018, metal);
       const mirror = box('rv_mirror', x + side * (w / 2 + .24), h - .7, front - .25, .09, .25, .17, dark);
       if (index === 2 && side === 1) mirror.rotation.z = -.45;
-      sign('rv_plate', D.vehicle.plates[index], { x, y: .62, z: side > 0 ? front + .11 : back - .11,
+      sign('rv_plate', D.vehicle.plates[index], { x, y: .62, z: side > 0 ? front + .345 : back - .11,
         width: .55, height: .14, facing: side, background: '#c6bda3', color: '#494451', font: 'wayfinding' });
-      for (const dx of [-.4, .4]) box('rv_wiper', x + dx, h - .7, side > 0 ? front + .047 : back - .047,
+      for (const dx of [-.4, .4]) box('rv_wiper', x + dx, h - .72, side > 0 ? front + .125 : back - .047,
         .55, .024, .018, dark, [0, 0, dx > 0 ? .24 : -.24]);
     }
     box('rv_roof_vent', x, h + .16, z - .7, .7, .12, .6, cream);
@@ -252,8 +309,8 @@ export function buildParkingDetails({ kit, looks }) {
     for (const side of [-1, 1]) plane('rv_road_dirt', x + side * (w / 2 + .055), .65, z,
       length - .1, .75, dirtMaterial, side > 0 ? 'x+' : 'x-');
     if (index === 2) {
-      box('rv_broken_lamp', x + w * .34, .9, front + .06, .3, .21, .018, dark);
-      box('rv_lamp_crack', x + w * .34, .9, front + .073, .2, .013, .01, metal, [0, 0, .5]);
+      box('rv_broken_lamp', x + w * .36, .88, front + .332, .31, .21, .016, dark);
+      box('rv_lamp_crack', x + w * .36, .88, front + .322, .20, .013, .01, metal, [0, 0, .5]);
       // A small boarded rear window, distinct from the family van's curtains.
       for (const y of [h - .72, h - .42]) box('rv_window_board', x + .25, y, back - .062, 1.15, .15, .04, rust, [0, 0, .08]);
     }
@@ -357,11 +414,15 @@ export function buildParkingDetails({ kit, looks }) {
     P.lamps.forEach((l, i) => {
       for (const facing of ['x+', 'x-']) {
         const side = facing === 'x+' ? 1 : -1;
-        sign('row_letter', `ROW ${Rz.rowLetters[i] ?? 'A'}`, { x: l.x + side * .12, y: 2.6, z: l.z, width: .5, height: .5, facing,
+        box('row_letter_back', l.x + side * .118, 2.6, l.z, .022, .54, .54, dark);
+        sign('row_letter', `ROW ${Rz.rowLetters[i] ?? 'A'}`, { x: l.x + side * .134, y: 2.6, z: l.z, width: .5, height: .5, facing,
           background: '#264653', color: '#ffe2a3', font: 'stencil' });
       }
       const bx = l.x - .11 - B.out - B.width / 2;
-      rod('banner_arm', [l.x - .11, B.y + B.height / 2, l.z], [bx - B.width / 2, B.y + B.height / 2, l.z], .02, metal);
+      for (const y of [B.y + B.height / 2, B.y - B.height / 2]) {
+        rod('banner_arm', [l.x - .11, y, l.z], [bx - B.width / 2 - .04, y, l.z], .02, metal);
+        box('banner_arm_clamp', l.x - .12, y, l.z, .06, .08, .12, dark);
+      }
       plane('pole_banner', bx, B.y, l.z + .006, B.width, B.height, bannerMaterial, 'z'); // (two faces, back to back: no mirrored text)
       plane('pole_banner', bx, B.y, l.z - .006, B.width, B.height, bannerMaterial, 'z').rotation.y = Math.PI;
     });
@@ -381,14 +442,21 @@ export function buildParkingDetails({ kit, looks }) {
       const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat(color));
       crown.position.set(tx, I.kerb + dy, tz); crown.name = 'parking_detail_island_crown'; kit.group.add(crown);
     }
-    // The entrance vestibule: glass sides (solid), a canopy roof, an open front.
+    // The entrance vestibule: glass sides (solid) with bottom kickplates, horizontal crash bars, mullions & canopy roof.
     const V = Rz.vestibule, glass = mat(0x9fc6d8, { transparent: true, opacity: .25, roughness: .05, depthWrite: false });
-    const frame = mat(0x3a4250);
+    const frame = mat(0x3a4250), midX = (V.minX + V.maxX) / 2;
     for (const z of [V.minZ, V.maxZ]) {
-      kit.box(V.minX, 0, z - .025, V.maxX, V.height, z + .025, glass, { name: 'parking_detail_vestibule_glass', collide: false });
+      kit.box(V.minX + .07, .28, z - .025, V.maxX - .06, V.height - .08, z + .025, glass, { name: 'parking_detail_vestibule_glass', collide: false });
       kit.addCollider(V.minX, 0, z - .04, V.maxX, V.height, z + .04);
+      // Bottom kickplate, front/back/mid vertical mullions, transom bar & stainless crash bars (cleanly seated between posts).
+      kit.box(V.minX + .07, 0, z - .042, V.maxX - .06, .28, z + .042, frame, { name: 'parking_detail_vestibule_kick', collide: false });
+      kit.box(V.minX + .09, .03, z - .056, V.maxX - .08, .24, z + .056, metal, { name: 'parking_detail_vestibule_kickplate', collide: false });
       kit.box(V.maxX - .06, 0, z - .05, V.maxX + .02, V.height, z + .05, frame, { name: 'parking_detail_vestibule_post', collide: false });
-      kit.box(V.minX + .01, V.height - .08, z - .05, V.maxX - .06, V.height, z + .05, frame, { name: 'parking_detail_vestibule_rail', collide: false });
+      kit.box(V.minX, 0, z - .05, V.minX + .07, V.height, z + .05, frame, { name: 'parking_detail_vestibule_mullion', collide: false });
+      kit.box(midX - .03, .28, z - .045, midX + .03, V.height - .08, z + .045, frame, { name: 'parking_detail_vestibule_mullion', collide: false });
+      kit.box(V.minX + .07, V.height - .08, z - .05, V.maxX - .06, V.height, z + .05, frame, { name: 'parking_detail_vestibule_rail', collide: false });
+      kit.box(V.minX + .07, 2.24, z - .042, V.maxX - .06, 2.31, z + .042, frame, { name: 'parking_detail_vestibule_transom', collide: false });
+      kit.box(V.minX + .09, .96, z - .068, V.maxX - .08, 1.03, z + .068, metal, { name: 'parking_detail_vestibule_crashbar', collide: false });
     }
     kit.box(V.minX, V.height, V.minZ - .1, V.maxX + .15, V.height + V.roof, V.maxZ + .1, mat(0x628c8c), { name: 'parking_detail_vestibule_roof', collide: false });
     kit.box(V.maxX - .06, V.height - .3, V.minZ, V.maxX + .02, V.height, V.maxZ, frame, { name: 'parking_detail_vestibule_header', collide: false });

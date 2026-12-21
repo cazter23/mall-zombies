@@ -6,11 +6,11 @@ export const closingTime = {
   modes: {
     default: 'directed',
     kicker: 'Closing Time',
-    title: 'Choose a run mode',
+    title: 'Select mode',
     back: 'Back',
     list: [
-      { id: 'directed', label: 'Directed', description: 'Follow the checklist, key markers, and mall PA instructions.' },
-      { id: 'classic', label: 'Classic', description: 'Discover the quest through the mall and its local clues.' },
+      { id: 'directed', label: 'Directed', description: 'Guided objectives and waypoints.' },
+      { id: 'classic', label: 'Classic', description: 'Find clues and solve the quest on your own.' },
     ],
   },
   // Classic's prompts stay short but say what is true: "Needs <key>" at the safe and the van; with every key held the

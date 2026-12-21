@@ -120,7 +120,7 @@ for (const back of ['button', 'Escape', 'PadB']) test(`the guide returns to the 
   t.guide.render(1); t.guide.close();
   assert.equal(t.frames, 1, 'a closed book never draws');
   assert.equal(t.releases, 1);
-  assert.equal(document.activeElement, document.querySelector('[data-action="guide"]'));
+  assert.equal(document.activeElement, document.querySelector('[data-action="employeeFile"]'));
 });
 
 test('keyboard and controller walk the index, turning the page as they go', () => {

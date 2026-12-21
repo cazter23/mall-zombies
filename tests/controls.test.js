@@ -85,12 +85,12 @@ function createAimFixture() {
   return { input, player, aim };
 }
 
-test('accessibility toggle settings are registered under Comfort tab with false defaults', () => {
+test('accessibility toggle settings are registered under Controls tab with false defaults', () => {
   const ids = ['toggleSprint', 'toggleCrouch', 'toggleAds'];
   for (const id of ids) {
     const def = settingDefs.find((d) => d.id === id);
     assert.ok(def, `${id} is registered in settingDefs`);
-    assert.equal(def.tab, 'Comfort');
+    assert.equal(def.tab, 'Controls');
     assert.equal(def.type, 'toggle');
     assert.equal(def.default, false);
     assert.ok(def.hint, `${id} has a descriptive hint`);

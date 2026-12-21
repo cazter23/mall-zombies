@@ -46,8 +46,22 @@ import { gunSounds } from './gunSounds.js';
 
 export const audio = {
   masterVolume: 0.55,
-  ambienceVolume: 0.65,
+  ambienceVolume: 0.35,
   musicVolume: 0.45,
+  soundtrack: 'studio', // 'studio' (generated MP3s + CC0 SFX) | 'synth' (classic procedural music + SFX)
+  paVoice: 'full', // 'full' | 'minimal' | 'off' (Settings > Audio > PA voice)
+  pa: {
+    volume: 0.9,
+    bandpassHz: 1200,
+    bandpassQ: 0.85,
+    highshelfHz: 3200,
+    highshelfDb: -6,
+    slapbackDelay: 0.115,
+    slapbackFeedback: 0.24,
+    slapbackWet: 0.35,
+    radioDuck: 0.45,
+    chimeLeadSeconds: 0.52,
+  },
   pitchVariation: 0.05, // each play is randomly up to this fraction higher/lower, so repeats don't sound robotic
   // Fast peak control leaves the body of each shot intact while catching the initial transient at full volume.
   // (attack 6 ms: the first milliseconds of a shot, its punch, get through; the limiter and soft clip catch the peak)
@@ -78,6 +92,30 @@ export const audio = {
   },
 
   sounds: {
+    // Front desk: register key, scanner, cassette release, time clock and thermal printer.
+    menuTick: { volume: .12, layers: [
+      { type: 'tone', wave: 'triangle', freq: 980, freqEnd: 710, gain: .5, attack: .002, decay: .035 },
+    ] },
+    menuScan: { volume: .16, layers: [
+      { type: 'tone', wave: 'sine', freq: 1320, gain: .45, attack: .003, decay: .08 },
+      { type: 'tone', wave: 'triangle', freq: 1760, gain: .27, attack: .002, decay: .06, delay: .045 },
+    ] },
+    menuBack: { volume: .18, layers: [
+      { type: 'noise', filter: 'bandpass', freq: 1850, q: 2, gain: .65, attack: .002, decay: .035 },
+      { type: 'tone', wave: 'triangle', freq: 480, freqEnd: 210, gain: .5, attack: .002, decay: .07, delay: .035 },
+    ] },
+    menuPunch: { volume: .28, layers: [
+      { type: 'noise', filter: 'highpass', freq: 2300, gain: .28, attack: .002, decay: .045 },
+      { type: 'tone', wave: 'triangle', freq: 250, freqEnd: 82, gain: .8, attack: .003, decay: .14, delay: .055 },
+      { type: 'noise', filter: 'bandpass', freq: 880, q: 1, gain: .75, attack: .002, decay: .08, delay: .055 },
+    ] },
+    menuPrint: { volume: .18, layers: [
+      ...Array.from({ length: 7 }, (_, i) => ({
+        type: 'noise', filter: 'bandpass', freq: 1900 + (i % 2) * 500, q: 3,
+        gain: .55, attack: .003, decay: .05, delay: i * .057,
+      })),
+      { type: 'noise', filter: 'highpass', freq: 2800, gain: .32, attack: .01, decay: .12, delay: .44 },
+    ] },
     // Sparse back-room sounds, spatially mixed and occluded by their closed storefronts.
     backroomPhone: { volume: .25, layers: [
       { type: 'tone', wave: 'triangle', freq: 980, freqEnd: 960, gain: .22, attack: .01, decay: .22 },

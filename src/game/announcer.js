@@ -16,6 +16,7 @@ import { bossTiming } from '../config/bosses.js';
 import { mascotTypes, zombieTypes } from '../config/zombies.js';
 import { save as saveConfig } from '../config/save.js';
 import { shutters } from '../config/shutters.js';
+import { audio } from '../config/audio.js';
 
 /** A system's own PA line ({ pa } in the payload) at this priority; silent when the payload has none. */
 const paLine = (priority) => ({ pa }) => (pa ? { ...pa, priority } : null);
@@ -31,6 +32,9 @@ const PLAIN_PA_EVENTS = ['ritualStart', 'ritualQuality', 'ritualReady', 'ritualW
 
 // Closing Time's lines: Directed mode only (Classic has no PA text; its own sounds play in both modes, see createGame).
 const CLOSING_PA_EVENTS = ['closingBriefing', 'closingKeyDrop', 'closingKey', 'closingLine', 'closingValidated'];
+
+// Events still voiced when Audio -> PA voice is set to 'minimal' (alongside runIntro and key events in createGame.js).
+const MINIMAL_PA_EVENTS = new Set(['typeIntro', 'mascotVariantIntro', 'bossSpawn', 'bossPhase', ...CLOSING_PA_EVENTS]);
 
 // Which line of a pool the PA reads is cosmetic, so it never draws from Math.random: a seeded test or bot (and the game's
 // own draws, like which Flash Sale comes next) sees the same numbers whatever the PA says. (Kevin's shouts take turns
@@ -64,6 +68,7 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom }
         if (hud.showAnnouncement(announcement) === false) return;
         const id = typeof chime === 'function' ? chime(payload) : chime;
         if (id) sound.play(id);
+        sound.playPA?.(announcement.text, { delay: id ? audio.pa.chimeLeadSeconds : 0, important: MINIMAL_PA_EVENTS.has(name) });
       });
     }
   }

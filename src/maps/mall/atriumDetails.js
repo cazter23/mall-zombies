@@ -1,6 +1,7 @@
 // Authored decoration only: no colliders, navigation links, lights or interactions.
 // Shop interiors extend behind the arcade walls; other shapes stay inside existing fixture silhouettes.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails as cfg } from '../../config/atrium.js';
 import { atmosphere } from '../../config/environment.js';
 import { seededRandom } from '../../world/textures.js';
@@ -21,8 +22,8 @@ export function buildAtriumDetails(kit, layout, upperY) {
     const m = new THREE.Mesh(geometry, mat); m.name = name; m.position.set(...at); m.rotation.set(...rotation); parent.add(m); return m;
   }
   const box = (name, size, at, mat, parent, rotation) => mesh(name, new THREE.BoxGeometry(...size), mat, at, parent, rotation);
-  const cyl = (name, radius, height, at, mat, parent, rotation, top = radius) =>
-    mesh(name, new THREE.CylinderGeometry(top, radius, height, 10), mat, at, parent, rotation);
+  const cyl = (name, radius, height, at, mat, parent, rotation, top = radius, sides = 8) =>
+    mesh(name, new THREE.CylinderGeometry(top, radius, height, sides), mat, at, parent, rotation);
   function label(name, text, at, w, h, bg, color = '#f9ebd1', parent = root) {
     // The ordinary sign renderer fits one line. Boards and hanging fabric need real multiline layouts.
     let m;
@@ -69,12 +70,12 @@ export function buildAtriumDetails(kit, layout, upperY) {
         box('phone_cradle', [.14, .045, .12], [x, 1.1425, -.27], chrome, g);
         box('chunky_display_phone', [.12, .31, .09], [x, 1.32, -.27], [dark, cream, coral][i % 3], g);
         box('phone_display', [.07, .07, .014], [x, 1.37, -.328], mint, g);
-        for (let row = 0; row < 3; row++) for (const dx of [-.025, .025]) box('phone_keypad', [.025, .018, .012], [x + dx, 1.215 + row * .032, -.328], chrome, g);
+        for (let row = 0; row < 3; row++) box('phone_keypad', [.078, .018, .012], [x, 1.215 + row * .032, -.328], chrome, g);
         box('phone_antenna', [.015, .15, .015], [x - .035, 1.54, -.27], dark, g);
         box('phone_packaging', [.18, .11, .17], [x, 1.18, .16], i % 2 ? cream : mint, g);
       }
       for (let i = 0; i < 4; i++) {
-        mesh('hanging_cable', new THREE.TorusGeometry(.07, .009, 4, 12), dark, [-.65 + i * .24, 1.82, -.47], g);
+        mesh('hanging_cable', new THREE.TorusGeometry(.07, .009, 4, 8), dark, [-.65 + i * .24, 1.82, -.47], g);
         box('cable_hook', [.012, .1, .1], [-.65 + i * .24, 1.91, -.47], chrome, g);
       }
       box('cable_rack', [.95, .04, .045], [-.29, 1.97, -.49], chrome, g);
@@ -99,34 +100,29 @@ export function buildAtriumDetails(kit, layout, upperY) {
     }
   }
 
-  // Fountain: panelled basin, submerged coins, maintenance hatch and restrained animated ripples.
-  for (const side of [-1, 1]) {
-    for (const x of [-1.83, -.94, 0, .94, 1.83]) {
-      box('fountain_stone_panel', [.79, .48, .025], [fx + x, .49, fz + side * (fr + .018)], material(0xc3b8a5));
-    }
-    for (const z of [-1.83, -.94, 0, .94, 1.83]) box('fountain_stone_panel', [.025, .48, .79], [fx + side * (fr + .018), .49, fz + z], material(0xc3b8a5));
-  }
+  // Fountain details: dedication plaque, maintenance hatch, coins on the recessed tiled floor (y 0.60), and ripples on y 0.98.
   // Work around the original front warning sign rather than putting two plaques on top of one another.
   label('fountain_dedication', cfg.fountain.dedication, [fx, .56, fz + fr + .041], 3.4, .24, '#a58449', '#302b35');
   box('fountain_hatch', [.026, .29, .47], [fx - fr - .042, .43, fz + 1.5], chrome);
   for (let i = 0; i < 4; i++) box('hatch_vent', [.01, .016, .34], [fx - fr - .06, .34 + i * .06, fz + 1.5], dark);
   const rand = seededRandom(cfg.fountain.seed);
   for (let i = 0; i < cfg.fountain.coinCount; i++) {
-    let x, z; do { x = (rand() - .5) * (fr * 2 - .75); z = (rand() - .5) * (fr * 2 - .75); } while (Math.hypot(x, z) < .7);
-    cyl('submerged_coin', .035 + rand() * .025, .008, [fx + x, 1.058, fz + z], i % 4 ? gold : chrome);
+    let x, z; do { x = (rand() - .5) * (fr * 2 - .95); z = (rand() - .5) * (fr * 2 - .95); } while (Math.hypot(x, z) < .82);
+    const cr = .035 + rand() * .025;
+    cyl('submerged_coin', cr, .008, [fx + x, .608, fz + z], i % 4 ? gold : chrome, root, [0, 0, 0], cr, 5);
   }
   for (const [x, z, width] of [[-.92, -1, .11], [.96, 1, .07], [-.78, 1, .09], [.4, -1, .06]]) {
-    box('worn_fountain_edge', [width, .035, .012], [fx + x * fr, 1.003, fz + z * (fr + .067)], material(0xb2a188));
+    box('worn_fountain_edge', [width, .035, .012], [fx + x * fr, 1.018, fz + z * (fr + .088)], material(0xb2a188));
   }
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const m = box('mineral_stain', [.17, .52, .009], [fx + dx * 1.3, 1.32, fz + dz * 1.3], material(0xa7b9ac));
+    const m = box('mineral_stain', [.14, .46, .009], [fx + dx * .54, 1.48, fz + dz * .54], material(0xa7b9ac));
     m.rotation.y = dx ? Math.PI / 2 : 0;
   }
   const motion = new THREE.Group(); motion.name = 'atrium_gentle_motion'; motion.userData.dynamic = true; root.add(motion);
   const ripples = [];
   for (let i = 0; i < cfg.fountain.rippleCount; i++) {
-    const m = mesh('water_highlight', new THREE.RingGeometry(.24, .255, 32), material(0xc7ebdf, { transparent: true, opacity: cfg.fountain.rippleOpacity, depthWrite: false }).clone(),
-      [fx + [-1.1, 1.15, .2][i % 3], 1.083 + i * .006, fz + [.6, -.8, 1.45][i % 3]], motion, [-Math.PI / 2, 0, 0]);
+    const m = mesh('water_highlight', new THREE.RingGeometry(.24, .255, 16), material(0xc7ebdf, { transparent: true, opacity: cfg.fountain.rippleOpacity, depthWrite: false }).clone(),
+      [fx + [-1.1, 1.15, .2][i % 3], .992 + i * .006, fz + [.6, -.8, 1.45][i % 3]], motion, [-Math.PI / 2, 0, 0]);
     ripples.push(m);
   }
 
@@ -169,26 +165,46 @@ export function buildAtriumDetails(kit, layout, upperY) {
     new THREE.MeshStandardMaterial({ map: floorTexture, transparent: true, depthWrite: false, roughness: .46 }),
     [cx, cfg.floor.lift, cz], root, [-Math.PI / 2, 0, 0]);
 
-  // Banners hang entirely in the open court, above ground players and below no upper walkway.
+  // Banners hang entirely in the open court, with solid core boards and brass top/bottom spreader dowels (no edge-on gap).
+  const roof = upperY + layout.upperHeight;
   for (const b of cfg.overhead.banners) {
     const x = A.minX + b.x * (A.maxX - A.minX), z = A.minZ + b.z * (A.maxZ - A.minZ);
     const y = cfg.overhead.bannerBottom + cfg.overhead.bannerHeight / 2;
-    const banner = label('hanging_opening_banner', `${b.text}\n${b.sub}`, [x, y, z], 1.05, cfg.overhead.bannerHeight, b.color, '#352839');
-    const back = banner.clone(); back.rotation.y = Math.PI; back.position.z -= .012; root.add(back);
-    box('banner_weight', [1.1, .055, .055], [x, cfg.overhead.bannerBottom, z], gold);
-    const top = upperY + layout.upperHeight - .3;
-    cyl('banner_wire', .009, top - (y + cfg.overhead.bannerHeight / 2), [x, (top + y + cfg.overhead.bannerHeight / 2) / 2, z], chrome);
+    const topY = cfg.overhead.bannerBottom + cfg.overhead.bannerHeight;
+    box('banner_core', [1.07, cfg.overhead.bannerHeight + .02, .036], [x, y, z], dark);
+    const banner = label('hanging_opening_banner', `${b.text}\n${b.sub}`, [x, y, z + .025], 1.05, cfg.overhead.bannerHeight, b.color, '#352839');
+    const back = banner.clone(); back.rotation.y = Math.PI; back.position.z = z - .025; root.add(back);
+    for (const dy of [cfg.overhead.bannerBottom - .015, topY + .015]) {
+      mesh('banner_dowel', new THREE.CylinderGeometry(.028, .028, 1.20, 6, 1, true), gold, [x, dy, z], root, [0, 0, Math.PI / 2]);
+      for (const side of [-1, 1]) mesh('banner_finial', new THREE.ConeGeometry(.04, .06, 5), gold, [x + side * .625, dy, z], root, [0, 0, side < 0 ? Math.PI / 2 : -Math.PI / 2]);
+    }
+    const anchorTop = roof + .06;
+    for (const dx of [-.44, .44]) {
+      mesh('banner_wire', new THREE.CylinderGeometry(.008, .008, anchorTop - (topY + .015), 4, 1, true), chrome, [x + dx, (anchorTop + topY + .015) / 2, z]);
+    }
   }
-  // A geometric sunset mobile, suspended above the existing fountain rather than a new floor obstacle.
+  // A 3D brass-rimmed sunset mobile with relief bands, suspended above the fountain (merged by material to stay light on draws).
   const mobile = new THREE.Group(); mobile.name = 'sunset_mobile'; mobile.position.set(fx, cfg.overhead.mobileY, fz); motion.add(mobile);
-  mesh('mobile_sun', new THREE.CircleGeometry(.82, 24), material(0xe9b96d, { side: THREE.DoubleSide }), [0, .12, 0], mobile);
-  for (let i = 0; i < 4; i++) for (const side of [-1, 1]) box('mobile_sunset_stripe', [1.55, .06, .035], [0, -.05 - i * .18, side * .025], i % 2 ? coral : plum, mobile);
+  mesh('mobile_sun', new THREE.CylinderGeometry(.80, .80, .06, 14), material(0xe9b96d), [0, .12, 0], mobile, [Math.PI / 2, 0, 0]);
+  mesh('mobile_sun_rim', new THREE.TorusGeometry(.81, .038, 4, 14), gold, [0, .12, 0], mobile);
+  const coralBands = [], plumBands = [];
+  for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {
+    const bandY = -.05 - i * .18;
+    const chord = Math.sqrt(Math.max(0.08, 0.78 * 0.78 - (bandY - 0.12) ** 2)) * 2;
+    const g = new THREE.BoxGeometry(Math.min(1.52, chord), .06, .022).translate(0, bandY, side * .042);
+    (i % 2 ? coralBands : plumBands).push(g);
+  }
+  mesh('mobile_sunset_stripe', mergeGeometries(coralBands, false), coral, [0, 0, 0], mobile);
+  mesh('mobile_sunset_stripe', mergeGeometries(plumBands, false), plum, [0, 0, 0], mobile);
+  [...coralBands, ...plumBands].forEach(g => g.dispose());
+  const mobileStrings = [];
   for (const side of [-1, 1]) {
     const diamond = box('mobile_diamond', [.45, .45, .05], [side * 1.65, -.4 + side * .25, 0], side < 0 ? mint : coral, mobile, [0, 0, Math.PI / 4]);
-    cyl('mobile_string', .006, 1.55, [diamond.position.x, .55, 0], chrome, mobile);
+    mobileStrings.push(new THREE.CylinderGeometry(.007, .007, 1.55, 6).translate(diamond.position.x, .55, 0));
   }
-  const roof = upperY + layout.upperHeight;
-  cyl('mobile_hanger', .009, roof - cfg.overhead.mobileY, [fx, (roof + cfg.overhead.mobileY) / 2, fz], chrome);
+  mesh('mobile_string', mergeGeometries(mobileStrings, false), chrome, [0, 0, 0], mobile);
+  mobileStrings.forEach(g => g.dispose());
+  mesh('mobile_hanger', new THREE.CylinderGeometry(.009, .009, (roof + .06) - cfg.overhead.mobileY, 4, 1, true), chrome, [fx, (roof + .06 + cfg.overhead.mobileY) / 2, fz]);
   // Garland runs along the outside of the north railing. It never fills a doorway, escalator gap or firing lane.
   for (let i = 0; i < 18; i++) {
     const x = A.minX + layout.ringDepth + .5 + i * (A.maxX - A.minX - 2 * layout.ringDepth - 1) / 17;
@@ -196,7 +212,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
     mesh('celebration_pennant', new THREE.ConeGeometry(.12, .27, 3), [coral, mint, cream, gold][i % 4], [x, y, A.maxZ - layout.ringDepth - .08], root, [0, 0, Math.PI]);
   }
 
-  // Small scenes sit on benches, in the basin/planter silhouettes, or flat on existing walls.
+  // Small scenes sit on benches, on the fountain's wide stone coping rim, or flat on existing walls.
   function bag(x, y, z, color = coral) {
     box('abandoned_shopping_bag', [.22, .28, .14], [x, y + .14, z], color);
     for (const dx of [-.07, .07]) box('bag_handle', [.015, .1, .015], [x + dx, y + .32, z], gold);
@@ -209,21 +225,48 @@ export function buildAtriumDetails(kit, layout, upperY) {
   const [bx, bz] = layout.planters[3];
   cyl('kiosk_bin', .18, .48, [bx + .35, .49, bz], dark);
   for (let i = 0; i < 5; i++) mesh('bin_packaging', new THREE.IcosahedronGeometry(.07), i % 2 ? cream : coral, [bx + .3 + (i % 3) * .05, .77 + (i % 2) * .045, bz + (i - 2) * .035]);
-  // Cleaning equipment behind the fountain's existing glass, not standing loose in the training lane.
-  cyl('cleaning_bucket', .13, .22, [fx + fr - .45, 1.19, fz + fr - .45], mint);
-  cyl('mop_handle', .013, .95, [fx + fr - .55, 1.67, fz + fr - .4], gold, root, [0, 0, -.14]);
-  bag(fx - fr + .42, 1.08, fz + .9, cream);
+  // Cleaning equipment rests on the wide bullnose coping rim inside the fountain's existing glass guard.
+  cyl('cleaning_bucket', .13, .22, [fx + fr - .22, 1.16, fz + fr - .22], mint);
+  cyl('mop_handle', .013, .95, [fx + fr - .28, 1.64, fz + fr - .18], gold, root, [0, 0, -.14], .013, 6);
+  bag(fx - fr + .22, 1.05, fz + .9, cream);
+
+  // Recessed employee noticeboard with cork back, deep frame rails, tray, and 3D pinned memos.
   const notice = wallGroup({ wall: 'west', at: 11.5 });
-  box('staff_noticeboard', [1.65, 1.05, .08], [0, 1.7, .08], gold, notice);
-  label('employee_schedule', `EMPLOYEE NOTICEBOARD\n${cfg.signage.notice.replace(' · ', '\n')}\nMON TUE WED THU FRI SAT SUN\nDALE DALE DALE DALE DALE DALE DALE`, [0, 1.7, .135], 1.5, .9, '#e5d4b2', '#51364e', notice);
+  box('staff_noticeboard_cork', [1.56, .96, .035], [0, 1.7, .038], material(0xb38a5e), notice);
+  for (const dy of [-.515, .515]) box('staff_noticeboard', [1.70, .07, .095], [0, 1.7 + dy, .068], gold, notice);
+  for (const dx of [-.815, .815]) box('staff_noticeboard', [.07, .96, .095], [dx, 1.7, .068], gold, notice);
+  box('staff_noticeboard_tray', [1.66, .028, .065], [0, 1.155, .118], gold, notice);
+  label('employee_schedule', `EMPLOYEE NOTICEBOARD\n${cfg.signage.notice.replace(' · ', '\n')}\nMON TUE WED THU FRI SAT SUN\nDALE DALE DALE DALE DALE DALE DALE`, [0, 1.7, .065], 1.46, .88, '#e5d4b2', '#51364e', notice);
+  for (const [mx, my, mw, mh, rot, col] of [
+    [-.58, 1.98, .21, .24, .08, cream], [.59, 1.94, .22, .22, -.11, paper],
+    [-.60, 1.44, .19, .21, -.06, paper], [.58, 1.42, .23, .20, .09, cream],
+  ]) {
+    box('pinned_memo', [mw, mh, .010], [mx, my, .076], col, notice, [0, 0, rot]);
+    box('memo_pin', [.018, .018, .016], [mx, my + mh * .36, .088], coral, notice);
+  }
+
+  // Ground-floor directory: recessed display case behind glass pane, stepped brass bezel, and top light hood.
   const directory = wallGroup({ wall: 'east', at: 2.6 });
-  box('directory_case', [1.05, 1.65, .12], [0, 1.5, .1], plum, directory);
-  label('directory_title', 'Sunset Galleria', [0, 2.15, .175], .94, .2, '#4b304e', '#f3e3bf', directory);
-  label('directory_floorplan', '01  Shopping\n02  More Shopping\n← Food Court\n↓ Mega Mart\n↑ Promenade\nYou are here', [0, 1.5, .175], .88, .95, '#d5dfcb', '#4b304e', directory);
-  label('directory_terms', cfg.signage.directory, [0, .85, .175], .94, .15, '#4b304e', '#f3e3bf', directory);
+  box('directory_case', [1.04, 1.64, .04], [0, 1.5, .04], plum, directory);
+  for (const dy of [-.82, .82]) box('directory_frame', [1.12, .065, .13], [0, 1.5 + dy, .085], plum, directory);
+  for (const dx of [-.525, .525]) box('directory_frame', [.065, 1.57, .13], [dx, 1.5, .085], plum, directory);
+  for (const dy of [-.84, .84]) box('directory_bezel', [1.16, .035, .03], [0, 1.5 + dy, .165], gold, directory);
+  for (const dx of [-.545, .545]) box('directory_bezel', [.035, 1.65, .03], [dx, 1.5, .165], gold, directory);
+  label('directory_title', 'Sunset Galleria', [0, 2.15, .070], .94, .2, '#4b304e', '#f3e3bf', directory);
+  label('directory_floorplan', '01  Shopping\n02  More Shopping\n← Food Court\n↓ Mega Mart\n↑ Promenade\nYou are here', [0, 1.5, .070], .88, .95, '#d5dfcb', '#4b304e', directory);
+  label('directory_terms', cfg.signage.directory, [0, .85, .070], .94, .15, '#4b304e', '#f3e3bf', directory);
+  mesh('directory_glass', new THREE.PlaneGeometry(.99, 1.57),
+    material(0xb6d8dd, { transparent: true, opacity: cfg.shopInterior.glassOpacity, roughness: .12, metalness: .12, depthWrite: false, side: THREE.DoubleSide }),
+    [0, 1.5, .142], directory);
+  // Top brass light hood overhanging the directory case
+  for (const dx of [-.34, .34]) box('directory_hood_arm', [.025, .025, .20], [dx, 2.41, .12], gold, directory);
+  box('directory_light_hood', [.96, .065, .14], [0, 2.42, .23], gold, directory);
+  box('directory_hood_bulb', [.86, .018, .06], [0, 2.378, .23],
+    material(0xffebd0, { emissive: 0xffd59e, emissiveIntensity: .85, roughness: .3 }), directory);
+
   // A single tired promotional balloon caught high by the north-west roof beam.
   mesh('stranded_balloon', new THREE.SphereGeometry(.26, 8, 6), material(P.coral, { roughness: .25, metalness: .15 }), [A.minX + 4, roof - .62, A.maxZ - 4]);
-  cyl('balloon_ribbon', .007, .75, [A.minX + 4, roof - 1.22, A.maxZ - 4], gold);
+  mesh('balloon_ribbon', new THREE.CylinderGeometry(.007, .007, .75, 4, 1, true), gold, [A.minX + 4, roof - 1.22, A.maxZ - 4]);
 
   let time = 0;
   function pose() {

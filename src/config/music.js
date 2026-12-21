@@ -10,6 +10,8 @@ export const radio = {
   opener: 'afterClosing', // the mall's theme: the first song of every session, then the shuffle
   sampleRate: 16000, // (the speakers' low-pass sits under 4 kHz, so this loses nothing you can hear and halves the memory)
   peak: 0.78, // every song is mastered to this peak
+  studioGain: 2.4, // Studio MP3s sit hotter and clearer than the synth radio loop
+  studioMinLowpassHz: 4200, // keep Studio clarity through the ceiling-speaker roll-off
   tailSeconds: 3, // the last chord rings this long after the final bar
   endFadeSeconds: 1.2,
   crossfadeSeconds: 4, // the next song (its chime first) fades in this long before the current one ends

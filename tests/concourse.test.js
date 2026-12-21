@@ -63,3 +63,37 @@ test('the canvas atlas gives each cell its own part of the texture', () => {
   const us = Array.from({ length: 4 }, (_, i) => quad.attributes.uv.getX(i));
   assert.deepEqual([Math.min(...us), Math.max(...us)], [rects[1][0], rects[1][2]]);
 });
+
+test('every Level 2 Concourse shop has a recessed 3D display room behind a sealed glass collider', () => {
+  const colliders = [];
+  const scene = new THREE.Scene();
+  const map = buildMall(scene, colliders);
+  try {
+    scene.updateMatrixWorld(true);
+    const barriers = colliders.filter((b) => b.name === 'level2_sealed_shop');
+    assert.equal(barriers.length, concourse.shopfronts.level2.length);
+    const walls = [];
+    scene.traverse((m) => { if (m.isMesh && /^level2_wall_(north|south)$/.test(m.name)) walls.push(m); });
+    const area = map.cullAreas.find((a) => a.id === 'level2');
+    const visibleBounds = new THREE.Box3(new THREE.Vector3(area.minX, area.minY, area.minZ), new THREE.Vector3(area.maxX, area.maxY, area.maxZ));
+    for (const shop of concourse.shopfronts.level2) {
+      const group = scene.getObjectByName(`display_${shop.id}`);
+      assert.ok(group, `${shop.id}: 3D display room exists`);
+      const rear = group.getObjectByName('shop_rear_wall');
+      assert.ok(rear && Math.abs(rear.position.z) > 2, `${shop.id}: real depth behind the wall`);
+      assert.ok(group.getObjectByName('shop_floor') && group.getObjectByName('shop_ceiling'), `${shop.id}: complete shell`);
+      if (shop.wall === 'south') {
+        assert.ok(visibleBounds.containsBox(new THREE.Box3().setFromObject(group)), `${shop.id}: inside level2 cullArea`);
+      }
+      const mid = (shop.from + shop.to) / 2;
+      const zStart = shop.wall === 'south' ? -3.6 : 5.1;
+      const zDir = shop.wall === 'south' ? -1 : 1;
+      const origin = new THREE.Vector3(mid, 6.3 + 1.5, zStart);
+      const ray = new THREE.Raycaster(origin, new THREE.Vector3(0, 0, zDir), 0, 2.0);
+      assert.equal(ray.intersectObjects(walls).length, 0, `${shop.id}: masonry does not block the opening`);
+      assert.ok(barriers.some((b) => b.containsPoint(new THREE.Vector3(mid, 6.3 + 1.2, shop.wall === 'south' ? -4.65 : 6.15))), `${shop.id}: sealed barrier present`);
+    }
+  } finally {
+    map.dispose();
+  }
+});

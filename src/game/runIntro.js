@@ -8,6 +8,7 @@
 // =============================================================================
 
 import { feel } from '../config/feel.js';
+import { audio } from '../config/audio.js';
 
 export function wireRunIntro({ events, hud, sound, random = Math.random, config = feel.runIntro, arenaLine = () => null }) {
   return events.on('roundStart', ({ round }) => {
@@ -17,5 +18,6 @@ export function wireRunIntro({ events, hud, sound, random = Math.random, config 
     const text = own ? own.text : config.lines[Math.floor(random() * config.lines.length) % config.lines.length];
     hud.showAnnouncement({ kicker: own ? own.kicker : config.kicker, text, flavor: true });
     sound.play('paChime');
+    sound.playPA?.(text, { delay: audio.pa.chimeLeadSeconds, important: true });
   });
 }

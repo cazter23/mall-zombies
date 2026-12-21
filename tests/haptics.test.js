@@ -155,7 +155,7 @@ test('real gun events carry weapon identity and drive one pulse per actual shot;
 test('Controller vibration setting supports off, applies immediately and uses the normal settings schema', () => {
   const t = fixture();
   const def = settingDefs.find((entry) => entry.id === 'padVibration');
-  assert.equal(def.tab, 'Controller');
+  assert.equal(def.tab, 'Controls');
   assert.equal(def.min, 0);
   t.events.emit('shot', { weaponId: 'stapleGun' });
   const previous = defaults.strength;

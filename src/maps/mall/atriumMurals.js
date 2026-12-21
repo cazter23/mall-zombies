@@ -93,7 +93,9 @@ export function buildAtriumMurals({ kit, layout }) {
   const group = new THREE.Group();
   group.name = 'atrium_murals';
   kit.group.add(group);
-  const brass = kit.mat(M.frame.color, { roughness: 0.4, metalness: 0.5 });
+  const brass = kit.mat(M.frame.color, { roughness: 0.4, metalness: 0.45 });
+  const surround = kit.mat(0x4b304e);
+  const warmLamp = kit.mat(0xffebd0, { emissive: 0xffd59e, emissiveIntensity: 0.85, roughness: 0.3 });
   const wallZ = A.minZ; // (the south wall's face inside the room)
   M.panels.forEach((panel, i) => {
     const w = panel.to - panel.from, h = M.top - M.bottom;
@@ -109,13 +111,32 @@ export function buildAtriumMurals({ kit, layout }) {
     mesh.position.set(cx, cy, wallZ + M.standOff);
     mesh.name = `atrium_mural_${i}`;
     group.add(mesh);
-    // A brass frame round it, a little prouder than the paint (decoration: the batcher merges it).
-    const t = M.frame.width, d = M.frame.depth;
-    const z0 = wallZ, z1 = wallZ + d;
-    kit.box(panel.from - t, M.bottom - t, z0, panel.to + t, M.bottom, z1, brass, { collide: false, name: 'atrium_mural_frame' });
-    kit.box(panel.from - t, M.top, z0, panel.to + t, M.top + t, z1, brass, { collide: false, name: 'atrium_mural_frame' });
-    kit.box(panel.from - t, M.bottom, z0, panel.from, M.top, z1, brass, { collide: false, name: 'atrium_mural_frame' });
-    kit.box(panel.to, M.bottom, z0, panel.to + t, M.top, z1, brass, { collide: false, name: 'atrium_mural_frame' });
+    // Stepped moulding surround: recessed inner brass bead (proud to +0.095) + deeper outer plum casing (+0.070).
+    const t = M.frame.width, ot = 0.085;
+    const z0 = wallZ, zInner = wallZ + 0.095, zOuter = wallZ + 0.068;
+    // Inner stepped brass frame
+    kit.box(panel.from - t, M.bottom - t, z0, panel.to + t, M.bottom, zInner, brass, { collide: false, name: 'atrium_mural_frame' });
+    kit.box(panel.from - t, M.top, z0, panel.to + t, M.top + t, zInner, brass, { collide: false, name: 'atrium_mural_frame' });
+    kit.box(panel.from - t, M.bottom, z0, panel.from, M.top, zInner, brass, { collide: false, name: 'atrium_mural_frame' });
+    kit.box(panel.to, M.bottom, z0, panel.to + t, M.top, zInner, brass, { collide: false, name: 'atrium_mural_frame' });
+    // Outer stepped architectural casing surround (no overlap with inner frame)
+    kit.box(panel.from - t - ot, M.bottom - t - ot, z0, panel.to + t + ot, M.bottom - t, zOuter, surround, { collide: false, name: 'atrium_mural_surround' });
+    kit.box(panel.from - t - ot, M.top + t, z0, panel.to + t + ot, M.top + t + ot, zOuter, surround, { collide: false, name: 'atrium_mural_surround' });
+    kit.box(panel.from - t - ot, M.bottom - t, z0, panel.from - t, M.top + t, zOuter, surround, { collide: false, name: 'atrium_mural_surround' });
+    kit.box(panel.to + t, M.bottom - t, z0, panel.to + t + ot, M.top + t, zOuter, surround, { collide: false, name: 'atrium_mural_surround' });
+    // Brass picture-light sconces mounted above each mural (well below arcade neon tube at y = 5.4)
+    const sconceXs = w > 4.0 ? [cx - w * 0.26, cx + w * 0.26] : [cx];
+    const sconceY = M.top + t + ot + 0.12;
+    for (const sx of sconceXs) {
+      kit.box(sx - 0.11, sconceY - 0.05, wallZ, sx + 0.11, sconceY + 0.05, wallZ + 0.03, brass, { collide: false, name: 'mural_sconce_plate' });
+      kit.box(sx - 0.02, sconceY - 0.018, wallZ + 0.03, sx + 0.02, sconceY + 0.018, wallZ + 0.30, brass, { collide: false, name: 'mural_sconce_arm' });
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.58, 8), brass);
+      shade.rotation.z = Math.PI / 2;
+      shade.position.set(sx, sconceY - 0.01, wallZ + 0.32);
+      shade.name = 'mural_sconce_hood';
+      group.add(shade);
+      kit.box(sx - 0.26, sconceY - 0.06, wallZ + 0.295, sx + 0.26, sconceY - 0.046, wallZ + 0.345, warmLamp, { collide: false, name: 'mural_sconce_bulb' });
+    }
   });
   return group;
 }

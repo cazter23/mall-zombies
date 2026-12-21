@@ -76,3 +76,17 @@ test('the real mall: every title shot keeps the camera in open space, clear of e
   }
   map.dispose();
 });
+
+test('arena preview reverses smoothly and returns to the flyover', () => {
+  const flyover = createTitleCamera(shots, { shotSeconds: 4 });
+  const camera = new THREE.PerspectiveCamera();
+  flyover.update(4, shots[1]);
+  assert.equal(flyover.apply(camera), 0);
+  assert.deepEqual(camera.position.toArray(), shots[1].to);
+  flyover.update(4, shots[1]);
+  assert.equal(flyover.apply(camera), 0);
+  assert.deepEqual(camera.position.toArray(), shots[1].from);
+  flyover.update(0);
+  flyover.apply(camera);
+  assert.deepEqual(camera.position.toArray(), shots[0].from);
+});

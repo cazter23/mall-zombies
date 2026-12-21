@@ -411,6 +411,18 @@ test('the ceiling is open only above the escalator; the elevator wall stays soli
   assert.ok(containsPoint(colliders, LAYOUT.elevator.centerX, 1.2, H.maxZ + 0.15), 'wall behind the elevator doors');
 });
 
+test('no escalator collider pokes through the Level 2 walkway between the escalator well and the balcony void', () => {
+  const { colliders } = setup();
+  const upperY = LAYOUT.hallway.height + 0.3;
+  // Open walkway bridge between the escalator well's east railing (x = -11.83) and the west balcony void railing (x = -9.62).
+  const blocking = colliders.filter((b) =>
+    b.max.x > -11.8 && b.min.x < -9.65 &&
+    b.max.z > 0.7 && b.min.z < 3.3 &&
+    b.max.y > upperY + 0.01 && b.min.y < upperY + LAYOUT.level2.height
+  );
+  assert.equal(blocking.length, 0, `expected no colliders above y=${upperY} on the Level 2 bridge, found ${blocking.map((b) => `[x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)}, y ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)}, z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}]`).join(', ')}`);
+});
+
 test('Food Court: you can queue at every stall and reach every gap between the tables, but never get behind a counter', () => {
   const { colliders, nav, open, reach } = setup();
   open('startShutter');

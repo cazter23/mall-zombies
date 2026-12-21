@@ -143,7 +143,7 @@ export function createMapKit(group, colliders) {
   /** A flat sign. `facing` is +1 (faces +Z) or -1 (faces -Z); or 'x+'/'x-' for side walls. */
   function sign(text, { x, y, z, width, height, facing, background, color, ...extra }) {
     const texture = makeSignTexture(text, { background, color, aspect: width / height, pixelsWide: signPixels(width), ...extra });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), printedMaterial(texture));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), printedMaterial(texture, { transparent: Boolean(texture.userData?.transparent) }));
     mesh.position.set(x, y, z);
     if (facing === -1) mesh.rotation.y = Math.PI;
     if (facing === 'x+') mesh.rotation.y = Math.PI / 2;
@@ -293,6 +293,9 @@ export function signPixels(metres) {
   return Math.min(max, Math.max(min, Math.round(metres * pixelsPerMetre)));
 }
 
-export function printedMaterial(texture, { glow = look.print.glow } = {}) {
-  return new THREE.MeshLambertMaterial({ map: texture, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: glow });
+export function printedMaterial(texture, { glow = look.print.glow, transparent = false } = {}) {
+  return new THREE.MeshLambertMaterial({
+    map: texture, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: glow,
+    ...(transparent ? { transparent: true, alphaTest: 0.08 } : {}),
+  });
 }

@@ -102,11 +102,13 @@ const shopper = {
 
   // Sounds (config/audio.js), placed at the zombie (game/soundStage.js). Each entry: name, maxDistance (m: silent past it),
   // profile (config/spatialAudio.js profiles: how it falls off and how much it matters when voices run out), and for the
-  // periodic ones (shuffle, groan, approach: zombies/zombie.js periodicSounds) interval (s), jitter (+/- fraction), chance.
+  // periodic ones (shuffle, groan, approach: zombies/zombie.js periodicSounds) interval (s), jitter (+/- fraction), chance,
+  // optional vocalChance (fraction of zombies that ever emit it, rolled once per zombie), and minGap (seconds between plays
+  // across the whole crowd, overriding zombieCrowd.soundMinGapSeconds).
   // A shopper shuffles (the floor underfoot changes it: shopperShuffle@carpet...) and groans now and then.
   sounds: {
     shuffle: { name: 'shopperShuffle', interval: 0.62, jitter: 0.25, chance: 0.55, maxDistance: 14, profile: 'step' },
-    groan: { name: 'shopperGroan', interval: 6, jitter: 0.5, chance: 0.6, maxDistance: 28, profile: 'voice' },
+    groan: { name: 'shopperGroan', interval: 6, jitter: 0.5, chance: 0.6, vocalChance: 0.3, minGap: 3.0, maxDistance: 28, profile: 'voice' },
   },
 };
 

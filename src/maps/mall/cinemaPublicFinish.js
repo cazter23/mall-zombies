@@ -37,6 +37,26 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
   }
   box('concession_toerail', con.maxX + .045, .09, .45, .065, .045, 5.5, C.gold, brass);
   box('concession_counter_edge', con.maxX + .035, 1.015, .45, .09, .035, 5.5, C.gold, brass);
+  // Mirror concessions' fluted paneling + brass toe-kick + counter overhang onto the ticket booth base.
+  const tb = c.ticketBooth, tbMidX = (tb.minX + tb.maxX) / 2, tbW = tb.maxX - tb.minX, tbD = tb.maxZ - tb.minZ;
+  const tbMidZ = (tb.minZ + tb.maxZ) / 2;
+  for (let x = tb.minX + .20; x < tb.maxX - .12; x += .36) {
+    if (x > tbMidX - 1.72 && x < tbMidX + 1.72) {
+      // Split flutes cleanly above and below the ticket_price sign (y = 0.52..0.82)
+      box('ticket_fluting', x, .16, tb.maxZ + .02, .042, .30, .028, C.rose);
+      box('ticket_fluting', x, .86, tb.maxZ + .02, .042, .14, .028, C.rose);
+    } else {
+      box('ticket_fluting', x, .16, tb.maxZ + .02, .042, .84, .028, C.rose);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const sx = side < 0 ? tb.minX - .02 : tb.maxX + .02;
+    for (let z = tb.minZ + .20; z < tb.maxZ - .12; z += .32) box('ticket_fluting', sx, .16, z, .028, .84, .042, C.rose);
+    box('ticket_toerail', side < 0 ? tb.minX - .035 : tb.maxX + .035, .09, tbMidZ, .055, .045, tbD, C.gold, brass);
+    box('ticket_counter_edge', side < 0 ? tb.minX - .035 : tb.maxX + .035, 1.015, tbMidZ, .085, .035, tbD + .04, C.gold, brass);
+  }
+  box('ticket_toerail', tbMidX, .09, tb.maxZ + .035, tbW + .12, .045, .055, C.gold, brass);
+  box('ticket_counter_edge', tbMidX, 1.015, tb.maxZ + .04, tbW + .14, .035, .095, C.gold, brass);
   // Printed packaging makes the existing candy shapes recognisable from nearby.
   for (let i = 0; i < D.lobby.candy.length; i++) {
     const cv = canvas(384, 256), ctx = cv.getContext('2d');
@@ -47,8 +67,8 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
     printPanel('candy_brand', cv, -41.25, 1.205, -.70 + i * .22, .16, .11, 'x+');
   }
   for (const z of [-.95, -.60, -.25]) {
-    cyl('cup_stack', -41.34, 1.41, z, .065, .44, C.paper);
-    for (const h of [1.22, 1.29, 1.36, 1.43, 1.50, 1.57]) cyl('cup_stack_rim', -41.34, h, z, .070, .016, C.red, [0, 0, 0], {}, 8);
+    cyl('cup_stack', -41.34, 1.41, z, .065, .44, C.paper, [0, 0, 0], {}, 6);
+    for (const h of [1.22, 1.29, 1.36, 1.43, 1.50, 1.57]) cyl('cup_stack_rim', -41.34, h, z, .070, .016, C.red, [0, 0, 0], {}, 6);
   }
   // Usher's wall station: shallow enough to leave the Screen 1 approach clear.
   const u = D.lobby.usher;
@@ -58,11 +78,17 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
   box('stub_slot', u.x + .02, 1.495, u.z - .17, .15, .009, .025, C.ink);
   box('ticket_punch', u.x + .03, 1.23, u.z + .25, .18, .055, .10, C.metal, brass);
   label('usher_notice', 'ADMIT ONE', 'PLEASE HAVE YOUR TICKET READY', c.lobby.minX + .12, 2.28, u.z, 1.35, .6, 'x+');
-  // Poster cases gain a lit inner reveal around existing artwork, not duplicate art.
+  // Poster cases deepened to 18 cm (z 5.32..5.50) with recessed inner reveal, brass outer lip (>= 8 mm proud), and top lightbox bar.
   for (const p of c.posters) {
-    for (const side of [-1, 1]) box('poster_case_side', p.x + side * .81, .71, 5.34, .06, 2.47, .14, C.plum);
-    for (const h of [.69, 3.18]) box('poster_case_cap', p.x, h, 5.34, 1.68, .06, .14, C.plum);
-    box('poster_case_light', p.x, 3.10, 5.27, 1.40, .035, .035, C.paper, glow);
+    for (const side of [-1, 1]) {
+      box('poster_case_side', p.x + side * .81, .71, 5.41, .065, 2.47, .18, C.plum);
+      box('poster_case_lip', p.x + side * .81, .71, 5.312, .085, 2.49, .018, C.gold, brass);
+    }
+    for (const h of [.68, 3.18]) {
+      box('poster_case_cap', p.x, h, 5.41, 1.69, .065, .18, C.plum);
+      box('poster_case_lip', p.x, h - .01, 5.312, 1.72, .085, .018, C.gold, brass);
+    }
+    box('poster_case_light', p.x, 3.12, 5.39, 1.42, .032, .032, C.paper, glow);
   }
   // Wall-hugging waiting seats and suspended premiere pennants dress the lobby
   // perimeter/height while leaving the display's full vault envelope untouched.
@@ -77,10 +103,14 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
   }
   for (const [x, title, sub] of [[-36.3, 'SUNSET', 'PICTURES PRESENTS'], [-28.4, 'OPENING NIGHT', 'OCTOBER 1986 / STILL SHOWING']]) {
     box('premiere_banner', x, 3.54, -.3, 2.5, .88, .035, C.plum);
-    for (const dx of [-1.10, 1.10]) box('premiere_wire', x + dx, 4.42, -.3, .012, .33, .012, C.gold);
+    for (const hy of [3.53, 4.43]) {
+      box('premiere_dowel', x, hy - .022, -.3, 2.74, .044, .044, C.gold, brass);
+      for (const side of [-1, 1]) box('premiere_finial', x + side * 1.40, hy - .034, -.3, .06, .068, .068, C.gold, brass);
+    }
+    for (const dx of [-1.10, 1.10]) box('premiere_wire', x + dx, 4.44, -.3, .012, .31, .012, C.gold);
     for (const facing of [-1, 1]) label('premiere_print', title, sub, x, 3.98, -.3 + facing * .025, 2.32, .68, facing);
   }
-  // Replace the earlier generic placard with a changeable-letter showtime board.
+  // Replace the earlier generic placard with a changeable-letter showtime board in a 3D wood/brass glass case + top hood light.
   const showtimes = kit.group.getObjectByName('cinema_decor_showtimes');
   if (showtimes) {
     const cv = canvas(768, 768), ctx = cv.getContext('2d');
@@ -93,8 +123,22 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
     cinemaDetails.lobby.showtimes.slice(0, 3).forEach((text, i) => drawType(ctx, text, 45, 260 + i * 125,
       { role: 'led', size: 40, fill: '#e9d9b4', maxWidth: 680, align: 'left', baseline: 'alphabetic', glow: false }));
     drawType(ctx, 'MATINEE PRICES / ALL ETERNITY', 384, 688, { role: 'hoffmanSub', size: 26, fill: '#e9d9b4', maxWidth: 680 });
-    const replacement = printPanel('showtime_print', cv, showtimes.position.x, showtimes.position.y - Y,
-      showtimes.position.z, showtimes.geometry.parameters.width, showtimes.geometry.parameters.height);
+    const sx = showtimes.position.x, sy = 2.63, sw = showtimes.geometry.parameters.width, sh = 1.32;
+    const wz = c.lobby.minZ;
+    // 3D recessed wood/plum cabinet (y 1.91..3.35: clear above spawn_grille at 1.90 & below cornice_lower at 3.42) + brass bezel + top hood light
+    box('showtime_back', sx, sy - sh / 2 - .03, wz + .04, sw + .10, sh + .06, .03, C.ink);
+    for (const dy of [-sh / 2 - .035, sh / 2 + .035]) {
+      box('showtime_frame', sx, sy + dy - .03, wz + .095, sw + .18, .06, .16, C.plum);
+      box('showtime_bezel', sx, sy + dy - .025, wz + .185, sw + .21, .05, .022, C.gold, brass);
+    }
+    for (const dx of [-sw / 2 - .055, sw / 2 + .055]) {
+      box('showtime_frame', sx + dx, sy - sh / 2, wz + .095, .07, sh, .16, C.plum);
+      box('showtime_bezel', sx + dx, sy - sh / 2, wz + .185, .05, sh + .02, .022, C.gold, brass);
+    }
+    for (const dx of [-.55, .55]) box('showtime_hood_arm', sx + dx, sy + sh / 2 + .09, wz + .14, .03, .025, .28, C.gold, brass);
+    box('showtime_hood', sx, sy + sh / 2 + .07, wz + .295, 1.56, .065, .13, C.gold, brass);
+    box('showtime_hood_bulb', sx, sy + sh / 2 + .052, wz + .285, 1.42, .02, .055, C.cream, glow);
+    const replacement = printPanel('showtime_print', cv, sx, sy, wz + .075, sw, sh);
     replacement.rotation.copy(showtimes.rotation);
     showtimes.material.map.dispose(); showtimes.material.dispose(); showtimes.geometry.dispose(); showtimes.removeFromParent();
   }

@@ -39,7 +39,7 @@ import { closingTime } from './closingTime.js';
 import { spatialAudio } from './spatialAudio.js';
 import { arenas } from './arenas.js';
 
-export const settingsTabs = ['Graphics', 'Mouse', 'Controller', 'Audio', 'Comfort', 'Debug'];
+export const settingsTabs = ['Graphics', 'Controls', 'Audio', 'Comfort'];
 // receiptGuardSeconds: the receipt comes up by itself with its first button focused; for this long a key or controller press
 // does nothing (a jump still being tapped must not Play again, or Clock out for good). A mouse click always counts.
 export const menuFeel = { confirmSeconds: 3, receiptGuardSeconds: 0.8 };
@@ -66,111 +66,16 @@ const nativeRatio = nativeRenderRatio();
 export const settingDefs = [
   // ---- Graphics (was Video) ----
   {
-    id: 'fov', tab: 'Graphics', label: 'Field of view', type: 'slider',
-    min: 60, max: 110, step: 1, default: feel.camera.fov,
-    format: (v) => `${v}°`,
-    apply: (v) => { feel.camera.fov = v; }, // render() reads this every frame (ADS zoom scales from it)
-  },
-  {
-    id: 'showFps', tab: 'Graphics', label: 'FPS counter', type: 'toggle', default: false,
-    apply: (v, ctx) => ctx.hud.setFpsVisible(v),
-  },
-  {
-    id: 'idleSaver', tab: 'Graphics', label: 'Save power when idle', type: 'toggle', default: idle.enabled,
-    hint: 'On the title, pause and results screens: draws slowly, then stops, when nothing is pressed. Any key, click or controller button wakes it. Never touches a live run.',
-    apply: (v) => { idle.enabled = v; }, // the idle saver reads config/idle.js every check
-  },
-  {
-    id: 'idleDelay', tab: 'Graphics', label: 'Idle delay', type: 'select', default: idle.delay,
-    options: [
-      { value: 'short', label: 'Short (15 s, then 1 min)' },
-      { value: 'normal', label: 'Normal (30 s, then 2 min)' },
-      { value: 'long', label: 'Long (1 min, then 5 min)' },
-    ],
-    apply: (v) => { idle.delay = v; },
-  },
-  {
     id: 'renderScale', tab: 'Graphics', label: 'Render resolution', type: 'slider',
     min: 0.5, max: 2, step: 0.05, default: nativeRatio, cost: 'high',
     format: (v) => `${percent(v / displayPixelRatio())} native`,
     apply: (v, ctx) => ctx.renderer.setPixelRatio(v),
   },
-
   {
-    id: 'visualEffects', tab: 'Graphics', label: 'Visual effects', type: 'select', default: 'high', cost: 'high',
-    options: [
-      { value: 'high', label: 'High' }, // bloom glow, lens vignette / colour fringing, smooth edges
-      { value: 'low', label: 'Low' }, // no bloom or lens, no anti-aliasing
-      { value: 'off', label: 'Off' }, // drawn straight to the screen: the fastest
-    ],
-    apply: (v, ctx) => ctx.postProcessing?.setQuality(v),
-  },
-  {
-    id: 'ambientEffects', tab: 'Graphics', label: 'Dust and flickering lights', type: 'toggle', default: true, cost: 'medium',
-    apply: (v) => { atmosphere.ambient.enabled = v; },
-  },
-  {
-    // Real lamps cost on every lit surface. Below 'All', a few real lights follow you round the map's lamps (fx/lightPool.js).
-    id: 'lampCount', tab: 'Graphics', label: 'Lamps', type: 'select', default: 'all', cost: 'high',
-    options: [
-      { value: 'all', label: 'All' },
-      { value: 8, label: '8 nearest' },
-      { value: 6, label: '6 nearest' },
-      { value: 4, label: '4 nearest' },
-    ],
-    apply: (v, ctx) => ctx.lightPool?.setSize(v),
-  },
-  {
-    // Neon halos and the soft painted light under signs and trim (maps/mall/hallwayLook.js reads it every tick).
-    id: 'neonGlow', tab: 'Graphics', label: 'Neon glow', type: 'toggle', default: true, cost: 'medium',
-    apply: (v) => { look.runtime.neonGlow = v; },
-  },
-  {
-    // Scattered trash, receipts, puddles... (world/scatter.js; read every tick).
-    id: 'clutter', tab: 'Graphics', label: 'Clutter', type: 'select', default: 'full', cost: 'medium',
-    options: [
-      { value: 'full', label: 'Full' },
-      { value: 'some', label: 'Some' },
-      { value: 'none', label: 'None' },
-    ],
-    apply: (v) => { look.runtime.clutter = v; },
-  },
-  {
-    // Small signs, posters and labels hidden beyond a distance (fx/detailCulling.js): each is its own draw call, which is
-    // what weak computers choke on. Read every frame.
-    id: 'detailDistance', tab: 'Graphics', label: 'Small detail', type: 'select', default: 'all', cost: 'medium',
-    options: [
-      { value: 'all', label: 'Everywhere' },
-      { value: 'near', label: 'Near (22 m)' },
-      { value: 'close', label: 'Close (14 m)' },
-    ],
-    apply: (v) => { look.runtime.detailDistance = v; },
-  },
-  {
-    // Small objects (signs, neon letters, racks, carts, props) not drawn beyond a distance (fx/roomCulling.js, config/look.js
-    // propDistance): the mall's long views are mostly these, one draw call each. Read every frame.
-    id: 'propDistance', tab: 'Graphics', label: 'Far objects', type: 'select', default: 'all', cost: 'medium',
-    options: [
-      { value: 'all', label: 'Everywhere' },
-      { value: 'near', label: 'Near (30 m)' },
-      { value: 'close', label: 'Close (20 m)' },
-    ],
-    apply: (v) => { look.runtime.propDistance = v; },
-  },
-  {
-    // Zone lighting: each area's colour grade (dark, sickly back of house; fx/zoneGrading.js). One cheap full-screen pass.
-    id: 'zoneGrading', tab: 'Graphics', label: 'Zone lighting', type: 'toggle', default: true, cost: 'low',
-    apply: (v) => { look.runtime.zoneGrading = v; },
-  },
-  {
-    // Zombie sounds placed in 3D (config/spatialAudio.js quality). Fewer: plain stereo panning whatever Settings > Audio > 3D
-    // sound says, half the voices and no extra rooms (the horde's crowd bed covers the rest). The Potato preset picks it.
-    id: 'soundVoices', tab: 'Graphics', label: 'Zombie sound voices', type: 'select', default: spatialAudio.quality, cost: 'medium',
-    options: [
-      { value: 'full', label: `Full (${spatialAudio.voices.full}, 3D)` },
-      { value: 'fewer', label: `Fewer (${spatialAudio.voices.fewer}, stereo only)` },
-    ],
-    apply: (v, ctx) => { spatialAudio.quality = v; ctx.sound?.setSpatial?.(); },
+    id: 'fov', tab: 'Graphics', label: 'Field of view', type: 'slider',
+    min: 60, max: 110, step: 1, default: feel.camera.fov,
+    format: (v) => `${v}°`,
+    apply: (v) => { feel.camera.fov = v; }, // render() reads this every frame (ADS zoom scales from it)
   },
   {
     // The VHS tape look (fx/postProcessing.js VhsShader): a style choice, so no cost tag and no preset changes it.
@@ -183,26 +88,105 @@ export const settingDefs = [
     ],
     apply: (v) => { look.runtime.vhs = v; },
   },
-
-  // ---- Mouse ----
   {
-    id: 'mouseSensitivity', tab: 'Mouse', label: 'Mouse sensitivity', type: 'slider',
+    id: 'showFps', tab: 'Graphics', label: 'FPS counter', type: 'toggle', default: false,
+    apply: (v, ctx) => ctx.hud.setFpsVisible(v),
+  },
+
+  {
+    id: 'visualEffects', tab: 'Graphics', advanced: true, label: 'Visual effects', type: 'select', default: 'high', cost: 'high',
+    options: [
+      { value: 'high', label: 'High' }, // bloom glow, lens vignette / colour fringing, smooth edges
+      { value: 'low', label: 'Low' }, // no bloom or lens, no anti-aliasing
+      { value: 'off', label: 'Off' }, // drawn straight to the screen: the fastest
+    ],
+    apply: (v, ctx) => ctx.postProcessing?.setQuality(v),
+  },
+  {
+    id: 'ambientEffects', tab: 'Graphics', advanced: true, label: 'Dust and flickering lights', type: 'toggle', default: true, cost: 'medium',
+    apply: (v) => { atmosphere.ambient.enabled = v; },
+  },
+  {
+    // Real lamps cost on every lit surface. Below 'All', a few real lights follow you round the map's lamps (fx/lightPool.js).
+    id: 'lampCount', tab: 'Graphics', advanced: true, label: 'Lamps', type: 'select', default: 'all', cost: 'high',
+    options: [
+      { value: 'all', label: 'All' },
+      { value: 8, label: '8 nearest' },
+      { value: 6, label: '6 nearest' },
+      { value: 4, label: '4 nearest' },
+    ],
+    apply: (v, ctx) => ctx.lightPool?.setSize(v),
+  },
+  {
+    // Neon halos and the soft painted light under signs and trim (maps/mall/hallwayLook.js reads it every tick).
+    id: 'neonGlow', tab: 'Graphics', advanced: true, label: 'Neon glow', type: 'toggle', default: true, cost: 'medium',
+    apply: (v) => { look.runtime.neonGlow = v; },
+  },
+  {
+    // Scattered trash, receipts, puddles... (world/scatter.js; read every tick).
+    id: 'clutter', tab: 'Graphics', advanced: true, label: 'Clutter', type: 'select', default: 'full', cost: 'medium',
+    options: [
+      { value: 'full', label: 'Full' },
+      { value: 'some', label: 'Some' },
+      { value: 'none', label: 'None' },
+    ],
+    apply: (v) => { look.runtime.clutter = v; },
+  },
+  {
+    // Small signs, posters and labels hidden beyond a distance (fx/detailCulling.js): each is its own draw call, which is
+    // what weak computers choke on. Read every frame.
+    id: 'detailDistance', tab: 'Graphics', advanced: true, label: 'Small detail', type: 'select', default: 'all', cost: 'medium',
+    options: [
+      { value: 'all', label: 'Everywhere' },
+      { value: 'near', label: 'Near (22 m)' },
+      { value: 'close', label: 'Close (14 m)' },
+    ],
+    apply: (v) => { look.runtime.detailDistance = v; },
+  },
+  {
+    // Small objects (signs, neon letters, racks, carts, props) not drawn beyond a distance (fx/roomCulling.js, config/look.js
+    // propDistance): the mall's long views are mostly these, one draw call each. Read every frame.
+    id: 'propDistance', tab: 'Graphics', advanced: true, label: 'Far objects', type: 'select', default: 'all', cost: 'medium',
+    options: [
+      { value: 'all', label: 'Everywhere' },
+      { value: 'near', label: 'Near (30 m)' },
+      { value: 'close', label: 'Close (20 m)' },
+    ],
+    apply: (v) => { look.runtime.propDistance = v; },
+  },
+  {
+    // Zone lighting: each area's colour grade (dark, sickly back of house; fx/zoneGrading.js). One cheap full-screen pass.
+    id: 'zoneGrading', tab: 'Graphics', advanced: true, label: 'Zone lighting', type: 'toggle', default: true, cost: 'low',
+    apply: (v) => { look.runtime.zoneGrading = v; },
+  },
+  {
+    // Zombie sounds placed in 3D (config/spatialAudio.js quality). Fewer: plain stereo panning whatever Settings > Audio > 3D
+    // sound says, half the voices and no extra rooms (the horde's crowd bed covers the rest). The Potato preset picks it.
+    id: 'soundVoices', tab: 'Graphics', advanced: true, label: 'Zombie sound voices', type: 'select', default: spatialAudio.quality, cost: 'medium',
+    options: [
+      { value: 'full', label: `Full (${spatialAudio.voices.full}, 3D)` },
+      { value: 'fewer', label: `Fewer (${spatialAudio.voices.fewer}, stereo only)` },
+    ],
+    apply: (v, ctx) => { spatialAudio.quality = v; ctx.sound?.setSpatial?.(); },
+  },
+
+  // ---- Controls (Mouse, Controller, and input toggles) ----
+  {
+    id: 'mouseSensitivity', tab: 'Controls', label: 'Mouse sensitivity', type: 'slider',
     min: 0.2, max: 3, step: 0.05, default: 1, format: times,
     apply: (v) => { feel.look.mouseSensitivity = base.mouseSensitivity * v; },
   },
   {
-    id: 'mouseInvertY', tab: 'Mouse', label: 'Invert Y axis', type: 'toggle', default: feel.look.invertY,
+    id: 'mouseInvertY', tab: 'Controls', label: 'Invert Y axis (mouse)', type: 'toggle', default: feel.look.invertY,
     apply: (v) => { feel.look.invertY = v; },
   },
   {
-    id: 'adsSensitivityScales', tab: 'Mouse', label: 'Slower mouse when zoomed in', type: 'toggle',
+    id: 'adsSensitivityScales', tab: 'Controls', label: 'Slower mouse when zoomed in', type: 'toggle',
     default: feel.ads.sensitivityFollowsZoom,
     apply: (v) => { feel.ads.sensitivityFollowsZoom = v; },
   },
-
-  // ---- Controller ----
   {
-    id: 'padLookSpeed', tab: 'Controller', label: 'Look speed', type: 'slider',
+    id: 'padLookSpeed', tab: 'Controls', label: 'Controller look speed', type: 'slider',
     min: 0.5, max: 2, step: 0.05, default: 1, format: times,
     apply: (v) => {
       gamepad.yawDegreesPerSecond = base.yawSpeed * v;
@@ -210,24 +194,38 @@ export const settingDefs = [
     },
   },
   {
-    id: 'padInvertY', tab: 'Controller', label: 'Invert Y axis', type: 'toggle', default: gamepad.invertY,
+    id: 'padInvertY', tab: 'Controls', label: 'Invert Y axis (controller)', type: 'toggle', default: gamepad.invertY,
     apply: (v) => { gamepad.invertY = v; },
   },
   {
-    id: 'padDeadzone', tab: 'Controller', label: 'Look stick deadzone', type: 'slider',
+    id: 'padDeadzone', tab: 'Controls', label: 'Look stick deadzone', type: 'slider',
     min: 0.02, max: 0.4, step: 0.01, default: gamepad.lookDeadzone, format: percent,
     apply: (v) => { gamepad.lookDeadzone = v; },
   },
   {
-    id: 'aimAssist', tab: 'Controller', label: 'Aim assist strength', type: 'slider',
+    id: 'aimAssist', tab: 'Controls', label: 'Aim assist strength', type: 'slider',
     min: 0, max: 1.5, step: 0.05, default: aimAssist.strength, format: percent,
     apply: (v) => { aimAssist.strength = v; },
   },
-
   {
-    id: 'padVibration', tab: 'Controller', label: 'Controller vibration', type: 'slider',
+    id: 'padVibration', tab: 'Controls', label: 'Controller vibration', type: 'slider',
     min: 0, max: 1, step: 0.05, default: haptics.strength, format: percent,
     apply: (v, ctx) => { haptics.strength = v; ctx.haptics?.setStrength(v); },
+  },
+  {
+    id: 'toggleSprint', tab: 'Controls', label: 'Toggle sprint', type: 'toggle', default: false,
+    hint: 'Press sprint once to run until you stop moving or fire.',
+    apply: (v) => { feel.sprint.toggle = v; },
+  },
+  {
+    id: 'toggleCrouch', tab: 'Controls', label: 'Toggle crouch', type: 'toggle', default: false,
+    hint: 'Press crouch once to crouch; press again or jump to stand.',
+    apply: (v) => { feel.crouch.toggle = v; },
+  },
+  {
+    id: 'toggleAds', tab: 'Controls', label: 'Toggle aim down sights', type: 'toggle', default: false,
+    hint: 'Press aim once to zoom; press again or sprint to lower weapon.',
+    apply: (v) => { feel.ads.toggle = v; },
   },
 
   // ---- Audio ----
@@ -251,6 +249,29 @@ export const settingDefs = [
     apply: (v, ctx) => { audio.musicVolume = v; ctx.sound.setMusicVolume?.(v); },
   },
   {
+    id: 'soundtrack', tab: 'Audio', label: 'Soundtrack', type: 'select', default: audio.soundtrack,
+    options: [
+      { value: 'studio', label: 'Studio' },
+      { value: 'synth', label: 'Classic synth' },
+    ],
+    hint: 'Studio: generated soundtrack and recorded CC0 sound effects. Classic synth: the original procedural music and synthesized SFX.',
+    apply: (v, ctx) => { audio.soundtrack = v; ctx.sound?.setSoundtrack?.(v); },
+  },
+  {
+    id: 'paVoice', tab: 'Audio', label: 'PA voice', type: 'select', default: audio.paVoice,
+    options: [
+      { value: 'full', label: 'Full' },
+      { value: 'minimal', label: 'Minimal' },
+      { value: 'off', label: 'Off' },
+    ],
+    hint: 'Full: every recorded mall announcement. Minimal: run openers, bosses, Closing Time, new enemy intros, and Second Chance. Off: PA chime only.',
+    apply: (v, ctx) => {
+      const mode = v === true ? 'full' : v === false ? 'off' : v;
+      audio.paVoice = mode;
+      ctx.sound?.setPaVoice?.(mode);
+    },
+  },
+  {
     // Where zombie sounds come from (config/spatialAudio.js mode; audio/sound.js panners). Headphones: HRTF, so behind, above
     // and below are clear. Speakers: plain left/right panning, with a darker sound from behind.
     id: 'spatialMode', tab: 'Audio', label: '3D sound', type: 'select', default: spatialAudio.mode,
@@ -265,11 +286,6 @@ export const settingDefs = [
     id: 'roomEcho', tab: 'Audio', label: 'Room echo', type: 'toggle', default: audio.reverb.enabled,
     hint: 'Shots ring around the big halls and stay tight in the corridors. Turn it off to save a little effort on a slow computer.',
     apply: (v, ctx) => { audio.reverb.enabled = v; ctx.sound.setReverbEnabled?.(v); },
-  },
-  {
-    id: 'idleMute', tab: 'Audio', label: 'Mute when asleep', type: 'toggle', default: idle.muteWhenAsleep,
-    hint: 'When Save power when idle has put the game to sleep, the sound stops too, and carries on when you come back.',
-    apply: (v) => { idle.muteWhenAsleep = v; },
   },
 
   // ---- Comfort ----
@@ -286,23 +302,8 @@ export const settingDefs = [
     apply: (v, ctx) => ctx.hud?.setTextSize?.(v),
   },
   {
-    id: 'toggleSprint', tab: 'Comfort', label: 'Toggle sprint', type: 'toggle', default: false,
-    hint: 'Press sprint once to run until you stop moving or fire.',
-    apply: (v) => { feel.sprint.toggle = v; },
-  },
-  {
-    id: 'toggleCrouch', tab: 'Comfort', label: 'Toggle crouch', type: 'toggle', default: false,
-    hint: 'Press crouch once to crouch; press again or jump to stand.',
-    apply: (v) => { feel.crouch.toggle = v; },
-  },
-  {
-    id: 'toggleAds', tab: 'Comfort', label: 'Toggle aim down sights', type: 'toggle', default: false,
-    hint: 'Press aim once to zoom; press again or sprint to lower weapon.',
-    apply: (v) => { feel.ads.toggle = v; },
-  },
-  {
     id: 'challengeTracker', tab: 'Comfort', label: 'Challenge tracker', type: 'toggle', default: false,
-    hint: 'Shows the challenges you pinned (title screen › Challenges) under the round counter for a few seconds whenever one moves.',
+    hint: 'Shows the challenges you pinned (Employee file › Challenges) under the round counter for a few seconds whenever one moves.',
     apply: (v, ctx) => ctx.hud?.setChallengeTrackerEnabled?.(v),
   },
   {
@@ -351,10 +352,28 @@ export const settingDefs = [
   {
     // DEBUG MODE (config/debug.js, game/debugMode.js): the debug keys and window, and the test range. Read when the game opens, so
     // switching it takes effect next time; a run that uses a debug command is not filed in any record.
-    id: 'debugMode', tab: 'Debug', label: 'Debug mode',
+    id: 'debugMode', tab: 'Comfort', label: 'Debug mode',
     hint: 'Cheat keys (the ` key lists them) and the test range (T). Takes effect the next time you open the game. A run that uses a cheat is not recorded.',
     type: 'toggle', default: false,
     apply: () => {},
+  },
+  // ---- Background idle power saver (tab: null, runs automatically with defaults; kept in store for compatibility) ----
+  {
+    id: 'idleSaver', tab: null, label: 'Save power when idle', type: 'toggle', default: idle.enabled,
+    apply: (v) => { idle.enabled = v; },
+  },
+  {
+    id: 'idleDelay', tab: null, label: 'Idle delay', type: 'select', default: idle.delay,
+    options: [
+      { value: 'short', label: 'Short (15 s, then 1 min)' },
+      { value: 'normal', label: 'Normal (30 s, then 2 min)' },
+      { value: 'long', label: 'Long (1 min, then 5 min)' },
+    ],
+    apply: (v) => { idle.delay = v; },
+  },
+  {
+    id: 'idleMute', tab: null, label: 'Mute when asleep', type: 'toggle', default: idle.muteWhenAsleep,
+    apply: (v) => { idle.muteWhenAsleep = v; },
   },
 ];
 

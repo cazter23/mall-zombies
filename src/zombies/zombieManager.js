@@ -75,7 +75,8 @@ export function createZombieManager({
   function playZombieSound(name, volume, emitter = null, def = null) {
     if (!onSound) return;
     const cue = def?.profile === 'cue' || def?.profile === 'boss';
-    if (!cue && soundClock - (lastSoundAt.get(name) ?? -Infinity) < zombieCrowd.soundMinGapSeconds) return;
+    const minGap = def?.minGap ?? zombieCrowd.soundMinGapSeconds;
+    if (!cue && soundClock - (lastSoundAt.get(name) ?? -Infinity) < minGap) return;
     lastSoundAt.set(name, soundClock);
     onSound(name, volume, emitter, def);
   }

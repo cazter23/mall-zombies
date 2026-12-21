@@ -35,8 +35,9 @@ const itemsIn = (slot) => Object.values(wardrobeItems).filter((item) => item.slo
 
 export function buildWardrobeMachine({ kit, center, wallAt, facing, floorY = 0, spec = WEAR_O_MATIC }) {
   const { width, depth, height, colors } = spec;
-  const solid = (hex, options = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, ...options });
-  const glow = (hex) => new THREE.MeshBasicMaterial({ color: hex });
+  const solid = (hex, options = {}) => kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
+  const glow = (hex) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.85, roughness: 0.3, flatShading: false });
+  const glassMat = kit.mat(0xffe6f4, { transparent: true, opacity: 0.16, roughness: 0.08, depthWrite: false, flatShading: false });
   const d = (offset) => wallAt + facing * offset;
   // u = x along the wall, a..b = z away from it
   const place = (u0, y0, u1, y1, a, b, material, options = { collide: false }) =>
@@ -45,64 +46,145 @@ export function buildWardrobeMachine({ kit, center, wallAt, facing, floorY = 0, 
   const u0 = center - width / 2;
   const u1 = center + width / 2;
 
-  // --- The solid body (the only collider), a dark kick plate, a cap that overhangs with a glowing edge under it ---
-  place(u0, 0, u1, height - 0.02, d(-0.01), d(depth), solid(colors.body), { collide: true, name: 'wearomatic_body' });
-  place(u0 - 0.03, 0, u1 + 0.03, 0.16, d(0), d(depth + 0.03), solid(colors.trim)); // kick plate
-  place(u0 - 0.05, height - 0.32, u1 + 0.05, height, d(0), d(depth + 0.06), solid(colors.trim)); // the cap
-  place(u0 - 0.06, height - 0.34, u1 + 0.06, height - 0.32, d(0), d(depth + 0.07), glow(colors.led)); // glowing edge under it
-  for (const side of [u0 - 0.012, u1]) place(side, 0.16, side + 0.012, height - 0.32, d(0.04), d(depth - 0.04), solid(colors.bodyDark));
+  const bodyMat = solid(colors.body);
+  const trimMat = solid(colors.trim);
+  const metalMat = solid(colors.metal);
+  const slotMat = solid(colors.slot);
+  const ledMat = glow(colors.led);
+  const hangerMat = solid(colors.hanger);
+
+  // --- ONE solid collider covering the whole cabinet ---
+  kit.addCollider(u0, floorY, Math.min(d(-0.01), d(depth)), u1, floorY + height - 0.02, Math.max(d(-0.01), d(depth)));
+
+  // --- Cabinet split around a 0.25 m recessed display bay and recessed delivery bin ---
+  const recess = 0.25;
+  const bayBack = depth - recess;
+  const winU0 = u0 + 0.08;
+  const winU1 = u1 - 0.30;
+  const winY0 = 0.44;
+  const winY1 = 1.84;
+  const binU0 = u0 + 0.12;
+  const binU1 = u1 - 0.12;
+  const binY0 = 0.17;
+  const binY1 = 0.37;
+
+  place(u0, 0, u1, height - 0.02, d(-0.01), d(bayBack), bodyMat, { collide: false, name: 'wearomatic_body' }); // back core
+  place(u0, 0, winU0, height - 0.02, d(bayBack), d(depth), bodyMat); // left cheek
+  place(winU1, binY1, u1, height - 0.02, d(bayBack), d(depth), bodyMat); // right control column
+  place(binU1, 0, u1, binY1, d(bayBack), d(depth), bodyMat); // right of bin
+  place(winU0, 0, binU1, binY0, d(bayBack), d(depth), bodyMat); // below bin
+  place(winU0, binY0, binU0, binY1, d(bayBack), d(depth), bodyMat); // left of bin
+  place(winU0, binY1, winU1, winY0, d(bayBack), d(depth), bodyMat); // rail between bin and window
+  place(winU0, winY1, winU1, height - 0.02, d(bayBack), d(depth), bodyMat); // header band above window
+
+  // Kick plate, cap, glowing lip, side accent panels
+  place(u0 - 0.03, 0, u1 + 0.03, 0.155, d(0), d(depth + 0.03), trimMat); // kick plate
+  place(u0 - 0.05, height - 0.32, u1 + 0.05, height, d(0), d(depth + 0.06), trimMat); // the cap
+  place(u0 - 0.06, height - 0.34, u1 + 0.06, height - 0.32, d(0), d(depth + 0.07), ledMat); // glowing edge under it
+  for (const side of [u0 - 0.014, u1]) place(side, 0.155, side + 0.014, height - 0.34, d(0.04), d(depth - 0.04), solid(colors.bodyDark));
 
   // --- Header: the lit name, then the tagline strip ---
   sign(wardrobeMachine.name, { x: center, y: height - 0.16, z: d(depth + 0.075), facing, width: width - 0.12, height: 0.24,
     background: '#1d1626', color: '#7dffd8', font: 'neonBlock' });
-  sign(wardrobeMachine.tagline, { x: center, y: height - 0.41, z: d(depth + 0.03), facing, width: width - 0.12, height: 0.12,
+  sign(wardrobeMachine.tagline, { x: center, y: height - 0.405, z: d(depth + 0.025), facing, width: width - 0.12, height: 0.10,
     background: '#a82763', color: '#fff0f6', font: 'wayfinding' });
 
-  // --- The window: lit, one shelf per slot (head at the top), the slot's items standing on it in their own colours ---
-  const winU0 = u0 + 0.08;
-  const winU1 = u1 - 0.3;
-  const winY0 = 0.42;
-  const winY1 = 1.86;
-  place(winU0 - 0.04, winY0 - 0.04, winU1 + 0.04, winY1 + 0.04, d(depth), d(depth + 0.012), solid(colors.trim)); // frame
-  place(winU0, winY0, winU1, winY1, d(depth + 0.012), d(depth + 0.025), glow(colors.glow)); // the lit back wall
-  const shelf = solid(colors.metal);
-  const rowHeight = (winY1 - winY0) / SLOTS.length;
+  // --- Recessed 0.25 m display bay: dark interior liners, lit back wall, 4 shelves + sculpted garments behind glass ---
+  place(winU0 + 0.015, winY0 + 0.015, winU1 - 0.015, winY1 - 0.015, d(bayBack + 0.002), d(bayBack + 0.018), glow(colors.glow)); // lit back wall
+  place(winU0, winY0, winU0 + 0.015, winY1, d(bayBack), d(depth - 0.025), trimMat); // left liner
+  place(winU1 - 0.015, winY0, winU1, winY1, d(bayBack), d(depth - 0.025), trimMat); // right liner
+  place(winU0 + 0.015, winY0, winU1 - 0.015, winY0 + 0.015, d(bayBack), d(depth - 0.025), trimMat); // bottom liner
+  place(winU0 + 0.015, winY1 - 0.015, winU1 - 0.015, winY1, d(bayBack), d(depth - 0.025), trimMat); // top liner
+
+  const innerY0 = winY0 + 0.02;
+  const innerY1 = winY1 - 0.02;
+  const rowHeight = (innerY1 - innerY0) / SLOTS.length;
+  const soleMat = solid(0xf2ead8, { roughness: 0.7 });
+  const accentMat = solid(0xf2d16b, { roughness: 0.45 });
   SLOTS.forEach((slot, row) => {
-    const y = winY1 - (row + 1) * rowHeight; // the shelf's top
-    place(winU0, y, winU1, y + 0.025, d(depth + 0.025), d(depth + 0.2), shelf);
+    const y = innerY1 - (row + 1) * rowHeight; // shelf bottom
+    place(winU0 + 0.016, y, winU1 - 0.016, y + 0.022, d(bayBack + 0.02), d(depth - 0.05), metalMat);
+    place(winU0 + 0.016, y - 0.008, winU1 - 0.016, y + 0.028, d(depth - 0.05), d(depth - 0.042), trimMat);
     const items = itemsIn(slot);
-    const each = (winU1 - winU0) / items.length;
+    const each = (winU1 - winU0 - 0.06) / items.length;
     const [w, h] = spec.garment[slot];
+    const baseY = y + 0.022;
     items.forEach((item, i) => {
-      const mid = winU0 + (i + 0.5) * each;
+      const mid = winU0 + 0.03 + (i + 0.5) * each;
       const material = solid(item.color, { roughness: 0.7 });
-      if (slot === 'feet') { // a pair
-        for (const side of [-1, 1]) place(mid + side * 0.055 - w / 2, y + 0.025, mid + side * 0.055 + w / 2, y + 0.025 + h, d(depth + 0.05), d(depth + 0.17), material);
-        return;
+      if (slot === 'head') {
+        // Hat: wide brim + narrower crown + band
+        place(mid - w * 0.55, baseY, mid + w * 0.55, baseY + 0.022, d(bayBack + 0.05), d(depth - 0.075), material);
+        place(mid - w * 0.34, baseY + 0.022, mid + w * 0.34, baseY + 0.036, d(bayBack + 0.07), d(depth - 0.095), trimMat);
+        place(mid - w * 0.32, baseY + 0.036, mid + w * 0.32, baseY + h + 0.025, d(bayBack + 0.075), d(depth - 0.10), material);
+      } else if (slot === 'torso') {
+        // Garment on hanger: hook + bar + torso + two side sleeves
+        place(mid - 0.01, baseY + h + 0.032, mid + 0.01, baseY + h + 0.06, d(bayBack + 0.115), d(bayBack + 0.135), hangerMat);
+        place(mid - 0.08, baseY + h + 0.02, mid + 0.08, baseY + h + 0.034, d(bayBack + 0.11), d(bayBack + 0.14), hangerMat);
+        const bodyW = w * 0.62;
+        const sleeveW = w * 0.24;
+        place(mid - bodyW / 2, baseY + 0.015, mid + bodyW / 2, baseY + 0.015 + h, d(bayBack + 0.095), d(bayBack + 0.16), material);
+        for (const side of [-1, 1]) {
+          const sx0 = side < 0 ? mid - bodyW / 2 - sleeveW : mid + bodyW / 2;
+          place(sx0, baseY + 0.015 + h * 0.32, sx0 + sleeveW, baseY + 0.015 + h, d(bayBack + 0.10), d(bayBack + 0.155), material);
+        }
+      } else if (slot === 'feet') {
+        // Pair of shoes: contrast sole + upper + raised heel collar
+        for (const side of [-1, 1]) {
+          const sx = mid + side * 0.056;
+          place(sx - w / 2, baseY, sx + w / 2, baseY + 0.022, d(bayBack + 0.055), d(depth - 0.075), soleMat);
+          place(sx - w * 0.45, baseY + 0.022, sx + w * 0.45, baseY + 0.022 + h * 0.72, d(bayBack + 0.06), d(depth - 0.085), material);
+          place(sx - w * 0.42, baseY + 0.022 + h * 0.72, sx + w * 0.42, baseY + 0.022 + h + 0.02, d(bayBack + 0.06), d(bayBack + 0.13), material);
+        }
+      } else {
+        // Accessory: sculpted body + front pocket/trim + accent clasp
+        place(mid - w / 2, baseY, mid + w / 2, baseY + h, d(bayBack + 0.08), d(bayBack + 0.16), material);
+        place(mid - w * 0.34, baseY + 0.02, mid + w * 0.34, baseY + h * 0.68, d(bayBack + 0.16), d(bayBack + 0.185), accentMat);
+        place(mid - w * 0.18, baseY + h, mid + w * 0.18, baseY + h + 0.025, d(bayBack + 0.105), d(bayBack + 0.135), trimMat);
       }
-      if (slot === 'torso') place(mid - 0.07, y + 0.295, mid + 0.07, y + 0.31, d(depth + 0.09), d(depth + 0.11), solid(colors.hanger)); // its hanger, above it
-      place(mid - w / 2, y + 0.025 + (slot === 'torso' ? 0.02 : 0), mid + w / 2, y + 0.025 + (slot === 'torso' ? 0.02 : 0) + h,
-        d(depth + 0.07), d(depth + 0.13), material);
     });
   });
 
-  // --- Control column: a keypad, a card reader with its LED, a coin slot; the delivery drawer at the bottom ---
+  // Framed transparent glass pane enclosing the display bay
+  place(winU0 + 0.004, winY0 + 0.004, winU1 - 0.004, winY1 - 0.004, d(depth - 0.024), d(depth - 0.014), glassMat);
+  place(winU0 - 0.032, winY1, winU1 + 0.032, winY1 + 0.024, d(depth), d(depth + 0.016), trimMat); // top frame
+  place(winU0 - 0.032, winY0 - 0.028, winU1 + 0.032, winY0, d(depth), d(depth + 0.016), trimMat); // bottom frame
+  place(winU0 - 0.032, winY0, winU0, winY1, d(depth), d(depth + 0.016), trimMat); // left frame
+  place(winU1, winY0, winU1 + 0.032, winY1, d(depth), d(depth + 0.016), trimMat); // right frame
+
+  // --- Control column: a keypad, a card reader with its LED, a coin slot ---
   const colU0 = u1 - 0.24;
   const colU1 = u1 - 0.06;
   const colMid = (colU0 + colU1) / 2;
-  place(colU0, 1.1, colU1, 1.6, d(depth), d(depth + 0.02), solid(colors.trim)); // keypad panel
+  place(colU0, 1.1, colU1, 1.6, d(depth), d(depth + 0.022), trimMat); // keypad panel
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 2; c++) {
       const w = (colU1 - colU0 - 0.06) / 2;
       const ku = colU0 + 0.03 + c * w + 0.01;
-      place(ku, 1.14 + r * 0.11, ku + w - 0.02, 1.14 + r * 0.11 + 0.08, d(depth + 0.02), d(depth + 0.04), solid(colors.metal));
+      place(ku, 1.14 + r * 0.11, ku + w - 0.02, 1.14 + r * 0.11 + 0.08, d(depth + 0.022), d(depth + 0.042), metalMat);
     }
   }
-  place(colU0, 0.9, colU1, 1.0, d(depth), d(depth + 0.025), solid(colors.trim)); // card reader
-  place(colU0 + 0.03, 0.94, colU0 + 0.07, 0.96, d(depth + 0.025), d(depth + 0.03), glow(colors.led)); // its LED
-  place(colU0 + 0.03, 0.72, colU1 - 0.03, 0.8, d(depth), d(depth + 0.02), solid(colors.slot)); // coin slot
-  place(u0 + 0.12, 0.2, u1 - 0.12, 0.36, d(depth), d(depth + 0.05), solid(colors.slot)); // the delivery drawer...
-  place(u0 + 0.12, 0.36, u1 - 0.12, 0.38, d(depth + 0.05), d(depth + 0.06), glow(colors.led)); // ...with a lit lip
+  place(colU0, 0.9, colU1, 1.0, d(depth), d(depth + 0.025), trimMat); // card reader
+  place(colU0 + 0.03, 0.94, colU0 + 0.07, 0.96, d(depth + 0.025), d(depth + 0.034), ledMat); // its LED
+  place(colU0 + 0.03, 0.72, colU1 - 0.03, 0.8, d(depth), d(depth + 0.02), slotMat); // coin slot
+
+  // --- Recessed delivery bin with push-flap and lit header lip ---
+  place(binU0, binY0, binU1, binY1, d(bayBack), d(bayBack + 0.02), slotMat); // back
+  place(binU0, binY0, binU1, binY0 + 0.014, d(bayBack + 0.02), d(depth), slotMat); // floor
+  place(binU0, binY1 - 0.014, binU1, binY1, d(bayBack + 0.02), d(depth), slotMat); // ceiling
+  place(binU0, binY0 + 0.014, binU0 + 0.014, binY1 - 0.014, d(bayBack + 0.02), d(depth), slotMat); // left wall
+  place(binU1 - 0.014, binY0 + 0.014, binU1, binY1 - 0.014, d(bayBack + 0.02), d(depth), slotMat); // right wall
+  place(binU0 - 0.022, binY1, binU1 + 0.022, binY1 + 0.022, d(depth), d(depth + 0.024), ledMat); // lit lip
+  place(binU0 - 0.022, binY0 - 0.012, binU1 + 0.022, binY0, d(depth), d(depth + 0.02), trimMat); // bottom sill
+  place(binU0 - 0.022, binY0, binU0, binY1, d(depth), d(depth + 0.02), trimMat); // left jamb
+  place(binU1, binY0, binU1 + 0.022, binY1, d(depth), d(depth + 0.02), trimMat); // right jamb
+  const flapW = (binU1 - binU0) - 0.04;
+  const flapH = (binY1 - binY0) - 0.045;
+  const pushFlap = new THREE.Mesh(new THREE.BoxGeometry(flapW, flapH, 0.014), metalMat);
+  pushFlap.position.set((binU0 + binU1) / 2, floorY + binY0 + 0.025 + flapH / 2, d(depth - 0.07));
+  pushFlap.rotation.x = facing * 0.22;
+  pushFlap.name = 'wearomatic_bin_flap';
+  kit.group.add(pushFlap);
 
   // --- Side signs, so it reads when you walk past along the wall ---
   for (const [u, side] of [[u0 - 0.025, 'x-'], [u1 + 0.025, 'x+']]) {

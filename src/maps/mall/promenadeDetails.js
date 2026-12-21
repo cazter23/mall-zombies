@@ -24,20 +24,36 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
     mesh.name = `promenade_detail_${name}`; kit.group.add(mesh); return tag(mesh);
   }
 
-  // Low sunset medallion: a landmark without the old tree blocking the junction.
+  // Low sculptural sunburst medallion on the central landmark plinth.
   const seating = layout.seating, px = seating.planterX, pz = seating.planterZ;
-  disc('sun_medallion', .32, .025, px, seating.landmark.height + .015, pz, c.brass);
-  for (let i = 0; i < 8; i++) {
-    const angle = i * Math.PI / 4;
-    const ray = box('sun_ray', px + Math.sin(angle) * .4, seating.landmark.height + .005,
-      pz + Math.cos(angle) * .29, .035, .018, .09, c.brass);
+  const topH = seating.landmark.height;
+  disc('sun_base_ring', .38, .022, px, topH + .011, pz, c.dark);
+  disc('sun_outer_ring', .34, .028, px, topH + .026, pz, c.brass);
+  disc('sun_medallion', .22, .055, px, topH + .048, pz, c.brass);
+  disc('sun_dome', .13, .035, px, topH + .082, pz, c.peach);
+  for (let i = 0; i < 12; i++) {
+    const angle = (i * Math.PI) / 6;
+    const longRay = i % 2 === 0;
+    const dist = longRay ? .34 : .29;
+    const ray = box('sun_ray', px + Math.sin(angle) * dist, topH + .016,
+      pz + Math.cos(angle) * (dist * 0.78), longRay ? .036 : .026, longRay ? .026 : .02, longRay ? .14 : .09, c.brass);
     ray.rotation.y = angle;
   }
   sign('landmark_plaque', 'SUNSET · FOREVER', px, .35, pz - seating.landmark.halfDepth - .018, .8, .16, -1, '#56415d', '#f2e6ce', 'hoffmanBrand');
-  // Upholstered perimeter seats, brass trim and a single forgotten shopping bag.
-  for (const [x0, z0, x1, z1] of seating.loungeBenches) {
-    box('seat_cushion', (x0 + x1) / 2, .455, (z0 + z1) / 2, x1 - x0 - .08, .035, z1 - z0 - .08, c.plum);
-    box('seat_inlay', (x0 + x1) / 2, .30, z0 + .018, x1 - x0 - .12, .025, .025, c.brass);
+  // Upholstered perimeter seats (east lounge AND west wall benches), brass trim, and a forgotten shopping bag.
+  const allBenches = [
+    ...seating.loungeBenches,
+    ...seating.wallBenches.map(([x0, x1]) => [x0, r.minZ + .1, x1, r.minZ + .6]),
+  ];
+  for (const [x0, z0, x1, z1] of allBenches) {
+    box('seat_cushion', (x0 + x1) / 2, .452, (z0 + z1) / 2, x1 - x0 - .06, .038, z1 - z0 - .06, c.plum);
+    const alongX = x1 - x0 > z1 - z0;
+    if (alongX) {
+      box('seat_inlay', (x0 + x1) / 2, .368, z1 + .004, x1 - x0 - .08, .022, .016, c.brass);
+      box('seat_inlay', (x0 + x1) / 2, .368, z0 - .004, x1 - x0 - .08, .022, .016, c.brass);
+    } else {
+      box('seat_inlay', x0 - .004, .368, (z0 + z1) / 2, .016, .022, z1 - z0 - .08, c.brass);
+    }
   }
   box('bag', 14.15, .49, -4.17, .25, .27, .19, c.teal);
   box('bag_handle_l', 14.07, .76, -4.17, .025, .10, .025, c.cream);
@@ -71,36 +87,59 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(d.directory.width, 1.8), printedMaterial(texture, { glow: 0.4 }));
   panel.position.set(dx, y(dh), dz + .015); panel.name = 'promenade_detail_directory'; kit.group.add(panel); tag(panel);
 
-  // Two wall phones, shallow enough to keep the east-side walking/spawn lane clear.
+  // Two wall phones inside brushed-steel acoustic half-hoods (<= 0.24 m deep: east walking/spawn lane stays clear).
+  const steelOpts = { roughness: .32, metalness: .62 };
+  const steelCol = 0xb6c0c7;
   for (const [i, z] of d.phones.z.entries()) {
-    const x = r.maxX - .08, h = d.phones.y;
-    box('phone_case', x, h - .38, z, .14, .82, .36, c.plum);
-    box('phone_face', x - .08, h - .25, z, .018, .48, .27, c.brass);
-    box('receiver', x - .10, h - .18, z - .08, .035, .33, .065, c.dark);
-    for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) box('phone_key', x - .105, h - .12 + row * .05,
-      z + col * .045 - .02, .018, .028, .028, c.cream);
-    for (let j = 0; j < 7; j++) box('phone_cord', x - .105, h - .30 - j * .023, z - .075 + (j % 2) * .014, .02, .025, .02, c.dark);
-    sign('phone_label', i ? 'No answer' : 'Local calls', x - .12, h + .33, z, .31, .13, 'x-');
-  }
-  // Magazine rack is a shallow wall display, not a new obstacle on the floor.
-  const rackX = d.magazineRack.x, rackZ = r.minZ + .12;
-  box('magazine_back', rackX, .65, rackZ - .04, d.magazineRack.width, .95, .06, c.plum);
-  for (let row = 0; row < 2; row++) {
-    for (let i = 0; i < 3; i++) {
-      const x = rackX + (i - 1) * .29;
-      box('magazine', x, .76 + row * .38, rackZ + .015, .24, .32, .025, [c.teal, c.peach, c.cream][(row + i) % 3]);
-      sign('magazine_title', ['SOLE', 'MALL LIFE', 'AFTER HOURS'][i], x, .98 + row * .38, rackZ + .037, .22, .07, 1, '#56415d', '#f2e6ce', ['chrome', 'hoffmanSerif', 'marquee'][i]);
+    const x = r.maxX - .06, h = d.phones.y;
+    // Brushed-steel acoustic half-hood (top canopy + side privacy wings + perforated dark acoustic liner)
+    box('phone_hood_top', r.maxX - .12, h + .43, z, .24, .035, .44, steelCol, steelOpts);
+    box('phone_hood_back', r.maxX - .015, h - .42, z, .03, .88, .44, steelCol, steelOpts);
+    for (const side of [-1, 1]) {
+      box('phone_hood_wing', r.maxX - .12, h - .26, z + side * .205, .24, .70, .03, steelCol, steelOpts);
+      box('phone_hood_liner', r.maxX - .11, h - .22, z + side * .185, .20, .62, .014, c.dark);
     }
-    box('magazine_lip', rackX, .74 + row * .38, rackZ + .045, d.magazineRack.width + .03, .035, .04, c.brass);
+    box('phone_shelf', r.maxX - .11, h - .42, z, .22, .03, .42, steelCol, steelOpts);
+    box('phone_case', x, h - .34, z, .11, .72, .32, c.plum);
+    box('phone_face', x - .062, h - .22, z, .018, .44, .25, c.brass);
+    box('receiver', x - .085, h - .16, z - .075, .035, .30, .06, c.dark);
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) box('phone_key', x - .085, h - .11 + row * .048,
+      z + col * .042 - .015, .018, .026, .026, c.cream);
+    for (let j = 0; j < 6; j++) box('phone_cord', x - .085, h - .27 - j * .022, z - .07 + (j % 2) * .014, .018, .022, .018, c.dark);
+    sign('phone_label', i ? 'No answer' : 'Local calls', r.maxX - .245, h + .40, z, .34, .11, 'x-');
+  }
+  // Magazine rack: framed shallow wall display with angled pockets & dividers (clear of southern sprint lane).
+  const rackX = d.magazineRack.x, rackZ = r.minZ + .08, rackW = d.magazineRack.width;
+  box('magazine_back', rackX, .62, rackZ - .03, rackW, 1.00, .05, c.plum);
+  for (const side of [-1, 1]) box('magazine_cheek', rackX + side * (rackW / 2 + .02), .62, rackZ + .035, .04, 1.00, .14, c.brass);
+  box('magazine_cap', rackX, 1.62, rackZ + .035, rackW + .09, .04, .15, c.brass);
+  for (let row = 0; row < 2; row++) {
+    const baseH = .72 + row * .42;
+    box('magazine_shelf', rackX, baseH, rackZ + .04, rackW, .025, .11, c.dark);
+    for (let i = 0; i < 3; i++) {
+      const x = rackX + (i - 1) * .31;
+      const mag = box('magazine', x, baseH + .03, rackZ + .045, .24, .32, .022, [c.teal, c.peach, c.cream][(row + i) % 3]);
+      mag.rotation.x = -0.14; // tilted back into its pocket
+      const pocket = box('magazine_pocket', x, baseH + .02, rackZ + .095, .26, .12, .016, c.glass,
+        { transparent: true, opacity: .28, roughness: .2, depthWrite: false });
+      pocket.rotation.x = -0.08;
+      sign('magazine_title', ['SOLE', 'MALL LIFE', 'AFTER HOURS'][i], x, baseH + .24, rackZ + .065, .22, .07, 1, '#56415d', '#f2e6ce', ['chrome', 'hoffmanSerif', 'marquee'][i]);
+    }
+    for (const dx of [-.155, .155]) box('magazine_divider', rackX + dx, baseH + .02, rackZ + .055, .016, .16, .09, c.brass);
+    box('magazine_lip', rackX, baseH + .12, rackZ + .10, rackW + .02, .022, .024, c.brass);
   }
 
-  // Backlit eastern ceiling feature. It is inset below the existing roof and
-  // clear of its cross-beams, rather than adding another roof/floor opening.
+  // Backlit eastern ceiling feature with stepped coffer trim & cross-mullion grid.
   const sky = d.skylight, sx = (sky.minX + sky.maxX) / 2, sz = (sky.minZ + sky.maxZ) / 2;
-  box('skylight_frame', sx, layout.height - .13, sz, sky.maxX - sky.minX + .12, .035, sky.maxZ - sky.minZ + .12, c.brass);
+  const skyW = sky.maxX - sky.minX, skyD = sky.maxZ - sky.minZ;
+  box('skylight_coffer', sx, layout.height - .13, sz, skyW + .24, .06, skyD + .24, c.plum);
+  box('skylight_frame', sx, layout.height - .155, sz, skyW + .12, .035, skyD + .12, c.brass);
   for (let i = 0; i < 3; i++) box('skylight_diffuser', sx, layout.height - .17, sky.minZ + .5 + i,
-    sky.maxX - sky.minX - .08, .025, .94, [0xe9b183, 0xe4c29c, 0xd4adc8][i],
+    skyW - .08, .022, .94, [0xe9b183, 0xe4c29c, 0xd4adc8][i],
     { emissive: [0xe9b183, 0xe4c29c, 0xd4adc8][i], emissiveIntensity: .45, roughness: .8 });
+  // Cross-mullions framing the 3 diffuser bays
+  for (const mz of [sky.minZ + 1.0, sky.minZ + 2.0]) box('skylight_mullion', sx, layout.height - .185, mz, skyW, .025, .035, c.brass);
+  box('skylight_mullion', sx, layout.height - .185, sz, .035, .025, skyD, c.brass);
 
   // Hanging signs are readable from both sides and above jumping/vault headroom.
   for (const s of d.hangingSigns) {
@@ -118,25 +157,119 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
     facing: -1, height: .34, color: workshop.colors.lamp });
   looks.pool(center, y(.018), front - .62, 5.8, 2.2, 'floor', '#ffc588', .26);
 
-  // Pretzel counter: shallow scenic cabinet against the still-solid shop wall.
+  // PRETZEL PALACE: real recessed 3D storefront & kitchen behind sealed glass + half-lowered security grille.
+  // West bay (x: 4.22..7.55) recesses 2.15 m north behind level2_wall_north (clear of Grand Atrium at x >= 7.7);
+  // east bay (x: 7.80..9.78) recesses 0.50 m inside the storefront + wall thickness in front of the Atrium south wall.
   const pretzel = layout.shops.find(s => s.id === 'pretzel'), pc = (pretzel.from + pretzel.to) / 2;
-  box('pretzel_facade', pc, 0, front - .07, pretzel.to - pretzel.from, 3, .14, 0x946c57);
-  box('pretzel_counter', pc, .1, front - .16, 5.3, .9, .12, c.plum);
-  box('pretzel_counter_trim', pc, .98, front - .18, 5.45, .045, .14, c.brass);
-  box('warmer_back', pc, 1.12, front - .145, 1.92, .65, .02, c.dark);
-  for (const offset of [-1, 1]) box('warmer_post', pc + offset, 1.1, front - .17, .04, .72, .13, c.brass);
-  for (const h of [1.13, 1.49, 1.79]) box('warmer_shelf', pc, h, front - .17, 2, .025, .13, c.brass);
-  for (let i = 0; i < 4; i++) for (const [dx, dh] of [[-.045, 0], [.045, 0], [0, .065]]) {
-    const mesh = new THREE.Mesh(new THREE.TorusGeometry(.055, .016, 4, 10), kit.mat(d.pretzel.colors[i % 3]));
-    mesh.position.set(pc - .7 + i * .46 + dx, y(1.23 + dh), front - .195);
-    mesh.name = 'promenade_detail_pretzel'; kit.group.add(mesh); tag(mesh);
+  const pW = pretzel.to - pretzel.from;
+  const terra = 0x946c57, warmCream = 0xf0dec0, tileDark = 0x5c3626, steel = steelCol;
+  const steelMatOpts = steelOpts;
+  const glassOpts = { transparent: true, opacity: .24, roughness: .15, depthWrite: false };
+  const ovenGlowOpts = { emissive: 0xff8c2b, emissiveIntensity: 1.15, roughness: .25 };
+  const kitchenLightOpts = { emissive: 0xffe0a8, emissiveIntensity: .85, roughness: .3 };
+
+  // Storefront surround: outer pilasters, dividing pier (x: 7.55..7.80), 3D fascia header box & brass crown cornice (below y 3.0 soffit)
+  box('pretzel_pilaster_w', pretzel.from + .11, 0, front - .115, .22, 2.48, .21, terra);
+  box('pretzel_pilaster_e', pretzel.to - .11, 0, front - .115, .22, 2.48, .21, terra);
+  box('pretzel_pier', 7.675, 0, front - .09, .25, 2.48, .38, terra);
+  box('pretzel_fascia', pc, 2.48, front - .115, pW, .46, .21, terra);
+  box('pretzel_cornice', pc, 2.94, front - .135, pW + .08, .048, .25, c.brass);
+  sign('pretzel_header', 'PRETZEL PALACE', pc, 2.71, front - .235, 5.2, .38, -1, '#5c2e12', '#ffd9a8', 'marquee');
+
+  // --- West bay recessed 3D kitchen (x: 4.22..7.55, z: 6.0..8.35) ---
+  const kw0 = 4.22, kw1 = 7.55, kw = kw1 - kw0, kcx = (kw0 + kw1) / 2;
+  const kBack = front + 2.35; // z = 8.35 (clears BAGGAGE CLAIM at z >= 8.7)
+  const kDepth = kBack - front;
+  // Kitchen floor, walls (side walls inset 1.6 cm inside the cutout so they never Z-fight with wall_north_5 or pilasters), ceiling
+  box('pretzel_floor', kcx, -.02, front + kDepth / 2, kw + .12, .05, kDepth + .12, 0x6b5c54);
+  box('pretzel_back_wall', kcx, .035, kBack, kw + .08, 2.545, .08, warmCream);
+  box('pretzel_side_w', kw0 + .04, .035, front + kDepth / 2 + .02, .05, 2.48, kDepth + .04, warmCream);
+  box('pretzel_side_e', kw1 - .04, .035, front + kDepth / 2 + .02, .05, 2.48, kDepth + .04, warmCream);
+  box('pretzel_ceiling', kcx, 2.52, front + kDepth / 2, kw + .14, .08, kDepth + .12, c.dark);
+  box('pretzel_ceiling_light', kcx, 2.48, front + 1.18, kw - .5, .035, .36, 0xffe0a8, kitchenLightOpts);
+  // Tiled backsplash along the kitchen back wall (alternating terracotta & cream tiles above rear counter)
+  const bCols = 10, bW = (kw - .16) / bCols;
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < bCols; col++) {
+      if ((row + col) % 2 === 0) continue; // alternating pattern over the warmCream back wall
+      box('pretzel_tile', kw0 + .08 + (col + .5) * bW, 1.0 + row * .24, kBack - .05, bW - .02, .21, .02, tileDark);
+    }
   }
-  box('warmer_glass', pc, 1.16, front - .225, 1.94, .59, .012, c.glass, { transparent: true, opacity: .15, roughness: .3, depthWrite: false });
-  sign('pretzel_header', 'PRETZEL PALACE', pc, 2.72, front - .16, 5.2, .5, -1, '#5c2e12', '#ffd9a8', 'marquee');
-  sign('pretzel_menu', d.pretzel.menu, pc, 2.25, front - .17, 4.9, .25);
-  sign('pretzel_notice', d.pretzel.notice, pc + 1.9, 1.55, front - .23, 1.2, .38);
-  // Slatted grille closes the upper serving hatch but leaves the warmer readable.
-  for (let i = 0; i < 6; i++) box('pretzel_grille', pc, 1.86 + i * .055, front - .19, 5.2, .018, .025, c.brass);
+  // Front stainless serving counter spanning the west bay opening (z: front - 0.14 .. front + 0.50)
+  box('pretzel_counter_kick', kcx, 0, front + .16, kw, .10, .54, c.dark);
+  box('pretzel_counter', kcx, .10, front + .18, kw, .86, .62, c.plum);
+  box('pretzel_counter_top', kcx, .96, front + .17, kw + .04, .05, .68, steel, steelMatOpts);
+  box('pretzel_counter_trim', kcx, .94, front - .175, kw + .06, .035, .035, c.brass);
+  // Deep glass pretzel warmer on the front counter with 3D twisted pretzel tree inside
+  const wx = 5.45, wz = front + .14;
+  box('warmer_base', wx, 1.01, wz, 1.38, .06, .48, steel, steelMatOpts);
+  box('warmer_top', wx, 1.72, wz, 1.38, .05, .48, c.brass);
+  box('warmer_lamp', wx, 1.69, wz, 1.18, .025, .22, 0xffd27a, { emissive: 0xffb347, emissiveIntensity: .95 });
+  for (const ox of [-.66, .66]) for (const oz of [-.21, .21]) {
+    box('warmer_post', wx + ox, 1.07, wz + oz, .035, .65, .035, c.brass);
+  }
+  box('warmer_glass_f', wx, 1.07, wz - .21, 1.28, .65, .012, c.glass, glassOpts);
+  box('warmer_glass_s', wx - .66, 1.07, wz, .012, .65, .38, c.glass, glassOpts);
+  box('warmer_glass_s', wx + .66, 1.07, wz, .012, .65, .38, c.glass, glassOpts);
+  // 3D twisted pretzel tree inside the warmer (central chrome pole + tiered radial arms + 8 twisted pretzels)
+  for (const tx of [wx - .32, wx + .32]) {
+    disc('pretzel_tree_base', .10, .025, tx, 1.08, wz, steel);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .54, 8), kit.mat(steel, steelMatOpts));
+    pole.position.set(tx, y(1.35), wz);
+    pole.name = 'promenade_detail_pretzel_pole'; kit.group.add(pole); tag(pole);
+    for (const [tier, th] of [[0, 1.24], [1, 1.48]]) {
+      box('pretzel_tree_arm', tx, th, wz, .32, .016, .016, steel, steelMatOpts);
+      for (const side of [-1, 1]) {
+        const torus = new THREE.Mesh(new THREE.TorusGeometry(.056, .016, 4, 10), kit.mat(d.pretzel.colors[(tier + (side > 0 ? 1 : 0)) % 3]));
+        torus.position.set(tx + side * .12, y(th - .04), wz - .015);
+        torus.name = 'promenade_detail_pretzel'; kit.group.add(torus); tag(torus);
+      }
+    }
+  }
+  // Rear kitchen prep counter, glowing pretzel oven with exhaust hood, and commercial dough mixer
+  const rearZ = kBack - .42;
+  box('pretzel_rear_counter', kcx, 0, rearZ, kw - .16, .92, .68, c.dark);
+  box('pretzel_rear_top', kcx, .92, rearZ, kw - .12, .045, .72, steel, steelMatOpts);
+  // Glowing pretzel oven (west side of rear counter)
+  const ox = 5.18;
+  box('pretzel_oven_body', ox, .965, rearZ, 1.32, .72, .62, steel, steelMatOpts);
+  box('pretzel_oven_door', ox, 1.06, rearZ - .315, 1.08, .44, .03, c.dark);
+  box('pretzel_oven_glow', ox, 1.12, rearZ - .33, .92, .26, .016, 0xff9b3d, ovenGlowOpts);
+  box('pretzel_oven_handle', ox, 1.54, rearZ - .34, .88, .028, .035, c.brass);
+  // Stainless oven exhaust canopy & riser duct
+  box('pretzel_hood', ox, 1.98, rearZ, 1.46, .24, .74, steel, steelMatOpts);
+  box('pretzel_flue', ox, 2.22, rearZ + .1, .34, .32, .34, steel, steelMatOpts);
+  // Commercial dough mixer (east side of rear counter)
+  const mixX = 6.72;
+  box('mixer_base', mixX, .965, rearZ, .42, .08, .48, c.cream);
+  box('mixer_column', mixX, 1.045, rearZ + .12, .22, .62, .24, c.cream);
+  box('mixer_head', mixX, 1.54, rearZ - .02, .26, .18, .44, c.cream);
+  disc('mixer_bowl', .17, .24, mixX, 1.20, rearZ - .06, steel);
+  // Angled hanging menu board suspended inside the recessed kitchen (tilted toward customers)
+  const menuBox = box('pretzel_menu_board', kcx, 2.04, front + .82, 2.75, .34, .04, tileDark);
+  menuBox.rotation.x = 0.24;
+  const menuSign = sign('pretzel_menu', d.pretzel.menu, kcx, 2.21, front + .79, 2.62, .26, -1, '#3b1f12', '#ffd9a8');
+  menuSign.rotation.x = 0.24;
+  // Half-lowered brass security grille + sealed glass pane across the west bay serving hatch
+  for (let i = 0; i < 6; i++) box('pretzel_grille', kcx, 1.92 + i * .085, front - .08, kw - .06, .018, .022, c.brass);
+  for (const gx of [kw0 + .6, kcx, kw1 - .6]) box('pretzel_grille_v', gx, 1.92, front - .08, .02, .54, .022, c.brass);
+  box('pretzel_glass_w', kcx, 1.01, front - .11, kw - .04, 1.46, .012, c.glass, glassOpts);
+
+  // --- East bay recessed pickup/condiment niche (x: 7.80..9.78, z: front - 0.14 .. front + 0.28, clear of Atrium) ---
+  const ew0 = 7.80, ew1 = 9.78, ew = ew1 - ew0, ecx = (ew0 + ew1) / 2;
+  box('pretzel_east_back', ecx, 0, front + .26, ew - .02, 2.48, .04, warmCream);
+  box('pretzel_east_counter', ecx, 0, front + .08, ew, .96, .34, c.plum);
+  box('pretzel_east_top', ecx, .96, front + .07, ew + .04, .045, .38, steel, steelMatOpts);
+  box('pretzel_east_light', ecx, 2.42, front + .08, ew - .25, .03, .16, 0xffe0a8, kitchenLightOpts);
+  // Dipping-sauce dispenser & rock-salt jar on the east pickup shelf
+  disc('pretzel_cheese_warmer', .09, .24, ecx - .45, 1.12, front + .10, c.brass);
+  disc('pretzel_salt_jar', .065, .18, ecx - .22, 1.09, front + .10, c.cream);
+  // Framed employee service pass-through door outline on the east recess wall
+  box('pretzel_service_door', ecx + .36, 1.01, front + .22, .74, 1.24, .04, steel, steelMatOpts);
+  box('pretzel_service_port', ecx + .36, 1.72, front + .195, .28, .28, .02, c.dark);
+  for (let i = 0; i < 6; i++) box('pretzel_grille_e', ecx, 1.92 + i * .085, front - .08, ew - .06, .018, .022, c.brass);
+  box('pretzel_glass_e', ecx, 1.01, front - .11, ew - .04, 1.46, .012, c.glass, glassOpts);
+  sign('pretzel_notice', d.pretzel.notice, ecx, 1.50, front - .13, 1.32, .38, -1, '#f4f0e0', '#3b2f44', 'marker');
 
   // Shoe-store sale tickets and an abandoned fitting pair, within existing fixtures.
   const s = layout.shoeStore, back = r.maxZ + s.depth;

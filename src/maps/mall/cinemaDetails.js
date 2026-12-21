@@ -1,6 +1,7 @@
 // Map-owned dressing and a single reusable slide texture. No gameplay state,
 // colliders or extra real lights; static pieces participate in room batching.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drawType } from '../../world/typeKit.js';
 import { atmosphere } from '../../config/environment.js';
 import { buildCinemaArchitecture } from './cinemaArchitecture.js';
@@ -21,7 +22,14 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     const m = kit.sign(text, { x, y: y(h), z, width: w, height, facing, background, color, font });
     m.name = `cinema_detail_${name}`; return m;
   }
-  const glow = color => ({ emissive: color, emissiveIntensity: .6, roughness: .7 });
+  const glow = color => color === C.cream
+    ? { emissive: C.cream, emissiveIntensity: .65, roughness: .8 }
+    : { emissive: color, emissiveIntensity: .6, roughness: .7 };
+  const brass = { metalness: .45, roughness: .45 };
+  const cyl = (name, x, h, z, rTop, rBot, height, color, rot = [0, 0, 0], options = {}, sides = 8) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, height, sides), kit.mat(color, options));
+    m.name = `cinema_detail_${name}`; m.position.set(x, y(h), z); m.rotation.set(...rot); kit.group.add(m); return m;
+  };
 
   // Carpet motif is printed on the actual floor material, not a second floor.
   for (const id of ['lobby', 'screen', 'passage']) {
@@ -45,10 +53,17 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   }
   buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y });
   for (const x of [A.minX + .055, A.maxX - .055]) {
+    const dir = x < -33 ? 1 : -1;
+    const wall = x < -33 ? A.minX : A.maxX;
     for (const z of [8.5, 14.8, 20.9, 27.1]) {
       // The partition exit occupies z 22..25.4; none of these panels enter it.
       box('acoustic_panel', x, 1.45, z, .09, 2.0, 1.0, C.trim);
-      box('sconce', x + (x < -33 ? .065 : -.065), 2.6, z, .035, .40, .18, C.cream, glow(C.cream));
+      // Art Deco sconce proud of acoustic panel & fabric weave (0.120): brass backplate, top/bottom caps, ribbed diffuser
+      box('sconce_plate', wall + dir * .136, 2.52, z, .020, .56, .24, C.brass, brass);
+      box('sconce_cap_bot', wall + dir * .16, 2.51, z, .058, .065, .20, C.brass, brass);
+      box('sconce_cap_top', wall + dir * .16, 3.01, z, .058, .065, .22, C.brass, brass);
+      for (const dz of [-.048, .048]) box('sconce', wall + dir * .162, 2.575, z + dz, .038, .435, .072, C.cream, glow(C.cream));
+      box('sconce_rib', wall + dir * .172, 2.575, z, .026, .435, .022, C.brass, brass);
     }
   }
   for (const z of [8, 15.3, 22]) box('ceiling_baffle', -33, c.height - .20, z, 16.9, .12, .28, C.trim);
@@ -65,26 +80,78 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   sign('passage_exit', '← Lobby', -22, 3.1, 5.88, 2.4, .35, 1);
   for (const side of [-1, 1]) sign('entrance', side === -1 ? 'Sunset Cinema' : 'Sunset Promenade',
     side === -1 ? -19.9 : -20.43, 3.15, -2.9, 3.15, .45, side === -1 ? 'x+' : 'x-', '#423044', '#f0dfbc', side === -1 ? 'marquee' : 'wayfinding');
+  // Collect all new transparent showcase/porthole/hatch glass panes into ONE merged mesh for zero extra draw calls.
+  const caseGlassGeos = [];
+  const pushGlassPlane = (w, h, gx, gy, gz, rotY = 0) => {
+    const g = new THREE.PlaneGeometry(w, h);
+    if (rotY) g.rotateY(rotY);
+    g.translate(gx, y(gy), gz);
+    caseGlassGeos.push(g.toNonIndexed());
+    g.dispose();
+  };
+  const pushGlassDisc = (r, gx, gy, gz) => {
+    const g = new THREE.CircleGeometry(r, 10);
+    g.translate(gx, y(gy), gz);
+    caseGlassGeos.push(g.toNonIndexed());
+    g.dispose();
+  };
   for (const s of c.futureScreens) {
-    for (const dx of [-.6, .6]) box('future_door_handle', (s.from + s.to) / 2 + dx, 1.02, L.minZ + .055, .04, .35, .05, C.brass);
-    sign('future_screen_closed', s.label, (s.from + s.to) / 2, 1.8, L.minZ + .06, 1.7, .25);
+    const mid = (s.from + s.to) / 2, doorZ = L.minZ - .07;
+    // Center meeting astragal between the two recessed door leaves
+    box('future_door_astragal', mid, .02, doorZ + .018, .085, 2.72, .032, C.trim);
+    box('future_door_astragal_bead', mid, .06, doorZ + .038, .024, 2.64, .014, C.brass, brass);
+    for (const side of [-1, 1]) {
+      const lx = mid + side * .74;
+      // Stainless kickplate & horizontal crash/push bar on each leaf
+      box('future_door_kickplate', lx, .02, doorZ + .012, 1.32, .32, .016, 0x8f9c9c, brass);
+      box('future_door_pushbar', lx, 1.03, doorZ + .068, 1.08, .055, .03, 0x8f9c9c, brass);
+      for (const dx of [-.48, .48]) box('future_door_pushbar_arm', lx + dx, 1.02, doorZ + .035, .04, .075, .06, 0x8f9c9c, brass);
+      // Porthole vision-lite: dark recessed backing + brass torus bezel + glass disc
+      cyl('future_porthole_back', lx, 1.82, doorZ + .012, .195, .195, .016, C.dark, [Math.PI / 2, 0, 0], {}, 8);
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(.205, .028, 4, 10), kit.mat(C.brass, brass));
+      bezel.name = 'cinema_detail_future_porthole_bezel'; bezel.position.set(lx, y(1.82), doorZ + .026); kit.group.add(bezel);
+      pushGlassDisc(.19, lx, 1.82, doorZ + .034);
+    }
+    box('future_screen_plaque_back', mid, 1.24, doorZ + .022, 1.76, .30, .02, C.trim);
+    sign('future_screen_closed', s.label, mid, 1.39, doorZ + .040, 1.7, .25);
   }
   sign('service_stairs', 'Exit · Service Stairs ↓', L.minX + .06, 3.05, -7.2, 3.15, .35, 'x+');
   sign('service_gate_notice', 'Security Shutter Below', L.minX + .06, 3.43, -7.2, 2.9, .20, 'x+');
 
-  // Enclosed counter cases match the existing tall collision: no invisible
-  // space above a low counter and no campable strip behind the tills.
+  // Enclosed counter cases match the existing tall collision: brass corner mullions, transom rails, and glazing channels.
   const glass = kit.mat(0xaababb, { transparent: true, opacity: .22, roughness: .25 });
   for (const [id, r] of [['concessions', c.concessions], ['tickets', c.ticketBooth]]) {
-    kit.box(r.minX, y(1.05), r.minZ, r.maxX, y(r.height - .16), r.maxZ, glass,
+    const topH = r.height - .16, glassH = topH - 1.05;
+    kit.box(r.minX, y(1.05), r.minZ, r.maxX, y(topH), r.maxZ, glass,
       { collide: false, name: `cinema_detail_${id}_glass` });
-    box('counter_header', (r.minX + r.maxX) / 2, r.height - .16, (r.minZ + r.maxZ) / 2,
-      r.maxX - r.minX + .08, .16, r.maxZ - r.minZ + .08, C.brass);
+    box('counter_header', (r.minX + r.maxX) / 2, topH, (r.minZ + r.maxZ) / 2,
+      r.maxX - r.minX + .08, .16, r.maxZ - r.minZ + .08, C.brass, brass);
+    // 4 brass corner mullions
+    for (const mx of [r.minX, r.maxX]) for (const mz of [r.minZ, r.maxZ]) {
+      box('enclosure_mullion', mx, 1.05, mz, .055, glassH, .055, C.brass, brass);
+    }
+    // Transom rail (y = 2.18) and lower glazing channel (y = 1.072, clear of deal_tray) overhanging glass corners by 15 mm
+    for (const rh of [1.072, 2.18]) {
+      if (id === 'concessions') {
+        box('enclosure_transom', r.maxX, rh, (r.minZ + r.maxZ) / 2, .05, .036, r.maxZ - r.minZ + .04, C.brass, brass);
+        for (const mz of [r.minZ, r.maxZ]) box('enclosure_transom', (r.minX + r.maxX) / 2, rh, mz, r.maxX - r.minX + .04, .036, .05, C.brass, brass);
+      } else {
+        box('enclosure_transom', (r.minX + r.maxX) / 2, rh, r.maxZ, r.maxX - r.minX + .04, .036, .05, C.brass, brass);
+        for (const mx of [r.minX, r.maxX]) box('enclosure_transom', mx, rh, (r.minZ + r.maxZ) / 2, .05, .036, r.maxZ - r.minZ + .04, C.brass, brass);
+      }
+    }
+    // Intermediate front mullions dividing the glazing bays cleanly (ticket mullions shifted out to clear arena_boxoffice_label)
+    if (id === 'concessions') {
+      for (const mz of [-.8, .9, 2.1]) box('enclosure_mullion', r.maxX, 1.05, mz, .045, glassH, .045, C.brass, brass);
+    } else {
+      const midX = (r.minX + r.maxX) / 2;
+      for (const mx of [midX - 1.48, midX + 1.48]) box('enclosure_mullion', mx, 1.05, r.maxZ + .018, .045, glassH, .045, C.brass, brass);
+    }
   }
   const con = c.concessions, tx = (c.ticketBooth.minX + c.ticketBooth.maxX) / 2;
   sign('concession_menu', 'Popcorn / Soda / Forever', con.maxX + .03, 3.05, .45, 4.8, .5, 'x+', '#423044', '#f0dfbc', 'cinemaBody');
   sign('ticket_header', 'Box Office · Admit One', tx, 3.05, -9.35, 4.1, .45, 1, '#423044', '#f0dfbc', 'marquee');
-  sign('ticket_price', 'Tonight: Your Entire Shift', tx, .67, -9.37, 3.3, .3, 1, '#423044', '#f0dfbc', 'priceTag');
+  sign('ticket_price', 'Tonight: Your Entire Shift', tx, .67, -9.355, 3.3, .3, 1, '#423044', '#f0dfbc', 'priceTag');
   buildCinemaLobbyDetails({ kit, layout: c, floorY: Y });
   buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y });
   const story = buildCinemaStoryDetails({ kit, layout: c, floorY: Y });
@@ -123,9 +190,22 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
       ctx.beginPath(); ctx.moveTo(208, 474); ctx.lineTo(110, 590); ctx.lineTo(385, 590); ctx.lineTo(316, 474); ctx.closePath(); ctx.fill();
     }
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-    box('poster_frame', poster.x, .75, L.maxZ - .04, 1.56, 2.40, .05, C.brass);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 2.30), new THREE.MeshBasicMaterial({ map: texture }));
-    mesh.name = 'cinema_detail_movie_poster'; mesh.position.set(poster.x, y(1.95), L.maxZ - .08); mesh.rotation.y = Math.PI; kit.group.add(mesh);
+    // Recessed art inside 18 cm deep lightbox + inner brass mat + translucent front glass pane
+    box('poster_back', poster.x, .75, L.maxZ - .02, 1.54, 2.38, .025, C.dark);
+    for (const side of [-1, 1]) box('poster_mat', poster.x + side * .75, .75, L.maxZ - .052, .05, 2.38, .026, C.brass, brass);
+    for (const h of [.75, 3.08]) box('poster_mat', poster.x, h, L.maxZ - .052, 1.46, .05, .026, C.brass, brass);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 2.28), new THREE.MeshBasicMaterial({ map: texture }));
+    mesh.name = 'cinema_detail_movie_poster'; mesh.position.set(poster.x, y(1.95), L.maxZ - .046); mesh.rotation.y = Math.PI; kit.group.add(mesh);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.50, 2.34), glass);
+    pane.name = 'cinema_detail_poster_glass'; pane.position.set(poster.x, y(1.95), L.maxZ - .15); pane.rotation.y = Math.PI; kit.group.add(pane);
+  }
+  // Keep showtime board glass and auditorium hatch glass separate so their bounding boxes stay tight to each wall.
+  for (const [name, w, h, gx, gy, gz] of [
+    ['cinema_detail_showtime_glass', 1.88, 1.32, -28.3, 2.63, L.minZ + .155],
+    ['cinema_detail_hatch_glass', 2.94, .94, -33, 3.81, A.minZ + .195],
+  ]) {
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glass);
+    pane.name = name; pane.position.set(gx, y(gy), gz); kit.group.add(pane);
   }
   for (const s of c.spawns) {
     const room = s.id.startsWith('lobby') ? L : s.id === 'projection' ? P : A;
@@ -151,15 +231,45 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(p.screenWidth, p.screenHeight),
     new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
   screen.name = 'cinema_screen'; screen.position.set(cx, y(p.screenY), sz - .015); screen.rotation.y = Math.PI; root.add(screen);
-  for (const side of [-1, 1]) for (let i = 0; i < 8; i++) {
-    box('curtain_fold', cx + side * (p.screenWidth / 2 + .3 + i * .16), .20, sz - .12 + (i % 2) * .10,
-      .15, c.height - .4, .17, i % 2 ? C.curtain : C.seatEdge);
+  // Low carpeted stage apron beneath the screen (clear of front crossover & screen_front spawn) + angled pleated curtain folds
+  box('stage_apron_kick', cx, .01, 27.34, 14.3, .08, .88, C.dark);
+  box('stage_apron', cx, .09, 27.32, 14.4, .25, .94, C.seat);
+  box('stage_apron_nosing', cx, .31, 26.84, 14.48, .038, .045, C.brass, brass);
+  box('stage_footlight_cove', cx, .345, 27.04, 11.8, .022, .05, C.cream, glow(C.cream));
+  for (const side of [-1, 1]) {
+    box('stage_step', cx + side * 7.52, .01, 27.34, .64, .16, .84, C.seatEdge);
+    box('stage_step_nosing', cx + side * 7.52, .155, 26.91, .66, .025, .03, C.brass, brass);
+    for (let i = 0; i < 8; i++) {
+      const fx = cx + side * (p.screenWidth / 2 + .26 + i * .165);
+      const fold = box('curtain_fold', fx, .34, sz - .14 + (i % 2) * .11, .18, 3.84, .13, i % 2 ? C.curtain : C.seatEdge);
+      fold.rotation.y = (i % 2 ? 1 : -1) * .34 * side;
+    }
+    // Gold tie-back band & valance drape accent
+    box('curtain_tieback', cx + side * (p.screenWidth / 2 + .85), 1.68, sz - .22, 1.38, .065, .045, C.brass, brass);
   }
+  // Sculpted ceiling projector: ceiling flange, drop stem, yoke, louvered lamp house, twin 35mm reel housings, cylindrical lens barrel + hood
   const q = p.projector;
-  box('projector_body', q.x, q.h, q.z, .65, .30, .65, C.dark);
-  box('projector_mount', q.x, q.h + .30, q.z, .10, c.height - q.h - .3, .10, C.brass);
-  box('projector_lens', q.x, q.h + .07, q.z + .36, .22, .16, .12, C.cream, glow(C.cream));
-  const apex = new THREE.Vector3(q.x, y(q.h + .15), q.z + .43);
+  cyl('projector_flange', q.x, c.height - .03, q.z, .25, .28, .06, C.brass, [0, 0, 0], brass, 8);
+  cyl('projector_mount', q.x, q.h + .36 + (c.height - q.h - .42) / 2, q.z, .052, .052, c.height - q.h - .42, C.brass, [0, 0, 0], brass, 6);
+  box('projector_yoke', q.x, q.h + .33, q.z, .74, .05, .14, C.brass, brass);
+  for (const sx of [-.35, .35]) box('projector_yoke_arm', q.x + sx, q.h + .14, q.z, .045, .20, .12, C.brass, brass);
+  box('projector_body', q.x, q.h, q.z, .60, .34, .70, C.dark);
+  box('projector_rear_cap', q.x, q.h + .04, q.z - .37, .48, .26, .05, C.seatEdge);
+  // Side cooling louvers along both sides of the lamp house
+  for (const sx of [-.31, .31]) for (let i = 0; i < 4; i++) {
+    box('projector_louver', q.x + sx, q.h + .05 + i * .068, q.z - .02, .022, .024, .48, 0x8f9c9c, brass);
+  }
+  // Twin 35mm film-reel magazines (upper feed drum & lower-aft take-up drum) with brass hubs
+  for (const [ry, rz] of [[q.h + .52, q.z - .22], [q.h - .18, q.z - .32]]) {
+    cyl('projector_reel', q.x, ry, rz, .22, .22, .11, C.seatEdge, [0, 0, Math.PI / 2], {}, 10);
+    cyl('projector_reel_hub', q.x, ry, rz, .065, .065, .135, C.brass, [0, 0, Math.PI / 2], brass, 8);
+  }
+  // Cylindrical stepped lens barrel + flared hood + glowing lens
+  cyl('projector_lens_barrel', q.x, q.h + .16, q.z + .44, .09, .11, .22, C.dark, [Math.PI / 2, 0, 0], {}, 10);
+  cyl('projector_lens_ring', q.x, q.h + .16, q.z + .49, .105, .105, .03, C.brass, [Math.PI / 2, 0, 0], brass, 10);
+  cyl('projector_lens_hood', q.x, q.h + .16, q.z + .58, .13, .095, .11, C.dark, [Math.PI / 2, 0, 0], {}, 10);
+  cyl('projector_lens', q.x, q.h + .16, q.z + .56, .082, .082, .02, C.cream, [Math.PI / 2, 0, 0], glow(C.cream), 10);
+  const apex = new THREE.Vector3(q.x, y(q.h + .16), q.z + .62);
   const corners = [new THREE.Vector3(cx - p.screenWidth / 2, y(p.screenY - p.screenHeight / 2), sz - .04),
     new THREE.Vector3(cx + p.screenWidth / 2, y(p.screenY - p.screenHeight / 2), sz - .04),
     new THREE.Vector3(cx + p.screenWidth / 2, y(p.screenY + p.screenHeight / 2), sz - .04),

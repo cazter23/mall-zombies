@@ -8,3 +8,4 @@ dist-audition/
 .claude/
 scratch/
 notes/
+.env

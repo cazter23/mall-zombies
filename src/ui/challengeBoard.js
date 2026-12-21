@@ -2,6 +2,7 @@
 // config/challengeBoard.js maxPins pins; the challenge tracker (ui/challengeTracker.js) shows them in a run when it is turned on.
 // Plain DOM, built like the locker (ui/locker.js): a list of groups on the left (a heading per category), the chosen group's challenges
 // on the right; keyboard and pad move through every button, Enter / A presses one.
+import { sunny } from './sunny.js';
 import { challengeCatalog } from '../game/challengeCatalog.js';
 import { challengeBoard as cfg } from '../config/challengeBoard.js';
 import { padBook } from './menuFocus.js';
@@ -13,8 +14,10 @@ export function createChallengeBoard({ save, pins, onBack, trackerEnabled = () =
   for (const [name, value] of Object.entries(cfg.theme)) element.style.setProperty('--locker-' + name, value);
   element.innerHTML = `
     <div class="card locker-card">
-      <div class="form-number">${cfg.form}</div>
-      <div class="kicker">${cfg.kicker}</div><h1>${cfg.title}</h1>
+      <div class="letterhead">Sunset Galleria · Incentive program</div>
+      ${sunny('heart')}
+      <h1>${cfg.title}</h1>
+      <p class="file-memo">Going above and beyond is the minimum.</p>
       <p class="challenge-pins" aria-live="polite"></p>
       <p class="challenge-note" hidden></p>
       <div class="locker-layout">
@@ -63,7 +66,11 @@ export function createChallengeBoard({ save, pins, onBack, trackerEnabled = () =
       text.textContent = entry.text;
       const status = document.createElement('small');
       status.textContent = [entry.progress(ctx()), done ? cfg.done : null, pinned ? cfg.pinned : cfg.pin].filter(Boolean).join(' · ');
-      row.append(name, tag, text, status);
+      const meter = document.createElement('i');
+      meter.className = 'challenge-meter';
+      meter.setAttribute('aria-hidden', 'true');
+      meter.style.setProperty('--progress', Math.min(100, done ? 100 : entry.fraction(ctx()) * 100) + '%');
+      row.append(name, tag, text, status, meter);
       row.addEventListener('click', () => {
         const result = pins.toggle(entry.id);
         const index = buttons().indexOf(row);

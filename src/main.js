@@ -7,9 +7,11 @@
 import './style.css';
 import './ui/retail.css';
 import './ui/readability.css';
+import './ui/launch.css';
 import './ui/minimap.css';
 import './ui/radio.css';
 import './ui/receiptArt.css';
+import './ui/menus.css';
 import { createNoticesMenu } from './ui/noticesMenu.js';
 import * as THREE from 'three';
 import { feel } from './config/feel.js';
@@ -34,6 +36,9 @@ import { scopeOverlay } from './weapons/scope.js';
 import { createPlayerBody } from './player/body.js';
 import { connectWardrobeAppearance } from './player/wardrobeAppearance.js';
 import { createSound } from './audio/sound.js';
+import { studioTracks, bossTrackId } from './audio/studioTracks.js';
+import { paClips } from './audio/paClips.js';
+import { sfxClips } from './audio/sfxClips.js';
 import { createSettings, hasSavedSettings, readSavedSetting } from './game/settings.js';
 import { debugModeOn } from './game/debugMode.js';
 import { createRangeReadout } from './ui/rangeReadout.js';
@@ -52,6 +57,7 @@ import { createSaleTagView } from './fx/saleTagView.js';
 import { createDoorOpenView } from './fx/doorOpenView.js';
 import { createDebugPanel } from './ui/debugPanel.js';
 import { createTitleCamera } from './ui/titleCamera.js';
+import { menuKey } from './ui/menuFocus.js';
 import { createRunStart } from './ui/runStart.js';
 import { createBenchmark } from './fx/benchmark.js';
 import { createBallView } from './fx/ballView.js';
@@ -124,12 +130,12 @@ const skinSave = createSkinSave();
 const locker = createLocker({ save: skinSave, onBack: () => hud.screens.show('title') });
 const guideSave = createGuideSave();
 const guideScreen = createGuideScreen({
-  save: guideSave, onBack: () => hud.screens.show('title'), onTurn: () => sound.play(guideCfg.turnSound), // (sound is made just below)
+  save: guideSave, onBack: () => hud.screens.show('employeeFile'), onTurn: () => sound.play(guideCfg.turnSound), // (sound is made just below)
 });
 // The Challenges tab: every challenge, and the ones pinned for the tracker (settings and g are made below; read when the board opens).
 const challengePins = createChallengePins();
 const challengeBoard = createChallengeBoard({
-  save: skinSave, pins: challengePins, onBack: () => hud.screens.show('title'),
+  save: skinSave, pins: challengePins, onBack: () => hud.screens.show('employeeFile'),
   trackerEnabled: () => settings.get('challengeTracker'), getChallenges: () => g.challenges, guideSave,
 });
 const hud = createHud({
@@ -146,7 +152,7 @@ const noticesMenu = createNoticesMenu(hud.history);
 // Galleria FM's "Now playing" card, shown when a song starts where you can hear it (ui/radioTicker.js).
 const radioTicker = createRadioTicker();
 hud.element.append(radioTicker.element);
-const sound = createSound({ onTrackChange: (track) => radioTicker.show(track) }); // synthesized sound effects (starts on the first click/key press)
+const sound = createSound({ studioTracks, paClips, sfxClips, onTrackChange: (track) => radioTicker.show(track) }); // synthesized sound effects + CC0 SFX + Studio OST + PA voice (starts on the first click/key press)
 const viewmodel = createViewmodel(Object.values(weapons), meleeWeapons.boxCutter, {
   skinFor: (gunId) => g.debug.skinFor(gunId) ?? g.skins.skinFor(gunId),
 });
@@ -268,7 +274,7 @@ const autoGraphics = createAutoGraphics({
     console.log(`Graphics: picked ${label} for this computer (Settings > Graphics to change)`);
   },
 });
-const settingsMenu = createSettingsMenu(settings);
+const settingsMenu = createSettingsMenu(settings, { onOpenControls: () => controlsMenu.open(), onTurn: () => menuCue('pageTurn') });
 const controlsMenu = createControlsMenu({ debugKeys });
 // The debug window (the ` key): lists the debug keys with live numbers; hidden unless the game's debug state says so.
 // The shooting gallery's readout (debug mode: the test range, maps/testRange/gallery.js).
@@ -397,6 +403,35 @@ const firstFrameGate = shaderWarmup ? createFirstFrameGate({
 // With the mouse, PLAYING means the pointer is locked (a click on Play/Resume asks for the lock; the game starts
 // when the browser grants it). With a controller, the game runs without the lock (game.padPlaying).
 const screens = hud.screens;
+let lastMenuCue = -Infinity;
+function menuCue(name) {
+  const now = performance.now();
+  if (name === 'menuTick' && now - lastMenuCue < 85) return;
+  lastMenuCue = now;
+  sound.play(name);
+}
+screens.on('cue', menuCue);
+function tickMenu(event) {
+  if (!screens.current) return;
+  const button = event.target.closest?.('.screen button, .settings button, .settings-row');
+  if (button && !button.disabled && !button.contains(event.relatedTarget)) menuCue('menuTick');
+}
+document.addEventListener('pointerover', tickMenu);
+document.addEventListener('focusin', tickMenu);
+document.addEventListener('click', event => {
+  const button = event.target.closest?.('.settings button, .screen button:not([data-action])');
+  if (button?.matches('.settings-card:not(.controls-card) .settings-tab, .guide-entry')) return;
+  if (button?.matches('.settings-tab, [data-group]')) menuCue('pageTurn');
+  else if (button) menuCue(button.matches('.play, .locker-back, .guide-back') ? 'menuBack' : 'menuScan');
+}, true);
+document.addEventListener('keydown', event => {
+  if (event.code === 'Escape' && !event.repeat && screens.current && screens.current !== 'title') menuCue('menuBack');
+}, true);
+const arenaPreviews = {
+  startRoom: map.benchmarkShots.find(shot => shot.name === 'start room'),
+  cinema: map.benchmarkShots.find(shot => shot.name === 'cinema screen'),
+  parkingLot: map.benchmarkShots.find(shot => shot.name === 'parking lot'),
+};
 const titleCamera = createTitleCamera(map.titleShots, feel.titleScreen);
 const careerStats = createCareerStats();
 g.events.on('runEnd', ({ summary }) => screens.setCareerResult(careerStats.recordRun(summary)));
@@ -449,6 +484,7 @@ function pauseRun() {
 function freshRun(how) {
   g.leaveRun(); // (a won run left by Restart run is recorded first)
   screens.setCareerResult(null);
+  sound.stopPA?.();
   resetRun();
   screens.show('pause', { fresh: true, closing: game.showClosingGuidance ? [] : null, arena: arenaById(game.arena)?.name ?? null });
   hud.setDimmed(true);
@@ -461,6 +497,7 @@ function goToTitle({ saved = false } = {}) {
   // recorded once, when it really ends (a save that is never continued is never recorded, like any run left unwon).
   if (!saved) g.leaveRun();
   game.arena = null; // (the title shows the whole mall: an arena is applied again when one is chosen, or by Continue)
+  sound.stopPA?.();
   resetRun();
   screens.setArenaBests(careerStats.snapshot().arenas); // (Extra Modes shows the best round filed in each arena)
   screens.setCareerResult(null);
@@ -517,7 +554,7 @@ screens.on('mainMenu', goToTitle);
 screens.on('settings', () => settingsMenu.open());
 screens.on('stats', () => screens.show('stats', careerStats.snapshot()));
 screens.on('clearStats', () => screens.show('stats', careerStats.reset()));
-screens.on('statsBack', () => screens.show('title'));
+screens.on('statsBack', () => screens.show('employeeFile'));
 screens.on('locker', () => screens.show('locker'));
 screens.on('guide', () => screens.show('guide'));
 screens.on('challenges', () => screens.show('challenges'));
@@ -549,19 +586,23 @@ goToTitle(); // the game opens on the main menu
 // Controller: the open menu gets the buttons; in play, Start pauses. Unplugging the controller mid-run pauses
 // (otherwise the zombies keep going with nobody playing).
 let padWasConnected = false;
+function activeMenu() {
+  if (noticesMenu.isOpen) return noticesMenu;
+  if (controlsMenu.isOpen) return controlsMenu;
+  if (settingsMenu.isOpen) return settingsMenu;
+  return screens.current ? screens : null;
+}
+
+document.addEventListener('keydown', event => {
+  if (!menuKey(event, activeMenu())) return;
+  input.device = 'keyboard';
+  document.body.classList.add('menu-keys');
+});
+document.addEventListener('pointermove', () => document.body.classList.remove('menu-keys'));
+
 function handleControllerMenus() {
-  if (noticesMenu.isOpen) {
-    noticesMenu.padNav(input);
-    return;
-  }
-  if (controlsMenu.isOpen) {
-    controlsMenu.padNav(input);
-    return;
-  }
-  if (settingsMenu.isOpen) {
-    settingsMenu.padNav(input); // the controller drives the settings menu while it's up
-    return;
-  }
+  const menu = activeMenu();
+  if (menu && menu !== screens) return menu.padNav(input);
   if (padWasConnected && !gamepad.connected && game.padPlaying && !game.over) pauseRun();
   padWasConnected = gamepad.connected;
 
@@ -598,7 +639,8 @@ function applyLookInput(frameTime) {
 
 // FPS counter: average over a quarter of a second so the number is readable.
 const fpsMeter = { frames: 0, time: 0 };
-let lastCallOn = false; // Last Call (config/closingMusic.js) is playing: the Last Customer is here and the run is on
+let activeScoreId = null; // current boss / Last Call track id while the run is on
+let titleMusicOn = false; // Title theme playing during the main menu flyover
 
 function render(alpha, frameTime) {
   if (debugPanel) debugPanel.update(frameTime);
@@ -614,13 +656,21 @@ function render(alpha, frameTime) {
   sound.updateSpatial();
   // (Before the title's early return, so both go quiet and dark when a run is left for the title.)
   vanLights.update(frameTime, { ready: g.closing.readyToLeave && !game.won && !game.over, won: game.won && !game.over, listener: camera.position });
-  // Last Call: from the Last Customer's arrival until she is gone (returned: a resolving chord) or the run ends or resets.
-  // It fades out under a menu, as the radio does, and starts again from the top on Resume.
-  const finale = game.running && !game.over && g.bosses.active?.type.id === closingTime.finale.bossId;
-  if (finale !== lastCallOn) {
-    lastCallOn = finale;
-    if (finale) sound.playScore();
-    else sound.stopScore({ resolve: g.closing.lastCustomerDefeated });
+  // Boss & Last Call scores: per-boss themes in Studio mode, Last Call in both modes.
+  // They fade out under a menu, as the radio does, and start again from the top on Resume.
+  const wantedScore = game.running && !game.over && g.bosses.active ? bossTrackId(g.bosses.active.type.id) : null;
+  if (wantedScore !== activeScoreId) {
+    const wasFinale = activeScoreId === 'lastCall';
+    activeScoreId = wantedScore;
+    if (wantedScore) sound.playScore(wantedScore);
+    else sound.stopScore({ resolve: wasFinale && g.closing.lastCustomerDefeated });
+  }
+
+  const titleOn = screens.showsFlyover && !benchmark.active;
+  if (titleOn !== titleMusicOn) {
+    titleMusicOn = titleOn;
+    if (titleOn) sound.playTitleMusic();
+    else sound.stopTitleMusic();
   }
 
   if (benchmark.active) {
@@ -782,7 +832,7 @@ function renderTitle(frameTime) {
     return;
   }
   autoGraphics.frame(frameTime);
-  titleCamera.update(frameTime);
+  titleCamera.update(frameTime, arenaPreviews[screens.arenaPreview]);
   if (camera.fov !== feel.titleScreen.fov) {
     camera.fov = feel.titleScreen.fov;
     camera.updateProjectionMatrix();

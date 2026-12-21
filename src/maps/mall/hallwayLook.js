@@ -28,8 +28,9 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
     gaps: [[layout.departmentStore.gate.from, layout.departmentStore.gate.to], [layout.startRoom.minX, layout.startRoom.maxX],
       [desk.center - 1.9, desk.center + 1.9], [elevatorX - 1.45, elevatorX + 1.45], [gate.from, gate.to]],
   });
-  // South wall: the Food Court gate, the Nail Gun wall buy (x 11). West: the Service Corridor door. East: the Mega Mart gate.
-  looks.bands({ along: 'x', from: H.minX, to: H.maxX, wallAt: H.minZ, facing: 1, colors, heights, gaps: [[FD.minX, FD.maxX], [10, 12]], name: 'hallway_wainscot' });
+  // South wall: the Restrooms alcove (-19.8..-17.7), the two recessed vitrines, the Food Court gate, and the Nail Gun wall buy (x 11).
+  looks.bands({ along: 'x', from: H.minX, to: H.maxX, wallAt: H.minZ, facing: 1, colors, heights,
+    gaps: [[-19.85, -17.65], [-13.45, -10.8], [FD.minX, FD.maxX], [10, 15.4]], name: 'hallway_wainscot' });
   looks.bands({ along: 'z', from: H.minZ, to: H.maxZ, wallAt: H.minX, facing: 1, colors, heights, gaps: [[SCD.minZ, SCD.maxZ]], name: 'hallway_wainscot' });
   looks.bands({ along: 'z', from: H.minZ, to: H.maxZ, wallAt: H.maxX, facing: -1, colors, heights, gaps: [[MD.minZ, MD.maxZ]], name: 'hallway_wainscot' });
   // The east end wall is the Mega Mart's (white on both faces): a 1 cm panel in the hallway's colour over its hallway side,
@@ -55,17 +56,67 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
     kit.mat(look.megaMart.wainscot), { collide: false, name: 'mart_fascia' });
   kit.sign('MEGA MART', { x: H.maxX - .265, y: 4.325, z: martZ, width: 7.1, height: 1.06,
     facing: 'x-', style: 'martBrand', subtext: 'DISCOUNT SUPERMARKET' }).name = 'mart_fascia_wordmark';
+  const martCaseMat = kit.mat(look.megaMart.wainscot);
+  const martMetalMat = kit.mat(0x9aa6b2, { metalness: 0.55, roughness: 0.35 });
+  const martGlassMat = kit.mat(0xc8e4ec, { transparent: true, opacity: 0.16, roughness: 0.12, depthWrite: false });
   for (const [z, text, subtext] of [[MD.minZ - .53, '99¢', 'WEEKLY DEAL'], [MD.maxZ + .53, '2 FOR 1', 'CLUB PRICE']]) {
-    kit.sign(text, { x: H.maxX - .065, y: 2.25, z, width: .72, height: 1.02, facing: 'x-',
+    // Recessed wall display case framing each Mega Mart promo card flush to the east wall
+    const wHalf = .41, h0 = 1.69, h1 = 2.81;
+    kit.box(H.maxX - .035, h0, z - wHalf, H.maxX - .01, h1, z + wHalf, martCaseMat, { collide: false, name: 'mart_offer_case' });
+    kit.box(H.maxX - .10, h1 - .04, z - wHalf - .02, H.maxX - .01, h1 + .04, z + wHalf + .02, martMetalMat, { collide: false, name: 'mart_offer_case' });
+    kit.box(H.maxX - .09, h0 - .04, z - wHalf - .02, H.maxX - .01, h0 + .03, z + wHalf + .02, martCaseMat, { collide: false, name: 'mart_offer_case' });
+    kit.box(H.maxX - .09, h0 + .03, z - wHalf - .02, H.maxX - .01, h1 - .04, z - wHalf + .04, martCaseMat, { collide: false, name: 'mart_offer_case' });
+    kit.box(H.maxX - .09, h0 + .03, z + wHalf - .04, H.maxX - .01, h1 - .04, z + wHalf + .02, martCaseMat, { collide: false, name: 'mart_offer_case' });
+    kit.sign(text, { x: H.maxX - .045, y: 2.25, z, width: .72, height: 1.02, facing: 'x-',
       style: 'martBrand', background: '#f58a39', color: '#182b49', accentColor: '#fff0d2', subtext }).name = 'mart_window_offer';
+    kit.box(H.maxX - .085, h0 + .03, z - wHalf + .04, H.maxX - .075, h1 - .04, z + wHalf - .04, martGlassMat, { collide: false, name: 'mart_offer_glass' });
   }
   neon.sign({ text: 'GRAND ATRIUM', style: 'wide', x: (gate.from + gate.to) / 2, y: 4.3, z: north, facing: -1, height: 0.42, color: S.atrium, border: S.atrium });
   neon.sign({
     text: 'STAFF ONLY', x: H.minX + 0.04, y: 3.6, z: (SCD.minZ + SCD.maxZ) / 2, facing: 'x+', height: 0.22, color: S.staffOnly,
     flickerLetters: [0, 1, 2, 3, 4, 6, 7, 8, 9], flickerStyle: 'dying',
   });
-  // The start room's storefront: "GO NG OUT OF BUS NESS" (two letters dead, one stuttering)
-  neon.sign({ text: 'GOING OUT OF BUSINESS', style: 'italic', x: 0, y: 3.95, z: north, facing: -1, height: 0.32, color: S.storefront, deadLetters: [2, 16], flickerLetters: [13] });
+  // Start Room hallway exterior (x: -5..5, z = 6): architectural pilasters, 3D fascia header box, doorway jamb trim,
+  // and flanking clearance display windows matching the scale of HOFFMAN'S and Customer Service.
+  {
+    const sfWall = H.maxZ, R = layout.startRoom, D = layout.doorway;
+    const sfDark = kit.mat(0x4a242c), sfTrim = kit.mat(0xd1ae62, { metalness: 0.4, roughness: 0.38 });
+    const sfBack = kit.mat(0x2d1f26), sfWood = kit.mat(0xb0844e), sfRed = kit.mat(0xc93b3b);
+    const sfYellow = kit.mat(0xf2c94c), sfCream = kit.mat(0xf2e4cc);
+    const sfGlow = kit.mat(0xffe0a3, { emissive: 0xffc870, emissiveIntensity: 0.7 });
+    const sfBox = (name, x0, y0, d0, x1, y1, d1, m) =>
+      kit.box(x0, y0, sfWall - d1, x1, y1, sfWall - d0, m, { collide: false, name });
+    // 3D fascia header box + stepped brass cornice + lower molding lip
+    sfBox('start_fascia', R.minX - 0.05, 3.45, 0.01, R.maxX + 0.05, 4.46, 0.23, sfDark);
+    sfBox('start_cornice', R.minX - 0.08, 4.44, 0.01, R.maxX + 0.08, 4.52, 0.27, sfTrim);
+    sfBox('start_fascia_lip', R.minX - 0.05, 3.40, 0.01, R.maxX + 0.05, 3.46, 0.25, sfTrim);
+    // Outer pilasters & doorway jamb trim framing the x: -2..2 shutter opening
+    for (const [x0, x1] of [[R.minX - 0.05, R.minX + 0.24], [D.minX - 0.24, D.minX], [D.maxX, D.maxX + 0.24], [R.maxX - 0.24, R.maxX + 0.05]]) {
+      sfBox('start_pilaster', x0, 0, 0.01, x1, 3.40, 0.21, sfDark);
+      sfBox('start_pilaster_inlay', x0 + 0.08, 0.14, 0.21, x1 - 0.08, 3.34, 0.23, sfTrim);
+    }
+    sfBox('start_lintel', D.minX, D.height, 0.01, D.maxX, 3.40, 0.18, sfDark);
+    // Flanking clearance display windows (west: -4.65..-2.35, east: 2.35..4.65; <= 0.21 m deep, clear of Gold Card at z <= 5.55)
+    for (const [wx0, wx1, side] of [[-4.65, -2.35, -1], [2.35, 4.65, 1]]) {
+      sfBox('start_win_kick', wx0 - 0.06, 0, 0.01, wx1 + 0.06, 0.66, 0.16, sfDark);
+      sfBox('start_win_back', wx0, 0.66, 0.01, wx1, 2.94, 0.045, sfBack);
+      sfBox('start_win_sill', wx0 - 0.06, 0.64, 0.01, wx1 + 0.06, 0.74, 0.23, sfTrim);
+      sfBox('start_win_head', wx0 - 0.06, 2.90, 0.01, wx1 + 0.06, 2.98, 0.23, sfTrim);
+      sfBox('start_win_jamb', wx0 - 0.06, 0.74, 0.01, wx0, 2.90, 0.22, sfTrim);
+      sfBox('start_win_jamb', wx1, 0.74, 0.01, wx1 + 0.06, 2.90, 0.22, sfTrim);
+      sfBox('start_win_light', wx0 + 0.10, 2.84, 0.06, wx1 - 0.10, 2.90, 0.18, sfGlow);
+      // Picked-over clearance risers, markdown boxes & display props inside each window
+      const wm = (wx0 + wx1) / 2;
+      sfBox('start_win_riser', wm - 0.86, 0.74, 0.05, wm - 0.16, 1.18, 0.17, sfRed);
+      sfBox('start_win_riser', wm + 0.06, 0.74, 0.05, wm + 0.84, 1.02, 0.17, sfYellow);
+      sfBox('start_win_box', wm - 0.72, 1.18, 0.06, wm - 0.28, 1.54, 0.165, sfWood);
+      sfBox('start_win_box', wm + 0.18, 1.02, 0.06, wm + 0.68, 1.32, 0.165, side < 0 ? sfCream : sfWood);
+      sfBox('start_win_tag', wm - 0.56, 0.88, 0.17, wm - 0.26, 1.06, 0.185, sfYellow);
+      sfBox('start_win_glass', wx0, 0.74, 0.195, wx1, 2.90, 0.205, martGlassMat);
+    }
+  }
+  // The start room's storefront: "GO NG OUT OF BUS NESS" (two letters dead, one stuttering), mounted on the 3D fascia header.
+  neon.sign({ text: 'GOING OUT OF BUSINESS', style: 'italic', x: 0, y: 3.95, z: H.maxZ - 0.255, facing: -1, height: 0.32, color: S.storefront, deadLetters: [2, 16], flickerLetters: [13] });
   // The centrepiece over the west half of the north wall: a big neon sun over the backed logo.
   // (No side shapes: palms read as stick figures and stars as squiggles from most angles.)
   const logoX = -11;
@@ -106,9 +157,9 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
   // --- The corporate cheer on paper: posters, banners and notices, 3 cm proud of the wall --------------------------------
   const onNorth = H.maxZ - 0.03;
   const onSouth = H.minZ + 0.03;
-  looks.poster('sunny', { text: sat.sunny[0], sub: sat.sunny[1] }, -13.2, 2.25, onNorth, 1.0, 1.5, -1);
-  looks.poster('employee', {}, -9.5, 2.25, onNorth, 2.0, 1.33, -1);
-  looks.poster('notice', { title: sat.lostChildren[0], body: sat.lostChildren[1], header: '#ff9ec7', typeface: 'utility' }, 3.6, 2.15, onNorth, 1.0, 0.75, -1);
+  looks.poster('sunny', { text: sat.sunny[0], sub: sat.sunny[1] }, -10.95, 2.25, onNorth, 1.0, 1.5, -1);
+  looks.poster('employee', {}, -9.30, 2.25, onNorth, 2.0, 1.33, -1);
+  looks.poster('notice', { title: sat.lostChildren[0], body: sat.lostChildren[1], header: '#ff9ec7', typeface: 'utility' }, 3.5, 2.02, H.maxZ - 0.215, 0.96, 0.72, -1, { frame: 'taped' });
   looks.poster('mallMap', { typeface: 'utility', caption: 'You are here. You will stay here.' }, -9, 2.15, onSouth, 1.8, 1.2, 1);
   looks.poster('banner', { text: sat.familyBanner[0], sub: sat.familyBanner[1], colors: ['#a8e6dd', '#c9b6e4'] }, -15.6, 2.6, onSouth, 4.0, 1.0, 1);
   looks.poster('banner', { text: sat.customerBanner[0], sub: sat.customerBanner[1], colors: ['#ff9ec7', '#ffd1a1'] }, smileX, 2.6, onSouth, 4.0, 1.0, 1);

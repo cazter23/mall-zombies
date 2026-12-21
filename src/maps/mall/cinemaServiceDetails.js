@@ -7,7 +7,7 @@ import { buildCinemaServiceFinish } from './cinemaServiceFinish.js';
 
 export function buildCinemaServiceDetails({ kit, looks, cinema: c, stairs: s, floorY: Y }) {
   const C = d.palette, P = c.passage, upper = cinemaDecorKit(kit, C, Y), ground = cinemaDecorKit(kit, C);
-  const metal = { metalness: .45, roughness: .55 }, { box, cyl, placard, y } = upper;
+  const metal = { metalness: .4, roughness: .65 }, { box, cyl, placard, y } = upper;
   // The passage's cables and duct stay above every standing/jumping route.
   box('projection_duct', -22, 4.33, 16.6, .55, .22, 20.8, C.metal);
   for (const z of [8.2, 13.3, 19.2, 25.5]) {
@@ -15,16 +15,24 @@ export function buildCinemaServiceDetails({ kit, looks, cinema: c, stairs: s, fl
     box('cable_tray', P.maxX - .15, 3.96, z, .22, .09, 4.6, C.metal);
     box('cable_bundle', P.maxX - .15, 4.06, z, .09, .025, 4.4, C.ink);
   }
-  // A service cabinet and film-reel rack form two different landmarks.
-  const wall = P.maxX;
-  box('projector_control_case', wall - .045, .72, d.service.passagePanels[0], .09, 1.50, 1.2, C.metal);
-  box('control_door', wall - .10, .80, d.service.passagePanels[0], .025, 1.33, 1.05, C.mint);
+  // Deepened service cabinet (18 cm deep with recessed reveal, louvers, barrel hinges, lever handle) and film-reel rack.
+  const wall = P.maxX, ctrlZ = d.service.passagePanels[0];
+  box('projector_control_case', wall - .085, .70, ctrlZ, .17, 1.54, 1.24, C.metal, metal);
+  for (const hy of [.688, 2.192]) box('control_bezel', wall - .185, hy, ctrlZ, .035, .06, 1.268, C.ink);
+  for (const dz of [-.604, .604]) box('control_bezel', wall - .185, .748, ctrlZ + dz, .035, 1.444, .06, C.ink);
+  box('control_door', wall - .178, .78, ctrlZ, .016, 1.38, 1.10, C.mint);
+  // Cooling louver slats across the lower panel, 3 barrel hinges on south edge, lever handle + latch plate on north edge
+  for (let i = 0; i < 5; i++) box('control_louvre', wall - .192, .85 + i * .048, ctrlZ, .014, .02, .82, C.ink);
+  for (const hy of [1.00, 1.47, 1.94]) cyl('control_hinge', wall - .19, hy, ctrlZ - .54, .018, .09, C.ink, [0, 0, 0], {}, 6);
+  box('control_latch_plate', wall - .192, 1.32, ctrlZ + .46, .016, .20, .06, C.ink);
+  box('control_handle_stem', wall - .212, 1.40, ctrlZ + .46, .04, .025, .025, C.gold, metal);
+  box('control_lever', wall - .232, 1.40, ctrlZ + .40, .022, .026, .13, C.gold, metal);
   for (let i = 0; i < 3; i++) {
-    box('meter_face', wall - .12, 1.67, 10.2 + i * .29, .02, .22, .20, C.paper);
-    box('meter_needle', wall - .135, 1.71, 10.2 + i * .29, .015, .08, .012, C.ink);
-    box('control_switch', wall - .13, 1.12, 10.2 + i * .29, .025, .09, .055, i ? C.ink : C.red);
+    box('meter_face', wall - .194, 1.67, 10.2 + i * .29, .018, .22, .20, C.paper);
+    box('meter_needle', wall - .208, 1.71, 10.2 + i * .29, .012, .08, .012, C.ink);
+    box('control_switch', wall - .198, 1.14, 10.2 + i * .29, .024, .09, .055, i ? C.ink : C.red);
   }
-  placard('control_id', 'PROJECTOR / 01', wall - .13, 2.42, 10.5, 1.2, .20, 'x-');
+  placard('control_id', 'PROJECTOR / 01', wall - .20, 2.42, 10.5, 1.2, .20, 'x-');
   box('reel_rack', wall - .04, .70, 18.2, .07, 1.55, 1.4, C.ink);
   for (const z of [17.78, 18.25, 18.68]) for (const h of [1.05, 1.68]) {
     cyl('film_canister', wall - .12, h, z, .20, .07, C.metal, [0, 0, Math.PI / 2], metal, 12);
@@ -46,11 +54,16 @@ export function buildCinemaServiceDetails({ kit, looks, cinema: c, stairs: s, fl
   for (const h of [3.02, 3.19]) gb('return_pipe', -32.6, h, south + .065, 18.7, .045, .055, h < 3.1 ? C.metal : C.mint);
   for (const x of d.service.pipeX) gb('pipe_clamp', x, 2.98, south + .09, .035, .30, .08, C.ink);
   for (const z of [south + .22, north - .22]) gb('floor_guideline', -32.7, .012, z, 18.6, .008, .035, C.mint);
-  // Film-delivery hatch: a wall-mounted prop, with no implied walk-in room.
+  // Deepened film-delivery hatch (16 cm surround framing an 8 cm recessed reveal, louvers, hinges, and lever handle).
   const delivery = d.service.returnPanels[0];
-  gb('film_delivery_hatch', delivery, .72, north - .035, 1.45, 1.32, .07, C.metal);
-  gb('delivery_hatch_inset', delivery, .82, north - .081, 1.28, 1.10, .018, C.ink);
-  gb('delivery_hatch_handle', delivery + .48, 1.27, north - .104, .04, .23, .025, C.gold);
+  for (const hy of [.70, 2.00]) gb('film_delivery_hatch', delivery, hy, north - .08, 1.52, .08, .16, C.metal, metal);
+  for (const dx of [-.72, .72]) gb('film_delivery_hatch', delivery + dx, .78, north - .08, .08, 1.22, .16, C.metal, metal);
+  gb('delivery_hatch_inset', delivery, .78, north - .082, 1.36, 1.22, .04, C.ink);
+  for (let i = 0; i < 4; i++) gb('delivery_hatch_louvre', delivery, 1.62 + i * .065, north - .108, .96, .024, .016, C.metal, metal);
+  for (const hy of [1.05, 1.68]) gc('delivery_hatch_hinge', delivery - .65, hy, north - .125, .022, .12, C.gold, [0, 0, 0], metal, 6);
+  gb('delivery_hatch_plate', delivery + .50, 1.20, north - .108, .07, .22, .018, C.metal, metal);
+  gb('delivery_hatch_stem', delivery + .50, 1.29, north - .136, .028, .028, .05, C.gold, metal);
+  gb('delivery_hatch_handle', delivery + .44, 1.29, north - .162, .15, .028, .022, C.gold, metal);
   gp('delivery_instructions', d.story.delivery, delivery, 2.52, north - .085, 1.55, .68, -1);
   // Cleaner station: flat hooks, a broom and a mop, held against the wall.
   const cleaner = d.service.returnPanels[1];

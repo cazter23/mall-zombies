@@ -34,16 +34,16 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
   }
   const box = (g, name, size, at, material, rotation) => mesh(g, name, new THREE.BoxGeometry(...size), material, at, rotation);
   const face = (g, name, w, h, at, material, rotation) => mesh(g, name, new THREE.PlaneGeometry(w, h), material, at, rotation);
-  const cyl = (g, name, r, h, at, material) => mesh(g, name, new THREE.CylinderGeometry(r, r, h, 8), material, at);
+  const cyl = (g, name, r, h, at, material, sides = 6) => mesh(g, name, new THREE.CylinderGeometry(r, r, h, sides), material, at);
   const glow = m => {
     const uv = m.geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 8 / 2048, 1 - 8 / 2048);
     return m;
   };
-  function label(g, name, text, at, w, h, bg = '#eee2ca', color = '#363642', font = 'cinemaBody') {
-    const key = JSON.stringify([text, w / h, bg, color, font]);
+  function label(g, name, text, at, w, h, bg = '#eee2ca', color = '#363642', font = 'cinemaBody', style = 'standard') {
+    const key = JSON.stringify([text, w / h, bg, color, font, style]);
     if (!prints.has(key)) {
-      const source = makeSignTexture(text, { aspect: w / h, background: bg, color, font, style: 'standard' });
+      const source = makeSignTexture(text, { aspect: w / h, background: bg, color, font, style });
       const height = Math.ceil(504 * h / w);
       if (cursor + height + 8 > sheet.height) { column++; cursor = 0; }
       if ((column + 1) * 512 > sheet.width) throw new Error('Atrium shop lettering exceeds its atlas');
@@ -82,7 +82,7 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     const h = .48 + i % 2 * .17;
     box(g, 'suitcase', [.43, h, .28], [x, bottom + h / 2 + .04, z], colors[i % colors.length]);
     for (const dx of [-.11, .11]) {
-      face(g, 'case_strap', .025, h, [x + dx, bottom + h / 2 + .04, z + .15], gold);
+      box(g, 'case_strap', [.028, h + .016, .298], [x + dx, bottom + h / 2 + .04, z], gold);
       box(g, 'case_wheel', [.055, .055, .06], [x + dx, bottom + .035, z], ink);
     }
     box(g, 'case_handle', [.15, .045, .05], [x, bottom + h + .1, z], ink);
@@ -92,7 +92,7 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     const screen = mat(0x6da8b6, { emissive: 0x265c6b, emissiveIntensity: .65, roughness: .3 });
     box(g, 'television_screen', [.51, .35, .018], [x - .035, bottom + .29, z + .19], screen);
     for (let i = 0; i < 3; i++) face(g, 'television_scanline', .49, .009, [x - .035, bottom + .19 + i * .1, z + .203], colors[1]);
-    for (const y of [.16, .34]) mesh(g, 'television_control', new THREE.CircleGeometry(.023, 6), chrome, [x + .275, bottom + y, z + .19]);
+    for (const y of [.16, .34]) mesh(g, 'television_control', new THREE.CylinderGeometry(.021, .024, .028, 5), chrome, [x + .275, bottom + y, z + .194], [Math.PI / 2, 0, 0]);
     for (const dx of [-.22, .22]) box(g, 'television_foot', [.09, .045, .2], [x + dx, bottom - .02, z], ink);
   }
   function portrait(g, x, y, z, size = 1) {
@@ -136,7 +136,9 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     }
     box(g, 'shop_header', [w + .12, .56, .3], [0, 2.8, .04], accent);
     const bg = `#${s.color.toString(16).padStart(6, '0')}`;
-    label(g, 'shop_name', s.name, [0, 2.88, .199], w - .22, .3, bg, '#302739', finish.font);
+    const shopStyle = s.style || finish.style || 'standard';
+    const shopInk = shopStyle === 'vacant' ? '#2f2420' : undefined;
+    label(g, 'shop_name', s.name, [0, 2.88, .199], w - .22, .3, bg, shopInk, s.font || finish.font, shopStyle);
     label(g, 'shop_terms', s.sub, [0, 2.62, .199], w - .2, .12, bg);
     if (s.awning) for (let i = 0; i < 9; i++) box(g, 'striped_awning', [w / 9, .055, .36],
       [-w / 2 + w * (i + .5) / 9, 2.5, .1], i % 2 ? cream : accent, [-.15, 0, 0]);
@@ -149,8 +151,8 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     box(g, 'door_kickplate', [.77, .24, .025], [doorX, .2, .135], chrome);
     box(g, 'door_pull', [.025, .38, .045], [doorLeft + .13, 1.09, .16], chrome);
     mesh(g, 'door_lock', new THREE.CircleGeometry(.026, 6), gold, [doorLeft + .13, .82, .15]);
-    label(g, 'shop_closed', 'CLOSED', [doorX, 1.65, .143], .49, .16, '#e9dfc8', '#514344');
-    label(g, 'opening_hours', '10 AM - 9 PM', [doorX, 1.43, .143], .57, .085, '#e9dfc8', '#514344');
+    label(g, 'shop_closed', 'CLOSED', [doorX, 1.65, .143], .49, .16, '#e9dfc8', '#3c2e2c', 'typewriter', 'vacant');
+    label(g, 'opening_hours', '10 AM - 9 PM', [doorX, 1.43, .143], .57, .085, '#e9dfc8', '#3c2e2c', 'officialBody', 'standard');
     for (const x of [-w / 2 + .12, doorLeft - .1]) face(g, 'worn_window_sill', .08, .012, [x, .236, .17], cream);
 
     if (s.theme !== 'paper') {
@@ -207,7 +209,11 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
       }
       for (const x of [-w / 2 + .22, w / 2 - .22]) {
         box(g, 'speaker_cabinet', [.27, 1.2, .3], [x, .64, -1.32], ink);
-        for (const y of [.31, .7, 1.04]) mesh(g, 'speaker_cone', new THREE.CircleGeometry(.095, 10), chrome, [x, y, -1.164]);
+        for (const y of [.31, .7, 1.04]) {
+          mesh(g, 'speaker_bezel', new THREE.CylinderGeometry(.088, .102, .018, 6, 1, true), chrome, [x, y, -1.161], [Math.PI / 2, 0, 0]);
+          mesh(g, 'speaker_cone', new THREE.CylinderGeometry(.032, .086, .018, 6, 1, true), colors[4], [x, y, -1.166], [Math.PI / 2, 0, 0]);
+          mesh(g, 'speaker_dust_dome', new THREE.ConeGeometry(.032, .018, 6), chrome, [x, y, -1.155], [Math.PI / 2, 0, 0]);
+        }
       }
       label(g, 'price_card', 'COLOUR TV - LIVE DEMO', [dx, .52, -.303], .9, .12);
     } else if (s.theme === 'portraits') {
@@ -246,12 +252,19 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
         box(g, 'phone_receiver_off_hook', [.2, .025, .055], [-w / 2 + .73, .84, -.9], ink, [0, .3, 0]);
       } else {
         for (let i = 0; i < 4; i++) face(g, 'display_footprint', .07, .15, [-.65 + (i % 2) * .16, .02, -.4 - i * .24], ink, [-Math.PI / 2, 0, .15]);
-        const outline = new THREE.Shape();
-        outline.moveTo(-.2, 0); outline.lineTo(-.17, .7); outline.lineTo(-.25, .9);
-        outline.lineTo(-.14, 1.27); outline.lineTo(-.08, 1.3); outline.lineTo(-.1, 1.51);
-        outline.lineTo(.1, 1.51); outline.lineTo(.08, 1.3); outline.lineTo(.2, 1.22);
-        outline.lineTo(.24, .8); outline.lineTo(.13, .7); outline.lineTo(.18, 0); outline.closePath();
-        const figure = mesh(g, 'retail_unease_silhouette', new THREE.ShapeGeometry(outline), colors[3], [.65, .02, -1.25]);
+        // Low-poly 3D shadowed figure (merged into one dynamic mesh so retailUnease can toggle & shift it cleanly).
+        const parts = [
+          new THREE.BoxGeometry(.11, .70, .12).translate(-.085, .35, 0),
+          new THREE.BoxGeometry(.11, .70, .12).translate(.085, .35, 0),
+          new THREE.BoxGeometry(.34, .56, .20).translate(0, .98, 0),
+          new THREE.BoxGeometry(.09, .48, .10).rotateZ(.18).translate(-.23, .98, 0),
+          new THREE.BoxGeometry(.09, .48, .10).rotateZ(-.12).translate(.22, .98, 0),
+          new THREE.BoxGeometry(.09, .09, .09).translate(0, 1.30, 0),
+          new THREE.IcosahedronGeometry(.125, 0).translate(0, 1.44, 0),
+        ].map(geo => (geo.index ? geo.toNonIndexed() : geo));
+        const figureGeo = mergeGeometries(parts, false);
+        parts.forEach(p => p.dispose());
+        const figure = mesh(g, 'retail_unease_silhouette', figureGeo, colors[3], [.65, .02, -1.25]);
         figure.userData.dynamic = true; figure.visible = false;
       }
     }

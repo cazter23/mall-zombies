@@ -13,7 +13,7 @@ test('npm run build:single writes one self-contained sunset-galleria.html', { ti
   execFileSync(process.execPath, ['tools/buildSingle.mjs'], { stdio: 'pipe' });
   assert.deepEqual(readdirSync('dist-single'), ['sunset-galleria.html'], 'nothing else is left next to it');
   const html = readFileSync('dist-single/sunset-galleria.html', 'utf8');
-  assert.ok(html.length > 500_000 && html.length < 6_000_000, `a sensible size (${(html.length / 1e6).toFixed(2)} MB)`);
+  assert.ok(html.length > 500_000 && html.length < 75_000_000, `a sensible size (${(html.length / 1e6).toFixed(2)} MB)`);
   assert.match(html, /<title>Sunset Galleria<\/title>/);
   assert.equal((html.match(/<script/g) ?? []).length, 1, 'one script');
   assert.match(html, /<script type="module">/, 'inline, so it runs from file://');

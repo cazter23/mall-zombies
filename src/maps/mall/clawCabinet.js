@@ -147,9 +147,39 @@ function cabinetArt() {
     drawType(ctx, 'WIN! WIN! WIN!', 128, 40, { role: 'arcade', size: 30, fill: '#b8236f', maxWidth: 236 });
     drawType(ctx, '(results may vary)', 128, 62, { role: 'officialBody', size: 15, fill: '#b8236f', maxWidth: 236 });
   }
-  // Sunny on his own (the sides and the topper), with a see-through background.
+  // Sunny on his own (the sides), with a see-through background.
   const sunny = canvas(256, 256);
   drawSunny(sunny.getContext('2d'), 128, 128, 86);
+  // Sunny's face-only medallion decal (for the 3D sculpted topper disc, front & back).
+  const sunnyFace = canvas(256, 256);
+  {
+    const ctx = sunnyFace.getContext('2d');
+    const cx = 128, cy = 128, r = 114;
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = r * 0.08;
+    ctx.strokeStyle = '#d98a00';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(cx - r * 0.36, cy - r * 0.18, r * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1d1626';
+    ctx.beginPath(); ctx.arc(cx - r * 0.36, cy - r * 0.18, r * 0.07, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a86ff';
+    ctx.beginPath(); ctx.arc(cx + r * 0.36, cy - r * 0.18, r * 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1d1626';
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      ctx.beginPath(); ctx.arc(cx + r * 0.36 + dx * r * 0.06, cy - r * 0.18 + dy * r * 0.06, r * 0.03, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = '#1d1626';
+    ctx.lineWidth = r * 0.025;
+    ctx.beginPath(); ctx.moveTo(cx + r * 0.5, cy - r * 0.05); ctx.quadraticCurveTo(cx + r * 0.62, cy + r * 0.08, cx + r * 0.55, cy + r * 0.2); ctx.stroke();
+    ctx.lineWidth = r * 0.07;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.45, cy + r * 0.3); ctx.quadraticCurveTo(cx, cy + r * 0.62, cx + r * 0.5, cy + r * 0.24); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 110, 140, 0.55)';
+    ctx.beginPath(); ctx.arc(cx - r * 0.62, cy + r * 0.2, r * 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + r * 0.66, cy + r * 0.16, r * 0.12, 0, Math.PI * 2); ctx.fill();
+  }
   // The dust sheet: off-white cloth with a few soft, uneven folds (not stripes) and a little grime toward the hem.
   const cloth = canvas(128, 128);
   {
@@ -186,6 +216,7 @@ function cabinetArt() {
     marquee: new THREE.MeshBasicMaterial({ map: texture(marquee) }),
     backdrop: new THREE.MeshBasicMaterial({ map: texture(backdrop) }),
     sunny: new THREE.MeshBasicMaterial({ map: texture(sunny), alphaTest: 0.5 }),
+    sunnyFace: new THREE.MeshBasicMaterial({ map: texture(sunnyFace), alphaTest: 0.5 }),
     cloth: new THREE.MeshStandardMaterial({ map: texture(cloth), roughness: 1 }),
     note: new THREE.MeshBasicMaterial({ map: texture(note) }),
   };
@@ -289,8 +320,13 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
   const looks = cabinetArt();
   const picture = (material, u, y, a, w, h, facing = frame.sign, name = 'claw_art') => placePicture(material, u, y, a, w, h, facing, name);
   const solid = (hex, options = {}) => kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
-  const glow = (hex) => new THREE.MeshBasicMaterial({ color: hex });
-  const glass = new THREE.MeshStandardMaterial({ color: colors.glass, transparent: true, opacity: 0.15, roughness: 0.1 });
+  const glow = (hex) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.9, roughness: 0.3, flatShading: false });
+  const glass = kit.mat(colors.glass, { transparent: true, opacity: 0.15, roughness: 0.1, depthWrite: false, flatShading: false });
+  const chromeMat = solid(colors.chrome, { metalness: 0.6, roughness: 0.3 });
+  const bodyMat = solid(colors.body);
+  const bodyDarkMat = solid(colors.bodyDark);
+  const trimMat = solid(colors.trim);
+  const trayMat = solid(colors.tray);
 
   // --- The one collider: the whole cabinet, 2.2 m tall (can't be stood on), its back just inside the wall ---
   {
@@ -299,20 +335,34 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
     kit.addCollider(Math.min(...xs), floorY, Math.min(...zs), Math.max(...xs), floorY + height, Math.max(...zs));
   }
 
-  // --- The base ---
-  // (Every back face sits exactly on the wall's face, where the wall hides it; the kick plate's top clears skirting boards.)
-  place(-half, 0.135, half, 0.86, 0, depth, solid(colors.body), { collide: false, name: 'claw_base' }); // (up to the chrome lip)
-  place(-half - 0.02, 0, half + 0.02, 0.135, 0, depth + 0.02, solid(colors.chrome, { metalness: 0.6, roughness: 0.3 }));
+  // --- The base: split around a real recessed prize chute pocket and recessed coin-return cup ---
+  const { u0: cu0, u1: cu1, y0: cy0, y1: cy1 } = spec.chute;
+  const chuteBack = depth - 0.22;
+  const cupU0 = 0.24, cupU1 = 0.49, cupY0 = 0.20, cupY1 = 0.30, cupBack = depth - 0.10;
+  // Back core of base (full width)
+  place(-half, 0.135, half, 0.86, 0, chuteBack, bodyMat, { collide: false, name: 'claw_base' });
+  // Front shell around the chute and coin-return cup
+  place(-half, 0.48, half, 0.86, chuteBack, depth, bodyMat); // upper base above chute & coin door
+  place(-half, 0.135, half, cy0, chuteBack, depth, bodyMat); // lower strip below chute
+  place(-half, cy0, cu0, 0.48, chuteBack, depth, bodyMat); // left of chute
+  place(cu0, cy1, cu1, 0.48, chuteBack, depth, bodyMat); // strip just above chute
+  place(cu1, cy0, cupU0, 0.48, chuteBack, depth, bodyMat); // divider between chute and coin cup
+  place(cupU0, cy0, cupU1, cupY0, chuteBack, depth, bodyMat); // below coin cup
+  place(cupU0, cupY1, cupU1, 0.48, chuteBack, depth, bodyMat); // above coin cup
+  place(cupU1, cy0, half, 0.48, chuteBack, depth, bodyMat); // right of coin cup
+  place(cupU0, cupY0, cupU1, cupY1, chuteBack, cupBack, bodyMat); // back behind coin cup
+
+  place(-half - 0.02, 0, half + 0.02, 0.135, 0, depth + 0.02, chromeMat);
   sign('*NOT EVERYONE. PRIZES NOT TO SCALE. THE CLAW IS DOING ITS BEST.', 0, 0.068, depth + 0.03,
     { width: 1.24, height: 0.07, background: '#1d1626', color: '#ff9fd2', font: 'officialBody' });
-  place(-half - 0.005, 0.86, half + 0.005, 0.9, 0, depth + 0.005, solid(colors.chrome, { metalness: 0.6, roughness: 0.3 })); // chrome lip
+  place(-half - 0.005, 0.86, half + 0.005, 0.9, 0, depth + 0.005, chromeMat); // chrome lip
   const screen = createScreen();
-  place(-0.58, 0.5, 0.16, 0.84, depth, depth + 0.01, solid(colors.trim)); // bezel
-  place(-0.55, 0.53, 0.13, 0.81, depth + 0.01, depth + 0.012, new THREE.MeshBasicMaterial({ map: screen.texture }));
-  place(0.24, 0.54, 0.6, 0.84, depth, depth + 0.015, solid(colors.bodyDark)); // button panel
+  place(-0.58, 0.5, 0.16, 0.84, depth, depth + 0.012, trimMat); // bezel
+  place(-0.55, 0.53, 0.13, 0.81, depth + 0.012, depth + 0.018, new THREE.MeshBasicMaterial({ map: screen.texture }));
+  place(0.24, 0.54, 0.6, 0.84, depth, depth + 0.015, bodyDarkMat); // button panel
   sign('DROP!', 0.42, 0.805, depth + 0.025, { width: 0.2, height: 0.045, background: '#b8236f', color: '#fff3d6', font: 'arcade' });
   const button = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.05, 20), glow(colors.button));
-  const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 20), solid(colors.chrome, { metalness: 0.6, roughness: 0.3 }));
+  const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 20), chromeMat);
   for (const [mesh, out] of [[button, 0.04], [bezel, 0.022]]) {
     mesh.rotation.x = Math.PI / 2;
     if (frame.alongZ) mesh.rotation.z = Math.PI / 2;
@@ -320,37 +370,109 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
     mesh.name = 'claw_button';
     kit.group.add(mesh);
   }
-  // The coin door, right of the chute.
-  place(0.15, 0.18, 0.58, 0.48, depth, depth + 0.012, solid(colors.coin));
-  place(0.33, 0.36, 0.4, 0.42, depth + 0.012, depth + 0.02, solid(colors.chrome, { metalness: 0.6, roughness: 0.3 })); // coin slot plate
-  sign('INSERT POINTS', 0.365, 0.25, depth + 0.02, { width: 0.36, height: 0.07, background: '#2b2233', color: '#ffe9a8', font: 'arcade' });
-  // The prize chute: a dark mouth behind a hinged flap, and a tray sticking out where the won gun lands.
-  const { u0: cu0, u1: cu1, y0: cy0, y1: cy1 } = spec.chute;
-  place(cu0, cy0, cu1, cy1, depth, depth + 0.006, solid(colors.tray));
-  place(cu0 - 0.02, cy0 - 0.02, cu1 + 0.02, cy0 + 0.02, depth, depth + 0.24, solid(colors.trim)); // tray floor
-  place(cu0 - 0.02, cy0 + 0.02, cu1 + 0.02, cy0 + 0.09, depth + 0.21, depth + 0.24, solid(colors.bodyDark)); // the tray's front lip
+  // The coin door with recessed coin-return cup, chrome slot plate & reject button.
+  const coinMat = solid(colors.coin);
+  place(0.15, cupY1, 0.58, 0.48, depth, depth + 0.014, coinMat); // upper coin door plate
+  place(0.15, 0.18, 0.58, cupY0, depth, depth + 0.014, coinMat); // lower coin door rail
+  place(0.15, cupY0, cupU0, cupY1, depth, depth + 0.014, coinMat); // left coin door rail
+  place(cupU1, cupY0, 0.58, cupY1, depth, depth + 0.014, coinMat); // right coin door rail
+  // Recessed coin-return cup interior
+  place(cupU0, cupY0, cupU1, cupY1, cupBack, cupBack + 0.016, trayMat); // cup back
+  place(cupU0, cupY0, cupU1, cupY0 + 0.012, cupBack + 0.016, depth, trayMat); // cup floor
+  place(cupU0, cupY1 - 0.012, cupU1, cupY1, cupBack + 0.016, depth, trayMat); // cup ceiling
+  place(cupU0, cupY0 + 0.012, cupU0 + 0.012, cupY1 - 0.012, cupBack + 0.016, depth, trayMat); // cup left
+  place(cupU1 - 0.012, cupY0 + 0.012, cupU1, cupY1 - 0.012, cupBack + 0.016, depth, trayMat); // cup right
+  place(cupU0 + 0.02, cupY0 + 0.02, cupU1 - 0.02, cupY1 - 0.02, cupBack + 0.035, cupBack + 0.048, chromeMat); // metal return flap
+  place(0.35, 0.38, 0.42, 0.45, depth + 0.014, depth + 0.026, chromeMat); // coin slot plate
+  place(0.22, 0.39, 0.28, 0.44, depth + 0.014, depth + 0.024, glow(0xff7a2e)); // coin reject button
+  sign('INSERT POINTS', 0.365, 0.34, depth + 0.022, { width: 0.36, height: 0.055, background: '#2b2233', color: '#ffe9a8', font: 'arcade' });
+
+  // The recessed prize chute pocket: dark chamber interior + chrome frame + walled catch tray.
+  place(cu0, cy0, cu1, cy1, chuteBack, chuteBack + 0.016, trayMat); // chute back wall
+  place(cu0, cy0, cu1, cy0 + 0.015, chuteBack + 0.016, depth, trayMat); // chute floor
+  place(cu0, cy1 - 0.015, cu1, cy1, chuteBack + 0.016, depth, trayMat); // chute ceiling
+  place(cu0, cy0 + 0.015, cu0 + 0.015, cy1 - 0.015, chuteBack + 0.016, depth, trayMat); // chute left inner wall
+  place(cu1 - 0.015, cy0 + 0.015, cu1, cy1 - 0.015, chuteBack + 0.016, depth, trayMat); // chute right inner wall
+  place(cu0 - 0.02, cy1, cu1 + 0.02, cy1 + 0.022, depth, depth + 0.02, chromeMat); // chute top frame
+  place(cu0 - 0.02, cy0 + 0.02, cu0, cy1, depth, depth + 0.02, chromeMat); // chute left frame
+  place(cu1, cy0 + 0.02, cu1 + 0.02, cy1, depth, depth + 0.02, chromeMat); // chute right frame
+  place(cu0 - 0.02, cy0 - 0.02, cu1 + 0.02, cy0 + 0.02, depth, depth + 0.24, trimMat); // tray floor
+  place(cu0 - 0.02, cy0 + 0.02, cu1 + 0.02, cy0 + 0.09, depth + 0.21, depth + 0.24, bodyDarkMat); // tray front lip
+  place(cu0 - 0.02, cy0 + 0.02, cu0, cy0 + 0.085, depth + 0.02, depth + 0.21, bodyDarkMat); // tray left cheek
+  place(cu1, cy0 + 0.02, cu1 + 0.02, cy0 + 0.085, depth + 0.02, depth + 0.21, bodyDarkMat); // tray right cheek
   // Sunny on both sides of the base.
   for (const side of [-1, 1]) picture(looks.sunny, side * (half + 0.012), 0.5, depth * 0.55, 0.6, 0.6, side < 0 ? frame.left : frame.right, 'claw_sunny');
 
   // --- The glass case: back panel, a front post at each corner, glass on three sides, the pit, the rail and a lit strip ---
-  place(-half, 0.9, half, 1.95, 0, 0.04, solid(colors.bodyDark)); // back
+  place(-half, 0.9, half, 1.95, 0, 0.04, bodyDarkMat); // back
   place(-0.6, 0.95, 0.6, 1.9, 0.04, 0.05, looks.backdrop); // the printed backdrop
   for (const side of [-1, 1]) {
-    place(side < 0 ? -half : half - 0.05, 0.9, side < 0 ? -half + 0.05 : half, 1.95, depth - 0.05, depth, solid(colors.chrome, { metalness: 0.6, roughness: 0.3 })); // front post
+    place(side < 0 ? -half : half - 0.05, 0.9, side < 0 ? -half + 0.05 : half, 1.95, depth - 0.05, depth, chromeMat); // front post
     place(side < 0 ? -half + 0.015 : half - 0.025, 0.9, side < 0 ? -half + 0.025 : half - 0.015, 1.95, 0.04, depth - 0.05, glass); // side glass
   }
   place(-half + 0.05, 0.9, half - 0.05, 1.95, depth - 0.035, depth - 0.025, glass); // front glass
   place(-0.6, 0.9, 0.6, spec.pitTop, 0.04, depth - 0.05, solid(colors.pit)); // pit floor
-  for (const u of [-0.19, 0.19]) place(u - 0.01, spec.pitTop, u + 0.01, spec.pitTop + 0.08, 0.1, depth - 0.1, solid(colors.bodyDark)); // lane dividers
+  for (const u of [-0.19, 0.19]) place(u - 0.01, spec.pitTop, u + 0.01, spec.pitTop + 0.08, 0.1, depth - 0.1, bodyDarkMat); // lane dividers
   place(-0.6, spec.railY, 0.6, spec.railY + 0.03, depth / 2 - 0.04, depth / 2 + 0.04, solid(colors.rail)); // the gantry rail
   place(-0.6, 1.925, 0.6, 1.94, 0.06, depth - 0.06, glow(colors.strip)); // a lit strip under the header (unlit glow, no real light)
 
-  // --- The header: the marquee, the promise, and Sunny on top ---
-  place(-half - 0.02, 1.95, half + 0.02, height, 0, depth + 0.03, solid(colors.trim));
-  picture(looks.marquee, 0, 2.075, depth + 0.04, 1.26, 0.235, frame.sign, 'claw_marquee');
+  // --- The header: framed marquee with 3D emissive bulb studs, the promise, and 3D sculpted Sunny medallion ---
+  place(-half - 0.02, 1.95, half + 0.02, height, 0, depth + 0.03, trimMat);
+  picture(looks.marquee, 0, 2.075, depth + 0.042, 1.24, 0.22, frame.sign, 'claw_marquee');
+  // 3D marquee frame border + alternating emissive bulb studs
+  const bulbA = glow(0xffe9a8), bulbB = glow(0xff9fd2);
+  place(-0.64, 2.185, 0.64, 2.205, depth + 0.03, depth + 0.055, chromeMat); // top marquee rim
+  place(-0.64, 1.948, 0.64, 1.965, depth + 0.03, depth + 0.055, chromeMat); // bottom marquee rim
+  place(-0.64, 1.965, -0.62, 2.185, depth + 0.03, depth + 0.055, chromeMat); // left marquee rim
+  place(0.62, 1.965, 0.64, 2.185, depth + 0.03, depth + 0.055, chromeMat); // right marquee rim
+  for (let i = 0; i < 13; i++) {
+    const bu = -0.60 + i * 0.10;
+    place(bu - 0.012, 2.188, bu + 0.012, 2.208, depth + 0.055, depth + 0.075, i % 2 ? bulbA : bulbB);
+    place(bu - 0.012, 1.946, bu + 0.012, 1.966, depth + 0.055, depth + 0.075, i % 2 ? bulbB : bulbA);
+  }
+  for (const bu of [-0.63, 0.63]) {
+    place(bu - 0.012, 2.063, bu + 0.012, 2.087, depth + 0.055, depth + 0.075, bulbA);
+  }
   sign('EVERYONE\'S A WINNER*', 0, 1.905, depth - 0.015, { width: 1.1, height: 0.08, background: '#ffc83d', color: '#b8236f', font: 'arcade' });
+
+  // 3D double-sided sculpted Sunny medallion topper (mounting post + cylinder disc + 12 3D ray wedges + front/back face decals)
   const topper = spec.topper;
-  picture(looks.sunny, 0, height + topper.lift + topper.size / 2, depth * 0.6, topper.size, topper.size, frame.sign, 'claw_topper');
+  const topY = height + topper.lift + topper.size / 2;
+  const topA = depth * 0.6;
+  const discR = topper.size * 0.33;
+  const discThick = 0.056;
+  const goldMat = solid(0xffd23f);
+  const rayMat = solid(0xffb21a);
+  // Mounting collar & post into header
+  place(-0.07, height, 0.07, height + 0.025, topA - 0.07, topA + 0.07, chromeMat);
+  place(-0.028, height + 0.025, 0.028, topY - discR + 0.03, topA - 0.028, topA + 0.028, chromeMat);
+  // 3D medallion disc
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(discR, discR, discThick, 20), goldMat);
+  disc.rotation.x = Math.PI / 2;
+  if (frame.alongZ) disc.rotation.z = Math.PI / 2;
+  world(0, topY, topA, disc.position);
+  disc.name = 'claw_topper';
+  kit.group.add(disc);
+  // 12 3D sculpted ray wedges radiating from the disc rim
+  const rayGeo = new THREE.ConeGeometry(0.034, 0.105, 4);
+  const rayParent = new THREE.Group();
+  world(0, topY, topA, rayParent.position);
+  rayParent.rotation.y = ROTATION_Y[frame.sign];
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const ray = new THREE.Mesh(rayGeo, rayMat);
+    ray.position.set(Math.cos(angle) * (discR + 0.032), Math.sin(angle) * (discR + 0.032), 0);
+    ray.rotation.z = angle - Math.PI / 2;
+    ray.scale.set(1, 1, 0.65);
+    ray.name = 'claw_topper_ray';
+    rayParent.add(ray);
+  }
+  kit.group.add(rayParent);
+  // Front & back Sunny face medallions (double-sided visibility)
+  const backFacing = { 1: -1, '-1': 1, 'x+': 'x-', 'x-': 'x+' }[frame.sign];
+  const faceSize = discR * 1.9;
+  picture(looks.sunnyFace, 0, topY, topA + discThick / 2 + 0.008, faceSize, faceSize, frame.sign, 'claw_topper_face');
+  picture(looks.sunnyFace, 0, topY, topA - discThick / 2 - 0.008, faceSize, faceSize, backFacing, 'claw_topper_face');
 
   // --- The rig: what moves (the claw: carriage, cable, head, three prongs), the capsules, the chute flap and the dust sheet ---
   const rig = new THREE.Group();
@@ -366,20 +488,31 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
   // Prongs hang from the head's rim; their geometry hangs from its top, so tilting one swings its tip outward.
   const prongGeometry = new THREE.CylinderGeometry(0.009, 0.013, 0.13, 6).translate(0, -0.065, 0);
   const prongs = [0, 1, 2].map((i) => ({ mesh: add(new THREE.Mesh(prongGeometry, clawMaterial), 'claw_part'), angle: (i / 3) * Math.PI * 2 + Math.PI / 6 }));
+  // Two-tone equator-split prize capsules: colored lower hemisphere + translucent upper dome + equator seam band.
+  const capLowerGeo = new THREE.SphereGeometry(spec.capsuleRadius, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+  const capUpperGeo = new THREE.SphereGeometry(spec.capsuleRadius, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const capBandGeo = new THREE.CylinderGeometry(spec.capsuleRadius * 1.02, spec.capsuleRadius * 1.02, 0.014, 16);
+  const capDomeMat = kit.mat(0xffffff, { transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.1, depthWrite: false, flatShading: false });
+  const capBandMat = solid(0xf2f2f7, { roughness: 0.3 });
   const capsules = spec.laneU.map((u) => {
-    const mesh = add(new THREE.Mesh(new THREE.SphereGeometry(spec.capsuleRadius, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })), 'claw_capsule');
-    world(u, spec.pitTop + spec.capsuleRadius, mid, mesh.position);
-    mesh.visible = false;
-    return { mesh, u };
+    const capGroup = add(new THREE.Group(), 'claw_capsule');
+    const lowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+    capGroup.add(
+      new THREE.Mesh(capLowerGeo, lowerMat),
+      new THREE.Mesh(capUpperGeo, capDomeMat),
+      new THREE.Mesh(capBandGeo, capBandMat),
+    );
+    world(u, spec.pitTop + spec.capsuleRadius, mid, capGroup.position);
+    capGroup.visible = false;
+    return { mesh: capGroup, lowerMat, u };
   });
   const clawParts = [carriage, cable, head, ...prongs.map((p) => p.mesh)];
 
-  // The chute flap: hinged along its top edge, swinging out over the tray. (A plain centred box: setFlap moves its centre round
-  // the hinge, so at rest it is exactly where it looks, for the coplanar test too.)
-  const flapHeight = cy1 - cy0 - 0.02;
+  // The chute flap: hinged along its top edge inside the recessed chute pocket, swinging out over the tray.
+  const flapHeight = cy1 - cy0 - 0.03;
   const flap = add(new THREE.Mesh(new THREE.BoxGeometry(frame.alongZ ? 0.012 : cu1 - cu0 - 0.04, flapHeight, frame.alongZ ? cu1 - cu0 - 0.04 : 0.012),
-    solid(colors.bodyDark)), 'claw_flap');
-  const hinge = world((cu0 + cu1) / 2, cy1 - 0.01, depth + 0.014);
+    bodyDarkMat), 'claw_flap');
+  const hinge = world((cu0 + cu1) / 2, cy1 - 0.016, depth - 0.02);
   // (Which way "out" is: the hinge axis runs along the wall; the sign makes the bottom edge swing away from it.)
   const flapAxis = frame.alongZ ? 'z' : 'x';
   const flapSign = { '+z': -1, '-z': 1, '+x': 1, '-x': -1 }[faces];
@@ -438,9 +571,9 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
     get clawDrop() { return clawDrop; },
     get clawOpen() { return clawOpen; },
     setCapsule(lane, color) {
-      const { mesh, u } = capsules[lane];
+      const { mesh, lowerMat, u } = capsules[lane];
       mesh.visible = live && color !== null && color !== undefined;
-      if (color !== null && color !== undefined) mesh.material.color.setHex(color);
+      if (color !== null && color !== undefined) lowerMat.color.setHex(color);
       if (carried !== lane) {
         world(u, spec.pitTop + spec.capsuleRadius, mid, mesh.position);
         mesh.rotation.set(0, 0, 0);

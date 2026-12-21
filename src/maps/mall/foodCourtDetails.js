@@ -10,6 +10,24 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atmosphere } from '../../config/environment.js';
+import { printedMaterial } from '../../world/mapKit.js';
+import { drawType } from '../../world/typeKit.js';
+
+function makeTrayReturnPlaque() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f5e9cf';
+  ctx.fillRect(0, 0, 512, 96);
+  ctx.strokeStyle = '#28908e';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(5, 5, 502, 86);
+  drawType(ctx, 'THANK YOU · TRAYS HERE', 256, 48, { role: 'wayfinding', size: 42, fill: '#2f2836', maxWidth: 468 });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return printedMaterial(t);
+}
 
 export function buildFoodCourtDetails(kit, layout) {
   const F = layout.foodCourt;
@@ -105,29 +123,49 @@ export function buildFoodCourtDetails(kit, layout) {
     { x: F.minX + 0.18, z: -4.2, dir: 1 },
     { x: F.maxX - 0.18, z: -4.2, dir: -1 },
   ];
+  const plaqueMat = makeTrayReturnPlaque();
   for (const s of stations) {
     const face = (d) => s.x + s.dir * d;
-    // Cabinet + counter top + backsplash.
-    box(s.x, 0.5, s.z, 0.34, 1.0, 1.65, matWood);
-    box(face(0.02), 1.02, s.z, 0.38, 0.05, 1.72, matCream);
-    box(face(-0.14), 1.24, s.z, 0.04, 0.42, 1.68, matTeal);
-    // Swing trash-chute flap.
-    box(face(0.175), 0.66, s.z - 0.35, 0.025, 0.28, 0.42, matDark);
-    box(face(0.19), 0.77, s.z - 0.35, 0.016, 0.03, 0.26, matMetal);
+    const chuteZ = s.z - 0.35;
+    // Recessed cabinet: full-height back half + front half split cleanly around the 0.18 m-deep trash-chute pocket.
+    box(face(-0.085), 0.5, s.z, 0.17, 1.0, 1.65, matWood); // rear carcass
+    box(face(0.085), 0.5, s.z - 0.6975, 0.17, 1.0, 0.255, matWood); // front south wing
+    box(face(0.085), 0.5, s.z + 0.3475, 0.17, 1.0, 0.955, matWood); // front north wing
+    box(face(0.085), 0.24, chuteZ, 0.17, 0.48, 0.44, matWood); // below chute
+    box(face(0.085), 0.92, chuteZ, 0.17, 0.16, 0.44, matWood); // above chute
+    // Counter top + backsplash.
+    box(face(0.02), 1.025, s.z, 0.38, 0.05, 1.72, matCream);
+    box(face(-0.14), 1.25, s.z, 0.04, 0.40, 1.68, matTeal);
+    // Recessed dark chute pocket + stainless side cheeks, surround bezel & angled push-flap.
+    box(face(0.012), 0.66, chuteZ, 0.024, 0.35, 0.42, matDark); // dark back of chute
+    box(face(0.095), 0.488, chuteZ, 0.16, 0.016, 0.42, matDark); // pocket floor liner
+    box(face(0.095), 0.832, chuteZ, 0.16, 0.016, 0.42, matDark); // pocket ceiling liner
+    box(face(0.105), 0.66, chuteZ - 0.21, 0.16, 0.36, 0.024, matMetal); // south stainless cheek
+    box(face(0.105), 0.66, chuteZ + 0.21, 0.16, 0.36, 0.024, matMetal); // north stainless cheek
+    box(face(0.178), 0.848, chuteZ, 0.022, 0.028, 0.46, matMetal); // top stainless frame
+    box(face(0.178), 0.472, chuteZ, 0.022, 0.028, 0.46, matMetal); // bottom stainless sill
+    // Hinge rod + angled inward stainless push-flap + embossed push lip.
+    cyl(face(0.155), 0.818, chuteZ, 0.01, 0.01, 0.40, matMetal, 6, Math.PI / 2);
+    box(face(0.125), 0.675, chuteZ, 0.018, 0.27, 0.38, matMetal, 0, 0, -s.dir * 0.24);
+    box(face(0.112), 0.59, chuteZ, 0.012, 0.026, 0.28, matDark, 0, 0, -s.dir * 0.24);
     // Stacked return trays on top.
     for (let i = 0; i < 4; i++) {
       box(face(0.02), 1.06 + i * 0.028, s.z - 0.42, 0.3, 0.022, 0.42, i % 2 ? matCoral : matTeal);
     }
     // Condiment pumps + napkin stack + straw box.
-    box(face(0.03), 1.13, s.z + 0.12, 0.22, 0.17, 0.18, matMetal);
-    box(face(0.12), 1.13, s.z + 0.12, 0.06, 0.13, 0.13, matPaper);
+    box(face(0.03), 1.135, s.z + 0.12, 0.22, 0.17, 0.18, matMetal);
+    box(face(0.12), 1.135, s.z + 0.12, 0.06, 0.13, 0.13, matPaper);
     for (const [oz, mat] of [[0.36, matCoral], [0.5, matYellow], [0.64, matCream]]) {
-      cyl(face(0.04), 1.12, s.z + oz, 0.04, 0.042, 0.16, mat, 7);
-      cyl(face(0.04), 1.22, s.z + oz, 0.008, 0.008, 0.05, matMetal, 6);
+      cyl(face(0.04), 1.13, s.z + oz, 0.04, 0.042, 0.16, mat, 7);
+      cyl(face(0.04), 1.23, s.z + oz, 0.008, 0.008, 0.05, matMetal, 6);
     }
-    // Wall sign rim above the station.
-    box(face(-0.13), 1.62, s.z, 0.05, 0.22, 1.1, matCoral);
-    box(face(-0.105), 1.62, s.z, 0.02, 0.16, 1.0, matCream);
+    // Framed sign board above the station with printed "THANK YOU · TRAYS HERE" plaque.
+    box(face(-0.135), 1.62, s.z, 0.05, 0.24, 1.14, matCoral);
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.18), plaqueMat);
+    plaque.position.set(face(-0.098), 1.62, s.z);
+    plaque.rotation.y = s.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    plaque.name = 'tray_return_plaque';
+    group.add(plaque);
   }
 
   // --- Overhead festive pennant strands spanning the dining hall (well above jump/headroom) ---

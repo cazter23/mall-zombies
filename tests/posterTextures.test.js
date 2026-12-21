@@ -22,7 +22,7 @@ test('the hallway hangs its satire posters on the walls, 3 cm proud, and the cop
   assert.ok(posters.length >= 8, `${posters.length} posters`);
   for (const p of posters) {
     const gap = Math.min(Math.abs(p.position.z - H.maxZ), Math.abs(p.position.z - H.minZ));
-    assert.ok(Math.abs(gap - 0.03) < 1e-6, `${p.name} is 3 cm off its wall`);
+    assert.ok(Math.abs(gap - 0.03) < 1e-6 || Math.abs(gap - 0.215) < 1e-6, `${p.name} is proud of its wall or storefront surround`);
   }
   for (const line of Object.values(look.hallway.satire)) assert.ok(line.length, 'satire copy present');
   map.dispose();

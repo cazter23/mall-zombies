@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { families, roles, signKinds, posterTypography } from '../src/config/typefaces.js';
+import { signStyles } from '../src/world/signStyles.js';
 import { fonts } from '../src/config/fonts.js';
 import { fontFor, drawType, fitSize, roleOf } from '../src/world/typeKit.js';
 
@@ -173,4 +174,16 @@ test('treatments: outline strokes first, a hard shadow draws under the letters, 
   assert.deepEqual(kinds, ['stroke', 'fill', 'stroke', 'fill']); // shadow (outline + fill), then outline, then the fill
   assert.equal(ctx.calls.find((c) => c[0] === 'fill')[1], 'SALE'); // clearance is upper-case
   assert.equal(fitSize(fakeCtx(), 'x', 'marker', 30, 1000), 30);
+});
+
+test('drawType applies all gradient stops evenly for multi-stop fills', () => {
+  const stops = [];
+  const ctx = fakeCtx();
+  ctx.createLinearGradient = () => ({ addColorStop(t, c) { stops.push([t, c]); } });
+  drawType(ctx, 'HOFFMAN', 10, 10, { role: 'hoffmanBrand', size: 40, fill: ['#fff', '#d9a', '#864'] });
+  assert.deepEqual(stops, [[0, '#fff'], [0.5, '#d9a'], [1, '#864']]);
+});
+
+test('every signStyles painter has a matching entry in signKinds and vice versa', () => {
+  assert.deepEqual(Object.keys(signStyles).sort(), Object.keys(signKinds).sort());
 });

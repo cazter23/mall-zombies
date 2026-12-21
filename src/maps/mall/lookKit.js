@@ -73,9 +73,11 @@ export function createLookKit({ kit, colliders }) {
   };
   const poolGroup = dynamicGroup('look_light_pools');
 
-  /** Wainscot (0 .. heights.wainscot), a chrome rail on top and a colour band, 2 cm proud of a wall, round its `gaps` ([from, to]). `floorY`: an upper floor. */
+  /** Wainscot (baseboard .. heights.wainscot), a chrome rail on top, a colour band, and a subtle 0.03 m dark baseboard skirting strip at floor level, round `gaps` ([from, to]). `floorY`: an upper floor. */
   function bands({ along, from, to, wallAt, facing, gaps = [], colors, heights = {}, name = 'look_wainscot', floorY = 0 }) {
-    const h = { wainscot: 1.1, rail: 0.05, band: [1.32, 1.5], ...heights };
+    const h = { baseboard: 0.11, wainscot: 1.1, rail: 0.05, band: [1.32, 1.5], ...heights };
+    const showBaseboard = colors.baseboard !== false && (colors.wainscot != null || colors.baseboard != null);
+    const baseboard = showBaseboard ? mat(colors.baseboard ?? 0x26212c, { roughness: 0.6 }) : null;
     const wainscot = colors.wainscot != null ? mat(colors.wainscot, { roughness: 0.6 }) : null;
     const rail = colors.rail != null ? mat(colors.rail, { roughness: 0.25, metalness: 0.8 }) : null;
     const band = colors.band != null ? mat(colors.band, { roughness: 0.55 }) : null;
@@ -88,13 +90,15 @@ export function createLookKit({ kit, colliders }) {
     if (cursor < to) pieces.push([cursor, to]);
     const a = wallAt;
     const b = wallAt + facing * 0.02;
+    const baseOut = wallAt + facing * 0.032;
     const c = wallAt + facing * 0.035;
     for (const [u0, u1] of pieces) {
       if (u1 - u0 < 0.05) continue;
       const place = (y0, y1, d0, d1, m) => (along === 'x'
         ? box(u0, floorY + y0, Math.min(d0, d1), u1, floorY + y1, Math.max(d0, d1), m, { collide: false, name })
         : box(Math.min(d0, d1), floorY + y0, u0, Math.max(d0, d1), floorY + y1, u1, m, { collide: false, name }));
-      if (wainscot) place(0, h.wainscot, a, b, wainscot);
+      if (baseboard) place(0, h.baseboard, a, baseOut, baseboard);
+      if (wainscot) place(baseboard ? h.baseboard : 0, h.wainscot, a, b, wainscot);
       if (rail) place(h.wainscot, h.wainscot + h.rail, a, c, rail);
       if (band) place(h.band[0], h.band[1], a, b, band);
     }
@@ -138,8 +142,12 @@ export function createLookKit({ kit, colliders }) {
     return m;
   }
 
-  /** A poster / banner / notice (world/posterTextures.js): printed, so it takes the room's light (world/mapKit.js printedMaterial). */
-  function poster(kind, options, x, y, z, w, h, facing) {
+  /**
+   * A poster / banner / notice (world/posterTextures.js): printed, so it takes the room's light (world/mapKit.js printedMaterial).
+   * Mounts onto a flush 0.025 m backing/bezel by default so wall posters never float in mid-air; casual handwritten flyers
+   * default to lightweight tape tabs (`frame: 'taped'`), ghost murals default to `frame: false`.
+   */
+  function poster(kind, options, x, y, z, w, h, facing, mount = {}) {
     const texture = makePosterTexture(kind, options);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), printedMaterial(texture));
     m.position.set(x, y, z);
@@ -147,6 +155,40 @@ export function createLookKit({ kit, colliders }) {
     m.name = `poster_${kind}`;
     kit.group.add(m);
     posters.push(m);
+
+    const mode = mount.frame ?? options?.frame ?? (kind === 'ghost' ? false : options?.typeface === 'handwritten' ? 'taped' : 'framed');
+    if (mode && facing !== 'floor') {
+      const alongX = facing === 1 || facing === -1;
+      const dir = facing === 1 || facing === 'x+' ? 1 : -1;
+      const wallCoord = alongX ? z : x;
+      const centerU = alongX ? x : z;
+      const place = (u0, y0, u1, y1, d0, d1, material) => {
+        const a = wallCoord + dir * d0, b = wallCoord + dir * d1;
+        return alongX
+          ? box(u0, y0, Math.min(a, b), u1, y1, Math.max(a, b), material, { collide: false, name: `hallway_poster_mount_${kind}` })
+          : box(Math.min(a, b), y0, u0, Math.max(a, b), y1, u1, material, { collide: false, name: `hallway_poster_mount_${kind}` });
+      };
+      const hw = w / 2, hh = h / 2;
+      const frameMat = mat(mount.frameColor ?? 0x262030);
+      // Flush backing seated cleanly behind wall light pools & wainscot (0.025 m behind poster plane)
+      place(centerU - hw + 0.006, y - hh + 0.006, centerU + hw - 0.006, y + hh - 0.006, -0.029, -0.025, frameMat);
+      if (mode === 'taped') {
+        // Lightweight masking-tape tabs at the top corners for casual flyers
+        const tapeMat = mat(0xe6dcc0);
+        const tw = Math.min(0.11, w * 0.16), th = 0.032;
+        for (const side of [-1, 1]) {
+          const tu = centerU + side * (hw - tw * 0.45);
+          place(tu - tw / 2, y + hh - th * 0.35, tu + tw / 2, y + hh + th * 0.65, 0.005, 0.009, tapeMat);
+        }
+      } else {
+        // Slim perimeter bezel frame sharing frameMat, 5 mm proud of poster plane
+        const bw = mount.border ?? 0.026;
+        place(centerU - hw - bw, y + hh - 0.006, centerU + hw + bw, y + hh + bw, -0.029, 0.005, frameMat);
+        place(centerU - hw - bw, y - hh - bw, centerU + hw + bw, y - hh + 0.006, -0.029, 0.005, frameMat);
+        place(centerU - hw - bw, y - hh + 0.006, centerU - hw + 0.006, y + hh - 0.006, -0.029, 0.005, frameMat);
+        place(centerU + hw - 0.006, y - hh + 0.006, centerU + hw + bw, y + hh - 0.006, -0.029, 0.005, frameMat);
+      }
+    }
     return m;
   }
 

@@ -126,9 +126,17 @@ export function buildMegaMartLook({ looks, kit, layout, keepClear = [] }) {
   const east = M.maxX - 0.05;
   const south = M.minZ + 0.05;
   const tY = L.trimY;
-  kit.sign(sat.slogan, { x: 29.4, y: 4.42, z: north, facing: -1, width: 7.3, height: .72,
+  const fasciaNavy = kit.mat(L.wainscot), fasciaTrim = kit.mat(L.band);
+  // 3D framed fascia boards backing the large Mega Mart department headers.
+  kit.box(29.4 - 3.74, 4.42 - .41, M.maxZ - .08, 29.4 + 3.74, 4.42 + .41, M.maxZ - .002, fasciaNavy, { collide: false, name: 'mart_price_promise_fascia' });
+  for (const dy of [-.41, .41]) kit.box(29.4 - 3.78, 4.42 + dy - .03, M.maxZ - .095, 29.4 + 3.78, 4.42 + dy + .03, M.maxZ - .008, fasciaTrim, { collide: false, name: 'mart_price_promise_trim' });
+  for (const dx of [-3.74, 3.74]) kit.box(29.4 + dx - .04, 4.42 - .38, M.maxZ - .095, 29.4 + dx + .04, 4.42 + .38, M.maxZ - .008, fasciaTrim, { collide: false, name: 'mart_price_promise_trim' });
+  kit.sign(sat.slogan, { x: 29.4, y: 4.42, z: M.maxZ - .088, facing: -1, width: 7.3, height: .72,
     style: 'martBrand', subtext: 'THE MEGA MART PRICE PROMISE' }).name = 'mart_price_promise';
-  kit.sign(sat.live, { x: east, y: 4.4, z: -13.5, facing: 'x-', width: 6.4, height: .68,
+  kit.box(M.maxX - .08, 4.4 - .39, -13.5 - 3.29, M.maxX - .002, 4.4 + .39, -13.5 + 3.29, fasciaNavy, { collide: false, name: 'mart_savings_header_fascia' });
+  for (const dy of [-.39, .39]) kit.box(M.maxX - .095, 4.4 + dy - .03, -13.5 - 3.33, M.maxX - .008, 4.4 + dy + .03, -13.5 + 3.33, fasciaTrim, { collide: false, name: 'mart_savings_header_trim' });
+  for (const dz of [-3.29, 3.29]) kit.box(M.maxX - .095, 4.4 - .36, -13.5 + dz - .04, M.maxX - .008, 4.4 + .36, -13.5 + dz + .04, fasciaTrim, { collide: false, name: 'mart_savings_header_trim' });
+  kit.sign(sat.live, { x: M.maxX - .088, y: 4.4, z: -13.5, facing: 'x-', width: 6.4, height: .68,
     style: 'martBrand', subtext: 'LOW PRICES EVERY DAY' }).name = 'mart_savings_header';
   neon.tube([[west + 0.4, tY, south], [M.maxX - 0.4, tY, south]], { color: S.emergency, flicker: 'dying' });
 
@@ -274,7 +282,8 @@ export function buildLevelTwoLook({ looks, layout, floorY, hole, keepClear = [] 
   // Neon: the sunset slogan over the south-west vent, YOUR STORE HERE! over the escalator lobby, pink trim along both long walls.
   const neon = looks.neon('level2');
   neon.sign({ text: sat.sunset, style: 'script', x: -12, y: y(2.75), z: south, facing: 1, height: 0.24, color: S.sunset, backing, border: L.trim, flickerLetters: [8] });
-  neon.sign({ text: sat.leasing, style: 'wide', x: -15, y: y(2.75), z: north, facing: -1, height: 0.26, color: S.leasing, backing, flickerLetters: [11] });
+  // Mounted cleanly on the recessed vacant storefront's fascia header (promenadeStorefronts.js).
+  neon.sign({ text: sat.leasing, style: 'wide', x: -15.1, y: y(2.69), z: H.maxZ - 0.275, facing: -1, height: 0.24, color: S.leasing, backing, flickerLetters: [11] });
   // The pink trim runs along the soffits' front edges (config/concourse.js soffits.level2: the lowered bulkheads over the
   // shopfronts), so the middle of the Promenade reads raised; the south run keeps its flickering west half.
   const SO = concourse.soffits.level2;
@@ -289,8 +298,8 @@ export function buildLevelTwoLook({ looks, layout, floorY, hole, keepClear = [] 
   looks.pool(-12, y(2.75), H.minZ + 0.026, 7.5, 1.1, 1, S.sunset, P.wallOpacity);
   looks.pool(-15, y(2.75), H.maxZ - 0.026, 4.6, 1.1, -1, S.leasing, P.wallOpacity);
 
-  // Posters, 3 cm proud: the leasing notice under its neon, a banner over the south benches, Sunny on the east wall.
-  looks.poster('notice', { title: sat.leasingNote[0], body: sat.leasingNote[1], header: '#22c3d6', typeface: 'utility' }, -15, y(1.8), H.maxZ - 0.03, 1.2, 0.9, -1);
+  // Posters, 3 cm proud: the leasing notice taped to the vacant bay glass, a banner over the south benches, Sunny on the east wall.
+  looks.poster('notice', { title: sat.leasingNote[0], body: sat.leasingNote[1], header: '#22c3d6', typeface: 'utility' }, -15.65, y(1.42), H.maxZ - 0.24, 1.08, 0.80, -1, { frame: 'taped' });
   looks.poster('banner', { text: sat.top[0], sub: sat.top[1], colors: ['#ffb38a', '#c9b6e4'] }, -6.7, y(1.9), H.minZ + 0.03, 3.4, 0.9, 1);
   looks.poster('sunny', { text: sat.view[0], sub: sat.view[1] }, H.maxX - 0.03, y(1.9), 0, 1.0, 1.5, 'x-');
   for (const b of promenade.details.wallBanners) { // the north wall's bare stretches
@@ -443,20 +452,20 @@ export function buildDepartmentStoreLook({ looks, kit, layout, keepClear = [] })
     facade('hoffman_jamb', x0, .02, .035, x1, 3.48, .2, walnut);
     facade('hoffman_brass_inlay', x0 + .075, .12, .204, x0 + .11, 3.39, .226, brass);
   }
-  // A shallow, dark vitrine beside the gate, with a lit display bust above a collection card.
-  const display = gate.to + 1.12;
-  facade('hoffman_vitrine', display - .73, .64, .038, display + .73, 3.16, .105, velvet);
-  for (const x of [display - .75, display + .68]) facade('hoffman_window_edge', x, .63, .108, x + .072, 3.17, .26, brass);
-  facade('hoffman_display_sill', display - .68, .66, .116, display + .68, .82, .285, walnut);
-  facade('hoffman_display_light', display - .675, 3.04, .12, display + .675, 3.15, .27,
+  // A sleek vertical dark vitrine beside the gate (x -15.15..-14.41), cleanly clear of the Prize Counter (-14.33..-11.67).
+  const display = gate.to + 0.72;
+  facade('hoffman_vitrine', display - .35, .64, .038, display + .35, 3.16, .105, velvet);
+  for (const x of [display - .37, display + .31]) facade('hoffman_window_edge', x, .63, .108, x + .06, 3.17, .26, brass);
+  facade('hoffman_display_sill', display - .32, .66, .116, display + .32, .82, .285, walnut);
+  facade('hoffman_display_light', display - .315, 3.04, .12, display + .315, 3.15, .27,
     kit.mat(0xeac688, { emissive: 0xeac688, emissiveIntensity: .55 }));
   const plaster = kit.mat(0xf3dac0);
-  facade('hoffman_bust_plinth', display - .27, 1.08, .125, display + .27, 1.36, .248, brass);
-  facade('hoffman_bust_jacket', display - .24, 1.34, .14, display + .24, 1.97, .258, kit.mat(0x25313c));
-  facade('hoffman_bust_neck', display - .069, 1.95, .13, display + .069, 2.12, .226, plaster);
-  facade('hoffman_bust_head', display - .108, 2.105, .135, display + .108, 2.42, .253, plaster);
-  facade('hoffman_bust_shirt', display - .046, 1.61, .259, display + .046, 1.95, .273, plaster);
-  plaque('EVENINGWEAR', display, .94, hallNorth - .246, 1.03, .225, -1);
+  facade('hoffman_bust_plinth', display - .21, 1.08, .125, display + .21, 1.36, .248, brass);
+  facade('hoffman_bust_jacket', display - .19, 1.34, .14, display + .19, 1.97, .258, kit.mat(0x25313c));
+  facade('hoffman_bust_neck', display - .065, 1.95, .13, display + .065, 2.12, .226, plaster);
+  facade('hoffman_bust_head', display - .10, 2.105, .135, display + .10, 2.42, .253, plaster);
+  facade('hoffman_bust_shirt', display - .042, 1.61, .259, display + .042, 1.95, .273, plaster);
+  plaque('EVENINGWEAR', display, .94, hallNorth - .246, .60, .19, -1);
 
   // An inset-looking runner guides the approach from the gate without changing the floor collision.
   const runner = (name, x0, x1, z0, z1, top, material) =>

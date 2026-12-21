@@ -116,7 +116,8 @@ The title mode chooser is tested for its order (Directed first) and default focu
 `tests/menus.test.js` also checks that the run mode is remembered through game/settings.js (no tab, in no preset, kept by Reset everything), and that starting from the chooser
 (ui/runStart.js) stores the mode and plays once with no reset and no Fresh shift screen, the chooser staying up until play starts and a late pointer lock after Back being refused.
 Menu regressions: `tests/menus.test.js` covers modal inert/focus isolation, Tab/Escape, controller presets including
-equal/custom values, reset buttons/confirmation and native-resolution readout. `tests/blood.test.js` also changes
+equal/custom values, reset buttons/confirmation and native-resolution readout. `tests/menuPersonality.test.js` covers
+front-desk UI sound recipes and Sunny's reactive title/receipt quips. `tests/blood.test.js` also changes
 splatter while paused, clearing flesh effects/pools immediately without removing dust or tracers.
 `tests/retailUi.test.js` covers PA message priority, duplicates, bounded queues/cancellation, real purchase-ticket shortages,
 sale/base prices, weapon/ammo distinctions, attachment replacement/tradeoff text and warranty transitions.
