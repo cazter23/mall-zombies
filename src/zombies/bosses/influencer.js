@@ -8,7 +8,7 @@ export function createInfluencerBehavior({ zombie, zombies, rounds, player, coll
   const { filming: cfg, followers, fans, flash } = zombie.type;
   const nav = zombies.nav;
   const eye = new THREE.Vector3(), aim = new THREE.Vector3();
-  let moveIn = 0, spot = null, path = [], waypoint = 0, pending = 0, flashIn = 0, windup = null;
+  let moveIn = 0, spot = null, path = [], waypoint = 0, pending = 0, flashIn = 0, windup = null, gainPause = 0;
   let triggered = new Set();
   zombie.followers = 0;
   zombie.phoneFlashWindup = null;
@@ -38,10 +38,19 @@ export function createInfluencerBehavior({ zombie, zombies, rounds, player, coll
   };
   return {
     get spot() { return spot; },
-    onHit({ headshot }) { zombie.followers=Math.max(0,zombie.followers-(headshot?followers.headshot:followers.hit)); },
+    onHit({ headshot }) {
+      zombie.followers=Math.max(0,zombie.followers-(headshot?followers.headshot:followers.hit));
+      if (followers.hitPauseSeconds > 0) gainPause = Math.max(gainPause, followers.hitPauseSeconds);
+    },
     update(dt) {
       if (zombie.state==='spawning') return;
-      zombie.followers+=followers.perSecond*dt;
+      gainPause = Math.max(0, gainPause - dt);
+      const liveFans = followers.maxFansForGain > 0
+        ? (zombies.zombies ?? []).filter((z) => z.isAlive && z.fanOwner === zombie).length
+        : 0;
+      if (gainPause === 0 && !(followers.maxFansForGain > 0 && liveFans >= followers.maxFansForGain)) {
+        zombie.followers+=followers.perSecond*dt;
+      }
       for (const threshold of followers.thresholds) if (zombie.followers>=threshold && !triggered.has(threshold)) {
         triggered.add(threshold); request(fans.perThreshold,'followers');
       }

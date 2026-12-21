@@ -23,7 +23,7 @@ test('no discount: every price is exactly the config price', () => {
     assert.equal(p.priceOf('wardrobe', id), price, id);
     assert.equal(p.priceOf('wearOMatic', id), Math.round((price * economy.wearOMatic.markup) / economy.discountRoundTo) * economy.discountRoundTo, `${id} at the WEAR-O-MATIC`);
   }
-  assert.deepEqual(PRICE_CATEGORIES, ['door', 'weapon', 'ammo', 'ammoCache', 'tier', 'melee', 'workshop', 'attachment', 'wardrobe', 'wearOMatic', 'claw', 'kiosk', 'closing', 'hazard', 'secondChance']);
+  assert.deepEqual(PRICE_CATEGORIES, ['door', 'weapon', 'ammo', 'ammoCache', 'tier', 'workshop', 'attachment', 'wardrobe', 'wearOMatic', 'claw', 'kiosk', 'closing', 'hazard', 'secondChance']);
 });
 
 test('a discount hits only its category, rounds to the nearest 10, and can be removed', () => {
@@ -34,7 +34,8 @@ test('a discount hits only its category, rounds to the nearest 10, and can be re
   assert.equal(p.priceOf('door', 'megaMart'), economy.doors.megaMart, 'doors untouched');
   assert.equal(p.priceOf('ammo', 'nailGun'), economy.wallBuys.nailGun.ammo, 'ammo untouched');
   p.setDiscount('ammoCache', 0.33);
-  assert.equal(p.priceOf('ammoCache'), 270); // 400 * 0.67 = 268 -> 270
+  assert.equal(p.priceOf('ammoCache'), 330); // 500 * (1 - 0.33) -> 330
+  assert.equal(p.priceOf('ammoCache', 'nailGun'), 420); // 1.25 * 500 = 630; 630 * 0.67 = 422.1 -> 420
   p.setDiscount('weapon', 0);
   assert.equal(p.priceOf('weapon', 'nailGun'), 1000);
   p.reset();
@@ -88,7 +89,7 @@ test('the real game charges sale prices for a gun, its ammo and the RESTOCK-O-MA
   t.tick(120);
   g.gun.weapon.magazine = 1;
   const cache = g.map.features.find((f) => f.kind === 'ammoCache');
-  assert.equal(buy(cache.position.x + 1.5, cache.position.z, 90), half(economy.ammoCache.price), 'the cache on sale');
+  assert.equal(buy(cache.position.x + 1.5, cache.position.z, 90), half(g.pricing.basePriceOf('ammoCache', g.gun.def.id)), 'the cache on sale');
 });
 
 test('a sale that starts mid-hold: you pay the price when the hold completes', () => {

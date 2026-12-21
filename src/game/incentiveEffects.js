@@ -257,7 +257,8 @@ export function createIncentiveEffects({ events, player, gun, zombies, stats, pr
       for (const position of pending) {
         events.emit('incentiveBurst', { position, radius: def.radius, color: def.color });
         for (const z of living()) if (near(position, z.position, def.radius)) {
-          z.takeHit({ damage: def.damage, part: 'body', source: 'incentive' });
+          const burstDamage = Math.max(def.damage, Math.round((z.maxHealth ?? 0) * (def.healthFraction ?? 0)));
+          z.takeHit({ damage: burstDamage, part: 'body', source: 'incentive' });
         }
       }
     },

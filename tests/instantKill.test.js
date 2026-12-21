@@ -150,7 +150,7 @@ test('Build-A-Blaster on the wonder weapon: a stuffed Return to Sender still ret
   assert.ok(fired >= 1, 'the Last Round heart fired its stuffing');
 });
 
-test('paid ammo machines redirect Return to Sender without taking points or tickets, even when full', (t) => {
+test('paid ammo machines redirect Return to Sender without taking points, even when full', (t) => {
   const run = headlessGame();
   const { g } = run;
   t.after(() => { g.resetRun(); g.map.dispose(); });
@@ -158,8 +158,8 @@ test('paid ammo machines redirect Return to Sender without taking points or tick
   g.map.areaUnlocks.openAll();
   g.gun.give(rts);
   run.tick(120);
-  g.wallet.earn(10000); g.tickets.add(1000);
-  const points = g.wallet.points, tickets = g.tickets.count;
+  g.wallet.earn(10000);
+  const points = g.wallet.points;
   const caches = g.map.features.filter(({ kind }) => kind === 'ammoCache');
   for (const full of [false, true]) {
     g.gun.weapon.magazine = full ? rts.magazineSize : 0;
@@ -175,13 +175,6 @@ test('paid ammo machines redirect Return to Sender without taking points or tick
       assert.equal(g.wallet.points, points);
       assert.equal(g.gun.weapon.magazine, full ? rts.magazineSize : 0);
     }
-    const prize = g.map.features.find(({ kind }) => kind === 'prizeCounter').slots.find(({ id }) => id === 'ammo');
-    run.standAt(prize.position.x, prize.position.z - 1.2, 180);
-    assert.equal(g.interactions.prompt?.id, 'ammo');
-    assert.match(g.interactions.prompt.blocked, /Returns Desk/);
-    run.press('KeyF', 30);
-    assert.equal(g.tickets.count, tickets);
-    assert.equal(g.wallet.points, points);
   }
   g.gun.weapon.magazine = g.gun.weapon.reserve = 0;
   g.gun.weapon.restock(0.5);

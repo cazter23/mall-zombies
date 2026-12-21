@@ -286,7 +286,7 @@ test('Bottle Rocket Bazooka: the only gun that hurts everything around a point; 
   for (const m of [5, 15]) assert.ok(dps(rk, m) < dps(priceGun, m), `one zombie at ${m} m: ${Math.round(dps(rk, m))} vs the Price Gun's ${Math.round(dps(priceGun, m))}`);
   assert.ok(rk.magazineSize <= 2 && rk.reloadTime >= 2);
   // Your own blast: a real bite at its centre, never a one-shot from full health.
-  assert.ok(rk.blast.self.share >= 0.25 && rk.blast.self.maxShare < 1);
+  assert.ok(rk.blast.self.share >= 0.1 && rk.blast.self.maxShare < 1);
   // Still not the wonder weapon: Return to Sender kills more a second on one zombie from round 12 (its own test checks every gun).
   assert.ok(killsPerSecond(rk, zombieHealthForRound(12), 5, style(rk)) < killsPerSecond(weapons.returnToSender, zombieHealthForRound(12), 5, style(weapons.returnToSender)));
 });

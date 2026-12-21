@@ -1047,11 +1047,10 @@ function atNightSafe(t) {
   return { ...game, safe, approach, line: () => g.closing.checklist.find(({ bossId }) => bossId === 'guard') };
 }
 
-test('the Night Safe and the three existing counters keep their own prompts', (t) => {
+test('the Night Safe and Customer Service counters keep their own prompts', (t) => {
   const { g, safe, approach, standAt } = atNightSafe(t);
   const desk = g.map.features.find(({ kind }) => kind === 'upgradeDesk');
-  const prize = g.map.features.find(({ kind }) => kind === 'prizeCounter').slots[0];
-  for (const [spot, kind] of [[desk.position, 'tier'], [desk.meleePosition, 'melee'], [prize.position, 'prize']]) {
+  for (const [spot, kind] of [[desk.position, 'tier'], [desk.secondChancePosition, 'secondChance']]) {
     standAt(spot.x, spot.z - 1.4, 180);
     assert.equal(g.interactions.prompt?.kind, kind);
   }
@@ -1685,7 +1684,7 @@ test('the Last Customer has no random debut, retains the planned combat numbers 
   const type = bossTypes.lastCustomer;
   assert.equal(Object.hasOwn(type, 'firstRounds'), false);
   for (const roll of [0, 0.12, 0.5, 0.99]) assert.ok(![...chooseBossSchedule(() => roll).values()].includes(type.id));
-  assert.equal(type.healthMultiplier, 16);
+  assert.equal(type.healthMultiplier, 13);
   assert.equal(type.speed, 2.6);
   assert.equal(type.attack.damage, 60);
   assert.equal(economy.killValues.lastCustomer, 2500);
@@ -1902,7 +1901,7 @@ test('missing the six-second return window restores a quarter of max health and 
   assert.equal(boss.state, 'speechless');
   tick(5);
   assert.equal(boss.state, 'chasing');
-  assert.equal(boss.health, boss.maxHealth * 0.25);
+  assert.equal(boss.health, boss.maxHealth * boss.type.recoverHealthFraction);
   assert.equal(isReturnable(boss), false);
   assert.notEqual(g.interactions.prompt?.id, 'handReturn');
   empty();
@@ -2056,12 +2055,11 @@ test('the Returns Desk sells half-rate ammo for twenty-five hundred without a ch
   assert.ok(g.interactions.prompt.blocked);
 });
 
-test('the Returns Desk, night safe, three service windows and Prize Counter keep their own prompts', (t) => {
+test('the Returns Desk, night safe, and service windows keep their own prompts', (t) => {
   const { g, approach, standAt } = atReturnsDesk(t);
   const desk = g.map.features.find(({ kind }) => kind === 'upgradeDesk');
   const safe = g.map.features.find(({ kind }) => kind === 'nightSafe');
-  const prize = g.map.features.find(({ kind }) => kind === 'prizeCounter').slots[0];
-  for (const [spot, kind] of [[desk.position, 'tier'], [desk.meleePosition, 'melee'], [desk.secondChancePosition, 'secondChance'], [prize.position, 'prize']]) {
+  for (const [spot, kind] of [[desk.position, 'tier'], [desk.secondChancePosition, 'secondChance']]) {
     standAt(spot.x, spot.z - 1.4, 180);
     assert.equal(g.interactions.prompt?.kind, kind);
   }

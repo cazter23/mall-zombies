@@ -25,7 +25,7 @@ export const economy = {
     mannequin: 100,
     cartPusher: 130, // 1.8x a Shopper's health (an even per-bullet payout would be 108), a little extra for how dangerous it is
     mascot: 300,
-    janitor: 300,
+    janitor: 550,
     manager: 1000,
     guard: 750,
     influencer: 1000,
@@ -67,6 +67,7 @@ export const economy = {
       ],
       healthMultiplier: 1.8, // (was 2.2: a bullet sponge by round 12)
       introSpawnIndex: 1,
+      maxAlive: 3,
     },
     mannequin: {
       fromRound: 8, shareByRound: [{ fromRound: 8, share: .05 }, { fromRound: 12, share: .08 }],
@@ -115,11 +116,9 @@ export const economy = {
   // Gun upgrades (what they do: config/upgrades.js). Tiers are bought one at a time for the gun in your hand;
   // each tier costs about one round's earnings at the round it's meant for (round 12 pays ~3,400).
   upgrades: {
-    // PLACEHOLDER PRICES: ritual and restuff are not decided yet (the economy simulation sets them).
-    workshop: { ritual: 1500, restuff: 750 },
+    workshop: { ritual: 4000, restuff: 750 },
     tiers: { deluxe: 1000, premium: 3000, platinum: 6000 },
-    renewals: [4000, 5000, 6500, 8000, 10000], // Warranty Renewals past Platinum (config/upgrades.js renewals), each dearer than the last // (the support upgrade: a build, 1500, hits harder than any single tier)
-    melee: { sharpened: 1500, pro: 4000 }, // Box cutter tiers at the Customer Service desk's second window (config/upgrades.js melee)
+    renewals: [4000, 5000, 6500, 8000, 10000, 12500, 15000, 18000, 21000, 25000], // Warranty Renewals past Platinum (config/upgrades.js renewals), each dearer than the last
     attachments: {
       extendedNozzle: 1000, sawnOff: 1000, // barrel (Mega Mart hardware)
       laserPointer: 750, zoomLens: 750, // sight (Byte Me Electronics)
@@ -139,8 +138,8 @@ export const economy = {
   // a convenience fee, rounded to discountRoundTo. Read through g.pricing.priceOf('wearOMatic', id).
   wearOMatic: { markup: 1.2 },
 
-  // Ammo cache (the vending machine in the Food Court): refills the gun in your hand, any gun, one flat price.
-  ammoCache: { price: 400 },
+  // Ammo cache (RESTOCK-O-MATIC): refills the gun in your hand for 1.25x its wall-buy ammo price (or `price` for non-wall guns).
+  ammoCache: { price: 500, markup: 1.25 },
   // Second Chance (Customer Service's third window; game/secondChance.js): one automatic self-revive per run. What the revive
   // gives is in config/feel.js (health.secondChance). In no Flash Sale group; the Discount Code and Employee Discount apply.
   secondChance: { price: 2000 },
@@ -166,8 +165,8 @@ export const economy = {
   // now (every door already open, every wall gun owned, every gun already Platinum).
   flashSales: {
     enabled: true,
-    firstDelaySeconds: 110, // quiet time into a run before the first teaser (120 s to go-live with teaserSeconds)
-    gapSeconds: { min: 120, max: 240 }, // quiet time after a sale ends
+    firstDelaySeconds: 180, // quiet time into a run before the first teaser (190 s to go-live with teaserSeconds)
+    gapSeconds: { min: 240, max: 420 }, // quiet time after a sale ends (rarer, higher-signal events)
     teaserSeconds: 10, // warning lead time announced on the PA before a sale goes live
     durationSeconds: 45,
     retrySeconds: 30, // when nothing was worth discounting, look again this soon
@@ -187,7 +186,7 @@ export const economy = {
     },
     doorbuster: {
       enabled: true,
-      weight: 0.55, // weighted alongside eligible normal groups (rarer than normal category sales)
+      weight: 0.85, // weighted alongside eligible normal groups
       fromRound: 3, // never before round 3 on scheduled rolls
       durationSeconds: 20, // short window on one specific unowned / reachable item
       discounts: { min: 0.65, max: 0.75, step: 0.05 }, // steep 65-75% off one item
@@ -287,7 +286,7 @@ export const economy = {
       {
         id: 'apparel', label: 'Apparel', categories: ['wardrobe', 'wearOMatic'], weight: 1, // (the racks, and the arenas' WEAR-O-MATIC)
         start: { kicker: 'Flash sale', text: 'Apparel is {pct}% off! Try before you die.' },
-        end: { kicker: 'Sale over', text: 'The apparel sale has ended. Fitting rooms are still free.' },
+        end: { kicker: 'Sale over', text: 'The apparel sale has ended. Style remains optional.' },
       },
       {
         // GRAB-A-GUN (game/features/clawMachine.js). No eligibility rule: a sale while the machine is closed is simply wasted.

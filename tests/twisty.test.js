@@ -151,7 +151,7 @@ test('popping helmet drops a salt crystal patch that expires after 10 seconds an
   assert.equal(poolNodes().length, 8);
 });
 
-test('walking across salt plays crunch sound with zero damage and zero slow; standing still, outside, or mid-air is silent', (t) => {
+test('walking across salt plays crunch sound with zero damage and applies salt slow; standing still, outside, or mid-air is silent', (t) => {
   const { g, sounds, tick, standAt, input, trail } = fixture(t);
   g.health.invulnerable = false;
   const startHealth = g.health.fraction;
@@ -163,34 +163,36 @@ test('walking across salt plays crunch sound with zero damage and zero slow; sta
   assert.equal(trail.active.length, 1);
   const spot = { x: trail.active[0].x, z: trail.active[0].z };
 
-  // Teleporting straight onto the patch and standing completely still emits no crunch, damage, or slow.
+  // Teleporting straight onto the patch and standing completely still emits no crunch or damage, and applies the salt surface slow.
   standAt(spot.x, spot.z);
   sounds.length = 0;
   tick(ticks(1));
   assert.equal(sounds.filter((s) => s === 'saltCrunch').length, 0, 'standing still is silent');
   assert.equal(g.health.fraction, 1, 'no damage');
-  assert.equal(g.stats.surfaceSpeed, 1, 'no slow');
+  assert.equal(g.stats.surfaceSpeed, patchCfg.speedFraction, 'salt slows grounded footing');
 
-  // Walking forward across the active patch plays saltCrunch while speed & health remain untouched.
+  // Walking forward across the active patch plays saltCrunch, applies the salt slow, and deals zero health damage.
   sounds.length = 0;
   input.held.add('KeyW');
-  tick(ticks(0.35));
+  tick(ticks(0.2));
   const walkSpeed = Math.hypot(g.player.velocity.x, g.player.velocity.z);
   input.held.delete('KeyW');
   assert.ok(sounds.includes('saltCrunch'), 'walking on salt triggers saltCrunch');
-  assert.ok(walkSpeed >= 4.9 && walkSpeed <= g.stats.walkSpeed + 1e-6, `walk speed unaffected (${walkSpeed} vs ${g.stats.walkSpeed})`);
-  assert.equal(g.stats.surfaceSpeed, 1, 'no surface slow from salt');
+  const expectedWalk = g.stats.walkSpeed * patchCfg.speedFraction;
+  assert.ok(walkSpeed >= expectedWalk * 0.9 && walkSpeed <= expectedWalk + 0.1, `walk speed slowed (${walkSpeed.toFixed(2)} vs ${expectedWalk.toFixed(2)})`);
+  assert.equal(g.stats.surfaceSpeed, patchCfg.speedFraction, 'surface slow active on salt');
   assert.equal(g.health.fraction, 1, 'no health lost from salt');
 
-  // Walking well outside radius produces no crunch.
+  // Walking well outside radius produces no crunch and clears the slow.
   standAt(spot.x + patchCfg.radius + 2, spot.z);
   sounds.length = 0;
   input.held.add('KeyA');
   tick(ticks(0.3));
   input.held.delete('KeyA');
   assert.equal(sounds.filter((s) => s === 'saltCrunch').length, 0, 'walking outside patch is silent');
+  assert.equal(g.stats.surfaceSpeed, 1, 'slow clears outside salt');
 
-  // Airborne jump over the patch produces no crunch while ungrounded.
+  // Airborne jump over the patch produces no crunch and clears the slow while ungrounded.
   standAt(spot.x, spot.z);
   g.player.grounded = false;
   g.player.position.y = 0.05;
@@ -198,6 +200,7 @@ test('walking across salt plays crunch sound with zero damage and zero slow; sta
   g.player.position.x += 0.2;
   tick(1);
   assert.equal(sounds.filter((s) => s === 'saltCrunch').length, 0, 'airborne over patch is silent');
+  assert.equal(g.stats.surfaceSpeed, 1, 'no slow while airborne');
 });
 
 test('round end, death, Play again, and Save & Quit all clear salt patches', (t) => {

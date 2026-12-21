@@ -19,7 +19,7 @@ function fixture() {
   g.map.areaUnlocks.openAll();
   g.health.invulnerable = true;
   g.gun.give(weapons.nailGun); t.tick(50);
-  g.wallet.earn(50000);
+  g.wallet.earn(500000);
   const ritual = g.features.list.find(f => f.feature.kind === 'workshop').instance.ritual;
   const bench = g.map.features.find(f => f.kind === 'workshop');
   const stand = (x, z, yaw) => { g.player.teleport({ position: new THREE.Vector3(x, Y, z), yaw }); g.player.pitch = 0; t.tick(); };

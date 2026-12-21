@@ -64,21 +64,39 @@ export const PLUSH = Object.freeze({ plush: true, id: null, capsule: 'plush' });
  * can't fill (fewer guns than lanes) stays null. A drawn gun gets its attachment now (nothing after the press is random):
  * `refurbished` (a carried gun: one of its free-slot attachments) and `spare` (any that fits: used if you buy the gun meanwhile).
  */
-export function rollCapsules(pool, plushChance = 0, random = Math.random, lanes = cfg.lanes) {
+const HIGH_CAPSULES = new Set(['purple', 'gold', 'rainbow']);
+
+export function rollCapsules(pool, plushChance = 0, random = Math.random, lanes = cfg.lanes, { guaranteeHigh = false } = {}) {
   const plushLane = plushChance > 0 && random() < plushChance ? Math.floor(random() * lanes) : -1;
   const left = pool.filter((p) => p.weight > 0);
   const out = [];
-  for (let lane = 0; lane < lanes; lane++) {
-    if (lane === plushLane) { out.push(PLUSH); continue; }
-    const total = left.reduce((sum, p) => sum + p.weight, 0);
-    if (!(total > 0)) { out.push(null); continue; }
+  const drawFrom = (candidates) => {
+    const total = candidates.reduce((sum, p) => sum + p.weight, 0);
+    if (!(total > 0)) return null;
     let roll = random() * total;
     let index = 0;
-    while (index < left.length - 1 && roll >= left[index].weight) roll -= left[index++].weight;
-    const { attachments = null, spares = [], ...entry } = left[index];
+    while (index < candidates.length - 1 && roll >= candidates[index].weight) roll -= candidates[index++].weight;
+    const chosen = candidates[index];
+    const poolIdx = left.indexOf(chosen);
+    if (poolIdx !== -1) left.splice(poolIdx, 1);
+    const { attachments = null, spares = [], ...entry } = chosen;
     const pick = (list) => (list?.length ? list[Math.floor(random() * list.length)] : null);
-    out.push({ ...entry, refurbished: pick(attachments), spare: pick(spares) });
-    left.splice(index, 1);
+    return { ...entry, refurbished: pick(attachments), spare: pick(spares) };
+  };
+  let guaranteedLane = -1;
+  if (guaranteeHigh && left.some((p) => HIGH_CAPSULES.has(p.capsule))) {
+    const openLanes = [];
+    for (let i = 0; i < lanes; i++) if (i !== plushLane) openLanes.push(i);
+    if (openLanes.length) guaranteedLane = openLanes[Math.floor(random() * openLanes.length)];
+  }
+  for (let lane = 0; lane < lanes; lane++) {
+    if (lane === plushLane) { out.push(PLUSH); continue; }
+    if (lane === guaranteedLane) {
+      const highs = left.filter((p) => HIGH_CAPSULES.has(p.capsule));
+      out.push(drawFrom(highs.length ? highs : left));
+      continue;
+    }
+    out.push(drawFrom(left));
   }
   return out;
 }
@@ -156,13 +174,14 @@ const prizeName = (capsule) => (!capsule ? 'Empty' : capsule.plush ? cfg.plush.n
 
 const pick = (list) => (Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list);
 
-export function buildClawMachine(feature, { scene, map, events, pricing, interactions, gun, wallet, state, sound, player, tickets = null,
+export function buildClawMachine(feature, { scene, map, events, pricing, interactions, gun, wallet, state, sound, player,
   zombies = null, shootables = [], effects = null }) {
   const sites = feature.sites;
   let site = sites[0];
   let phase = 'idle'; // 'idle' | 'sweeping' | 'lifting' | 'ready' | 'closed'
   let grab = null; // { number, capsules, paid, t, period, lane, prize, timer }
   let grabsHere = 0; // grabs paid for at this site (sweep speed and plush odds)
+  let dryStreak = 0; // consecutive Green/Blue grabs (pityGrabs guarantees a Purple+ capsule)
   let stock = cfg.stock; // grabs left at this site
   let closedReason = null; // 'plush' | 'soldOut' while closed
   let nextSite = null; // after a plush: where it reopens (picked when he lands)
@@ -261,13 +280,10 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
   function pay(purchase) {
     grabsHere += 1;
     stock -= 1;
-    const capsules = rollCapsules(prizePool(gun), forcePlush ? 1 : plushChanceFor(grabsHere));
+    const guaranteeHigh = cfg.pityGrabs > 0 && dryStreak >= cfg.pityGrabs;
+    const capsules = rollCapsules(prizePool(gun), forcePlush ? 1 : plushChanceFor(grabsHere), Math.random, cfg.lanes, { guaranteeHigh });
     forcePlush = false;
-    // Prize Counter tokens (game/tickets.js): a free grab was already priced at 0 (see the pay item); a Slow Claw slows this sweep.
-    const freeGrab = purchase?.cost === 0 && Boolean(tickets?.use('freeGrab'));
-    const slowClaw = Boolean(tickets?.use('slowClaw'));
-    const slow = slowClaw ? cfg.slowClawFactor : 1;
-    grab = { number: grabsHere, capsules, paid: purchase?.cost ?? 0, freeGrab, t: 0, period: sweepSeconds(grabsHere) * slow, slow: slowClaw, lane: null, prize: null, timer: 0 };
+    grab = { number: grabsHere, capsules, paid: purchase?.cost ?? 0, t: 0, period: sweepSeconds(grabsHere), lane: null, prize: null, timer: 0 };
     phase = 'sweeping';
     capsules.forEach((capsule, lane) => cabinet().rig.setCapsule(lane, capsuleColor(capsule)));
     lastLane = null;
@@ -310,7 +326,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
       gun.weaponFor(id).refill(); // (after the attachment: a Jumbo Pack's bigger magazine comes full)
     }
     sound?.play('purchase');
-    tickets?.add(cfg.tickets.capsules[grab.prize.capsule] ?? 0, 'prize'); // (a bad grab prints more)
+    dryStreak = HIGH_CAPSULES.has(grab.prize.capsule) ? 0 : dryStreak + 1;
     events.emit('clawPrize', { gunId: id, refurbished: outcome.attachment, outcome: outcome.kind });
     finish();
   }
@@ -318,7 +334,6 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
   // Sunny: the money back (exactly what this grab charged, never the shelf price), and out of service.
   function landPlush() {
     if (!state.over) wallet.refund(grab.paid);
-    tickets?.add(cfg.tickets.plush, 'plush');
     play('clawPlush');
     hideDisplay();
     cabinet().rig.reset();
@@ -336,7 +351,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     const options = sites.filter((s) => s !== site && s !== walkingTo && zoneOpen(s));
     if (options.length) nextSite = options[Math.floor(Math.random() * options.length)];
   }
-  const sunny = createClawSunny({ scene, nav: zombies?.nav ?? null, shootables, effects, tickets, sound, events });
+  const sunny = createClawSunny({ scene, nav: zombies?.nav ?? null, shootables, effects, wallet, state, sound, events });
 
   // The lift, for show: down with the prongs open, grip, up with the capsule swinging, over to the chute, let go.
   function updateLift(dt) {
@@ -411,15 +426,14 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     title: `${cfg.name} · Win a gun`,
     get detail() {
       if (phase === 'closed') return '';
-      const tokens = [tickets?.has('freeGrab') && 'Free grab token', tickets?.has('slowClaw') && 'Slow Claw'].filter(Boolean);
-      return `Three capsules · You choose when to drop · ${stock} left here${tokens.length ? ` · Using: ${tokens.join(', ')}` : ''}`;
+      const lucky = cfg.pityGrabs > 0 && dryStreak >= cfg.pityGrabs ? ' · Rare capsule guaranteed' : '';
+      return `Three capsules · You choose when to drop · ${stock} left here${lucky}`;
     },
-    get priceLabel() { return tickets?.has('freeGrab') ? 'Free grab' : null; }, // (a Prize Counter token: this grab costs nothing)
     get blocked() { return phase === 'closed' ? 'Out of service · Back next round' : null; },
     verb: 'play',
     kind: 'claw', // (the only claw step with a price: the drop and the take are free 'clawAction's)
     id: 'grab',
-    get cost() { return tickets?.has('freeGrab') ? 0 : pricing.priceOf('claw', 'grab'); },
+    get cost() { return pricing.priceOf('claw', 'grab'); },
     get position() { return cabinet().position; },
     available: () => (phase === 'idle' || phase === 'closed') && zoneOpen(),
     use: pay,
@@ -490,6 +504,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     phase = 'idle';
     grab = null;
     grabsHere = 0;
+    dryStreak = 0;
     stock = cfg.stock;
     closedReason = null;
     nextSite = null;
@@ -559,13 +574,9 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
       // A grab under way is not kept, so the save holds the machine as it was before it: that grab back in stock, and what it
       // charged to be handed back on a load (`refund`; the wallet's own save already has it spent), plus any spent tokens.
       if (grab) {
-        return {
-          siteId: site.id, grabsHere: grabsHere - 1, stock: stock + 1, refund: grab.paid,
-          ...(grab.freeGrab ? { refundFreeGrab: true } : {}),
-          ...(grab.slow ? { refundSlowClaw: true } : {}),
-        };
+        return { siteId: site.id, grabsHere: grabsHere - 1, dryStreak, stock: stock + 1, refund: grab.paid };
       }
-      return { siteId: site.id, grabsHere, stock };
+      return { siteId: site.id, grabsHere, dryStreak, stock };
     },
     restore(data) {
       setUp();
@@ -577,10 +588,9 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
         cabinet().rig.setLive(true);
       }
       grabsHere = data.grabsHere;
+      dryStreak = data.dryStreak ?? 0;
       stock = data.stock;
       if (data.refund > 0) wallet.refund(data.refund); // (the grab the save dropped: see serialize)
-      if (data.refundFreeGrab) tickets?.hold('freeGrab');
-      if (data.refundSlowClaw) tickets?.hold('slowClaw');
       // A save taken while the site's last grab was under way holds a sold-out machine (the grab itself is not kept): out of
       // service until the next round, as it would have been once that grab was over. (Never open with nothing left.)
       if (stock <= 0) {

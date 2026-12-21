@@ -39,7 +39,7 @@ import { feel } from '../../config/feel.js';
 import { economy } from '../../config/economy.js';
 import { lostFound } from '../../config/lostFound.js';
 import { returnQuest } from '../../config/returnQuest.js';
-import { fittingRooms, wardrobeItems, wardrobeAnchor } from '../../config/wardrobe.js';
+import { wardrobeItems, wardrobeAnchor } from '../../config/wardrobe.js';
 import { buildWardrobeDisplay } from './wardrobeDisplays.js';
 import { foodCourtShowpieces } from './wardrobeShowpieces/foodCourt.js';
 import { groundFloorShowpieces } from './wardrobeShowpieces/groundFloor.js';
@@ -54,7 +54,6 @@ import { buildFoodCourtDetails } from './foodCourtDetails.js';
 import { buildMallAtmosphere } from './atmosphere.js';
 import { buildRestockMachine } from './restockMachine.js';
 import { buildClawCabinet } from './clawCabinet.js';
-import { buildPrizeCounter } from './prizeCounter.js';
 import { buildKioskCart } from './kioskCart.js';
 import { kiosk } from '../../config/kiosk.js';
 import { clawMachine } from '../../config/clawMachine.js';
@@ -137,7 +136,7 @@ export const LAYOUT = {
   },
   // Customer Service desk (Extended Warranty tiers): on the hallway's north wall between the start doorway
   // and the elevator. Move it by changing this one entry (the prop, its collider and its buy spot follow).
-  serviceDesk: { along: 'x', center: 7, wallAt: 6, facing: -1, meleeOffset: 1.25, zone: 'hallway' }, // meleeOffset: the box cutter window's spot along the counter
+  serviceDesk: { along: 'x', center: 7, wallAt: 6, facing: -1, secondChanceOffset: 1.25, zone: 'hallway' },
   // The four Food Court stores, each a real walk-in room selling one gun-attachment slot (see maps/mall/stores.js
   // for the fields). Two are RECESSED into the south wall (rooms behind it), two are PODS standing against the
   // hallway wall (3.5-4.5m into the Food Court). Move or resize a store by changing its entry.
@@ -714,9 +713,6 @@ export function buildMall(scene, colliders) {
 
   // GRAB-A-GUN (game/features/clawMachine.js): its cabinets (mall/clawCabinet.js), one per site in config/clawMachine.js.
   const clawSites = clawMachine.sites.map((s) => ({ id: s.id, zone: s.zone, cabinet: buildClawCabinet({ kit, back: s.back, faces: s.faces, floorY: s.floorY }) }));
-  // Its Prize Counter (game/features/prizeCounter.js): one fixed booth (mall/prizeCounter.js) where prize tickets buy small things.
-  const counterSite = clawMachine.prizeCounter.site;
-  const prizeBooth = buildPrizeCounter({ kit, back: counterSite.back, faces: counterSite.faces, floorY: counterSite.floorY });
   // Kiosk Kevin (game/features/kiosk.js): a cart at every site in config/kiosk.js (mall/kioskCart.js), one live at a time.
   const kioskSites = kiosk.sites.map((s) => ({ id: s.id, zone: s.zone, where: s.where, floorY: s.floorY, cart: buildKioskCart(kit, s) }));
 
@@ -1108,7 +1104,6 @@ export function buildMall(scene, colliders) {
   );
   const features = [
     ...Object.entries(wardrobeItems).map(([id, item]) => wardrobeSpot('wardrobeRack', id, item, item.shortName)),
-    ...Object.entries(fittingRooms).map(([id, room]) => wardrobeSpot('fittingRoom', id, room, 'Fitting room')),
     { kind: 'workshop', name: 'buildABlaster', zone: 'upstairs',
       position: levelTwo.workshop.purchasePosition,
       normal: new THREE.Vector3(0, 0, -1),
@@ -1125,7 +1120,6 @@ export function buildMall(scene, colliders) {
     ...stores.spots.map((s) => ({ kind: 'attachmentCounter', name: `attachment_${s.id}`, zone: s.zone, attachment: s.id, position: s.position, normal: s.normal })),
     // GRAB-A-GUN: one machine, live at one of its sites (it starts at the first every run).
     { kind: 'clawMachine', name: 'clawMachine', zone: clawSites[0].zone, position: clawSites[0].cabinet.position, normal: clawSites[0].cabinet.normal, sites: clawSites },
-    { kind: 'prizeCounter', name: 'prizeCounter', zone: counterSite.zone, position: prizeBooth.position, normal: prizeBooth.normal, slots: prizeBooth.slots },
     // Kiosk Kevin: one cart live at one of his sites (every run starts at the first).
     { kind: 'kiosk', name: 'kioskKevin', zone: kioskSites[0].zone, position: kioskSites[0].cart.position, normal: kioskSites[0].cart.normal, sites: kioskSites },
     // Environmental hazards (docs/archive/hazards-plan.md): Grand Atrium Electrified Fountain, Food Court Fryer Blast, Main Hallway Fire Sprinklers & Service Corridor PA System Lure switches.

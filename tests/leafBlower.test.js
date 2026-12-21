@@ -65,7 +65,8 @@ test('holding fire: a stream of pulses that drains the tank, pushes a Shopper aw
   assert.ok(close.position.x - before.x > 0.3, `it was blown away down the hallway (${(close.position.x - before.x).toFixed(2)} m)`);
   assert.ok(close.slipTimer > 0 || close.slipImmune > 0, 'and laid flat');
   const damage = healthBefore - close.health;
-  assert.ok(damage > 0 && damage < blower.damage * pulses + 1e-6, `it only tickles (${damage.toFixed(1)})`);
+  const maxDamage = blower.damage * (blower.cone.vulnerableMultiplier ?? 1) * pulses + 1e-6;
+  assert.ok(damage > 0 && damage < maxDamage, `it only tickles (${damage.toFixed(1)})`);
   assert.ok(close.isAlive);
   assert.ok(t.sounds.includes('leafBlowerPuff'), 'the stream is heard');
 });
@@ -106,9 +107,9 @@ test('the tank: runs dry after about 6 s of holding, locks, refills by itself on
   assert.equal(weapon.magazine, 0, 'dry');
   assert.equal(weapon.fuel.locked, true);
   const shots = g.runStats.shotsFired;
-  hold(30);
+  hold(10);
   assert.equal(g.runStats.shotsFired, shots, 'a held dry trigger fires nothing');
-  t.tick(Math.ceil((blower.fuel.regenDelay + 0.3) / dt));
+  t.tick(Math.ceil(0.45 / dt));
   assert.ok(weapon.magazine > 0 && weapon.magazine < blower.fuel.restartAt, `refilling (${weapon.magazine})`);
   t.tick(Math.ceil((blower.fuel.restartAt / blower.fuel.regenPerSecond + 0.5) / dt));
   assert.equal(weapon.fuel.locked, false);

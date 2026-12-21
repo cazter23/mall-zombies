@@ -82,9 +82,6 @@ export function receiptLinesFor(r) {
   if (r.survivedBy?.length) lines.push(['Survived by', r.survivedBy.map(survivorLine).join(' and ')]);
   if (r.skinsUnlocked?.length) lines.push([lockerCfg.receiptLabel, lockerCfg.receiptNames(r.skinsUnlocked.map(({ gunId, skinId }) => gunSkin(gunId, skinId)?.name).filter(Boolean))]);
   if (r.secondChanceUsed) lines.push(['Second Chance', 'Used']);
-  // GRAB-A-GUN (game/tickets.js): tickets aren't points, so they're a line of their own, never in the totals.
-  if (r.ticketsWon > 0) lines.push(['Prize tickets won', r.ticketsWon]);
-  if (r.keychains > 0) lines.push(['Sunny keychains', `${r.keychains} (non-refundable)`]);
   return lines;
 }
 
@@ -624,7 +621,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     const now = new Date();
     receiptDate.textContent = `${now.toLocaleDateString('en-US')} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
     const lines = receiptLinesFor(r);
-    const secondary = new Set(['  Box cutter', 'Bosses defeated', 'Second Chance', 'Prize tickets won', 'Sunny keychains']);
+    const secondary = new Set(['  Box cutter', 'Bosses defeated', 'Second Chance']);
     receiptLines.innerHTML = lines
       .map(([label, value]) => `<div class="receipt-line${secondary.has(label) ? ' receipt-extra' : ''}"><span>${label.replace(/^ {2}/, '&nbsp;&nbsp;')}</span><i></i><span>${value}</span></div>`)
       .join('');

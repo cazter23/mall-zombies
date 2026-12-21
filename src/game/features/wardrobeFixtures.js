@@ -6,18 +6,25 @@ import { createFittingRoomPicker } from './fittingRoomPicker.js';
 
 export function buildWardrobeRack(spot, { map, pricing, interactions, wardrobe, events, sound, player }) {
   const { item: id, zone, position, showpiece } = spot;
-  const { name, pa, motif } = wardrobeItems[id];
+  const { slot, name, pa, motif } = wardrobeItems[id];
   interactions.add({
     kind: 'wardrobe',
     id,
     label: name,
-    verb: 'buy',
+    get verb() { return wardrobe.owns(id) ? 'wear' : 'buy'; },
     position,
     get detail() { return wardrobe.ticketDetail(id); },
     get detailLines() { return wardrobe.statLines(id); }, // (which terms are upsides and which downsides: the HUD colours them)
-    get cost() { return pricing.priceOf('wardrobe', id); },
-    available: () => map.zones[zone].open && !wardrobe.owns(id),
+    get cost() { return wardrobe.owns(id) ? 0 : pricing.priceOf('wardrobe', id); },
+    get priceLabel() { return wardrobe.owns(id) ? 'Free' : null; },
+    get quiet() { return wardrobe.owns(id); }, // (re-equipping an already-owned item is free and doesn't spend discounts/vouchers)
+    available: () => map.zones[zone].open && wardrobe.wearing(slot) !== id,
     use: () => {
+      if (wardrobe.owns(id)) {
+        const changed = wardrobe.wear(id);
+        if (changed) sound?.play('purchase');
+        return changed;
+      }
       const bought = wardrobe.buy(id);
       if (bought && showpiece) { // the buying moment: the showpiece strikes its pose and the mall PA announces it
         showpiece.pose();
@@ -47,30 +54,6 @@ export function buildWardrobeRack(spot, { map, pricing, interactions, wardrobe, 
       motifIn = 0;
       showpiece.reset();
     },
-  };
-}
-
-export function buildFittingRoom(spot, { map, interactions, wardrobe, input, state, events, sound, player }) {
-  const picker = createFittingRoomPicker({ input, state, events, sound, wardrobe, player, position: spot.position });
-  interactions.add({
-    kind: 'fittingRoom',
-    id: 'picker',
-    label: 'Fitting room',
-    title: 'Change your outfit',
-    detail: 'Opens everything you own',
-    verb: 'change',
-    priceLabel: 'Free',
-    cost: 0,
-    quiet: true, // (opening the picker isn't a purchase; a confirmed change announces itself)
-    position: spot.position,
-    available: () => map.zones[spot.zone].open && wardrobe.canChange,
-    use: () => picker.open(),
-  });
-  return {
-    picker,
-    get view() { return picker.view; },
-    update: (dt) => picker.update(dt),
-    reset: () => picker.reset(),
   };
 }
 

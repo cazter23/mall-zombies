@@ -122,11 +122,10 @@ test('every real prompt the game builds from them is words: attachment counters,
 // "N left" and countdown seconds stay numbers (the clean() check only rejects a digit with %, x, s, m, a degree sign or an arrow, and percentages).
 // A Flash Sale keeps its percentage (the claw sale group is checked with the others, above).
 
-test('every claw machine line in config is words: prizes, screens, PA lines, the Prize Counter', () => {
+test('every claw machine line in config is words: prizes, screens, PA lines', () => {
   const strings = (value, out = []) => { if (typeof value === 'string') out.push(value); else if (value && typeof value === 'object') for (const v of Object.values(value)) strings(v, out); return out; };
   const multiplierWords = /\b(half|twice|double|triple|quadruple|times)\b/i; // (a multiplier in words is still a multiplier)
   for (const text of strings([clawMachine.name, clawMachine.capsules, clawMachine.plush, clawMachine.screen, clawMachine.pa])) { clean(text.replace('{price}', 'a price').replace('{area}', 'an area'), 'claw text'); assert.ok(!multiplierWords.test(text), `claw text: "${text}" says a multiplier in words`); }
-  for (const prize of clawMachine.prizeCounter.prizes) { clean(prize.name, `${prize.id} name`); clean(prize.blurb, `${prize.id} blurb`); assert.ok(!multiplierWords.test(prize.blurb), `${prize.id} blurb says a multiplier in words`); }
   for (const id of Object.keys(clawMachine.prizes)) clean(weapons[id].name, `${id} name`);
   const claw = economy.flashSales.groups.find((group) => group.id === 'claw');
   assert.match(claw.start.text, /\{pct\}%/, 'the claw sale says its percentage, like every sale');
@@ -152,16 +151,6 @@ test('every real prompt the claw machine and the Prize Counter build is words: p
     t.tick();
   };
   const seen = (what) => { const p = g.interactions.prompt; if (!p) return null; for (const key of ['label', 'title', 'detail', 'priceLabel', 'blocked']) if (p[key]) clean(p[key], `${what} ${key}`); return p; };
-  // The prize cards: with no tickets (refused: "Need more tickets"), then rich enough.
-  const counter = g.map.features.find((f) => f.kind === 'prizeCounter');
-  for (const withTickets of [false, true]) {
-    g.tickets.spend(g.tickets.count);
-    if (withTickets) g.tickets.add(1000, 'test');
-    for (const slot of counter.slots) {
-      stand(slot.position, counter.normal, 0, 0.9);
-      assert.equal(seen(`prize ${slot.id}`)?.id, slot.id);
-    }
-  }
   // The machine: carry a gun with a free attachment slot so a Refurbished prize can come up, and grab until one has (or 40 grabs).
   g.gun.give(weapons.nailGun);
   const claw = g.features.list.find((f) => f.feature.kind === 'clawMachine').instance;

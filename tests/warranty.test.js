@@ -43,7 +43,7 @@ test('Warranty Renewals compound, are priced one by one, and stop at the cap', (
     assert.equal(mods.filter(m => m.id === 'renewal').length, 1, 'one renewal mod at a time');
   }
   assert.equal(tierOf(mods), 'platinum', 'a renewal does not change the tier');
-  const prices = [1, 2, 3, 4, 5].map(n => createPricing().priceOf('tier', `renewal${n}`));
+  const prices = Array.from({ length: upgrades.renewals.max }, (_, i) => createPricing().priceOf('tier', `renewal${i + 1}`));
   assert.deepEqual(prices, economy.upgrades.renewals);
   assert.deepEqual([...prices].sort((a, b) => a - b), prices, 'each dearer than the last');
   assert.ok(platinumDamage > 1);

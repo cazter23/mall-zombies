@@ -89,18 +89,21 @@ test('what each attachment does (on the Price Gun), and that the Laser Pointer l
   assert.ok(g('sawnOff').damage > priceGun.damage && g('sawnOff').falloff.end < priceGun.falloff.end);
   assert.ok(g('laserPointer').spread.base < priceGun.spread.base);
   assert.ok(Math.abs(aimed(g('laserPointer')) - aimed(priceGun)) < 1e-9, 'aimed accuracy is preserved');
-  assert.ok(g('zoomLens').ads.fovMultiplier < priceGun.ads.fovMultiplier && aimed(g('zoomLens')) < aimed(priceGun));
+  assert.ok(g('zoomLens').ads.fovMultiplier < priceGun.ads.fovMultiplier && g('zoomLens').headshotMultiplier > priceGun.headshotMultiplier);
   assert.ok(g('gripTape').recoil.pitchDegrees < priceGun.recoil.pitchDegrees);
   assert.ok(g('wristband').ads.seconds < priceGun.ads.seconds && g('wristband').recoil.pitchDegrees > priceGun.recoil.pitchDegrees);
   assert.ok(g('jumboPack').magazineSize > priceGun.magazineSize && g('jumboPack').reloadTime > priceGun.reloadTime);
   assert.ok(g('speedLoader').magazineSize < priceGun.magazineSize && g('speedLoader').reloadTime < priceGun.reloadTime);
 });
 
-test('fits: everything fits every gun except the Extended Nozzle on a gun with no falloff to extend (the Nail Gun, Return to Sender, the blast guns); Sawn-Off GIVES it falloff', () => {
+test('fits: everything fits every gun except Extended Nozzle without falloff, Sawn-Off on blast/instantKill guns, and Zoom Lens without headshot multiplier', () => {
   for (const base of guns) {
     for (const id of ATTACHMENTS) {
       const fits = attachmentFits(base, id);
-      assert.equal(fits, !(!base.falloff && id === 'extendedNozzle'), `${id} on ${base.id}`);
+      const expected = !((!base.falloff && id === 'extendedNozzle')
+        || ((base.blast || base.instantKill) && id === 'sawnOff')
+        || (!(base.headshotMultiplier > 1) && id === 'zoomLens'));
+      assert.equal(fits, expected, `${id} on ${base.id}`);
     }
     if (['nailGun', 'returnToSender', 'bottleRocket', 'balloonLauncher'].includes(base.id)) assert.equal(base.falloff, undefined, `${base.id} has no falloff`);
     for (const id of ATTACHMENTS) {

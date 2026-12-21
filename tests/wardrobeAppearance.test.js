@@ -78,21 +78,23 @@ test('knit and reflective sleeves survive every gun, its Build-A-Blaster variant
   assert.ok(parts('sleeve').every((o) => o.material.color.getHex() === feel.body.colors.shirt));
 });
 
-test('a real fitting-room confirmation restyles the visible gun immediately', (t) => {
+test('a real wardrobe rack swap restyles the visible gun immediately', (t) => {
   const game = scenario(t), { g, viewmodel, player } = game;
   g.debug.run('doors');
   game.tick(240);
   g.wardrobe.buy('cardigan');
   g.wardrobe.buy('hiVisVest');
-  const spot = g.map.features.find((f) => f.name === 'fittingRoom_staffLockers');
-  player.teleport({ position: spot.position.clone().addScaledVector(spot.normal, .8).setY(0), yaw: Math.PI / 2 });
+  const rack = g.map.features.find((f) => f.kind === 'wardrobeRack' && f.item === 'cardigan');
+  const floorY = rack.position.y > 4 ? 6.3 : 0;
+  player.teleport({
+    position: rack.position.clone().addScaledVector(rack.normal, 0.9).setY(floorY),
+    yaw: Math.atan2(rack.normal.x, rack.normal.z),
+  });
+  player.pitch = 0;
   game.tick();
-  assert.equal(g.interactions.prompt?.id, 'picker');
-  game.press('KeyF', Math.ceil(feel.interact.holdSeconds / dt) + 1);
-  const room = g.features.list.find(({ feature }) => feature === spot).instance;
-  for (let i = 0; i < 4 && room.view.slot !== 'torso'; i++) game.press('KeyD');
-  if (!room.view.slots.find((slot) => slot.id === 'torso').items.find((item) => item.id === 'cardigan').selected) game.press('KeyS');
-  game.press('KeyF');
+  assert.equal(g.interactions.prompt?.id, 'cardigan');
+  assert.equal(g.interactions.prompt?.verb, 'wear');
+  game.press('KeyF', Math.ceil(feel.interact.holdSeconds / dt) + 2);
   assert.equal(g.wardrobe.wearing('torso'), 'cardigan');
   assert.equal(visible(viewmodel.scene, (o) => o.userData.sleevePart === 'tape').length, 0);
   assert.equal(visible(viewmodel.scene, (o) => o.userData.sleevePart === 'sleeve' && o.material.map?.isDataTexture).length, 2);

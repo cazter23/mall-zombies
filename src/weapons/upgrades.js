@@ -82,6 +82,7 @@ const mul = (stat, value) => ({ stat, op: 'mul', value });
 // Each effect: (value, gun) -> modifiers, or null when this gun has nothing for it to change.
 const EFFECTS = {
   damage: (v) => [mul('damage', v)],
+  headshotMultiplier: (v, g) => (g.headshotMultiplier > 1 ? [mul('headshotMultiplier', v)] : null),
   magazine: (v) => [mul('magazineSize', v)],
   // (a gun with a tank has nothing to reload: a quicker "reload" refills the tank quicker. A gun with a cone carries it further with its falloff.)
   reload: (v, g) =>
@@ -122,6 +123,7 @@ function modifiersFor(base, effects, onMissing) {
 }
 
 function attachmentModifiers(base, attachment) {
+  if (attachment.disallowBlast && (base.blast || base.instantKill)) return null;
   let missing = false;
   const modifiers = modifiersFor(base, attachment.effects, (effect) => {
     if (effect === 'falloffRange' && attachment.falloffIfNone) return; // handled below

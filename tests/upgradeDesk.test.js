@@ -84,7 +84,7 @@ test('buying tiers at the desk: one at a time, charged from pricing, gun in hand
   stand();
   t.tick(2);
   assert.equal(g.interactions.prompt.label, 'Staple Gun → Renewal 1', 'past Platinum the desk sells Warranty Renewals');
-  g.wallet.earn(40_000);
+  g.wallet.earn(150_000);
   points = g.wallet.points;
   for (let n = 1; n <= upgrades.renewals.max; n++) {
     buy();
@@ -94,9 +94,7 @@ test('buying tiers at the desk: one at a time, charged from pricing, gun in hand
   }
   stand();
   t.tick(2);
-  assert.notEqual(g.interactions.prompt?.kind, 'tier', 'no gun prompt once every renewal is bought (the box cutter window may still show its own)');
-  g.stats.meleeTier = 2; // (the box cutter window is reachable from here too: take its tiers out of the way)
-  g.meleeUpgrades.accept({ tier: 2 });
+  assert.notEqual(g.interactions.prompt?.kind, 'tier', 'no gun prompt once every renewal is bought');
   buy();
   assert.equal(g.wallet.points, points, 'and nothing more to pay');
 });

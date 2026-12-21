@@ -183,7 +183,6 @@ test('moments rumble: blasts, the air horn, bosses, jackpots and Doorbusters (no
   fire('bossSpawn', {}, defaults.bossSpawn);
   fire('bossDefeated', {}, defaults.bossDefeated);
   fire('clawPrize', { outcome: 'new' }, defaults.jackpot);
-  fire('ticketsWon', { amount: 5 }, defaults.jackpot);
   fire('mascotGold', {}, defaults.jackpot);
   fire('flashSaleStart', { kind: 'doorbuster' }, defaults.doorbuster);
   const count = t.calls.length;

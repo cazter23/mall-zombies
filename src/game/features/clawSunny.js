@@ -27,7 +27,7 @@ const cfg = clawMachine.sunny;
 const UP = new THREE.Vector3(0, 1, 0);
 const stuffing = Object.assign([...cfg.stuffing], { foam: true }); // (a palette flagged foam: never turned into blood)
 
-export function createClawSunny({ scene, nav, shootables, effects, tickets, sound, events }) {
+export function createClawSunny({ scene, nav, shootables, effects, wallet = null, state = null, sound, events }) {
   let active = null;
   const shakes = []; // { group, timer, along: Vector3 }
   const scratch = new THREE.Vector3();
@@ -94,8 +94,8 @@ export function createClawSunny({ scene, nav, shootables, effects, tickets, soun
     effects?.splat(at, UP, stuffing, 24);
     sound?.play('sunnyPop');
     remove();
-    tickets?.add(clawMachine.tickets.popSunny, 'sunny');
-    events?.emit('sunnyPopped', { siteId: to.id });
+    if (!state?.over && cfg.popPoints > 0) wallet?.earn(cfg.popPoints);
+    events?.emit('sunnyPopped', { siteId: to.id, points: cfg.popPoints ?? 0 });
     onPop?.(to);
   }
 

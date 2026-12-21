@@ -40,7 +40,6 @@ function busyRunAt(t, storage, n = 6) {
   g.gun.setMods('nailGun', withTier(weapons.nailGun, g.gun.modsFor('nailGun'), TIER_IDS[1])); // (an Extended Warranty tier)
   g.wardrobe.buy('paperHat'); // (its factors go into the stats: a load must not apply them twice)
   g.secondChance.buy();
-  g.tickets.add(7);
   g.wallet.earn(4321);
   g.flashSales.startNow();
   g.rounds.jumpTo(n);
@@ -239,7 +238,7 @@ test('Kiosk Kevin Save & Quit mid-block reloads the same site and stock, stays p
   g.rounds.jumpTo(6);
   run.tick();
   assert.equal(kevinOf(g).site.id, siteAt5);
-  assert.deepEqual(kevinOf(g).status.stock, ['sparklerCake', 'bubbleWrap', 'glitterBomb']);
+  assert.deepEqual(kevinOf(g).status.stock, ['sodaBomb', 'sparklerCake', 'sentry', 'bubbleWrap', 'airHorn', 'glitterBomb']);
   assert.equal(kevinOf(g).status.pick, 'sparklerCake');
   assert.equal(g.saveGame.saveAndQuit(), true);
 
@@ -251,7 +250,7 @@ test('Kiosk Kevin Save & Quit mid-block reloads the same site and stock, stays p
   const kevin = kevinOf(loaded.g);
   assert.equal(loaded.g.rounds.round, 6);
   assert.equal(kevin.site.id, siteAt5);
-  assert.deepEqual(kevin.status.stock, ['sparklerCake', 'bubbleWrap', 'glitterBomb']);
+  assert.deepEqual(kevin.status.stock, ['sodaBomb', 'sparklerCake', 'sentry', 'bubbleWrap', 'airHorn', 'glitterBomb']);
   assert.equal(kevin.status.pick, 'sparklerCake');
   loaded.tick();
   assert.equal(lines.length, 1, 'opening announcement on load tells the returning player his site');
@@ -260,15 +259,15 @@ test('Kiosk Kevin Save & Quit mid-block reloads the same site and stock, stays p
   loaded.g.rounds.jumpTo(7);
   loaded.tick();
   assert.equal(kevin.site.id, siteAt5);
-  assert.deepEqual(kevin.status.stock, ['sparklerCake', 'bubbleWrap', 'glitterBomb']);
+  assert.deepEqual(kevin.status.stock, ['sodaBomb', 'sparklerCake', 'sentry', 'bubbleWrap', 'airHorn', 'glitterBomb']);
   assert.equal(kevin.status.pick, 'sparklerCake');
   assert.equal(lines.length, 1, 'no PA on round 7 mid-block');
 
-  // Advancing to round 8 (next block) moves Kevin to a new site and rotates to Sentry stock / Bubble Wrap Pick.
+  // Advancing to round 8 (next block) moves Kevin to a new site and rotates Pick to Bubble Wrap.
   loaded.g.rounds.jumpTo(8);
   loaded.tick();
   assert.notEqual(kevin.site.id, siteAt5);
-  assert.deepEqual(kevin.status.stock, ['sentry', 'bubbleWrap', 'airHorn']);
+  assert.deepEqual(kevin.status.stock, ['sodaBomb', 'sparklerCake', 'sentry', 'bubbleWrap', 'airHorn', 'glitterBomb']);
   assert.equal(kevin.status.pick, 'bubbleWrap');
   assert.equal(lines.length, 2, 'moved PA plays when the new block begins');
 });
@@ -555,7 +554,7 @@ test('a pending Flash Sale teaser and an active Doorbuster save cleanly at round
   assert.equal(loaded2.g.pricing.priceOf(dbTarget.category, dbTarget.id), loaded2.g.pricing.basePriceOf(dbTarget.category, dbTarget.id));
 });
 
-test('owned attachments and Box Cutter tier survive Save & Quit, refit free on another gun, and tint the viewmodel', (t) => {
+test('owned attachments survive Save & Quit and refit free on another gun', (t) => {
   const storage = memoryStorage();
   const run = game(t, storage);
   const { g } = run;
@@ -580,41 +579,15 @@ test('owned attachments and Box Cutter tier survive Save & Quit, refit free on a
   run.press('KeyF', 30);
   assert.equal(ownsAttachment(g.gun, 'jumboPack'), true);
 
-  // Buy Sharpened Blade (1,500) and Box Cutter Pro (4,000) at Customer Service.
-  const desk = featuresOf(g.map, 'upgradeDesk')[0];
-  run.standAt(desk.meleePosition.x, desk.meleePosition.z - 1.4, 180);
-  assert.equal(g.interactions.prompt?.id, 'sharpened');
-  assert.equal(g.interactions.prompt?.cost, 1500);
-  run.press('KeyF', 30);
-  assert.equal(g.interactions.prompt?.id, 'pro');
-  assert.equal(g.interactions.prompt?.cost, 4000);
-  run.press('KeyF', 30);
-  assert.equal(g.wallet.points, 4000);
-
   g.rounds.jumpTo(3);
   run.tick();
   assert.equal(g.saveGame.saveAndQuit(), true);
 
-  const meleeColors = [];
-  const loaded = game(t, storage, {
-    viewmodel: {
-      fire: () => {},
-      dryFire: () => {},
-      jolt: () => {},
-      reset: () => {},
-      getMuzzleWorldPosition: (out) => out.set(0, 1.5, 0),
-      setMeleeColors: (colors) => meleeColors.push(colors),
-    },
-  });
+  const loaded = game(t, storage);
   assert.equal(loaded.g.saveGame.load(), true);
   const lg = loaded.g;
-  assert.equal(lg.stats.meleeTier, 2);
-  assert.equal(lg.stats.meleeUpgradeDamage, 5);
-  assert.equal(lg.stats.meleeHalfAngleDegrees, 70);
-  assert.equal(lg.stats.meleeMaxTargets, 2);
-  assert.deepEqual(meleeColors, [{ blade: 0xffd9a0, handle: 0xd62839 }]);
   assert.equal(ownsAttachment(lg.gun, 'jumboPack'), true);
-  assert.equal(lg.wallet.points, 4000);
+  assert.equal(lg.wallet.points, 9500);
 
   // A second compatible gun gets a free refit from the same counter after Continue.
   lg.gun.give(weapons.priceGun);
@@ -629,7 +602,7 @@ test('owned attachments and Box Cutter tier survive Save & Quit, refit free on a
   assert.equal(lg.interactions.prompt?.cost, 0);
   assert.match(lg.interactions.prompt?.detail, /Owned this run · Free refit/);
   loaded.press('KeyF', 30);
-  assert.equal(lg.wallet.points, 4000);
+  assert.equal(lg.wallet.points, 9500);
   assert.equal(attachmentsOf(lg.gun.modsFor('priceGun')).magazine, 'jumboPack');
 });
 
@@ -760,46 +733,4 @@ test('a save whose restore throws drops the slot, returns false, and leaves a fr
   assert.equal(loaded.g.rounds.round, 0);
   assert.equal(loaded.g.stats.maxHealth, 100);
   assert.deepEqual(loaded.g.equipment.pockets.lethal, { id: null, count: 0 });
-});
-
-test('GRAB-A-GUN freeGrab and slowClaw tokens consumed mid-grab are refunded on Save & Quit Continue', (t) => {
-  const storage = memoryStorage();
-  const run = game(t, storage);
-  const { g } = run;
-  run.tick();
-  g.rounds.update = () => {};
-  g.zombies.clear();
-  g.health.invulnerable = true;
-  g.map.areaUnlocks.unlock('hallway', { instant: true });
-  const claw = g.features.list.find(({ feature }) => feature.kind === 'clawMachine').instance;
-  const stockBefore = claw.stock;
-
-  g.tickets.hold('freeGrab');
-  g.tickets.hold('slowClaw');
-  assert.deepEqual(g.tickets.tokens, { slowClaw: 1, freeGrab: 1, keychain: 0 });
-
-  const { position, normal } = claw.site.cabinet;
-  const pos = position.clone().addScaledVector(normal, 1.3);
-  pos.y = 0;
-  g.player.teleport({ position: pos, yaw: Math.atan2(normal.x, normal.z) });
-  g.player.pitch = 0;
-  run.tick();
-  assert.equal(g.interactions.prompt?.id, 'grab');
-  assert.equal(g.interactions.prompt?.cost, 0);
-
-  run.press('KeyF', 20);
-  assert.equal(claw.phase, 'sweeping');
-  assert.deepEqual(g.tickets.tokens, { slowClaw: 0, freeGrab: 0, keychain: 0 });
-
-  g.rounds.jumpTo(3);
-  run.tick();
-  assert.equal(claw.phase, 'sweeping');
-  assert.equal(g.saveGame.saveAndQuit(), true);
-
-  const loaded = game(t, storage);
-  assert.equal(loaded.g.saveGame.load(), true);
-  const loadedClaw = loaded.g.features.list.find(({ feature }) => feature.kind === 'clawMachine').instance;
-  assert.equal(loadedClaw.phase, 'idle');
-  assert.equal(loadedClaw.stock, stockBefore);
-  assert.deepEqual(loaded.g.tickets.tokens, { slowClaw: 1, freeGrab: 1, keychain: 0 });
 });

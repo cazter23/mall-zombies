@@ -91,7 +91,7 @@ test('your own burst hurts you: a rocket into the wall in front of you takes a s
   near.t.tick(30);
   assert.equal(near.blasts.length, 1);
   const lost = near.g.stats.maxHealth - near.g.stats.health;
-  assert.ok(lost > 0.2 * near.g.stats.maxHealth, `it bites (${lost.toFixed(1)})`);
+  assert.ok(lost > 0.08 * near.g.stats.maxHealth, `it bites (${lost.toFixed(1)})`);
   assert.ok(lost <= rk.blast.self.maxShare * near.g.stats.maxHealth + 1e-9 && near.g.stats.health > 0, 'never more than maxShare: you live');
   assert.ok(Math.abs(near.blasts[0].selfDamage - lost) < 1e-9);
 

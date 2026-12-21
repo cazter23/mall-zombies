@@ -66,18 +66,17 @@ function spy(...zombies) {
   return shots;
 }
 
-test('the ticket is words only; it rotates through the Lethal slot and is never Kevin\'s Pick', () => {
+test('the ticket is words only; it is always stocked on the cart and is never Kevin\'s Pick', () => {
   assert.ok(!hasStatNumber(sentry.detail));
   assert.equal(sentry.pocket, 'lethal');
-  assert.ok(kiosk.slots[0].includes('sentry'));
-  const lethal = new Set(), picks = new Set();
+  assert.ok(kiosk.slots.flat().includes('sentry'));
+  const picks = new Set();
   for (let round = kiosk.openingRound; round < 40; round++) {
-    lethal.add(stockFor(round)[0]);
+    assert.ok(stockFor(round).includes('sentry'), `round ${round}: always stocked`);
     picks.add(pickFor(round));
     assert.notEqual(pickFor(round), 'sentry', `round ${round}`);
     assert.ok(stockFor(round).includes(pickFor(round)), 'the Pick is on sale');
   }
-  assert.deepEqual([...lethal].sort(), ['sentry', 'sodaBomb', 'sparklerCake']);
   assert.deepEqual([...picks].sort(), ['airHorn', 'bubbleWrap', 'glitterBomb', 'sodaBomb', 'sparklerCake'], 'every other product gets its turn');
 });
 

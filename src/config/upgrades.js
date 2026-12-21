@@ -44,25 +44,11 @@ export const upgrades = {
 
   // WARRANTY RENEWALS: past Platinum, bought again and again at the Customer Service desk (prices: economy.js upgrades.renewals). Each one multiplies
   // the gun's damage and magazine a little more, so points still matter late in a run.
-  renewals: { max: 5, effects: { damage: 1.09, magazine: 1.03 }, color: 0xd9885a, // (damage was 1.06: less than one round of zombie health growth, x1.075)
+  renewals: { max: 10, effects: { damage: 1.09, magazine: 1.03 }, color: 0xd9885a, // (damage was 1.06: less than one round of zombie health growth, x1.075)
     lines: [{ effect: 'damage', text: '{Size} more damage' }, { effect: 'magazine', text: '{Size} bigger magazine' }] },
 
   // TRANSFER: a warranty left behind by a gun you replaced stays on file; the desk moves it onto the gun in hand for this share of that tier's price.
   transfer: { feeFraction: 0.25 },
-
-  // BOX CUTTER TIERS: bought one at a time at the Customer Service desk's second window (prices: economy.js upgrades.melee). The box cutter does a flat
-  // 150 while zombie health climbs past 1,000, so these keep it a real weapon late. They are their OWN stats (game/meleeUpgrades.js writes
-  // stats.meleeUpgradeDamage / meleeHalfAngleDegrees / meleeMaxTargets), so Loss Prevention and the wardrobe's melee bonus still multiply on top.
-  //   damage        multiplier on the box cutter's damage (words only to the player, like the gun tiers)
-  //   halfAngle     degrees either side of centre a target can be hit (the base is config/weapons.js melee.boxCutter.hitHalfAngleDegrees)
-  //   maxTargets    zombies one swing can hit
-  //   blade/handle  the viewmodel's colours at this tier
-  melee: [
-    { id: 'sharpened', name: 'Sharpened Blade', damage: 3, maxTargets: 1, colors: { blade: 0xf2f6fa, handle: 0xffd23f },
-      lines: [{ effect: 'damage', text: '{Size} more damage' }] },
-    { id: 'pro', name: 'Box Cutter Pro', damage: 5, halfAngle: 70, maxTargets: 2, colors: { blade: 0xffd9a0, handle: 0xd62839 },
-      lines: [{ effect: 'damage', text: '{Size} more damage' }, { text: 'A much wider swing' }, { text: 'Hits two zombies at once' }] },
-  ],
 
   // What the warranty says (PA lines; {gun} is the gun's name, entry 0 is the original line).
   claimPa: {
@@ -94,7 +80,7 @@ export const upgrades = {
       lines: [{ effect: 'falloffRange', text: 'Damage carries {size} further' }, { effect: 'adsTime', good: false, text: 'Aims {size} slower' }],
     },
     sawnOff: {
-      slot: 'barrel', name: 'Sawn-Off', effects: { damage: 1.2, falloffRange: 0.65 },
+      slot: 'barrel', name: 'Sawn-Off', effects: { damage: 1.2, falloffRange: 0.65 }, disallowBlast: true,
       lines: [{ effect: 'damage', text: '{Size} more damage' }, { effect: 'falloffRange', good: false, text: 'Damage fades {size} sooner' }],
       // On a gun with no falloff (the Nail Gun) it adds this one instead.
       falloffIfNone: { start: 8, end: 22, minMultiplier: 0.65 },
@@ -104,8 +90,8 @@ export const upgrades = {
       lines: [{ effect: 'hipSpread', text: 'Hip fire {size} tighter' }],
     },
     zoomLens: {
-      slot: 'sight', name: 'Zoom Lens', effects: { zoom: 0.9, adsSpread: 0.65, adsTime: 1.1 },
-      lines: [{ effect: 'zoom', text: '{Size} more zoom' }, { effect: 'adsSpread', text: 'Aimed shots {size} tighter' }, { effect: 'adsTime', good: false, text: 'Aims {size} slower' }],
+      slot: 'sight', name: 'Zoom Lens', effects: { headshotMultiplier: 1.2, zoom: 0.9, adsTime: 1.1 },
+      lines: [{ effect: 'headshotMultiplier', text: '{Size} more headshot damage' }, { effect: 'zoom', text: '{Size} more zoom' }, { effect: 'adsTime', good: false, text: 'Aims {size} slower' }],
     },
     gripTape: {
       slot: 'grip', name: 'Grip Tape', effects: { recoil: 0.65 },

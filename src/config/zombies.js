@@ -21,8 +21,9 @@ const shopper = {
     { fromRound: 5, walk: 0.35, jog: 0.65 },
     { fromRound: 7, walk: 0.25, jog: 0.65, run: 0.1 },
     { fromRound: 9, walk: 0.15, jog: 0.55, run: 0.3 },
-    { fromRound: 11, jog: 0.4, run: 0.6 },
-    { fromRound: 14, jog: 0.15, run: 0.85 },
+    { fromRound: 11, walk: 0.05, jog: 0.5, run: 0.45 },
+    { fromRound: 13, jog: 0.4, run: 0.6 },
+    { fromRound: 16, jog: 0.2, run: 0.8 },
   ],
   acceleration: 8, // m/s^2
   turnSpeed: 7, // radians per second it can turn to face where it's going
@@ -46,7 +47,7 @@ const shopper = {
     //                  in at full speed: COD-style, they swing on the way in instead of stopping first...
     range: 1.7, // ...and the swing connects out to here (a bit past startRange: they lunge into it, so a
     //             quick hop or step back right as the arms go up isn't a free dodge)
-    moveSpeedFraction: 1.0, // walking speed (x their gait speed) during the wind-up and swing: they keep
+    moveSpeedFraction: 0.72, // walking speed (x their gait speed) during the wind-up and swing: slows slightly on the swing so kiting/backpedaling has counterplay
     //                         stepping straight at you (not to their crowd spot) until they're in your face
     closeInBrakeDistance: 0.15, // ...only braking in the last this-many meters before touching you
     missRecoverSeconds: 0.3, // after a swing that MISSED they try again this soon (no free reset by stepping back)
@@ -704,7 +705,9 @@ export const mascotVariants = {
       ],
     },
     saltPatch: {
-      radius: 1.05, // metres: stepping within this radius while walking crunches underfoot (sound cue only: no damage, no slow)
+      radius: 1.05, // metres: stepping within this radius crunches underfoot, slows footing slightly, and drains sprint stamina
+      speedFraction: 0.78, // player movement speed multiplier while walking across coarse salt
+      sprintDrainPerSecond: 0.65, // sprint meter seconds drained per second while moving across salt
       lifeSeconds: 10, // seconds each patch lingers after Twisty's helmet pops
       fadeSeconds: 2, // final fade window before vanishing
       maxPatches: 8, // ONE pool for every Twisty in the mall: oldest gives way
@@ -758,7 +761,7 @@ export const mascotTypes = Object.fromEntries(Object.entries(mascotVariants).map
 export const mascotGold = {
   fromRound: 15,
   chance: 0.08,
-  healthMultiplier: 1.5,
+  healthMultiplier: 1.25,
   palette: { gold: 0xe0aa22, bright: 0xffd65a, black: 0x1d1626 },
   brightAbove: 0.6,
   spawnLine: { kicker: 'Staff announcement', text: 'Our Employee of the Month is on the floor. Please congratulate them. From a distance.' },

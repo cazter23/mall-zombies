@@ -93,9 +93,7 @@ export const minimap = {
     upgradeDesk: { picto: 'badge', legend: 'Extended Warranty' },
     attachmentCounter: { picto: 'scope', legend: 'Attachment counters' },
     workshop: { picto: 'hammer', legend: 'Build-A-Blaster' },
-    fittingRoom: { picto: 'hanger', legend: 'Fitting room' },
     clawMachine: { picto: 'claw', legend: 'GRAB-A-GUN' },
-    prizeCounter: { picto: 'ticket', legend: 'Prize counter' },
     kiosk: { picto: 'cart', legend: 'Kiosk Kevin', back: '#246d76' },
     fountainHazard: { picto: 'bolt', back: '#8f2433', legend: 'Hazard', name: 'Fountain breaker' },
     fryerHazard: { picto: 'bolt', back: '#8f2433', legend: 'Hazard', name: 'Fryer valve' },
@@ -109,8 +107,8 @@ export const minimap = {
   // The store index beside the full directory: one heading per group, its places numbered in order.
   index: [
     { title: 'Wall guns', kinds: ['wallBuy'] },
-    { title: 'Upgrades', kinds: ['upgradeDesk', 'attachmentCounter', 'workshop', 'fittingRoom'] },
-    { title: 'Supplies', kinds: ['ammoCache', 'clawMachine', 'prizeCounter'] },
+    { title: 'Upgrades', kinds: ['upgradeDesk', 'attachmentCounter', 'workshop'] },
+    { title: 'Supplies', kinds: ['ammoCache', 'clawMachine'] },
     { title: 'Hazards', kinds: ['fountainHazard', 'fryerHazard', 'sprinklerHazard', 'paLureHazard'] },
     { title: 'Customer services', kinds: ['nightSafe', 'returnsDesk', 'escapeVan'] },
   ],

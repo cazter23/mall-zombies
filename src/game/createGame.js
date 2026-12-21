@@ -67,7 +67,6 @@ import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnP
 import { createAnnouncer } from './announcer.js';
 import { createDebugCommands } from './debugCommands.js';
 import { createWarranty } from './warranty.js';
-import { createMeleeUpgrades } from './meleeUpgrades.js';
 import { createSecondChance } from './secondChance.js';
 import { createWardrobe } from './wardrobe.js';
 import { createOutfitRail } from './outfitRail.js';
@@ -86,7 +85,6 @@ import { createStragglers } from './stragglers.js';
 import { createRungUp } from './rungUp.js';
 import { createShoplifting } from './shoplifting.js';
 import { createInteractions } from './interactions.js';
-import { createTickets } from './tickets.js';
 import { buildFeatures, featuresOf } from './features/index.js';
 import { ownedAttachments, unlockAttachment } from './features/attachmentCounter.js';
 import { createSaveGame } from './saveGame.js';
@@ -265,8 +263,6 @@ export function createGame({
   const guide = createGuide({ events, state, save: guideSave }); // the Staff Survival Guide's sightings and kill counts
   const lostFound = createLostFound({ events, state, save: guideSave }); // lost property logged for good (the same record)
   const runFrozen = () => state.over || state.winPending;
-  // GRAB-A-GUN's prize tickets (game/tickets.js): their own currency, never points, pricing or income.
-  const tickets = createTickets({ events, state });
   const ambience = createAmbience({ map, player, sound, colliders });
   const contactShadows = createContactShadows(scene, colliders);
   events.on('playerDeath', () => ambience.silence());
@@ -301,7 +297,6 @@ export function createGame({
       // The guns you named at Build-A-Blaster (the receipt reads them out).
       survivedBy: gun.namedBuilds.map((build) => ({ name: build.name, combo: comboName(build), confirmed: build.confirmed ?? 0 })),
       skinsUnlocked: challenges.earned,
-      ticketsWon: tickets.won, // (GRAB-A-GUN's prize tickets: not points, not income)
       closingDone: closing.done,
       closingMode: state.closingMode, // 'directed' | 'classic': the Closing Time rewards read it (game/challenges.js closingWin)
       arena: state.arena, // the arena the run was locked in, or null (the receipt and career record read it)
@@ -311,7 +306,6 @@ export function createGame({
       // Whole overtime rounds survived, or null before overtime. (Not round - winRound: after a win in the break,
       // overtime starts with the round the win happened in.)
       overtimeRounds: overtimeFrom === null ? null : Math.max(0, rounds.round - overtimeFrom),
-      keychains: tickets.tokens.keychain, // Sunny plush keychains redeemed (a joke for the receipt until the Wardrobe exists)
     });
   }
 
@@ -640,8 +634,6 @@ export function createGame({
   // feature might need (game/features/index.js lists the context).
   // EXTENDED WARRANTY rules (game/warranty.js): the desk's offers, a warranty left on file by a replaced gun, and a Platinum claim.
   const warranty = createWarranty({ gun, events, rounds });
-  const meleeUpgrades = createMeleeUpgrades({ stats, events }); // box cutter tiers (the desk's second window; tiers live in stats)
-  events.on('meleeUpgrade', ({ tier }) => viewmodel.setMeleeColors?.(upgrades.melee[tier - 1].colors)); // (the headless test viewmodel has no hands)
   const wardrobe = createWardrobe({ stats, player, events });
   // The test range (debug mode): its shooting gallery (shots for the hit rate, the gun for the falloff, the round counter), its
   // armory bench (the gun, the wardrobe, the pockets, the armour) and its zombie pen (spawning, the boss director) get the game's
@@ -654,8 +646,8 @@ export function createGame({
     desk: featuresOf(map, 'returnsDesk')[0]?.position ?? null,
   });
   const features = buildFeatures(map, {
-    scene, map, events, pricing, interactions, gun, player, stats, wallet, health, zombies, rounds, state, warranty, meleeUpgrades, wardrobe,
-    colliders, effects, sound, input, tickets, shootables, aimAssist, secondChance, equipment, closing, skins, lostFound, returnQuest, surfaces,
+    scene, map, events, pricing, interactions, gun, player, stats, wallet, health, zombies, rounds, state, warranty, wardrobe,
+    colliders, effects, sound, input, shootables, aimAssist, secondChance, equipment, closing, skins, lostFound, returnQuest, surfaces,
   });
 
   // The outfit rail's brain: which worn item's tag pulses when (game/outfitRail.js; the HUD draws it).
@@ -725,7 +717,6 @@ export function createGame({
     ['melee', () => melee.reset()],
     ['aimAssist', () => aimAssist.reset()],
     ['wallet', () => wallet.reset()],
-    ['tickets', () => tickets.reset()], // (prize tickets and tokens are lost with the run)
     ['flashSales', () => flashSales.reset()], // (before pricing: it puts back the discounts it set)
     ['pricing', () => pricing.reset()], // no discounts carried into a new run
     ['rounds', () => rounds.reset()],
@@ -792,7 +783,6 @@ export function createGame({
     ['stats', () => powerUps.stripEffectModifiers({ ...stats }), (data) => {
       Object.assign(stats, data);
       stats.instantKill = false;
-      if (stats.meleeTier > 0) viewmodel.setMeleeColors?.(upgrades.melee[stats.meleeTier - 1].colors);
     }],
     ['wardrobe', () => wardrobe.serialize(), (data) => wardrobe.restore(data)],
     ['secondChance', () => secondChance.serialize(), (data) => secondChance.restore(data)],
@@ -806,7 +796,6 @@ export function createGame({
       for (const id of data.attachments) unlockAttachment(gun, id);
     }],
     ['wallet', () => wallet.serialize(), (data) => wallet.restore(data)],
-    ['tickets', () => tickets.serialize(), (data) => tickets.restore(data)],
     ['pricing', () => pricing.serialize(), (data) => pricing.restore(data)],
     ['flashSales', () => flashSales.serialize(), (data) => flashSales.restore(data)],
     ['rounds', () => rounds.serialize(), (data) => {
@@ -973,7 +962,6 @@ export function createGame({
     map,
     features,
     wardrobe,
-    meleeUpgrades,
     secondChance,
     outfitRail,
     flashSales,
@@ -993,7 +981,6 @@ export function createGame({
     stats,
     player,
     wallet,
-    tickets,
     runStats,
     effects,
     ambience,
