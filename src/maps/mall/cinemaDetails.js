@@ -23,7 +23,8 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     m.name = `cinema_detail_${name}`; return m;
   }
   const glow = color => color === C.cream
-    ? { emissive: C.cream, emissiveIntensity: .65, roughness: .8 }
+    // Share the authored cream emissive so sconces batch with coffer lamps and aisle strips.
+    ? { emissive: detailConfig.palette.cream, emissiveIntensity: .65, roughness: .8 }
     : { emissive: color, emissiveIntensity: .6, roughness: .7 };
   const brass = { metalness: .45, roughness: .45 };
   const cyl = (name, x, h, z, rTop, rBot, height, color, rot = [0, 0, 0], options = {}, sides = 8) => {
@@ -157,6 +158,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   const story = buildCinemaStoryDetails({ kit, layout: c, floorY: Y });
   sign('island_ad', 'Now Showing · Forever', -33.5, .38, c.island.minZ - .025, 3.6, .25, -1, '#423044', '#f0dfbc', 'marquee');
   // Portrait one-sheets, with original graphic art rather than more menu tiles.
+  const posterGlassGeos = [];
   for (const [i, poster] of c.posters.entries()) {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 768;
     const ctx = canvas.getContext('2d'); ctx.fillStyle = poster.base; ctx.fillRect(0, 0, 512, 768);
@@ -196,9 +198,15 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     for (const h of [.75, 3.08]) box('poster_mat', poster.x, h, L.maxZ - .052, 1.46, .05, .026, C.brass, brass);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 2.28), new THREE.MeshBasicMaterial({ map: texture }));
     mesh.name = 'cinema_detail_movie_poster'; mesh.position.set(poster.x, y(1.95), L.maxZ - .046); mesh.rotation.y = Math.PI; kit.group.add(mesh);
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.50, 2.34), glass);
-    pane.name = 'cinema_detail_poster_glass'; pane.position.set(poster.x, y(1.95), L.maxZ - .15); pane.rotation.y = Math.PI; kit.group.add(pane);
+    const paneGeo = new THREE.PlaneGeometry(1.50, 2.34);
+    paneGeo.rotateY(Math.PI);
+    paneGeo.translate(poster.x, y(1.95), L.maxZ - .15);
+    posterGlassGeos.push(paneGeo);
   }
+  const posterGlass = new THREE.Mesh(mergeGeometries(posterGlassGeos, false), glass);
+  for (const g of posterGlassGeos) g.dispose();
+  posterGlass.name = 'cinema_detail_poster_glass';
+  kit.group.add(posterGlass);
   // Keep showtime board glass and auditorium hatch glass separate so their bounding boxes stay tight to each wall.
   for (const [name, w, h, gx, gy, gz] of [
     ['cinema_detail_showtime_glass', 1.88, 1.32, -28.3, 2.63, L.minZ + .155],
@@ -211,10 +219,13 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     const room = s.id.startsWith('lobby') ? L : s.id === 'projection' ? P : A;
     const alongX = s.wall === 'north' || s.wall === 'south';
     const x = alongX ? s.x : s.wall === 'west' ? room.minX + .035 : room.maxX - .035;
-    const z = alongX ? s.wall === 'south' ? room.minZ + .035 : room.maxZ - .035 : s.z;
-    box('spawn_grille', x, .15, z, alongX ? 1.2 : .045, 1.75, alongX ? .045 : 1.2, C.dark);
+    // Fit the west grille between the pilaster and stair jamb without moving the spawn.
+    const width = s.id === 'lobby_west' ? .92 : 1.2;
+    const z = s.id === 'lobby_west' ? c.stairsEntry.from - .12 - width / 2
+      : alongX ? s.wall === 'south' ? room.minZ + .035 : room.maxZ - .035 : s.z;
+    box('spawn_grille', x, .15, z, alongX ? 1.2 : .045, 1.75, alongX ? .045 : width, C.dark);
     for (let i = 0; i < 7; i++) box('spawn_louvre', x + (alongX ? 0 : s.wall === 'west' ? .035 : -.035), .3 + i * .21,
-      z + (alongX ? s.wall === 'south' ? .035 : -.035 : 0), alongX ? 1.1 : .04, .06, alongX ? .04 : 1.1, C.brass);
+      z + (alongX ? s.wall === 'south' ? .035 : -.035 : 0), alongX ? 1.1 : .04, .06, alongX ? .04 : width - .1, C.brass);
   }
   buildCinemaPublicFinish({ kit, layout: c, floorY: Y });
   const neon = looks.neon('cinema');

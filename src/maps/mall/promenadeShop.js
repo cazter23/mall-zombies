@@ -27,15 +27,19 @@ export function buildPromenadeShop({ kit, floorY, rect, layout }) {
     box(x0, floorY, front - 0.14, x1, y(2.60), front - 0.005, fasciaMat, decor);
     box(x0 + 0.035, y(0.12), front - 0.155, x1 - 0.035, y(2.54), front - 0.14, brassMat, decor);
   }
+  // Racing stripes wrap over each opening, above the jambs and below the wordmark.
   for (const ent of s.entrances) {
+    box(ent.from, y(2.56), front - .49, ent.to, y(2.635), front - .18, fasciaMat, { ...decor, name: 'shoe_visor' });
+    for (const z of [.28, .42])
+      box(ent.from + .06, y(2.54), front - z, ent.to - .06, y(2.56), front - z + .054, brassMat, decor);
     box(ent.from - 0.02, floorY, front - 0.04, ent.from + 0.03, y(ent.top - 0.04), front + T + 0.03, darkTrim, decor);
     box(ent.to - 0.03, floorY, front - 0.04, ent.to + 0.02, y(ent.top - 0.04), front + T + 0.03, darkTrim, decor);
     box(ent.from - 0.02, y(ent.top - 0.04), front - 0.04, ent.to + 0.02, y(ent.top + 0.02), front + T + 0.03, darkTrim, decor);
   }
   sign('SHOE-PER SALE', { x: mid, y: y(2.80), z: front - 0.175,
-    width: s.to - s.from - .35, height: .30, facing: -1, background: '#35263e', color: '#e0c6f4', style: 'shoe' });
+    width: s.to - s.from - .35, height: .31, facing: -1, tenant: true, background: '#35263e', color: '#e0c6f4', style: 'shoe' });
   sign('SHOE-PER SALE', { x: mid, y: y(2.95), z: front + T + .035,
-    width: s.to - s.from - .3, height: .48, facing: 1, background: '#35263e', color: '#e0c6f4', style: 'shoe' });
+    width: s.to - s.from - .3, height: .48, facing: 1, tenant: true, background: '#35263e', color: '#e0c6f4', style: 'shoe' });
 
   function shoe(x, h, z, color, reversed = false) {
     const d = reversed ? -1 : 1;

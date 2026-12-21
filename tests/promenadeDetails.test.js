@@ -53,6 +53,27 @@ test('authored details keep actual triangles clear of fighting lanes, entrances,
   kit.dispose();
 });
 
+test('Pretzel Palace menu faces the walkway ahead of its frame, glass and grille', () => {
+  const kit = make();
+  const bounds = name => new THREE.Box3().setFromObject(kit.group.getObjectByName('promenade_detail_pretzel_' + name));
+  const board = bounds('menu_board');
+  assert.ok(bounds('menu').max.z < board.min.z);
+  assert.ok(board.max.z <= bounds('glass_w').min.z + 1e-6);
+  assert.ok(board.max.z < bounds('grille').min.z);
+  kit.dispose();
+});
+
+test('the two pretzel expressions use distinct cells on the same merchandise sheet', () => {
+  const kit = make();
+  const faces = kit.group.children.filter(m => m.name === 'promenade_detail_pretzel_king');
+  assert.equal(faces.length, 2);
+  assert.equal(faces[0].material, faces[1].material);
+  assert.notDeepEqual(faces[0].geometry.attributes.uv.array, faces[1].geometry.attributes.uv.array);
+  for (const name of ['bag_stamp', 'clearance_mark'])
+    assert.equal(kit.group.getObjectByName('promenade_detail_' + name).material, faces[0].material);
+  kit.dispose();
+});
+
 test('detail resources are map-owned and the static display remains within a small rendering budget', ctx => {
   const kit = make(), resources = new Set(); let triangles = 0;
   kit.group.traverse(m => {

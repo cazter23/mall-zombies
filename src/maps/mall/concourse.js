@@ -23,12 +23,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { concourse as C, wayfinding } from '../../config/concourse.js';
 import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.js';
+import { paintTenantSign } from '../../world/tenantSigns.js';
 import { paintShopSign, paintCampaign, paintMedallion } from '../../world/paintedInteriors.js';
 import { atmosphere } from '../../config/environment.js';
 import { printedMaterial } from '../../world/mapKit.js';
+import { proofs } from './windowPrints.js';
 import { buildPromenadeStorefronts } from './promenadeStorefronts.js';
 
-const hexCss = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
 export function buildConcourse({ kit, looks, props, layout, upperY }) {
   const { box, mat, addCollider, group } = kit;
@@ -55,31 +56,27 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
 
   // --- Shopfronts + vitrines: their painted panels (interiors and signs) all go on one atlas ---------------------------
   const S = C.shopfronts;
-  // each shop's own lettering and sign style (config/typefaces.js roles + world/signStyles.js), by the kind of shop
-  const SHOP_ROLE = {
-    music: { style: 'music', role: 'music80s', subRole: 'wayfinding' },
-    photo: { style: 'photo', role: 'groovy', subRole: 'wayfinding' },
-    jewelry: { style: 'perfume', role: 'neonScript', subRole: 'wayfinding' },
-    keys: { style: 'industrial', role: 'industrial', subRole: 'typewriter' },
-    electronics: { style: 'tech', role: 'terminal', subRole: 'wayfinding' },
-    toys: { style: 'toy', role: 'toyBrand', subRole: 'toyBody' },
-  };
-  const roleOf = (kind) => SHOP_ROLE[kind] ?? { style: 'standard', role: 'mallBrand', subRole: 'wayfinding' };
   const cells = [];
   const cell = (aspect, draw) => cells.push({ aspect, draw }) - 1;
   const shops = S.level2.map((shop) => {
     const w = shop.to - shop.from - 2 * S.pilaster;
     return {
       ...shop, n: shop.wall === 'south' ? 1 : -1, wallZ: shop.wall === 'south' ? L2.minZ : L2.maxZ,
-      header: cell((w - 0.2) / (S.header - 0.1), (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.name, sub: shop.sub, ground: hexCss(shop.color), ink: shop.ink, ...roleOf(shop.kind) })),
-      blade: cell(S.blade.width / S.blade.height, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.name, ground: hexCss(shop.color), ink: shop.ink, ...roleOf(shop.kind) })),
+      header: cell((w - .06) / (S.header - .04), (ctx, cw, ch) => {
+        // The atlas caps long cells at its page width. Compensate before mapping back onto the fascia.
+        const width = ch * (w - .06) / (S.header - .04);
+        ctx.scale(cw / width, 1);
+        paintTenantSign(ctx, width, ch, shop.name);
+      }),
+      blade: cell((S.blade.width - .06) / (S.blade.height - .06), (ctx, cw, ch) => paintTenantSign(ctx, cw, ch, shop.name, true)),
+      slogan: cell(7, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.sub, ground: '#292331', ink: shop.ink, role: 'wayfinding' })),
       note: shop.note ? cell(3, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.note, ground: '#f4f0e0', ink: '#3b2f44', style: 'handwritten', role: 'marker' })) : null,
     };
   });
-  buildPromenadeStorefronts({ kit, layout, upperY });
+  const proofStrip = cell(3, proofs);
   const windows = C.vitrines.map((v) => ({
     ...v, n: v.wall === 'south' ? 1 : -1, wallZ: v.wall === 'south' ? layout.hallway.minZ : layout.hallway.maxZ,
-    plate: cell(6, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: v.name, ground: hexCss(v.frame), ink: '#fff0d8', ...roleOf(v.kind) })),
+    plate: cell(Math.min(2.4, (v.to - v.from) * .7) / .36, (ctx, cw, ch) => paintTenantSign(ctx, cw, ch, v.name)),
   }));
   const atlas = createCanvasAtlas(cells);
   const painted = { level2: [], hallway: [] }; // atlas quads per area (one mesh each)
@@ -90,6 +87,9 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     g.translate(x, y, z);
     painted[area].push(g);
   };
+  buildPromenadeStorefronts({ kit, layout, upperY, addProofs(x, y, z) {
+    quad('level2', proofStrip, 1.08, .37, x, y, z);
+  } });
   const pane = (w, h, x, y, z, rotY) => {
     const g = new THREE.PlaneGeometry(w, h);
     if (rotY) g.rotateY(rotY);
@@ -126,6 +126,37 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     wb(x1 - 0.115, x1 - 0.075, 0.14, glassTop - 0.34, D - 0.065, D - 0.03, chrome, 'shopfront_door_stile');
     wb(doorL + 0.12, x1 - 0.14, 0.96, 1.01, D - 0.02, D + 0.025, chrome, 'shopfront_door_pushbar');
     for (const bx of [doorL + 0.14, x1 - 0.18]) wb(bx, bx + 0.035, 0.965, 1.005, D - 0.05, D - 0.02, darkFrame, 'shopfront_door_bracket');
+    // Display trim stops at the door. Leave the blade bracket and the taped note clear.
+    const finish = mat(shop.color);
+    const sillDepth = { music: .315, photo: .285, jewelry: .30, keys: .265 }[shop.kind];
+    wb(x0, doorL, S.sill, S.sill + .055, .06, sillDepth, finish, 'shopfront_sill');
+    wb(doorL - .065, doorL + .024, 0, glassTop, D - .018, D + .025, finish, 'shopfront_door_reveal');
+    wb(x0, doorL - .07, glassTop - .105, glassTop, .05, sillDepth + .15, darkFrame, 'shopfront_hood');
+    if (shop.kind === 'photo') {
+      // Hollywood vanity lights down both sides of the portrait window.
+      const bulb = mat(shop.light, { emissive: shop.light, emissiveIntensity: .55 });
+      for (const x of [x0 - .11, x1 + .11]) {
+        wb(x - .09, x + .09, .17, glassTop, D, D + .036, finish, 'vanity_strip');
+        for (let i = 0; i < 8; i++) {
+          const y = .34 + i * .28;
+          wb(x - .052, x + .052, y - .052, y + .052, D + .036, D + .075, bulb, 'vanity_lamp');
+        }
+      }
+    } else if (shop.kind === 'music') {
+      // Graphic equalizer repeated in relief across the cassette deck.
+      for (let i = 0; i < 16; i++) {
+        const x = x0 + .11 + i * (doorL - x0 - .24) / 15;
+        wb(x - .073, x + .073, glassTop - .105 - [1, 3, 2, 4, 2][i % 5] * .046,
+          glassTop - .105, D, D + .15, i % 2 ? chrome : finish, 'cassette_fins');
+      }
+    } else {
+      const brass = mat(0xb08a3a);
+      for (const x of [x0 - .11, x1 + .11]) {
+        wb(x - .068, x + .068, .08, glassTop, D, D + .035, brass, 'shopfront_brass');
+        if (shop.kind === 'keys') for (const y of [.23, .39, 2.12, 2.28])
+          wb(x - .09, x + .09, y, y + .06, D + .035, D + .055, finish, 'locksmith_band');
+      }
+    }
     const winW = doorL - x0;
     const panes = Math.max(1, Math.round(winW / 1.55));
     for (let i = 1; i < panes; i++) { // mullions across the display glass
@@ -139,13 +170,17 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     }
     const z = (d) => shop.wallZ + n * d;
     pane(w, glassTop - S.sill, mid, upperY + (S.sill + glassTop) / 2, z(D - 0.05), face);
-    quad('level2', shop.header, w - 0.2, S.header - 0.1, mid, upperY + S.top - S.header / 2, z(D + 0.012), face);
+    const sloganW = Math.min(winW - .08, 1.54);
+    quad('level2', shop.slogan, sloganW, sloganW / 7, (x0 + doorL) / 2, upperY + S.sill / 2, z(D - .025), face);
+    quad('level2', shop.header, w - .06, S.header - .04, mid, upperY + S.top - S.header / 2, z(D + 0.012), face);
     if (shop.note) {
-      quad('level2', shop.note, 0.9, 0.3, mid, upperY + 1.35, z(D - 0.038), face);
+      const noteX = (x0 + doorL) / 2;
+      const noteY = upperY + 1.04;
+      quad('level2', shop.note, 0.9, 0.3, noteX, noteY, z(D - 0.038), face);
       // Masking-tape strips holding the handwritten note to the glass
       for (const side of [-1, 1]) {
         const tape = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.008), tapeMat);
-        tape.position.set(mid + side * 0.38, upperY + 1.50, z(D - 0.034));
+        tape.position.set(noteX + side * 0.38, noteY + .15, z(D - 0.034));
         tape.rotation.z = side * -0.28;
         tape.name = 'shopfront_note_tape';
         group.add(tape);
@@ -177,9 +212,15 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     wb(v.to - inset, v.to + t, v.sill - t, v.top + t, backD, frontD, frame, 'vitrine_frame');
     wb(v.from + inset, v.to - inset, v.top - inset, v.top + t, backD, frontD, frame, 'vitrine_frame');
     wb(v.from + inset, v.to - inset, v.sill - t, v.sill + inset, backD, frontD, frame, 'vitrine_frame');
+    // A stepped canopy casts a strong silhouette along the mint wall.
+    wb(v.from - .14, v.to + .14, v.top + t, v.top + .26, .01, .45, frame, 'vitrine_canopy');
+    wb(v.from - .15, v.to + .15, v.top + .26, v.top + .3, .01, .48, chrome, 'vitrine_cap');
+    for (const x of [v.from - .05, v.to + .05])
+      wb(x - .026, x + .026, v.sill - t, v.top + t, frontD, .28, chrome, 'vitrine_inlay');
     const backWallMat = mat(v.kind === 'electronics' ? 0x151e34 : 0x5c2d4a);
     const deckMat = mat(v.kind === 'electronics' ? 0x263147 : 0xf4dca8);
     const lightMat = mat(v.light, { emissive: v.light, emissiveIntensity: 0.95, roughness: 0.25 });
+    wb(v.from, v.to, v.top + .077, v.top + t, .28, .4, lightMat, 'vitrine_wash');
     wb(v.from + inset, v.to - inset, v.sill + inset, v.top - inset, backD, backD + 0.04, backWallMat, 'vitrine_back');
     wb(v.from + inset, v.to - inset, v.sill + inset, v.sill + 0.04, backD + 0.04, frontD - 0.04, deckMat, 'vitrine_deck');
     wb(v.from + 0.12, v.to - 0.12, v.top - inset - 0.045, v.top - inset, -0.08, 0.12, lightMat, 'vitrine_light');
@@ -477,6 +518,14 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   box(A.x + 0.14, 1.21, az + 0.20, A.x + 0.26, 1.29, az + 0.24, atmDark, { collide: false, name: 'atm_card_slot' });
   box(A.x + 0.16, 1.24, az + 0.235, A.x + 0.24, 1.26, az + 0.25, cardGlow, { collide: false, name: 'atm_card_led' });
   box(A.x + 0.14, 1.09, az + 0.20, A.x + 0.26, 1.14, az + 0.235, atmDark, { collide: false, name: 'atm_receipt_slot' });
+  // A forgotten card and a receipt that kept printing, folded over the keypad.
+  box(A.x + .164, 1.247, az + .244, A.x + .236, 1.253, az + .295, atmRed, { collide: false, name: 'forgotten_card' });
+  box(A.x + .155, 1.11, az + .233, A.x + .245, 1.115, az + .328, white, { collide: false, name: 'receipt_fold' });
+  box(A.x + .155, .56, az + .324, A.x + .245, 1.114, az + .329, white, { collide: false, name: 'unclaimed_receipt' });
+  for (let i = 0; i < 15; i++) {
+    const h = .60 + i * .033;
+    box(A.x + .165, h, az + .329, A.x + (i % 3 ? .235 : .21), h + .009, az + .331, atmDark, { collide: false, name: 'receipt_line' });
+  }
   // Overhanging lit canopy box
   box(A.x - aw / 2 - 0.02, 1.44, az, A.x + aw / 2 + 0.02, 1.66, az + 0.31, atmAccent, { collide: false, name: 'atm_canopy' });
   box(A.x - aw / 2 + 0.04, 1.425, az + 0.20, A.x + aw / 2 - 0.04, 1.445, az + 0.29, atmScreen, { collide: false, name: 'atm_canopy_glow' });

@@ -16,6 +16,15 @@ test('the painted panels, glows, campaign and worn lanes are a handful of merged
   const map = buildMall(new THREE.Scene(), colliders);
   const all = meshes(map.group);
   const named = (name) => all.filter((m) => m.name === name);
+  for (const [area, batches, patches] of [['hallway', 2, 12], ['atrium', 2, 12], ['foodCourt', 1, 4]]) {
+    const pools = named(`light_pool_${area}`);
+    assert.equal(pools.length, batches, area);
+    assert.equal(pools.reduce((sum, m) => sum + m.geometry.index.count, 0), patches * 6);
+    for (const m of pools) {
+      assert.equal(m.material.blending, THREE.AdditiveBlending);
+      assert.ok(m.material.vertexColors && m.geometry.attributes.color.itemSize === 4);
+    }
+  }
   assert.equal(named('concourse_painted_level2').length, 1, 'every Level 2 shop interior and sign: one mesh');
   assert.equal(named('concourse_painted_hallway').length, 1, 'both display windows: one mesh');
   assert.equal(named('concourse_glass').length, 1, 'every pane of glass: one mesh');

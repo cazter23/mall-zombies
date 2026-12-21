@@ -31,5 +31,18 @@ test('the page boots through the wait, and the fonts come from the local bundle,
   assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(html), 'index.html must not load fonts from the network');
   const boot = readFileSync('src/boot.js', 'utf8');
   assert.ok(boot.includes("./fonts/fonts.css"));
+  const main = readFileSync('src/main.js', 'utf8');
+  const wait = main.indexOf('await waitForFonts(document, fonts)');
+  assert.ok(wait >= 0 && wait < main.indexOf('new THREE.WebGLRenderer'), 'pause before startup even when main is inlined');
   assert.ok(fonts.canvas.length > 0);
+});
+
+test('one failed face does not cause the rest of the signs to use fallback fonts', async () => {
+  let finish, ready = false;
+  const doc = fakeDoc(font => font === 'missing' ? Promise.reject(new Error('missing')) : new Promise(resolve => { finish = resolve; }));
+  const wait = waitForFonts(doc, { canvas: ['missing', 'local'], sampleText: 'Aa', maxWaitMs: 1000 }).then(() => { ready = true; });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(ready, false);
+  finish();
+  await wait;
 });

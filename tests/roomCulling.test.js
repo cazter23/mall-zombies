@@ -67,6 +67,9 @@ test('tagging: room meshes go on their room\'s layer, shared walls stay on layer
   for (const a of map.cullAreas) assert.ok(counts[a.id] > 0, `${a.id} has meshes`);
   const byName = (name) => { let found = null; map.group.traverse((o) => { if (!found && o.name === name) found = o; }); return found; };
   assert.equal(byName('hallway_wall_south_0').layers.mask, 1, 'the hallway / Food Court wall is always drawn');
+  const courtLayer = map.cullAreas.findIndex(area => area.id === 'foodCourt') + 1;
+  for (const id of ['byteMe', 'playTimeToys'])
+    assert.ok(byName(`store_${id}_back`).layers.isEnabled(courtLayer), `${id} stays sealed when the hallway is culled`);
   assert.equal(byName('storefront_0').layers.mask, 1, 'the start room / hallway wall is always drawn');
   culling.update();
   assert.deepEqual([...culling.visible], ['startRoom']);

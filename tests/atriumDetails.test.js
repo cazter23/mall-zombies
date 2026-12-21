@@ -77,6 +77,15 @@ test('both floors have varied display windows, kiosk stock and authored scenes; 
     'atrium_floor_mosaic', 'hanging_opening_banner', 'mobile_sun', 'celebration_pennant', 'arcade_bracket',
     'employee_schedule', 'directory_floorplan', 'stranded_balloon', 'bench_drink', 'cleaning_bucket']) assert.ok(names.has(name), name);
   assert.equal(d.root.children.filter(g => g.name.startsWith('display_')).length, atriumDetails.storefronts.length);
+  for (const [shop, prop] of [['BAGGAGE CLAIM', 'wedged_lid'], ['FOREVER YOUNG', 'rejuvenation_campaign'],
+    ['MEMORY LANE', 'developing_print']]) {
+    const display = d.root.getObjectByName('display_' + shop);
+    const detail = display.getObjectByName(prop);
+    detail.updateMatrix(); detail.geometry.computeBoundingBox();
+    const local = detail.geometry.boundingBox.clone().applyMatrix4(detail.matrix);
+    assert.ok(local.max.z < display.getObjectByName('sealed_shop_glass').position.z, prop);
+    if (prop !== 'wedged_lid') assert.equal(detail.material, display.getObjectByName('shop_name').material);
+  }
   assert.ok(triangles < 18000, `${triangles} triangles stays modest`);
   const destroyed = new Set();
   for (const resource of [...geometries, ...materials, ...textures]) resource.addEventListener('dispose', () => destroyed.add(resource));

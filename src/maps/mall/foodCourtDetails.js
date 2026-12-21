@@ -170,15 +170,22 @@ export function buildFoodCourtDetails(kit, layout) {
 
   // --- Overhead festive pennant strands spanning the dining hall (well above jump/headroom) ---
   const pennantColors = [matCoral, matTeal, matYellow, matCream];
-  for (const bz of [FZ + 2.8, FZ - 2.6]) {
+  // Keep the north run clear of the two campaign banners at z = -5.5.
+  for (const bz of [FZ + 2.1, FZ - 2.6]) {
     const x0 = -10.5, x1 = 10.5, y = 4.95;
-    box(0, y, bz, x1 - x0, 0.018, 0.018, matDark);
     const count = 22;
+    const step = (x1 - x0) / count;
+    // Two sloping runs meet in the middle. Seat the flags on the cord, even at the dip.
+    const half = (x1 - x0) / 2, sag = 0.28;
+    for (const side of [-1, 1]) {
+      box(side * half, (y + F.height) / 2, bz, .018, F.height - y, .018, matDark);
+      box(side * half / 2, y - sag / 2, bz, Math.hypot(half, sag), 0.018, 0.018, matDark, 0, 0, side * Math.atan2(sag, half));
+    }
     for (let i = 0; i < count; i++) {
-      const px = x0 + ((i + 0.5) / count) * (x1 - x0);
-      const sag = Math.sin((i / (count - 1)) * Math.PI) * 0.28;
+      const px = x0 + (i + 0.5) * step;
+      const cy = y - sag * (1 - Math.abs(px) / half);
       const geo = new THREE.ConeGeometry(0.14, 0.34, 3);
-      push(geo, pennantColors[i % pennantColors.length], px, y - sag - 0.17, bz, Math.PI, 0, 0);
+      push(geo, pennantColors[i % pennantColors.length], px, cy - 0.17, bz, Math.PI, 0, 0);
     }
   }
 

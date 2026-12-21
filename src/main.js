@@ -94,6 +94,12 @@ import { connectChallengeTracker } from './ui/challengeTracker.js';
 import { createGuideSave } from './game/guideSave.js';
 import { createGuideScreen } from './ui/guide.js';
 import { guide as guideCfg } from './config/guide.js';
+import { fonts } from './config/fonts.js';
+import { waitForFonts } from './core/fontsReady.js';
+
+// In the offline build Rollup inlines this module before the importing boot script.
+// Wait here so map construction always sees the bundled typefaces.
+await waitForFonts(document, fonts);
 
 // --- Renderer, scene, camera ---------------------------------------------------
 

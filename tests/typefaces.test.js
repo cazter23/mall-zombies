@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { families, roles, signKinds, posterTypography } from '../src/config/typefaces.js';
+import { families, roles, tenantSigns, signKinds, posterTypography } from '../src/config/typefaces.js';
+import { paintTenantSign } from '../src/world/tenantSigns.js';
 import { signStyles } from '../src/world/signStyles.js';
 import { fonts } from '../src/config/fonts.js';
 import { fontFor, drawType, fitSize, roleOf } from '../src/world/typeKit.js';
@@ -186,4 +187,28 @@ test('drawType applies all gradient stops evenly for multi-stop fills', () => {
 
 test('every signStyles painter has a matching entry in signKinds and vice versa', () => {
   assert.deepEqual(Object.keys(signStyles).sort(), Object.keys(signKinds).sort());
+});
+
+test('each storefront paints a distinct emblem and a fitted name, with an emblem alone on its blade', () => {
+  const marks = new Set();
+  for (const [name, [mark, role, , , , title = name]] of Object.entries(tenantSigns)) {
+    assert.ok(!marks.has(mark), name);
+    marks.add(mark);
+    assert.ok(roles[role], name);
+    for (const blade of [false, true]) {
+      const ctx = Object.assign(fakeCtx(), {
+        scale() {}, rotate() {}, fillRect() {}, beginPath() {}, closePath() {}, arc() {},
+        moveTo() {}, lineTo() {}, bezierCurveTo() {}, stroke() {}, fill() {},
+      });
+      const width = blade ? 300 : 520;
+      paintTenantSign(ctx, width, 100, name, blade);
+      const word = ctx.calls.find(([op, text]) => op === 'fill' && text === title);
+      assert.equal(!!word, !blade, name);
+      if (word) {
+        ctx.font = word[4];
+        assert.ok(ctx.measureText(title).width <= width - 100, name);
+      }
+      assert.equal(ctx.calls.filter(([op]) => op === 'save').length, ctx.calls.filter(([op]) => op === 'restore').length);
+    }
+  }
 });

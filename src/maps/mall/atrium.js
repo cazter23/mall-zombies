@@ -138,6 +138,34 @@ export function buildAtrium({ kit, props, layout, upperY }) {
   box(A.minX + 0.05, roofY - 0.26, A.maxZ - 0.14, A.maxX - 0.05, roofY - 0.17, A.maxZ, brass, { collide: false, name: 'atrium_north_cornice' });
   box(A.minX + 0.05, roofY - 0.17, A.maxZ - 0.22, A.maxX - 0.05, roofY - 0.02, A.maxZ, creamMat, { collide: false, name: 'atrium_north_cornice_crown' });
   const nicheGlassGeos = [];
+  // Return the gallery cornice down the side walls. Break at the transverse roof beam.
+  for (const side of [-1, 1]) {
+    const wall = side < 0 ? A.minX : A.maxX;
+    const edge = (depth, lo, hi, z0, z1, finish, name) => {
+      const inner = wall - side * depth;
+      box(Math.min(inner, wall), roofY - lo, z0, Math.max(inner, wall), roofY - hi, z1,
+        finish, { collide: false, name });
+    };
+    for (const [a, b] of [[A.minZ, cz - .15], [cz + .15, A.maxZ - .22]]) {
+      edge(.29, .23, .15, a, b, brass, 'gallery_cornice');
+      edge(.47, .15, 0, a, b, creamMat, 'gallery_crown');
+    }
+    // Stepped Deco sconces over the blank bays between shopfronts.
+    const openings = atriumShopOpenings(layout, side < 0 ? 'west' : 'east', true);
+    for (let i = 1; i < openings.length; i++) {
+      const z = (openings[i - 1].to + openings[i].from) / 2;
+      edge(.065, 1.05, .62, z - .14, z + .14, plumMat, 'gallery_sconce_back');
+      edge(.15, .96, .68, z - .1, z + .1, warmCove, 'gallery_sconce');
+      edge(.17, 1, .96, z - .16, z + .16, brass, 'gallery_sconce_base');
+      edge(.19, .68, .64, z - .21, z + .21, brass, 'gallery_sconce_cap');
+    }
+    // Brass band below the transparent rail, interrupted at the escalator cutout.
+    const lip = side < 0 ? V.minX : V.maxX;
+    for (const [a, b] of side < 0 ? [[V.minZ, V.maxZ]] : [[V.minZ, H.minZ], [H.maxZ, V.maxZ]]) {
+      box(lip - .025, upperY - .26, a + .012, lip + .025, upperY - .18, b - .012, brass,
+        { collide: false, name: 'gallery_edge' });
+    }
+  }
   for (const [idx, n] of upperNorthNiches.entries()) {
     const nw = n.to - n.from, ncx = (n.from + n.to) / 2;
     const sillY = upperY + n.sill, topY = upperY + n.top;

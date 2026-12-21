@@ -1,6 +1,9 @@
 // Fixed, map-owned upper-floor dressing. No collision, lights, purchases or timers.
 // Low props sit on existing furniture; wall details stay within its capsule margin.
 import * as THREE from 'three';
+import { mascot } from './windowPrints.js';
+import { paintTenantSign } from '../../world/tenantSigns.js';
+import { atlasQuad, createCanvasAtlas } from '../../world/canvasAtlas.js';
 import { drawType } from '../../world/typeKit.js';
 import { printedMaterial } from '../../world/mapKit.js';
 
@@ -14,7 +17,8 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
       kit.mat(color, options), { name: `promenade_detail_${name}`, collide: false }));
   }
   function sign(name, text, x, h, z, width, height, facing = -1, background = '#56415d', color = '#f2e6ce', font = 'wayfinding') {
-    const mesh = kit.sign(text, { x, y: y(h), z, width, height, facing, background, color, font });
+    const mesh = kit.sign(text, { x, y: y(h), z, width, height, facing, background, color, font,
+      tenant: name === 'pretzel_header' || name === 'workshop_wordmark' });
     mesh.name = `promenade_detail_${name}`; return tag(mesh);
   }
   function disc(name, radius, thickness, x, h, z, color, upright = false) {
@@ -22,6 +26,18 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
       kit.mat(color, { roughness: .4, metalness: .45 }));
     mesh.position.set(x, y(h), z); if (upright) mesh.rotation.x = Math.PI / 2;
     mesh.name = `promenade_detail_${name}`; kit.group.add(mesh); return tag(mesh);
+  }
+
+  const prints = createCanvasAtlas([
+    { aspect: 1, draw: mascot(false) }, { aspect: 1, draw: mascot(true) },
+    { aspect: 1, draw: (ctx, w, h) => paintTenantSign(ctx, w, h, 'CASSETTE CITY', true) },
+    { aspect: 1, draw: (ctx, w, h) => paintTenantSign(ctx, w, h, 'SHOE-PER SALE', true) },
+  ], { width: 1024, rowHeight: 240 });
+  const stockPrint = printedMaterial(prints.texture);
+  function decal(name, cell, size, x, h, z, yaw = 0) {
+    const m = new THREE.Mesh(atlasQuad(size, size, prints.uv(cell)), stockPrint);
+    m.position.set(x, y(h), z); m.rotation.y = yaw;
+    m.name = 'promenade_detail_' + name; kit.group.add(m); return tag(m);
   }
 
   // Low sculptural sunburst medallion on the central landmark plinth.
@@ -56,6 +72,13 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
     }
   }
   box('bag', 14.15, .49, -4.17, .25, .27, .19, c.teal);
+  decal('bag_stamp', 2, .21, 14.15, .625, -4.071);
+  // One cassette left out of its bag, with the tape pulled loose.
+  box('cassette', 13.84, .49, -4.16, .18, .024, .115, c.dark);
+  box('cassette_label', 13.84, .514, -4.16, .15, .003, .072, c.cream);
+  for (const x of [13.80, 13.88]) disc('cassette_reel', .019, .005, x, .519, -4.16, c.dark);
+  for (const z of [-4.18, -4.13]) box('loose_tape', 13.65, .49, z, .20, .005, .01, c.dark);
+  box('loose_tape', 13.55, .49, -4.155, .01, .005, .05, c.dark);
   box('bag_handle_l', 14.07, .76, -4.17, .025, .10, .025, c.cream);
   box('bag_handle_r', 14.23, .76, -4.17, .025, .10, .025, c.cream);
   box('bag_handle_top', 14.15, .85, -4.17, .18, .025, .025, c.cream);
@@ -137,6 +160,11 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   for (let i = 0; i < 3; i++) box('skylight_diffuser', sx, layout.height - .17, sky.minZ + .5 + i,
     skyW - .08, .022, .94, [0xe9b183, 0xe4c29c, 0xd4adc8][i],
     { emissive: [0xe9b183, 0xe4c29c, 0xd4adc8][i], emissiveIntensity: .45, roughness: .8 });
+  // Closed pelmet and stepped ends over the east lounge.
+  box('lounge_pelmet', sx, layout.height - .07, sz, skyW + .16, .07, skyD + .16, c.plum);
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++)
+    box('lounge_fin', sx, layout.height - .15 + i * .025, sz + side * (skyD / 2 + .23 + .19 * i),
+      skyW - i * .35, .15 - i * .025, .09, i === 1 ? c.brass : c.plum);
   // Cross-mullions framing the 3 diffuser bays
   for (const mz of [sky.minZ + 1.0, sky.minZ + 2.0]) box('skylight_mullion', sx, layout.height - .185, mz, skyW, .025, .035, c.brass);
   box('skylight_mullion', sx, layout.height - .185, sz, .035, .025, skyD, c.brass);
@@ -153,8 +181,7 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   const workshop = layout.workshop;
   const center = (workshop.from + workshop.to) / 2;
   box('workshop_header', center, 2.79, front - .09, workshop.to - workshop.from, .58, .16, workshop.colors.plum);
-  looks.neon('promenade_workshop').text('BUILD-A-BLASTER', { style: 'italic', x: center, y: y(3.08), z: front - .19,
-    facing: -1, height: .34, color: workshop.colors.lamp });
+  sign('workshop_wordmark', 'BUILD-A-BLASTER', center, 2.79, front - .19, workshop.to - workshop.from - .1, .54);
   looks.pool(center, y(.018), front - .62, 5.8, 2.2, 'floor', '#ffc588', .26);
 
   // PRETZEL PALACE: real recessed 3D storefront & kitchen behind sealed glass + half-lowered security grille.
@@ -172,6 +199,11 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   box('pretzel_pilaster_w', pretzel.from + .11, 0, front - .115, .22, 2.48, .21, terra);
   box('pretzel_pilaster_e', pretzel.to - .11, 0, front - .115, .22, 2.48, .21, terra);
   box('pretzel_pier', 7.675, 0, front - .09, .25, 2.48, .38, terra);
+  for (const x of [pretzel.from + .11, 7.675, pretzel.to - .11]) {
+    const depth = x === 7.675 ? .28 : .22;
+    for (let row = 0; row < 10; row++)
+      box('pretzel_tile', x, .05 + row * .243, front - depth - .014, .19, .222, .028, row % 3 ? warmCream : c.brass);
+  }
   box('pretzel_fascia', pc, 2.48, front - .115, pW, .46, .21, terra);
   box('pretzel_cornice', pc, 2.94, front - .135, pW + .08, .048, .25, c.brass);
   sign('pretzel_header', 'PRETZEL PALACE', pc, 2.71, front - .235, 5.2, .38, -1, '#5c2e12', '#ffd9a8', 'marquee');
@@ -200,6 +232,12 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   box('pretzel_counter', kcx, .10, front + .18, kw, .86, .62, c.plum);
   box('pretzel_counter_top', kcx, .96, front + .17, kw + .04, .05, .68, steel, steelMatOpts);
   box('pretzel_counter_trim', kcx, .94, front - .175, kw + .06, .035, .035, c.brass);
+  // Matching counter medallions. The one nearest the oven has doubts.
+  for (const side of [-1, 1]) {
+    const x = kcx + side * .94;
+    box('mascot_frame', x, .205, front - .149, .64, .64, .036, c.brass);
+    decal('pretzel_king', side < 0 ? 1 : 0, .584, x, .525, front - .172, Math.PI);
+  }
   // Deep glass pretzel warmer on the front counter with 3D twisted pretzel tree inside
   const wx = 5.45, wz = front + .14;
   box('warmer_base', wx, 1.01, wz, 1.38, .06, .48, steel, steelMatOpts);
@@ -245,11 +283,9 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   box('mixer_column', mixX, 1.045, rearZ + .12, .22, .62, .24, c.cream);
   box('mixer_head', mixX, 1.54, rearZ - .02, .26, .18, .44, c.cream);
   disc('mixer_bowl', .17, .24, mixX, 1.20, rearZ - .06, steel);
-  // Angled hanging menu board suspended inside the recessed kitchen (tilted toward customers)
-  const menuBox = box('pretzel_menu_board', kcx, 2.04, front + .82, 2.75, .34, .04, tileDark);
-  menuBox.rotation.x = 0.24;
-  const menuSign = sign('pretzel_menu', d.pretzel.menu, kcx, 2.21, front + .79, 2.62, .26, -1, '#3b1f12', '#ffd9a8');
-  menuSign.rotation.x = 0.24;
+  // Mount the menu on the customer side of the glass, clear of the grille behind it.
+  box('pretzel_menu_board', kcx, 2.04, front - .136, 2.75, .34, .04, tileDark);
+  sign('pretzel_menu', d.pretzel.menu, kcx, 2.21, front - .16, 2.62, .26, -1, '#3b1f12', '#ffd9a8');
   // Half-lowered brass security grille + sealed glass pane across the west bay serving hatch
   for (let i = 0; i < 6; i++) box('pretzel_grille', kcx, 1.92 + i * .085, front - .08, kw - .06, .018, .022, c.brass);
   for (const gx of [kw0 + .6, kcx, kw1 - .6]) box('pretzel_grille_v', gx, 1.92, front - .08, .02, .54, .022, c.brass);
@@ -275,8 +311,20 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   const s = layout.shoeStore, back = r.maxZ + s.depth;
   for (const [i, text] of d.shoe.tickets.entries()) sign('shoe_ticket', text, s.from + 1 + i * 2, 1.0, back - .59, 1.2, .15);
   for (let i = 0; i < 2; i++) {
-    box('fitting_shoe_sole', s.to - .28, .452, front + 2.55 + i * .32, .16, .025, .25, c.cream);
-    box('fitting_shoe', s.to - .28, .48, front + 2.55 + i * .32, .14, .09, .21, d.shoe.boxColors[i]);
+    // Both toes point toward +X with the same instep and L stitched onto each tongue.
+    const x = s.to - .28, z = front + 2.63 + i * .25;
+    const red = d.shoe.boxColors[0];
+    box('fitting_shoe_sole', x, .45, z, .31, .026, .14, c.cream);
+    box('fitting_shoe', x - .052, .476, z, .19, .085, .135, red);
+    box('toe_cap', x + .096, .476, z + .01, .106, .056, .12, c.cream);
+    box('ankle', x - .092, .561, z, .11, .05, .134, red);
+    box('opening', x - .095, .611, z, .074, .004, .084, c.dark);
+    box('left_stitch', x + .005, .561, z - .026, .07, .005, .018, c.cream);
+    box('left_stitch', x - .021, .561, z + .008, .018, .005, .05, c.cream);
   }
+  box('clearance_box', s.to - .28, .45, front + 3.24, .32, .14, .30, c.plum);
+  box('clearance_lid', s.to - .28, .59, front + 3.24, .34, .03, .32, c.cream);
+  decal('clearance_mark', 3, .245, s.to - .28, .624, front + 3.24)
+    .rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
   return made;
 }

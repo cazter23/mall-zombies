@@ -29,7 +29,7 @@ const ROOM_PALETTES = {
   keys: { wall: 0x3a4f40, floor: 0x4b564c, ceiling: 0xcbd1ca, skirt: 0x2d3b32, trim: 0xc9b48a },
 };
 
-export function buildPromenadeStorefronts({ kit, layout, upperY }) {
+export function buildPromenadeStorefronts({ kit, layout, upperY, addProofs }) {
   const L2 = layout.level2.rect;
   const T = layout.level2.wallThickness;
   const D = S.interiorDepth;
@@ -76,7 +76,8 @@ export function buildPromenadeStorefronts({ kit, layout, upperY }) {
     const sh = openH + 0.06;
 
     // Room shell (depth overlaps the wall face by 0.01 m inside the recess to avoid any seam gap).
-    box(g, 'shop_floor', [sw, 0.08, D + T + 0.04], [0, -0.02, -D / 2 + T / 2], floorMat);
+    // Keep the top at +2 cm and the entire display inside the upper-floor visibility volume.
+    box(g, 'shop_floor', [sw, 0.02, D + T + 0.04], [0, 0.01, -D / 2 + T / 2], floorMat);
     box(g, 'shop_rear_wall', [sw, sh, 0.1], [0, sh / 2, -D], wallMat);
     for (const side of [-1, 1]) {
       box(g, 'shop_side_wall', [0.1, sh, D + T + 0.04], [side * (sw / 2), sh / 2, -D / 2 + T / 2], wallMat);
@@ -159,9 +160,11 @@ export function buildPromenadeStorefronts({ kit, layout, upperY }) {
       cyl(g, 'photo_camera_lens', 0.06, 0.06, 0.12, [cx, 1.26, cz - 0.13], chrome, 10, [Math.PI / 2, 0, 0]);
       box(g, 'photo_flash', [0.16, 0.1, 0.06], [cx + 0.14, 1.44, cz], cream);
       for (const side of [-1, 0, 1]) {
-        box(g, 'photo_tripod_leg', [0.022, 1.24, 0.022], [cx + side * 0.14, 0.62, cz + (side === 0 ? 0.1 : -0.05)], chrome, [0, 0, side * -0.18]);
+        box(g, 'photo_tripod_leg', [0.022, 1.22, 0.022], [cx + side * 0.14, 0.63, cz + (side === 0 ? 0.1 : -0.05)], chrome, [0, 0, side * -0.18]);
       }
-      // Reception desk on the right.
+      // Reception desk on the right. Mount the proof strip below the shutter.
+      box(g, 'proof_strip_mount', [1.16, .45, .04], [w * .28, .46, -.692], gold);
+      addProofs(mid + w * .28, upperY + .46, g.position.z - .668);
       box(g, 'photo_desk', [1.15, 0.88, 0.48], [w * 0.28, 0.46, -0.95], kit.mat(0x6e436c));
       box(g, 'photo_desk_top', [1.24, 0.05, 0.56], [w * 0.28, 0.92, -0.95], cream);
     } else if (shop.kind === 'jewelry') {
@@ -186,13 +189,17 @@ export function buildPromenadeStorefronts({ kit, layout, upperY }) {
         cyl(g, 'jewelry_ring', 0.035, 0.035, 0.025, [bx, 1.02, -0.85], gold, 8);
       }
     } else if (shop.kind === 'keys') {
-      // Pegboard back wall with rows of brass and silver key blanks.
-      box(g, 'keys_pegboard', [w - 0.34, 1.35, 0.045], [0, 1.48, -D + 0.08], kit.mat(0x6f7f6d));
+      // Every hook holds the very same key, right down to the teeth.
+      box(g, 'keys_pegboard', [w - 0.34, 1.35, 0.045], [0, 1.48, -D + 0.08], skirtMat);
       for (let row = 0; row < 4; row++) {
         for (let col = 0; col < 7; col++) {
           const kx = -w * 0.36 + (col * w * 0.72) / 6;
-          const ky = 1.02 + row * 0.28;
-          box(g, 'key_blank', [0.045, 0.14, 0.02], [kx, ky, -D + 0.115], (row + col) % 2 ? chrome : gold);
+          const ky = 1.15 + row * .28, kz = -D + .116;
+          const head = new THREE.Mesh(new THREE.RingGeometry(.024, .065, 8), gold);
+          head.name = 'key_bow'; head.position.set(kx, ky + .061, kz); g.add(head);
+          box(g, 'key_blank', [.034, .14, .018], [kx, ky - .052, kz], gold);
+          for (const dy of [-.11, -.064])
+            box(g, 'key_tooth', [.037, .024, .015], [kx + .035, ky + dy, kz], gold);
         }
       }
       // Work counter with 3D key-cutting machine.
@@ -237,6 +244,12 @@ export function buildPromenadeStorefronts({ kit, layout, upperY }) {
     wb(x0, x1, openTop, topH, 0.02, fD, fasciaPlum, 'vacant_header');
     wb(from - 0.03, to + 0.03, topH, topH + 0.055, 0, fD + 0.04, chrome, 'vacant_cornice');
     wb(x0, x1, 0, S.sill, 0.02, fD - 0.03, darkFrame, 'vacant_kick');
+    // Exposed shutter guides and a short stack of slats above the leasing notice.
+    for (const x of [x0 + .045, x1 - .045])
+      wb(x - .04, x + .04, S.sill, openTop, fD - .024, fD + .04, concreteMat, 'vacant_guide');
+    for (let i = 0; i < 3; i++)
+      wb(x0 + .085, x1 - .085, openTop - .09 - i * .095, openTop - i * .095, fD - .02, fD + .02,
+        concreteMat, 'vacant_slats');
     // Double-framed glass entry door on east bay (x: -14.2 .. -13.12) + vertical display mullions
     const doorL = x1 - 1.08;
     wb(doorL - 0.04, doorL + 0.02, 0, openTop, fD - 0.08, fD - 0.02, darkFrame, 'vacant_door_jamb');
@@ -288,6 +301,14 @@ export function buildPromenadeStorefronts({ kit, layout, upperY }) {
       box(g, 'ladder_step', [0.46, 0.028, 0.11], [lx, sy, lz + dz], woodLadder);
     }
     box(g, 'ladder_top', [0.50, 0.035, 0.22], [lx, 1.54, lz], woodLadder);
+    // A single unfinished pass of teal above the paper, roller left across the ladder.
+    for (let i = 0; i < 3; i++) {
+      const h = [.76, .66, .47][i];
+      box(g, 'fresh_paint', [.24, h, .008], [-.61 + i * .24, 1.36 + h / 2, -vD + .075], paintTeal);
+    }
+    cyl(g, 'wet_roller', .056, .056, .24, [lx, 1.614, lz], cream, 8, [0, 0, Math.PI / 2]);
+    box(g, 'roller_axle', [.08, .018, .018], [lx + .15, 1.614, lz], chrome);
+    box(g, 'roller_handle', [.045, .29, .045], [lx + .19, 1.75, lz], woodLadder);
     // Paint tin, open lid, and roller tray beside the ladder
     cyl(g, 'paint_tin', 0.11, 0.11, 0.24, [0.55, 0.14, -1.02], paintCanMat, 10);
     cyl(g, 'paint_top', 0.10, 0.10, 0.015, [0.55, 0.265, -1.02], paintTeal, 10);

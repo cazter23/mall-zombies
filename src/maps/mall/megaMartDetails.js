@@ -35,6 +35,15 @@ export function buildMegaMartDetails(kit, room) {
   const cardboard = mat(0xb48b56, atmosphere.surfaces.cardboard), yellow = mat(0xe8bd56), white = mat(0xd8ded9);
   const orange = mat(0xf58a39, { roughness: .6 }), navy = mat(0x263d5c);
   const blisterGlass = mat(0xdceef5, { transparent: true, opacity: .34, roughness: .1, depthWrite: false });
+  function addStock(product) {
+    product.updateMatrixWorld(true);
+    product.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      mesh.geometry.applyMatrix4(mesh.matrixWorld);
+      mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1);
+      meshes.push(mesh);
+    });
+  }
   function shape(name, geometry, material, x, y, z, rotation = [0, 0, 0]) {
     const mesh = new THREE.Mesh(geometry, material); mesh.name = name;
     mesh.position.set(x, y, z); mesh.rotation.set(...rotation); meshes.push(mesh); return mesh;
@@ -88,13 +97,7 @@ export function buildMegaMartDetails(kit, room) {
               : frontEdge - size.x / 2;
             product.position.set(fixture.x + side * depth - centre.x,
               y0 + 0.004 - bounds.min.y, cursor + size.z / 2 - centre.z);
-            product.updateMatrixWorld(true);
-            product.traverse((mesh) => {
-              if (!mesh.isMesh) return;
-              mesh.geometry.applyMatrix4(mesh.matrixWorld);
-              mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1);
-              meshes.push(mesh);
-            });
+            addStock(product);
             cursor += size.z + (disturbed ? 0.10 + random() * 0.50 : 0.035 + random() * 0.12);
             if (bare) break;
           }
@@ -220,6 +223,17 @@ export function buildMegaMartDetails(kit, room) {
     for (const y of [0.24, 0.52, 0.80]) {
       for (const dz of [-0.20, 0.20]) box('nested_cart_wire', cx, y, cz + dz, 0.68, 0.022, 0.022, metal);
       for (const dx of [-0.34, 0.34]) box('nested_cart_wire', cx + dx, y, cz, 0.022, 0.022, 0.42, metal);
+    }
+    // The last returned cart still has a Halloween bucket and a box of cereal in it.
+    if (i === 2) {
+      box('cart_basket_floor', cx + .06, .52, cz, .51, .022, .38, metal);
+      for (const [id, dx] of [['halloweenBucket', -.073], ['cereal', .17]]) {
+        const stock = buildMartProduct(id, mat);
+        stock.position.set(cx + dx, .531, cz);
+        stock.rotation.y = -Math.PI / 2;
+        stock.scale.setScalar(.92);
+        addStock(stock);
+      }
     }
     box('nested_cart_handle', cx - 0.36, 0.94, cz, 0.035, 0.035, 0.44, red);
   }

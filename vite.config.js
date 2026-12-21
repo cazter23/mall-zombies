@@ -1,5 +1,5 @@
-// Dev-server settings: `npm run dev` is the only thing they change. (Vite serves the game as separate files and compiles each one the
-// first time it is asked for, in memory, so every server start begins cold. Builds are unaffected.)
+// Dev server. Vite serves the game as separate files and compiles each one the
+// first time it is asked for, in memory, so every server start begins cold.
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,8 @@ export const isNotSource = (path) => {
 };
 
 export default {
+  // The entry module waits for local fonts even when the single-file build inlines main.
+  esbuild: { supported: { 'top-level-await': true } },
   // Only the real page decides what gets pre-bundled, not any other .html left in dist-single/ or a worktree.
   optimizeDeps: { entries: ['index.html'] },
   server: {

@@ -22,6 +22,7 @@ const space = (x0, z0, x1, z1, height = 2.7) => new THREE.Box3(new THREE.Vector3
 
 test('cinema dressing leaves real triangles clear of doors, fighting lanes, vents and the display vault', () => {
   const { kit } = make(), spaces = [
+    space(C.lobby.minX - .1, C.stairsEntry.from + .01, C.lobby.minX + .2, C.stairsEntry.to - .01),
     space(-22.7, -3.8, -19.4, -2.0), space(-40.4, 4.8, -37.8, 6.5), space(-23.1, 4.8, -20.9, 6.5),
     space(-24.8, 22.4, -22.8, 25.0), space(-41.1, 7.2, -40.3, 26.7),
     space(-33.5, 8.5, -32.5, 23.0), space(-23.0, 6.6, -21, 26.2),

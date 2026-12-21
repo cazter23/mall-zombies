@@ -136,6 +136,33 @@ export const signKinds = {
   ribbon: { main: 'groovy', sub: 'wayfinding' },
 };
 
+
+// Storefront art only. The same name can still appear on a plain directory or price card.
+// [mark, type role, ground, lettering, accent, display case]
+export const tenantSigns = {
+  'CASSETTE CITY': ['tape', 'hifi', '#131635', '#acfbff', '#ff629e'],
+  'GLAMOUR PORTRAITS': ['flash', 'neonScript', '#501238', '#fff2db', '#ff86cf', 'Glamour Portraits'],
+  'EAR-RESISTIBLE': ['hoop', 'boutique', '#402040', '#ffe8a5', '#f4b34e', 'Ear-Resistible'],
+  'KEYS CUT': ['key', 'industrial', '#123b36', '#ffe4a1', '#edb34b'],
+  'SHOE-PER SALE': ['shoe', 'martBrand', '#291747', '#fff1c2', '#ff527b'],
+  'PRETZEL PALACE': ['pretzel', 'dinerScript', '#632213', '#fff1c6', '#ffb538', 'Pretzel Palace'],
+  'BUILD-A-BLASTER': ['gear', 'chrome', '#203880', '#fff3cf', '#ffb32c'],
+  'SECOND SKIN': ['monogram', 'hoffmanBrand', '#32182b', '#ffe1ab', '#d5a76c'],
+  'FOREVER YOUNG': ['bottle', 'boutique', '#f6ccdc', '#462142', '#ad406e', 'Forever Young'],
+  DEPARTURES: ['wing', 'martBrand', '#143858', '#fff6dd', '#ff9249'],
+  'PICTURE PERFECT': ['photo', 'groovy', '#52203f', '#fff2d9', '#41d4c2', 'Picture Perfect'],
+  'SOUND INVESTMENT': ['levels', 'hifi', '#111d31', '#effaff', '#52e2ff'],
+  'BAGGAGE CLAIM': ['tag', 'clearance', '#ffc04b', '#241e2d', '#9d341c'],
+  'DRESS CODE': ['hanger', 'boutique', '#361d48', '#fff0fb', '#e3afff', 'Dress Code'],
+  'TOMORROW TODAY': ['tv', 'readout', '#091b32', '#7ffaff', '#36b6fe'],
+  'ETERNAL ESSENCE': ['gem', 'hoffmanSerif', '#fff0df', '#6b1d46', '#c24475', 'Eternal Essence'],
+  'MEMORY LANE': ['snapshots', 'retroScript', '#513032', '#fff3ce', '#ffae73', 'Memory Lane'],
+  'GOOD SPORTS': ['crest', 'varsity', '#0c2241', '#fff2dd', '#ff852d'],
+  'NUTS & BOLTS': ['nut', 'industrial', '#292838', '#ffdc65', '#c3cdd4'],
+  'PLAY TIME TOYS': ['blocks', 'toyBrand', '#462076', '#ffec68', '#ff76b8', 'Play Time Toys'],
+  'BYTE ME ELECTRONICS': ['chip', 'terminal', '#09142c', '#81fffd', '#339bff'],
+};
+
 // Poster families (world/posterTextures.js): the old TYPOGRAPHY table, now by role.
 export const posterTypography = {
   brand: { display: 'chrome', body: 'martBrand' },

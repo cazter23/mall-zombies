@@ -72,7 +72,11 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
   box('food_exhaust_duct', 1.95, 5.68, -13.55, 13.1, 0.34, 0.48, metal);
   for (let x = -7; x <= 7; x += 3.5) box('food_duct_flange', x, 5.68, -13.55, 0.06, 0.38, 0.52, dark);
   box('food_duct_flange', -4.6, 5.68, -13.55, 0.06, 0.38, 0.52, dark);
-  for (const x of [0, 5.75]) box('stall_exhaust_riser', x, 5.15, -13.55, 0.36, 0.75, 0.36, metal);
+  // Drop onto the outer roof panels, clear of the neon and the giant corn dog.
+  for (const x of [-3.9, 7.75]) {
+    box('stall_exhaust_riser', x, 5.1, -13.55, 0.36, 0.84, 0.36, metal);
+    box('stall_exhaust_boot', x, 4.76, -13.925, 0.40, 0.16, 0.73, metal);
+  }
   for (const [sx, sy, sz, ry] of [[-5.5, 4.85, 5.88, 0], [12.5, 4.85, 5.88, 0], [-12.6, 4.6, -8.3, 0.4], [12.6, 4.6, -8.3, -0.4]]) {
     box('pa_speaker_mount', sx, sy, sz, 0.08, 0.14, 0.12, dark, [0, ry, 0]);
     box('pa_speaker_horn', sx, sy - 0.02, sz + ( sz > 0 ? -0.14 : 0.14), 0.22, 0.18, 0.2, cream, [0.18, ry, 0]);

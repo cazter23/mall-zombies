@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { shutters } from '../config/shutters.js';
+import { paintTenantSign } from './tenantSigns.js';
 import { drawType } from './typeKit.js';
 import { signStyles, TRANSPARENT_SIGN_STYLES } from './signStyles.js';
 
@@ -137,7 +138,7 @@ export function detectSignStyle(text, background = '') {
  * `pixelsWide` across (default 1024) and the page is scaled onto it: a small sign gets a small canvas and looks the
  * same (world/mapKit.js sign sizes it by the sign's width in metres; a fixed 1024 cost ~770 MB across the mall).
  */
-export function makeSignTexture(text, { background, color, aspect = 6, style, subtext, font, accentColor, pixelsWide = 1024 } = {}) {
+export function makeSignTexture(text, { background, color, aspect = 6, tenant = false, style, subtext, font, accentColor, pixelsWide = 1024 } = {}) {
   const width = 1024;
   const height = Math.round(width / aspect);
   const scale = Math.min(1, Math.max(64, Math.round(pixelsWide)) / width);
@@ -150,10 +151,11 @@ export function makeSignTexture(text, { background, color, aspect = 6, style, su
   const detectedStyle = style || detectSignStyle(text, background);
   // each style paints its own layout, ornaments, material and wear (world/signStyles.js, helpers in world/signKit.js)
   const paint = signStyles[detectedStyle] || signStyles.standard;
-  paint({ ctx, text, subtext, width, height, cx: width / 2, cy: height / 2, background, color, accent: accentColor, font, seed: `${detectedStyle}:${text}` });
+  if (tenant) paintTenantSign(ctx, width, height, text);
+  else paint({ ctx, text, subtext, width, height, cx: width / 2, cy: height / 2, background, color, accent: accentColor, font, seed: `${detectedStyle}:${text}` });
 
   const texture = finish(canvas);
-  if (TRANSPARENT_SIGN_STYLES.has(detectedStyle)) texture.userData.transparent = true;
+  if (!tenant && TRANSPARENT_SIGN_STYLES.has(detectedStyle)) texture.userData.transparent = true;
   return texture;
 }
 

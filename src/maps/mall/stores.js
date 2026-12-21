@@ -234,7 +234,9 @@ export function buildStores({ kit, props, court, thickness: T, stores }) {
     if (store.exterior) dressExterior(kit, store, { x: store.exterior.side === 'east' ? to + T : from - T, sideMin, sideMax });
     if (store.id === 'byteMe') dressByteMeWestWall(kit, { x: from - T, sideMin, sideMax });
     if (south) box(from - T, 0, zBack - T, to + T, WALL_H, zBack, wallMat, { name: `store_${store.id}_wall` });
-    else B(from, 0.006, 0, to, CEIL_Y, 0.01, wallMat, { collide: false }); // paint the hallway wall in the store's color (clears 4 mm carpet)
+    // Extend past the hallway's 1 cm culling overlap so both pod backs belong
+    // to the Food Court even when the hallway is hidden. Signs start at 3 cm.
+    else B(from, .006, 0, to, CEIL_Y, .016, wallMat, { collide: false, name: `store_${store.id}_back` });
     // The front wall: a pod builds its own (a recessed store's is the Food Court wall, opened by storeOpenings).
     if (!south) {
       kit.wall({ along: 'x', from: from - T, to: to + T, at0: zOut, at1: zIn, height: WALL_H, openings: [opening] }, wallMat, { name: `store_${store.id}_front` });
@@ -255,7 +257,7 @@ export function buildStores({ kit, props, court, thickness: T, stores }) {
     F(from, OPENING_TOP, to, WALL_H, 0, 0.12, mat(store.color));
     sign(store.name, {
       x: cx, y: 3.9, z: out(0.14), width: Math.min(width - 1.2, 5.2), height: 0.8, facing: facingOut,
-      background: '#1f1a24', color: store.signColor, style: store.signStyle,
+      background: '#1f1a24', color: store.signColor, tenant: true, style: store.signStyle,
     });
     // Striped awning over the doorway and windows (no collider: you walk under it).
     const stripes = Math.round((opening.to - opening.from) / 0.5);

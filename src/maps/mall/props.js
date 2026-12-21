@@ -1145,9 +1145,9 @@ export function createMallProps(kit) {
 
     // Angled backlit menu lightbox housing mounted cleanly in front of/above the exhaust hood under the awning
     const menuW = width - 1.1;
-    const menuH = 0.42;
+    const menuH = 0.32;
     const menuD = 0.09;
-    const menuY = 2.66;
+    const menuY = 2.22; // below the scalloped valance when viewed from the dining lane
     const menuOff = depth - 0.24; // cleanly forward of the exhaust hood (d 0.10..0.76)
     const menuTilt = 0.22; // tilted down toward the customer
     const menuGroup = new THREE.Group();
@@ -1167,19 +1167,16 @@ export function createMallProps(kit) {
     addMenuPart(menuW + 0.12, 0.032, 0.03, 0, -menuH / 2 - 0.024, 0.015, steelMat); // bottom frame
     addMenuPart(0.032, menuH + 0.08, 0.03, -menuW / 2 - 0.034, 0, 0.015, steelMat); // left frame
     addMenuPart(0.032, menuH + 0.08, 0.03, menuW / 2 + 0.034, 0, 0.015, steelMat); // right frame
-    // Slim vertical mullions dividing the lightbox into 3 bays
-    for (const mx of [-menuW / 6, menuW / 6]) {
-      addMenuPart(0.018, menuH + 0.02, 0.018, mx, 0, 0.018, darkMat);
-    }
     // Suspension rods from the lightbox top up into the awning soffit
     for (const rx of [-menuW * 0.36, menuW * 0.36]) {
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), metalMat);
-      rod.position.set(rx, menuH / 2 + 0.11, -0.02);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.46, 6), metalMat);
+      rod.position.set(rx, menuH / 2 + 0.23, -0.02);
       menuGroup.add(rod);
     }
     group.add(menuGroup);
     // Attach the printed menu sign right on the tilted front face of the lightbox (8 mm proud of body)
-    const menuSign = sign(menu, { x: 0, y: 0, z: 0.008, width: menuW, height: menuH, facing: 1, background: '#1d1626', color: '#f1faee' });
+    // Menu items can match a tenant keyword. Keep the carnival scallops on the fascia.
+    const menuSign = sign(menu, { x: 0, y: 0, z: 0.008, width: menuW, height: menuH, facing: 1, style: 'standard', background: '#1d1626', color: '#f1faee' });
     group.remove(menuSign);
     tiltPivot.add(menuSign);
   }

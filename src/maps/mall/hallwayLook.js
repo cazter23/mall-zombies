@@ -41,6 +41,32 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
   eastPanel(MD.maxZ, H.maxZ, 0, H.height);
   eastPanel(MD.minZ, MD.maxZ, MD.height, H.height);
 
+  // Frame both public thresholds outside the moving shutter tracks. The food
+  // court gets glazed tile, the gallery gets fluted brass and a deeper capital.
+  const tile = kit.mat(L.wainscot), peach = kit.mat(L.stripe.color);
+  const brass = kit.mat(0xc9a04a, { metalness: .65, roughness: .3 });
+  const rail = kit.mat(L.rail);
+  for (const [left, right, wall, dir, gallery] of [
+    [FD.minX, FD.maxX, H.minZ, 1, false], [gate.from, gate.to, H.maxZ, -1, true],
+  ]) {
+    const trim = (x, half, y0, y1, d0, d1, material, name) => {
+      const z = wall + dir * (d0 + d1) / 2, dz = (d1 - d0) / 2;
+      kit.box(x - half, y0, z - dz, x + half, y1, z + dz, material, { collide: false, name });
+    };
+    for (const x of [left - .24, right + .24]) {
+      trim(x, .12, .17, 3, .012, .14, tile, 'gate_pier');
+      trim(x, .145, .012, .17, .012, .185, rail, 'gate_skirting');
+      trim(x, .15, 3, 3.17, .012, .23, gallery ? brass : peach, 'gate_capital');
+      if (gallery) {
+        for (const dx of [-.065, .065]) trim(x + dx, .022, .24, 2.95, .14, .17, brass, 'gate_flute');
+      } else {
+        for (let i = 0; i < 12; i++)
+          trim(x, .108, .19 + i * .233, .41 + i * .233, .14, .16, i % 3 ? paint : peach, 'gate_tile');
+      }
+    }
+    trim((left + right) / 2, (right - left) / 2 + .4, 3.3, 3.38, .01, .32, gallery ? brass : peach, 'gate_cornice');
+  }
+
   // --- Neon: signs, the SUNSET GALLERIA centrepiece, slogans, trim tubes along the long walls ---------------------------
   const neon = looks.neon('hallway');
   const S = L.signs;
@@ -141,18 +167,20 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
   // --- Painted light: soft glows behind the signs and on the floor in front (sign glows 6 mm in front of the trim wash) -
   const P = L.pools;
   const wallIn = 0.015;
-  looks.pool(0, 3.9, H.minZ + wallIn + 0.006, 7.5, 2.6, 1, S.foodCourt, P.wallOpacity);
-  looks.pool(0, 0.012, H.minZ + 2.2, 7, 4, 'floor', S.foodCourt, P.floorOpacity);
-  looks.pool(H.maxX - 2.2, 0.012, martZ, 4, 6.5, 'floor', '#e9f2ff', P.floorOpacity);
-  looks.pool((gate.from + gate.to) / 2, 4.3, H.maxZ - wallIn - 0.006, 6, 2.2, -1, S.atrium, P.wallOpacity);
-  looks.pool(H.minX + wallIn, 3.6, (SCD.minZ + SCD.maxZ) / 2, 3, 1.2, 'x+', S.staffOnly, P.wallOpacity);
-  looks.pool(openX, 4.35, H.minZ + wallIn + 0.006, 9.5, 1.8, 1, S.open, P.wallOpacity);
-  looks.pool(smileX, 4.35, H.minZ + wallIn + 0.006, 7.5, 1.2, 1, S.smile, P.wallOpacity);
-  looks.pool(0, 3.95, H.maxZ - wallIn - 0.006, 9, 1.6, -1, S.storefront, P.wallOpacity);
-  looks.pool(logoX, 4.4, H.maxZ - wallIn - 0.006, 11, 3.4, -1, S.sun, P.wallOpacity);
-  looks.pool(logoX, 0.012, H.maxZ - 2.4, 11, 4.4, 'floor', S.star, P.floorOpacity * 0.8);
-  looks.pool(0, trimY - 0.45, H.maxZ - wallIn, (H.maxX - H.minX) - 1, 0.9, -1, L.trim.north, P.trimOpacity, { wash: true });
-  looks.pool(0, trimY - 0.45, H.minZ + wallIn, (H.maxX - H.minX) - 1, 0.9, 1, L.trim.south, P.trimOpacity, { wash: true });
+  looks.staticPools('hallway', pool => {
+    pool(0, 3.9, H.minZ + wallIn + 0.006, 7.5, 2.6, 1, S.foodCourt, P.wallOpacity);
+    pool(0, 0.012, H.minZ + 2.2, 7, 4, 'floor', S.foodCourt, P.floorOpacity);
+    pool(H.maxX - 2.2, 0.012, martZ, 4, 6.5, 'floor', '#e9f2ff', P.floorOpacity);
+    pool((gate.from + gate.to) / 2, 4.3, H.maxZ - wallIn - 0.006, 6, 2.2, -1, S.atrium, P.wallOpacity);
+    pool(H.minX + wallIn, 3.6, (SCD.minZ + SCD.maxZ) / 2, 3, 1.2, 'x+', S.staffOnly, P.wallOpacity);
+    pool(openX, 4.35, H.minZ + wallIn + 0.006, 9.5, 1.8, 1, S.open, P.wallOpacity);
+    pool(smileX, 4.35, H.minZ + wallIn + 0.006, 7.5, 1.2, 1, S.smile, P.wallOpacity);
+    pool(0, 3.95, H.maxZ - wallIn - 0.006, 9, 1.6, -1, S.storefront, P.wallOpacity);
+    pool(logoX, 4.4, H.maxZ - wallIn - 0.006, 11, 3.4, -1, S.sun, P.wallOpacity);
+    pool(logoX, 0.012, H.maxZ - 2.4, 11, 4.4, 'floor', S.star, P.floorOpacity * 0.8);
+    pool(0, trimY - 0.45, H.maxZ - wallIn, (H.maxX - H.minX) - 1, 0.9, -1, L.trim.north, P.trimOpacity, { wash: true });
+    pool(0, trimY - 0.45, H.minZ + wallIn, (H.maxX - H.minX) - 1, 0.9, 1, L.trim.south, P.trimOpacity, { wash: true });
+  });
 
   // --- The corporate cheer on paper: posters, banners and notices, 3 cm proud of the wall --------------------------------
   const onNorth = H.maxZ - 0.03;

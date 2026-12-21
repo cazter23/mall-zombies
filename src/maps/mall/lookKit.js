@@ -122,11 +122,11 @@ export function createLookKit({ kit, colliders }) {
   const soft = makeSoftFootprint();
   const wash = makeWashTexture();
   const poolMaterials = new Map();
-  const poolMat = (color, opacity, texture) => {
-    const key = `${color}|${opacity}|${texture.uuid}`;
+  const poolMat = (color, opacity, texture, vertexColors = false) => {
+    const key = `${color}|${opacity}|${texture.uuid}|${vertexColors}`;
     if (!poolMaterials.has(key)) {
       poolMaterials.set(key, new THREE.MeshBasicMaterial({
-        map: texture, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+        map: texture, color, vertexColors, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       }));
     }
@@ -140,6 +140,32 @@ export function createLookKit({ kit, colliders }) {
     m.name = 'light_pool';
     poolGroup.add(m);
     return m;
+  }
+
+  // Only group fixed additive patches within one room. RGBA keeps opacity separate
+  // from tint through tone mapping. Animated pools (e.g. the projector) stay individual.
+  function staticPools(name, paint) {
+    const sheets = new Map();
+    paint((x, y, z, w, h, facing, color, opacity, { wash: isWash = false } = {}) => {
+      const texture = isWash ? wash : soft;
+      const plane = new THREE.PlaneGeometry(w, h);
+      const pose = new THREE.Object3D();
+      facingRotation(pose, facing);
+      plane.applyQuaternion(pose.quaternion).translate(x, y, z);
+      const tint = new THREE.Color(color);
+      const rgba = new THREE.Float32BufferAttribute(new Float32Array(16), 4);
+      for (let i = 0; i < 4; i++) rgba.setXYZW(i, tint.r, tint.g, tint.b, opacity);
+      plane.setAttribute('color', rgba);
+      if (!sheets.has(texture)) sheets.set(texture, []);
+      sheets.get(texture).push(plane);
+    });
+    for (const [texture, planes] of sheets) {
+      const material = poolMat(0xffffff, 1, texture, true);
+      const mesh = new THREE.Mesh(mergeGeometries(planes), material);
+      mesh.name = `light_pool_${name}`;
+      poolGroup.add(mesh);
+      for (const plane of planes) plane.dispose();
+    }
   }
 
   /**
@@ -270,7 +296,7 @@ export function createLookKit({ kit, colliders }) {
   }
 
   return {
-    bands, neon, pool, poster, clutter, glowSet,
+    bands, neon, pool, staticPools, poster, clutter, glowSet,
     parts: { neons, neonsByName, clutters, posters, pools: poolGroup, neonPlacements },
     update(dt) {
       follow();

@@ -100,7 +100,7 @@ export const concourse = {
     fountain: { wall: 'west', x: -20, z: 4.6, name: 'RESTROOMS →', signZ: 4.6 }, // beside the Service Corridor door (z 0.5..3.5)
     atm: { wall: 'south', x: 6.4, z: -2, width: 0.7 },
     pullStations: [ // red fire alarm pulls by the exits: wall, x, z (on the wall plane), y 1.2
-      { wall: 'west', x: -20, z: 0.1 }, { wall: 'south', x: 19.3, z: -2 }, { wall: 'south', x: -3.9, z: -2 },
+      { wall: 'west', x: -20, z: 0.1 }, { wall: 'south', x: 19.3, z: -2 }, { wall: 'south', x: -4.18, z: -2 },
     ],
     pillarWraps: { from: 0.9, to: 2.5, color: 0xd6dde4 }, // mirrored wraps on the Food Court pillars
     ashtrays: [ // sand-topped urns at the Level 2 bench ends: x, y, z

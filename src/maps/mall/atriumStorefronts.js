@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails as cfg } from '../../config/atrium.js';
 import { makeSignTexture } from '../../world/textures.js';
+import { developing, skincare } from './windowPrints.js';
 import { printedMaterial } from '../../world/mapKit.js';
 
 export function atriumShopOpenings(layout, wall, upper = false) {
@@ -32,7 +33,21 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     const m = new THREE.Mesh(geometry, material); m.name = name;
     m.position.set(...at); m.rotation.set(...rotation); g.add(m); return m;
   }
-  const box = (g, name, size, at, material, rotation) => mesh(g, name, new THREE.BoxGeometry(...size), material, at, rotation);
+  function box(g, name, size, at, material, rotation) {
+    const geometry = new THREE.BoxGeometry(...size);
+    // Sealed rooms are only visible from +Z. Omit the rear two triangles of
+    // interior stock and fixtures, retaining the room envelope and tilted props.
+    if (at[2] < 0 && !rotation?.[0] && !rotation?.[1] && !name.endsWith('_wall')) {
+      const indices = geometry.index.array;
+      const flush = ['perfume_bottle', 'perfume_cap', 'shop_stock_carton', 'fitout_stock_carton',
+        'folded_clothes', 'television_foot', 'television_display_bench'].includes(name);
+      // BoxGeometry material slots 5 and 3 are the back and bottom respectively.
+      const visible = geometry.groups.filter(group => group.materialIndex !== 5 && !(flush && group.materialIndex === 3));
+      geometry.setIndex(visible.flatMap(({ start, count }) => Array.from(indices.subarray(start, start + count))));
+      geometry.clearGroups();
+    }
+    return mesh(g, name, geometry, material, at, rotation);
+  }
   const face = (g, name, w, h, at, material, rotation) => mesh(g, name, new THREE.PlaneGeometry(w, h), material, at, rotation);
   const cyl = (g, name, r, h, at, material, sides = 6) => mesh(g, name, new THREE.CylinderGeometry(r, r, h, sides), material, at);
   const glow = m => {
@@ -41,14 +56,19 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     return m;
   };
   function label(g, name, text, at, w, h, bg = '#eee2ca', color = '#363642', font = 'cinemaBody', style = 'standard') {
-    const key = JSON.stringify([text, w / h, bg, color, font, style]);
+    const artwork = typeof text === 'function';
+    const key = JSON.stringify([artwork ? name : text, w / h, bg, color, font, style]);
     if (!prints.has(key)) {
-      const source = makeSignTexture(text, { aspect: w / h, background: bg, color, font, style });
+      const source = artwork ? null : makeSignTexture(text, { tenant: name === 'shop_name' && style !== 'vacant', aspect: w / h, background: bg, color, font, style });
       const height = Math.ceil(504 * h / w);
       if (cursor + height + 8 > sheet.height) { column++; cursor = 0; }
       if ((column + 1) * 512 > sheet.width) throw new Error('Atrium shop lettering exceeds its atlas');
       const x = column * 512 + 4, y = cursor + 4;
-      pen.drawImage(source.image, x, y, 504, height); source.dispose();
+      if (artwork) {
+        pen.save(); pen.translate(x, y); text(pen, 504, height); pen.restore();
+      } else {
+        pen.drawImage(source.image, x, y, 504, height); source.dispose();
+      }
       prints.set(key, { u: x / 2048, v: 1 - (y + height) / 2048, w: 504 / 2048, h: height / 2048 });
       cursor += height + 8;
     }
@@ -90,7 +110,7 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
   function television(g, x, bottom, z, colorIndex) {
     box(g, 'television_case', [.68, .52, .36], [x, bottom + .26, z], colors[colorIndex % colors.length]);
     const screen = mat(0x6da8b6, { emissive: 0x265c6b, emissiveIntensity: .65, roughness: .3 });
-    box(g, 'television_screen', [.51, .35, .018], [x - .035, bottom + .29, z + .19], screen);
+    face(g, 'television_screen', .51, .35, [x - .035, bottom + .29, z + .19], screen);
     for (let i = 0; i < 3; i++) face(g, 'television_scanline', .49, .009, [x - .035, bottom + .19 + i * .1, z + .203], colors[1]);
     for (const y of [.16, .34]) mesh(g, 'television_control', new THREE.CylinderGeometry(.021, .024, .028, 5), chrome, [x + .275, bottom + y, z + .194], [Math.PI / 2, 0, 0]);
     for (const dx of [-.22, .22]) box(g, 'television_foot', [.09, .045, .2], [x + dx, bottom - .02, z], ink);
@@ -134,14 +154,49 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
       box(g, 'pilaster_capital', [.25, .13, .21], [side * (w / 2 + .14), pilasterHeight - .12, .12], cream);
       if (!s.upper && s.wall !== 'north') box(g, 'arcade_bracket', [.2, .18, .38], [side * (w / 2 + .14), upperY - .48, .18], cream);
     }
-    box(g, 'shop_header', [w + .12, .56, .3], [0, 2.8, .04], accent);
+    // Keep the name on the outer face, clear of the projecting canopy even from below.
+    const tech = s.theme === 'television', studio = s.theme === 'portraits';
+    const front = tech ? .52 : s.awning ? .64 : studio ? .39 : .19;
+    box(g, 'shop_header', [w + .12, .56, front + .11], [0, 2.8, (front - .11) / 2], tech ? ink : accent);
     const bg = `#${s.color.toString(16).padStart(6, '0')}`;
     const shopStyle = s.style || finish.style || 'standard';
     const shopInk = shopStyle === 'vacant' ? '#2f2420' : undefined;
-    label(g, 'shop_name', s.name, [0, 2.88, .199], w - .22, .3, bg, shopInk, s.font || finish.font, shopStyle);
-    label(g, 'shop_terms', s.sub, [0, 2.62, .199], w - .2, .12, bg);
-    if (s.awning) for (let i = 0; i < 9; i++) box(g, 'striped_awning', [w / 9, .055, .36],
-      [-w / 2 + w * (i + .5) / 9, 2.5, .1], i % 2 ? cream : accent, [-.15, 0, 0]);
+    label(g, 'shop_name', s.name, [0, 2.8, front + .009], w - .1, .51, bg, shopInk, s.font || finish.font, shopStyle);
+    label(g, 'shop_terms', s.sub, [dx, .2, .18], displayW - .12, .15, '#302437', '#fff1d4');
+    if (s.theme !== 'paper') {
+      const trim = tech ? chrome : gold;
+      for (const side of [-1, 1]) {
+        const x = side * (w / 2 + .14);
+        box(g, 'arcade_flute', [.046, pilasterHeight - .48, .025], [x, pilasterHeight / 2, .161], trim);
+        box(g, 'arcade_foot', [.23, .21, .195], [x, .115, .10], ink);
+      }
+      glow(box(g, 'plinth_light', [displayW - .24, .036, .045], [dx, .32, -.07], printMaterial));
+      box(g, 'plinth_lip', [displayW - .17, .11, .09], [dx, .255, -.09], trim);
+    }
+    if (s.awning) {
+      // Striped sloping fabric with a scalloped hem. Each drop is a half disc.
+      for (let i = 0; i < 13; i++) {
+        const span = w / 13, x = -w / 2 + span * (i + .5), cloth = i % 2 ? cream : accent;
+        box(g, 'striped_awning', [span, .045, .55], [x, 2.445, .37], cloth, [.29, 0, 0]);
+        mesh(g, 'awning_drop', new THREE.CircleGeometry(span / 2, 6, Math.PI, Math.PI),
+          cloth, [x, 2.37, .637]);
+      }
+    }
+    if (tech) {
+      for (const x of [-w / 2, w / 2, doorLeft]) {
+        box(g, 'hifi_reveal', [.13, 2.44, .18], [x, 1.3, .12], ink);
+        box(g, 'hifi_inlay', [.045, 2.32, .018], [x, 1.3, .215], colors[1]);
+      }
+      glow(box(g, 'hifi_lightbox', [w, .045, .11], [0, 2.5, .44], printMaterial));
+    } else if (s.theme === 'beauty' || studio) {
+      for (const x of [-w / 2, doorLeft]) {
+        box(g, 'salon_surround', [.14, 2.44, .12], [x, 1.3, .105], gold);
+        box(g, 'salon_reveal', [.105, 2.38, .055], [x, 1.3, .187], studio ? ink : cream);
+        if (studio) for (let i = 0; i < 7; i++)
+          glow(mesh(g, 'studio_bulb', new THREE.CircleGeometry(.048, 6), printMaterial, [x, .37 + i * .31, .22]));
+      }
+      if (!s.awning) box(g, 'salon_lintel', [w + .14, .085, front], [0, 2.48, front / 2 + .045], gold);
+    }
 
     // One transparent pane per shop, divided into windows and a locked entrance by real metalwork.
     mesh(g, 'sealed_shop_glass', new THREE.PlaneGeometry(w - .08, 2.46), glass, [0, 1.27, .09]);
@@ -190,19 +245,48 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
       for (let i = 0; i < 4; i++) bottle(g, dx - .43 + i * .28, .88, -.61, i + 2);
       box(g, 'tester_mirror_base', [.3, .035, .18], [dx, .9, -.78], gold);
       box(g, 'tester_mirror_stand', [.035, .25, .035], [dx, 1, -.78], gold);
-      box(g, 'tester_mirror_frame', [.44, .66, .06], [dx, 1.44, -.78], gold);
-      box(g, 'tester_mirror', [.37, .58, .014], [dx, 1.44, -.74], chrome);
+      const width = s.upper ? .44 : 1.16;
+      box(g, 'tester_mirror_frame', [width, .66, .06], [dx, 1.44, -.78], gold);
+      if (!s.upper) label(g, 'rejuvenation_campaign', skincare, [dx, 1.44, -.744], 1.10, .60);
+      else box(g, 'tester_mirror', [.37, .58, .014], [dx, 1.44, -.74], chrome);
       label(g, 'price_card', 'TESTERS - PLEASE ASK', [dx, .75, -.386], .82, .12);
     } else if (s.theme === 'luggage') {
-      for (let i = 0; i < 3; i++) suitcase(g, -w / 2 + .5 + i * (displayW - .7) / 2, .21, -.55, i + variant);
+      // Check-in desk with a ribbed conveyor and inset brass ticket rail.
+      box(g, 'travel_desk', [displayW - .16, .51, .6], [dx, .455, -.54], accent);
+      box(g, 'travel_rail', [displayW - .12, .065, .68], [dx, .74, -.54], gold);
+      box(g, 'travel_belt', [displayW - .21, .045, .61], [dx, .795, -.54], ink);
+      for (let i = 0; i < 12; i++)
+        face(g, 'desk_rib', .055, .44, [dx + (i / 11 - .5) * (displayW - .32), .45, -.235], cream);
+      for (let i = 0; i < 3; i++) {
+        if (s.upper && i === 1) {
+          // Lid hinged at the left end, propped up by a stack of holiday shirts.
+          box(g, 'overpacked_case', [1, .20, .52], [dx, .918, -.55], colors[4]);
+          box(g, 'case_piping', [1.01, .03, .53], [dx, 1.012, -.55], gold);
+          for (let j = 0; j < 4; j++)
+            box(g, 'packed_shirt', [.64 - j * .09, .061, .42],
+              [dx + .15 + .04 * j, 1.0575 + .061 * j, -.55], colors[j]);
+          box(g, 'wedged_lid', [1, .13, .52], [dx - .04, 1.28, -.55], colors[4], [0, 0, .4]);
+          for (const x of [-.28, .28])
+            box(g, 'lid_strap', [.055, .14, .54], [dx - .04 + x, 1.28 + x * .423, -.55], gold, [0, 0, .4]);
+          box(g, 'case_grip', [.26, .064, .055], [dx, .92, -.27], ink);
+          box(g, 'trailing_sleeve', [.18, .28, .045], [dx + .31, 1.083, -.257], colors[2]);
+          box(g, 'sleeve_fold', [.18, .035, .14], [dx + .31, 1.217, -.31], colors[2]);
+          box(g, 'sleeve_cuff', [.19, .05, .05], [dx + .31, .946, -.257], colors[0]);
+        } else suitcase(g, dx + (i - 1) * (displayW - .72) / 2, .818, -.55, i + variant);
+      }
       for (const y of [.42, 1.39]) {
         box(g, 'luggage_wall_shelf', [w - .35, .06, .42], [0, y, -D + .31], cream);
         for (let i = 0; i < 4; i++) suitcase(g, -w / 2 + .45 + i * (w - .9) / 3, y + .035, -D + .32, i + variant + 1);
       }
-      label(g, 'price_card', 'MATCHING SETS AVAILABLE', [dx, .35, -.12], .94, .12);
+      label(g, 'price_card', 'MATCHING SETS AVAILABLE', [dx, .52, -.205], .94, .12);
     } else if (s.theme === 'television') {
       box(g, 'television_display_bench', [displayW - .12, .47, .57], [dx, .45, -.6], ink);
-      television(g, dx, .72, -.59, variant);
+      if (s.upper) {
+        for (const offset of [-.74, 0, .74]) {
+          television(g, dx + offset, .727, -.59, variant);
+          television(g, dx + offset, 1.29, -.59, variant + 2);
+        }
+      } else television(g, dx, .727, -.59, variant);
       for (const y of [.55, 1.46]) {
         box(g, 'electronics_wall_shelf', [w - .4, .065, .48], [0, y, -D + .34], chrome);
         for (const x of [-.52, .52]) television(g, x, y + .065, -D + .36, variant + 2);
@@ -218,8 +302,12 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
       label(g, 'price_card', 'COLOUR TV - LIVE DEMO', [dx, .52, -.303], .9, .12);
     } else if (s.theme === 'portraits') {
       for (let i = 0; i < 3; i++) portrait(g, (i - 1) * (w - .6) / 3, 1.72, -D + .08);
-      portrait(g, -w / 2 + .48, .91, -.49, .9);
-      box(g, 'portrait_display_easel', [.04, .73, .04], [-w / 2 + .48, .56, -.54], gold);
+      const easelX = s.upper ? dx - .09 : -w / 2 + .48;
+      if (s.upper) {
+        box(g, 'proof_frame', [1.24, .76, .06], [easelX, 1.18, -.49], gold);
+        label(g, 'developing_print', developing, [easelX, 1.18, -.453], 1.18, .70);
+      } else portrait(g, easelX, .91, -.49, .9);
+      box(g, 'portrait_display_easel', [.04, .73, .04], [easelX, .56, -.54], gold);
       box(g, 'portrait_studio_backdrop', [1.05, 1.9, .035], [dx, 1.02, -1.92], colors[3]);
       cyl(g, 'portrait_stool', .2, .06, [dx, .69, -1.47], colors[0]);
       cyl(g, 'portrait_stool_stem', .035, .62, [dx, .35, -1.47], chrome);
@@ -231,7 +319,7 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     } else {
       // A vacant unit is still a room: partly papered glazing reveals unfinished work above it and through the door.
       box(g, 'covered_window', [displayW - .1, .86, .015], [dx, .68, .045], paper);
-      for (let i = 0; i < 5; i++) box(g, 'paper_seam', [.01, .84, .01], [-w / 2 + .2 + i * displayW / 5, .68, .057], cream);
+      for (let i = 0; i < 5; i++) face(g, 'paper_seam', .01, .84, [-w / 2 + .2 + i * displayW / 5, .68, .057], cream);
       label(g, 'opening_notice', s.upper ? 'RETAIL SPACE TO LET' : 'OPENING SPRING 1986', [dx, 1.46, .105], displayW - .22, .22);
       label(g, 'opening_footnote', 'PLEASE EXCUSE OUR PERMANENT PROGRESS', [dx, 1.18, .105], displayW - .12, .11);
       for (let i = 0; i < 5; i++) box(g, 'fitout_stock_carton', [.42, .32, .38], [-w / 2 + .5 + (i % 3) * .44, .18 + Math.floor(i / 3) * .32, -1.74], paper);

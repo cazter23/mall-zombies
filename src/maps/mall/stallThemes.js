@@ -141,7 +141,8 @@ function wok(c) {
   // Spherical/ribbed paper lanterns with bottom tassels hanging under the sloped awning's front edge (above head height).
   const lantern = mat(0xe0192d, { emissive: 0xff2a3b, emissiveIntensity: 0.55 });
   const lanD = depth + 0.37;
-  for (const u of [from + 0.52, mid, to - 0.52]) {
+  // Frame the menu so no tassel hangs over the text from the queue.
+  for (const u of [from + 0.52, to - 0.52]) {
     addMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.10, 6), gold, u, 2.63, lanD); // hanging cord
     addMesh(new THREE.CylinderGeometry(0.068, 0.075, 0.028, 10), gold, u, 2.575, lanD); // top collar
     addMesh(new THREE.SphereGeometry(0.145, 10, 8), lantern, u, 2.435, lanD, [0, 0, 0], [1.08, 0.94, 1.08]); // paper lantern globe

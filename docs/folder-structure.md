@@ -11,7 +11,7 @@ vite.config.js          Dev server only: compiles the game at server start (warm
                         absolute from this checkout, so a worktree keeps its own hot reload.
 play.cmd                Double-click version of `npm run play` (tools/play.mjs).
 src/                    The game. Everything the browser loads starts at boot.js.
-  boot.js               The page's entry point: waits for the web fonts (core/fontsReady.js; list and time limit in config/fonts.js), then imports main.js.
+  boot.js               The page's entry point: loads bundled font styles and imports main.js, which waits for the fonts before building the game.
   main.js               BROWSER SIDE ONLY: renderer, scene, camera, input + gamepad, HUD, sound, viewmodel, player body, menus and the controller menus
                         (handleControllerMenus), pointer lock, the debug keys (handleDebugKeys, run each live tick through createGame's debugTick), look input
                         (applyLookInput), render(alpha) + the death camera. In debug mode it exposes window.__mall: step(n), game (= g.state), g,
@@ -189,7 +189,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         mascotGoldTypes[id]. Also zombieSoundCues, zombieCrowd, zombieSpawn, zombieConfusion, zombieFailsafe, zombieNav.
   core/                 Engine pieces with no game rules: the loop, input, springs, menus.
     fontsReady.js       waitForFonts(doc, { canvas, sampleText, maxWaitMs }): waits for the bundled fonts before anything is built (a canvas sign drawn before
-                        its font arrives keeps the fallback for good); a failure never stops the game. boot.js calls it.
+                        its font arrives keeps the fallback for good); a failure never stops the game. main.js calls it.
     gamepad.js          createGamepad(input): polls the first controller each tick (standard layout), writes Pad* held/pressed codes + sticks (radial deadzones,
                         look response curve) into input, the click-to-sprint latch (PadSprint; ended by stick release or a FRESH aim/crouch press, so L3 while
                         holding LT drops ADS and sprints), Xbox/PlayStation detection, `connected`, lookRate() with turn ramp.
@@ -687,6 +687,7 @@ src/                    The game. Everything the browser loads starts at boot.js
       atriumDetails.js  Atrium shop interiors, kiosk merchandise, fountain/floor details, overhead decorations and small scenes (config/atrium.js). No
                         colliders, lights or interactions; only ripples and the mobile animate.
       atriumMurals.js   The Atrium's ground-floor south wall: three framed 1986 sunset murals painted on canvas (config/atrium.js murals).
+      windowPrints.js   Shared employee portraits and Pretzel Palace expressions painted into shop atlases.
       atriumStorefronts.js Twelve sealed shops on both floors: real shells behind wall openings, glazing, locked doors, themed stock; a shared lettering atlas;
                         returns the wall openings to atrium.js, which seals each with a collider.
       cinema.js         The Sunset Cinema wing (config/cinema.js): shutter, upper-floor spawns and its room / portal / grade / ambience metadata. Lobby ->
@@ -965,6 +966,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         config/shutters.js.
     signKit.js          Canvas helpers the sign styles share: bevel, rivets, bulb rows, caution stripes, awning, checker, ornaments, burst, brushed metal,
                         grain, scuffs, vignette, glare (all seeded).
+    tenantSigns.js     Tenant emblems and wordmarks for fascia, projecting signs and display windows, using the palette and type roles in config/typefaces.js.
     signStyles.js       One painter per shop-sign style (makeSignTexture's `style`), lettered through drawType. A new style = a painter here + a signKinds entry
                         (config/typefaces.js) + a line in detectSignStyle if it is auto-picked.
     staticBatch.js      Merges still, opaque map meshes into a few big ones (fewer draw calls); userData.dynamic on a parent opts out. freezeStatic(root)

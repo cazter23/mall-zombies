@@ -23,7 +23,7 @@ export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }) {
   }
   band('x', L.minX, L.maxX, L.maxZ, -1, [[c.auditoriumEntry.from, c.auditoriumEntry.to], [c.passageEntry.from, c.passageEntry.to]]);
   band('x', L.minX, L.maxX, L.minZ, 1, [...c.futureScreens.map(s => [s.from, s.to]), [-29.3, -27.7], [c.ticketBooth.minX, c.ticketBooth.maxX]]);
-  band('z', L.minZ, L.maxZ, L.minX, 1, [[c.stairsEntry.from, c.stairsEntry.to], [-9.65, -8.15], [c.concessions.minZ, c.concessions.maxZ]]);
+  band('z', L.minZ, L.maxZ, L.minX, 1, [[c.stairsEntry.from, c.stairsEntry.to], [-9.87, c.stairsEntry.from], [c.concessions.minZ, c.concessions.maxZ]]);
   band('z', L.minZ, L.maxZ, L.maxX, -1, [[-4.1, -1.7], [3.0, 4.6]]);
   for (const z of [L.minZ + .05, L.maxZ - .05]) {
     box('cornice_lower', -31.15, 3.42, z, 21.45, .07, .10, C.gold);

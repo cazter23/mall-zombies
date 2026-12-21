@@ -75,10 +75,12 @@ export function buildFoodCourtLook({ looks, kit, layout, keepClear = [] }) {
 
   // Painted light behind the signs and on the floor.
   const P = look.hallway.pools;
-  looks.pool(0, 5.15, F.minZ + 0.021, 9, 2.0, 1, S.meat, P.wallOpacity);
-  looks.pool(0, 0.012, F.minZ + 3.2, 10, 2.5, 'floor', S.meat, P.floorOpacity * 0.8);
-  looks.pool(-7, 4.4, F.maxZ - 0.021, 7, 1.6, -1, S.eat, P.wallOpacity);
-  looks.pool(8.4, 4.4, F.maxZ - 0.021, 5, 1.6, -1, S.refills, P.wallOpacity);
+  looks.staticPools('foodCourt', pool => {
+    pool(0, 5.15, F.minZ + 0.021, 9, 2.0, 1, S.meat, P.wallOpacity);
+    pool(0, 0.012, F.minZ + 3.2, 10, 2.5, 'floor', S.meat, P.floorOpacity * 0.8);
+    pool(-7, 4.4, F.maxZ - 0.021, 7, 1.6, -1, S.eat, P.wallOpacity);
+    pool(8.4, 4.4, F.maxZ - 0.021, 5, 1.6, -1, S.refills, P.wallOpacity);
+  });
   looks.pool(0, tY - 0.45, F.maxZ - 0.016, F.maxX - F.minX - 1, 0.9, -1, L.trim, P.trimOpacity, { wash: true });
 
   // The corporate cheer on paper.
@@ -283,7 +285,7 @@ export function buildLevelTwoLook({ looks, layout, floorY, hole, keepClear = [] 
   const neon = looks.neon('level2');
   neon.sign({ text: sat.sunset, style: 'script', x: -12, y: y(2.75), z: south, facing: 1, height: 0.24, color: S.sunset, backing, border: L.trim, flickerLetters: [8] });
   // Mounted cleanly on the recessed vacant storefront's fascia header (promenadeStorefronts.js).
-  neon.sign({ text: sat.leasing, style: 'wide', x: -15.1, y: y(2.69), z: H.maxZ - 0.275, facing: -1, height: 0.24, color: S.leasing, backing, flickerLetters: [11] });
+  neon.sign({ text: sat.leasing, style: 'wide', x: -15.1, y: y(2.69), z: H.maxZ - 0.275, facing: -1, height: 0.14, color: S.leasing, backing, flickerLetters: [11] });
   // The pink trim runs along the soffits' front edges (config/concourse.js soffits.level2: the lowered bulkheads over the
   // shopfronts), so the middle of the Promenade reads raised; the south run keeps its flickering west half.
   const SO = concourse.soffits.level2;
@@ -368,15 +370,17 @@ export function buildAtriumLook({ looks, layout, upperY, keepClear = [] }) {
   const dz = A.maxZ - A.minZ - 1;
   const midZ = (A.minZ + A.maxZ) / 2;
   const midX = (A.minX + A.maxX) / 2;
-  for (const [y, longColor, endColor] of [[aY, L.trim.arcade, L.trim.arcade], [rY, L.trim.ringLong, L.trim.ringEnds]]) {
-    looks.pool(midX, y - 0.45, A.maxZ - 0.01, w, 0.9, -1, longColor, P.trimOpacity, { wash: true });
-    looks.pool(midX, y - 0.45, A.minZ + 0.01, w, 0.9, 1, longColor, P.trimOpacity, { wash: true });
-    looks.pool(A.minX + 0.01, y - 0.45, midZ, dz, 0.9, 'x+', endColor, P.trimOpacity, { wash: true });
-    looks.pool(A.maxX - 0.01, y - 0.45, midZ, dz, 0.9, 'x-', endColor, P.trimOpacity, { wash: true });
-  }
-  for (const dx of [-6.6, 6.6]) looks.pool(cx + dx, upperY + 1.9, A.maxZ - 0.026, 5, 3.4, -1, S.sun, P.wallOpacity);
-  looks.pool(cx, upperY + 2.3, A.maxZ - 0.026, 9, 1.8, -1, S.promise, P.wallOpacity);
-  looks.pool(promiseX, upperY + 2.3, A.minZ + 0.026, 12, 1.6, 1, S.promise, P.wallOpacity);
+  looks.staticPools('atrium', pool => {
+    for (const [y, longColor, endColor] of [[aY, L.trim.arcade, L.trim.arcade], [rY, L.trim.ringLong, L.trim.ringEnds]]) {
+      pool(midX, y - 0.45, A.maxZ - 0.01, w, 0.9, -1, longColor, P.trimOpacity, { wash: true });
+      pool(midX, y - 0.45, A.minZ + 0.01, w, 0.9, 1, longColor, P.trimOpacity, { wash: true });
+      pool(A.minX + 0.01, y - 0.45, midZ, dz, 0.9, 'x+', endColor, P.trimOpacity, { wash: true });
+      pool(A.maxX - 0.01, y - 0.45, midZ, dz, 0.9, 'x-', endColor, P.trimOpacity, { wash: true });
+    }
+    for (const dx of [-6.6, 6.6]) pool(cx + dx, upperY + 1.9, A.maxZ - 0.026, 5, 3.4, -1, S.sun, P.wallOpacity);
+    pool(cx, upperY + 2.3, A.maxZ - 0.026, 9, 1.8, -1, S.promise, P.wallOpacity);
+    pool(promiseX, upperY + 2.3, A.minZ + 0.026, 12, 1.6, 1, S.promise, P.wallOpacity);
+  });
 
   // Posters, 3 cm proud (arcade walls and the ring's east wall).
   looks.poster('banner', { text: sat.grandOpening[0], sub: sat.grandOpening[1], colors: ['#ffd1a1', '#ff9ec7'] }, A.minX + 0.03, 2.6, 22, 4.0, 1.0, 'x+');

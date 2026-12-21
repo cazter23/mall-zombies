@@ -212,6 +212,22 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   for (let x = rect.minX + 8; x < rect.maxX; x += 8) {
     const sx0 = x - 2.2, sx1 = x + 2.2, sz0 = zMid - 1.6, sz1 = zMid + 1.6;
     box(sx0, top - 0.04, sz0, sx1, top, sz1, glow, { collide: false });
+    // HVAC returns paired with the skylights. Put the speaker on the lounge side.
+    for (const side of [-1, 1]) {
+      const z = zMid + side * 2.06;
+      box(x - .87, top - .065, z - .22, x + .87, top, z + .22, cofferMat, { collide: false, name: 'promenade_return' });
+      for (const dz of [-.14, 0, .14])
+        box(x - .81, top - .095, z + dz - .024, x + .81, top - .065, z + dz + .024,
+          mullionMat, { collide: false, name: 'return_louver' });
+    }
+    if (x > 0) {
+      const z = zMid - 2.06;
+      box(x + 1.05, top - .11, z - .21, x + 1.47, top, z + .21, beam, { collide: false, name: 'pa_housing' });
+      for (let i = 0; i < 5; i++) {
+        const u = x + 1.11 + i * .07;
+        box(u, top - .125, z - .15, u + .036, top - .11, z + .15, cofferMat, { collide: false, name: 'pa_grille' });
+      }
+    }
     // Recessed coffer perimeter trim
     box(sx0 - 0.1, top - 0.14, sz0 - 0.1, sx1 + 0.1, top, sz0, cofferMat, { collide: false });
     box(sx0 - 0.1, top - 0.14, sz1, sx1 + 0.1, top, sz1 + 0.1, cofferMat, { collide: false });
