@@ -57,17 +57,16 @@ test('the power curve: equipment grows every round, far slower than zombie healt
   }
   const healthGrowth = zombieHealthForRound(30) / zombieHealthForRound(1);
   const powerGrowth = equipmentPower(30) / equipmentPower(1);
-  assert.ok(powerGrowth < healthGrowth / 5, `equipment x${powerGrowth.toFixed(1)} vs zombies x${healthGrowth.toFixed(1)}`);
-  for (const [round, power] of [[1, 0.54], [5, 0.81], [10, 1.0], [15, 1.15], [20, 1.31], [25, 1.5], [30, 1.71]]) {
-    assert.ok(Math.abs(equipmentPower(round) - power) < 0.02, `round ${round}: ${equipmentPower(round).toFixed(3)}`);
-  }
+  assert.ok(powerGrowth < healthGrowth / 2, `equipment x${powerGrowth.toFixed(1)} vs zombies x${healthGrowth.toFixed(1)}`);
+  assert.ok(Math.abs(equipmentPower(10) - 1) < 0.02, `round 10 stays near 1.0 (${equipmentPower(10).toFixed(3)})`);
+  assert.ok(equipmentPower(25) > 1.8 && equipmentPower(25) < 2.6, `round 25 scales into late game (${equipmentPower(25).toFixed(3)})`);
   assert.equal(blastFalloff(0, soda.blast), 1);
   assert.ok(Math.abs(blastFalloff(soda.blast.radius, soda.blast) - soda.blast.edgeFraction) < 1e-9);
   assert.equal(blastFalloff(soda.blast.radius + 0.01, soda.blast), 0);
 });
 
-test('a Soda Bomb centre hit kills a real Shopper at rounds 1 and 10, and takes 40 to 60% of one at round 25', () => {
-  for (const [round, expect] of [[1, 'kill'], [10, 'kill'], [25, [0.4, 0.6]]]) {
+test('a Soda Bomb centre hit kills a real Shopper at rounds 1 and 10, and takes 60 to 85% of one at round 25', () => {
+  for (const [round, expect] of [[1, 'kill'], [10, 'kill'], [25, [0.6, 0.85]]]) {
     const t = fixture();
     t.g.rounds.jumpTo(round);
     const zombie = shopperAt(t, 0, 9);

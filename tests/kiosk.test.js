@@ -53,12 +53,13 @@ test('Bubble Wrap keeps partial layers, caps purchases, and absorbs before healt
   assert.deepEqual(health.armour, []);
 });
 
-test('the Hallway cart sells all six products through hold input: each slot rotates, the Pick goes to whatever waited longest', () => {
+test('the Hallway cart sells all six products at once through hold input, and the Pick rotates fairly', () => {
   const t = fixture();
   const { g } = t;
   const { instance } = g.features.list.find(({ feature }) => feature.kind === 'kiosk');
   const startDoor = g.map.doors.find(({ id }) => id === 'startShutter');
-  const SLOT = { sodaBomb: 0, sparklerCake: 0, sentry: 0, bubbleWrap: 1, airHorn: 2, glitterBomb: 2 };
+  const ALL_SIX = ['sodaBomb', 'sparklerCake', 'sentry', 'bubbleWrap', 'airHorn', 'glitterBomb'];
+  const SLOT = Object.fromEntries(ALL_SIX.map((id, i) => [id, i]));
   const atSlot = (id) => {
     const { position } = instance.site.cart.slots[SLOT[id]];
     t.standAt(position.x, position.z + .9);
@@ -85,16 +86,16 @@ test('the Hallway cart sells all six products through hold input: each slot rota
   assert.match(atSlot('sodaBomb').title, /Kevin's Pick/);
   pay('sodaBomb', economy.kiosk.sodaBomb);
   assert.equal(g.equipment.status.lethal.count, 4);
-  // Rounds 3 and 4 stay on the first block's stock and Pick.
+  // Rounds 3 and 4 stay on the first block's Pick with all six products in stock.
   for (const r of [3, 4]) {
     g.rounds.jumpTo(r);
     assert.equal(instance.status.pick, 'sodaBomb');
-    assert.deepEqual(instance.status.stock, ['sodaBomb', 'bubbleWrap', 'airHorn']);
+    assert.deepEqual(instance.status.stock, ALL_SIX);
   }
-  // Round 5 (second block): the next product in each slot. A Sparkler Cake (the Pick: it has never been it) replaces the Soda Bombs.
+  // Round 5 (second block): Sparkler Cake becomes the Pick; all six remain in stock.
   g.rounds.jumpTo(5);
   assert.equal(instance.status.pick, 'sparklerCake');
-  assert.deepEqual(instance.status.stock, ['sparklerCake', 'bubbleWrap', 'glitterBomb']);
+  assert.deepEqual(instance.status.stock, ALL_SIX);
   assert.match(atSlot('sparklerCake').detail, /Replaces 4 Soda Bombs\./);
   pay('sparklerCake', economy.kiosk.sparklerCake);
   assert.deepEqual(g.equipment.pockets.lethal, { id: 'sparklerCake', count: 3 }, 'two and the Pick');
@@ -109,7 +110,7 @@ test('the Hallway cart sells all six products through hold input: each slot rota
   assert.ok(atSlot('bubbleWrap').blocked);
   pay('glitterBomb', economy.kiosk.glitterBomb, 'PadX');
   assert.deepEqual(g.equipment.pockets.tactical, { id: 'glitterBomb', count: 2 });
-  // Round 8 (third block): the Sentry's block (never the Pick: Bubble Wrap is, the one that has waited longest).
+  // Round 8 (third block): Sentry is never the Pick; Bubble Wrap becomes the Pick.
   g.rounds.jumpTo(8);
   assert.equal(instance.status.pick, 'bubbleWrap');
   assert.match(atSlot('sentry').detail, /Replaces 3 Sparkler Cakes\./);
@@ -118,11 +119,13 @@ test('the Hallway cart sells all six products through hold input: each slot rota
   assert.match(atSlot('airHorn').detail, /Replaces 2 Glitter Bombs\./);
   pay('airHorn', economy.kiosk.airHorn);
   assert.deepEqual(g.equipment.pockets.tactical, { id: 'airHorn', count: 2 });
-  // Round 11 (fourth block): Glitter Bomb becomes the Pick; only Hallway is open so Kevin never moves and PA only spoke once.
+  // Round 11 (fourth block): Air Horn becomes the Pick; Round 14: Glitter Bomb.
   g.rounds.jumpTo(11);
+  assert.match(atSlot('airHorn').title, /^Kevin's Pick · Stadium Air Horn$/);
+  g.rounds.jumpTo(14);
   assert.match(atSlot('glitterBomb').title, /^Kevin's Pick · Glitter Bomb$/);
   assert.deepEqual(announced, [
-    ['sodaBomb', 'sodaBomb', 'bubbleWrap', 'airHorn'],
+    ['sodaBomb', ...ALL_SIX],
   ]);
   g.resetRun();
   assert.equal(snapshot(g).kiosk.open, false);
@@ -189,8 +192,8 @@ test('Kevin\'s Flash Sale waits until his cart is open and puts prices back; the
   const shelf = economy.kiosk.sentry;
   // Shut (round 1), then open for the round but behind the locked start shutter (his first site is the Hallway): no Kevin sale.
   assert.equal(g.flashSales.startNow(), false);
-  g.rounds.jumpTo(8); // the Lethal slot's third product (third block): the Sentry
-  assert.equal(instance.status.stock[0], 'sentry');
+  g.rounds.jumpTo(8);
+  assert.equal(instance.status.stock[2], 'sentry');
   assert.equal(instance.status.open, false);
   assert.equal(g.flashSales.startNow(), false, 'nothing to discount behind a locked zone');
   g.map.doors.find(({ id }) => id === 'startShutter').open();
@@ -203,7 +206,7 @@ test('Kevin\'s Flash Sale waits until his cart is open and puts prices back; the
   for (const id of Object.keys(economy.kiosk)) assert.equal(g.pricing.priceOf('kiosk', id), economy.kiosk[id], `${id} is back to its shelf price`);
 
   g.wallet.earn(10000);
-  const spot = instance.site.cart.slots[0].position;
+  const spot = instance.site.cart.slots[2].position;
   game.standAt(spot.x, spot.z + .9);
   game.tick(2);
   assert.equal(g.interactions.prompt.id, 'sentry');
@@ -320,7 +323,7 @@ test('every Kevin site: one collider (a vaultable counter or too tall to stand o
     standAtCart(t, g, site);
     const prompt = g.interactions.prompt;
     assert.equal(prompt?.kind, 'kiosk', `${site.id}: the cart has focus from its stand point`);
-    assert.equal(prompt.id, 'bubbleWrap', `${site.id}: the middle product`);
+    assert.ok(['sentry', 'bubbleWrap'].includes(prompt.id), `${site.id}: a middle product has focus (${prompt.id})`);
     assert.equal(kevin.status.area, site.where);
     // He ducks here too (the radius is measured from THIS cart).
     const zombie = g.zombies.spawn('shopper', site.cart.stand.clone());
@@ -367,9 +370,10 @@ test('Kevin opens first in the Hallway at round 2, stays put on rounds 3-4 with 
   t.tick();
   assert.equal(kevin.site.id, 'hallway', 'no move at the opening round, even with the whole mall open');
   assert.deepEqual(moves, []);
+  const allSixText = 'Soda Bomb, Sparkler Cake, SPIN-O-MATIC Sentry, Bubble Wrap, Stadium Air Horn and Glitter Bomb';
   const round2Expected = kiosk.pa.opened.flatMap((open) =>
     kiosk.pa.stock.map((stock) => `${fillPa(open, { where: 'the Main Hallway' })} ${fillPa(stock, {
-      stock: 'Soda Bomb, Bubble Wrap and Stadium Air Horn',
+      stock: allSixText,
       pick: 'Soda Bomb',
     })}`),
   );
@@ -388,7 +392,7 @@ test('Kevin opens first in the Hallway at round 2, stays put on rounds 3-4 with 
   assert.notEqual(kevin.site.id, 'hallway');
   assert.deepEqual(moves, [{ siteId: kevin.site.id, area: kevin.site.where, moved: true }]);
   const round5Expected = kiosk.pa.stock.map((stock) => `${fillPa(kiosk.pa.moved[0], { where: kevin.site.where })} ${fillPa(stock, {
-    stock: 'Sparkler Cake, Bubble Wrap and Glitter Bomb',
+    stock: allSixText,
     pick: 'Sparkler Cake',
   })}`);
   assert.equal(lines[1][0], kevin.site.id);
@@ -624,33 +628,36 @@ test('Kevin pitches: respects stock and Pick preference, obeys chance 0 and 1, i
     kiosk.hawk.pitchChance = 1;
     kiosk.hawk.pitches = { ...savedPitches, fakeItem: ['Fake Item! Not stocked anywhere!'] };
 
-    // Round 2: stock = [sodaBomb, bubbleWrap, airHorn], Pick = sodaBomb.
-    const r2 = collectShouts(2, 8);
-    assert.deepEqual(r2.status.stock, ['sodaBomb', 'bubbleWrap', 'airHorn']);
+    // Round 2: all 6 stocked, Pick = sodaBomb.
+    const ALL_SIX = ['sodaBomb', 'sparklerCake', 'sentry', 'bubbleWrap', 'airHorn', 'glitterBomb'];
+    const r2 = collectShouts(2, 10);
+    assert.deepEqual(r2.status.stock, ALL_SIX);
     assert.equal(r2.status.pick, 'sodaBomb');
     assert.deepEqual(r2.lines, [
       savedPitches.sodaBomb[0],
-      savedPitches.bubbleWrap[0],
+      savedPitches.sparklerCake[0],
       savedPitches.sodaBomb[1],
-      savedPitches.airHorn[0],
+      savedPitches.sentry[0],
       savedPitches.sodaBomb[2],
-      savedPitches.bubbleWrap[1],
+      savedPitches.bubbleWrap[0],
       savedPitches.sodaBomb[3],
-      savedPitches.airHorn[1],
+      savedPitches.airHorn[0],
+      savedPitches.sodaBomb[0],
+      savedPitches.glitterBomb[0],
     ]);
 
-    // Round 5 (second block): stock = [sparklerCake, bubbleWrap, glitterBomb] -> never mentions first-block-only or fake ids.
+    // Round 5 (second block): Pick = sparklerCake; never mentions fake ids.
     const r5 = collectShouts(5, 6);
-    assert.deepEqual(r5.status.stock, ['sparklerCake', 'bubbleWrap', 'glitterBomb']);
+    assert.deepEqual(r5.status.stock, ALL_SIX);
     const allowedR5 = new Set(r5.status.stock.flatMap((id) => savedPitches[id]));
     for (const line of r5.lines) {
       assert.ok(allowedR5.has(line), `round 5 pitched unstocked line: "${line}"`);
       assert.ok(!line.includes('Fake Item'), 'never pitches an id not in stock');
     }
 
-    // Round 8 (third block): stock = [sentry, bubbleWrap, airHorn], Pick = bubbleWrap (sentry is noPick, still pitched).
+    // Round 8 (third block): Pick = bubbleWrap (sentry is noPick, still pitched).
     const r8 = collectShouts(8, 6);
-    assert.deepEqual(r8.status.stock, ['sentry', 'bubbleWrap', 'airHorn']);
+    assert.deepEqual(r8.status.stock, ALL_SIX);
     assert.equal(r8.status.pick, 'bubbleWrap');
     assert.ok(r8.lines.some((line) => savedPitches.sentry.includes(line)), 'sentry pitched when stocked');
     const allowedR8 = new Set(r8.status.stock.flatMap((id) => savedPitches[id]));
@@ -666,7 +673,7 @@ test('Kevin pitches: respects stock and Pick preference, obeys chance 0 and 1, i
     for (let i = 1; i < mixed.lines.length; i++) {
       assert.notEqual(mixed.lines[i], mixed.lines[i - 1], 'never repeats the same shout back to back');
     }
-    const r2Allowed = new Set(['sodaBomb', 'bubbleWrap', 'airHorn'].flatMap((id) => savedPitches[id]));
+    const r2Allowed = new Set(ALL_SIX.flatMap((id) => savedPitches[id]));
     for (const line of mixedPitches) assert.ok(r2Allowed.has(line));
   } finally {
     kiosk.hawk.pitchChance = savedChance;
@@ -746,9 +753,10 @@ test('Kevin PA pools (opened, stock): invariants, injected lineRandom picks ever
     const openIdx = Math.min(i, kiosk.pa.opened.length - 1);
     const stockIdx = Math.min(i, kiosk.pa.stock.length - 1);
     const { first, moved, siteWhere } = announceFor(i / count + 1e-6);
+    const allNames = 'Soda Bomb, Sparkler Cake, SPIN-O-MATIC Sentry, Bubble Wrap, Stadium Air Horn and Glitter Bomb';
     const expectedOpen = fillPa(kiosk.pa.opened[openIdx], { where: 'the Main Hallway' });
     const expectedR2Stock = fillPa(kiosk.pa.stock[stockIdx], {
-      stock: 'Soda Bomb, Bubble Wrap and Stadium Air Horn',
+      stock: allNames,
       pick: 'Soda Bomb',
     });
     assert.equal(first, `${expectedOpen} ${expectedR2Stock}`);
@@ -757,7 +765,7 @@ test('Kevin PA pools (opened, stock): invariants, injected lineRandom picks ever
 
     const expectedMoved = fillPa(kiosk.pa.moved[0], { where: siteWhere });
     const expectedR3Stock = fillPa(kiosk.pa.stock[stockIdx], {
-      stock: 'Sparkler Cake, Bubble Wrap and Glitter Bomb',
+      stock: allNames,
       pick: 'Sparkler Cake',
     });
     assert.equal(moved, `${expectedMoved} ${expectedR3Stock}`);
@@ -766,17 +774,18 @@ test('Kevin PA pools (opened, stock): invariants, injected lineRandom picks ever
   assert.equal(seenStock.size, kiosk.pa.stock.length);
 
   // Edge rolls: 0 picks first entry, 0.999 picks last entry.
+  const allNames = 'Soda Bomb, Sparkler Cake, SPIN-O-MATIC Sentry, Bubble Wrap, Stadium Air Horn and Glitter Bomb';
   assert.equal(
     announceFor(0).first,
     `${fillPa(kiosk.pa.opened[0], { where: 'the Main Hallway' })} ${fillPa(kiosk.pa.stock[0], {
-      stock: 'Soda Bomb, Bubble Wrap and Stadium Air Horn',
+      stock: allNames,
       pick: 'Soda Bomb',
     })}`,
   );
   assert.equal(
     announceFor(0.999).first,
     `${fillPa(kiosk.pa.opened.at(-1), { where: 'the Main Hallway' })} ${fillPa(kiosk.pa.stock.at(-1), {
-      stock: 'Soda Bomb, Bubble Wrap and Stadium Air Horn',
+      stock: allNames,
       pick: 'Soda Bomb',
     })}`,
   );
@@ -865,9 +874,9 @@ test('rebuying the same product tops the pocket up to its target without stackin
   assert.equal(g.wallet.points, 2500);
   assert.deepEqual(g.equipment.pockets.lethal, { id: 'sodaBomb', count: 4 });
 
-  // Tactical non-Pick Air Horn (target = 2, price = 500): use 1, rebuy tops to 2 (not 3), and direct lower refill keeps 2.
-  assert.equal(atSlot(2).id, 'airHorn');
-  assert.equal(atSlot(2).cost, 500);
+  // Tactical non-Pick Air Horn (slot 4, target = 2, price = 500): use 1, rebuy tops to 2 (not 3), and direct lower refill keeps 2.
+  assert.equal(atSlot(4).id, 'airHorn');
+  assert.equal(atSlot(4).cost, 500);
   game.press('KeyF', 20);
   assert.equal(g.wallet.points, 2000);
   assert.deepEqual(g.equipment.pockets.tactical, { id: 'airHorn', count: 2 });
@@ -880,10 +889,10 @@ test('rebuying the same product tops the pocket up to its target without stackin
   g.equipment.refill('airHorn', 1);
   assert.deepEqual(g.equipment.pockets.tactical, { id: 'airHorn', count: 2 });
 
-  // Carry 4 Pick Soda Bombs into Round 11 (the Soda Bomb's next block on the cart; Pick is Glitter Bomb, Soda Bomb target is 3):
+  // Carry 4 Pick Soda Bombs into Round 11 (Pick is Air Horn, Soda Bomb target is 3):
   // blocked and never lowered to 3. (Only the Hallway is open, so his round-5/8/11 moves keep him at the Hallway cart.)
   g.rounds.jumpTo(11);
-  assert.equal(instance.status.pick, 'glitterBomb');
+  assert.equal(instance.status.pick, 'airHorn');
   assert.equal(instance.status.stock[0], 'sodaBomb');
   assert.equal(atSlot(0).id, 'sodaBomb');
   assert.equal(atSlot(0).blocked, 'Pocket is full');
@@ -912,14 +921,15 @@ test('stock and Pick stay identical on rounds 2, 3, 4 and advance on 5 across th
   assert.equal(kiosk.moveEveryRounds, 3);
 
   assert.equal(pickFor(1), null);
-  assert.deepEqual(stockFor(1), ['sodaBomb', 'bubbleWrap', 'airHorn']);
+  const ALL_SIX = ['sodaBomb', 'sparklerCake', 'sentry', 'bubbleWrap', 'airHorn', 'glitterBomb'];
+  assert.deepEqual(stockFor(1), ALL_SIX);
 
   const expectedBlocks = [
-    { rounds: [2, 3, 4], stock: ['sodaBomb', 'bubbleWrap', 'airHorn'], pick: 'sodaBomb' },
-    { rounds: [5, 6, 7], stock: ['sparklerCake', 'bubbleWrap', 'glitterBomb'], pick: 'sparklerCake' },
-    { rounds: [8, 9, 10], stock: ['sentry', 'bubbleWrap', 'airHorn'], pick: 'bubbleWrap' },
-    { rounds: [11, 12, 13], stock: ['sodaBomb', 'bubbleWrap', 'glitterBomb'], pick: 'glitterBomb' },
-    { rounds: [14, 15, 16], stock: ['sparklerCake', 'bubbleWrap', 'airHorn'], pick: 'airHorn' },
+    { rounds: [2, 3, 4], stock: ALL_SIX, pick: 'sodaBomb' },
+    { rounds: [5, 6, 7], stock: ALL_SIX, pick: 'sparklerCake' },
+    { rounds: [8, 9, 10], stock: ALL_SIX, pick: 'bubbleWrap' },
+    { rounds: [11, 12, 13], stock: ALL_SIX, pick: 'airHorn' },
+    { rounds: [14, 15, 16], stock: ALL_SIX, pick: 'glitterBomb' },
   ];
   for (const block of expectedBlocks) {
     for (const r of block.rounds) {
@@ -942,7 +952,7 @@ test('stock and Pick stay identical on rounds 2, 3, 4 and advance on 5 across th
 
   g.rounds.jumpTo(2);
   t.tick();
-  assert.deepEqual(kevin.status.stock, ['sodaBomb', 'bubbleWrap', 'airHorn']);
+  assert.deepEqual(kevin.status.stock, ALL_SIX);
   assert.equal(kevin.status.pick, 'sodaBomb');
   const siteR2 = kevin.site.id;
 
@@ -950,7 +960,7 @@ test('stock and Pick stay identical on rounds 2, 3, 4 and advance on 5 across th
   g.rounds.jumpTo(3);
   t.tick();
   assert.equal(kevin.site.id, siteR2);
-  assert.deepEqual(kevin.status.stock, ['sodaBomb', 'bubbleWrap', 'airHorn']);
+  assert.deepEqual(kevin.status.stock, ALL_SIX);
   assert.equal(kevin.status.pick, 'sodaBomb');
   assert.equal(g.flashSales.startNow(), true, 'kiosk Flash Sale eligible mid-block on round 3');
   g.flashSales.update(economy.flashSales.durationSeconds + 1);
@@ -958,7 +968,7 @@ test('stock and Pick stay identical on rounds 2, 3, 4 and advance on 5 across th
   g.rounds.jumpTo(4);
   t.tick();
   assert.equal(kevin.site.id, siteR2);
-  assert.deepEqual(kevin.status.stock, ['sodaBomb', 'bubbleWrap', 'airHorn']);
+  assert.deepEqual(kevin.status.stock, ALL_SIX);
   assert.equal(kevin.status.pick, 'sodaBomb');
   assert.equal(g.flashSales.startNow(), true, 'kiosk Flash Sale eligible mid-block on round 4');
   g.flashSales.update(economy.flashSales.durationSeconds + 1);
@@ -966,7 +976,7 @@ test('stock and Pick stay identical on rounds 2, 3, 4 and advance on 5 across th
   g.rounds.jumpTo(5);
   t.tick();
   assert.notEqual(kevin.site.id, siteR2);
-  assert.deepEqual(kevin.status.stock, ['sparklerCake', 'bubbleWrap', 'glitterBomb']);
+  assert.deepEqual(kevin.status.stock, ALL_SIX);
   assert.equal(kevin.status.pick, 'sparklerCake');
   const siteR5 = kevin.site.id;
 
@@ -974,14 +984,14 @@ test('stock and Pick stay identical on rounds 2, 3, 4 and advance on 5 across th
     g.rounds.jumpTo(r);
     t.tick();
     assert.equal(kevin.site.id, siteR5);
-    assert.deepEqual(kevin.status.stock, ['sparklerCake', 'bubbleWrap', 'glitterBomb']);
+    assert.deepEqual(kevin.status.stock, ALL_SIX);
     assert.equal(kevin.status.pick, 'sparklerCake');
   }
 
   g.rounds.jumpTo(8);
   t.tick();
   assert.notEqual(kevin.site.id, siteR5);
-  assert.deepEqual(kevin.status.stock, ['sentry', 'bubbleWrap', 'airHorn']);
+  assert.deepEqual(kevin.status.stock, ALL_SIX);
   assert.equal(kevin.status.pick, 'bubbleWrap');
 
   // Only round 2 (opened), round 5 (first move), and round 8 (second move) emitted kioskStock PA; rounds 3, 4, 6, 7 had none.

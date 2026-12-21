@@ -118,7 +118,7 @@ test('the round starts before he arrives: the machine opens there anyway, and he
   assert.equal(waitForArrival(s).arrived, to.id);
 });
 
-test('shooting him pops him: 25 tickets and a new site (never his), but no kill, no +10, no power-up credit, no kill stats', () => {
+test('shooting him pops him: bonus points and a new site (never his), but no kill, no +10, no power-up credit, no kill stats', () => {
   const s = setup(), { t, g, claw } = s;
   landPlush(s);
   const walkingTo = claw.nextSite;
@@ -129,7 +129,7 @@ test('shooting him pops him: 25 tickets and a new site (never his), but no kill,
   g.player.teleport({ position: sunny.position.clone().addScaledVector(normal, 3.5), yaw: 0 });
   t.tick();
   aimAt(g, sunny.position.clone().setY(sunny.position.y + 0.3));
-  const before = { points: g.wallet.points, earned: g.wallet.totalEarned, tickets: g.tickets.count, progress: g.powerUps.progress, kills: g.runStats.kills };
+  const before = { points: g.wallet.points, earned: g.wallet.totalEarned, progress: g.powerUps.progress, kills: g.runStats.kills };
   const kills = [], popped = [];
   g.events.on('kill', (e) => kills.push(e));
   g.events.on('sunnyPopped', (e) => popped.push(e));
@@ -140,10 +140,9 @@ test('shooting him pops him: 25 tickets and a new site (never his), but no kill,
   }
   assert.equal(claw.sunny.active, null, 'popped');
   assert.equal(popped.length, 1);
-  assert.equal(g.tickets.count - before.tickets, cfg.tickets.popSunny);
   assert.deepEqual(kills, [], 'not a kill');
-  assert.equal(g.wallet.points, before.points, 'no +10, no kill pay');
-  assert.equal(g.wallet.totalEarned, before.earned);
+  assert.equal(g.wallet.points - before.points, cfg.sunny.popPoints, 'bonus points paid, no +10 or kill pay');
+  assert.equal(g.wallet.totalEarned - before.earned, cfg.sunny.popPoints);
   assert.equal(g.powerUps.progress, before.progress, 'no power-up credit');
   assert.equal(g.runStats.kills, before.kills);
   assert.ok(!g.shootables.includes(sunny), 'out of the shootables');
@@ -160,11 +159,11 @@ test('slashing him with the box cutter pops him too', () => {
   g.player.teleport({ position: sunny.position.clone().addScaledVector(normal, 1.0), yaw: 0 });
   t.tick();
   aimAt(g, sunny.position.clone().setY(sunny.position.y + 0.3));
-  const before = g.tickets.count;
+  const before = g.wallet.points;
   t.press('KeyV', 1);
   t.tick(30);
   assert.equal(claw.sunny.active, null);
-  assert.equal(g.tickets.count - before, cfg.tickets.popSunny);
+  assert.equal(g.wallet.points - before, cfg.sunny.popPoints);
 });
 
 test('aim assist and the vault both ignore him (he is shootable, not a body)', () => {

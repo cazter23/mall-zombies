@@ -32,7 +32,7 @@ export const kiosk = {
   // A cart (maps/mall/kioskCart.js): a low counter under a canopy, with three slots along its front.
   // roofY = the canopy's underside (its roof and trim add 0.09 on top). The cart is ONE solid collider from the floor to the
   // roof's top over its footprint: with a canopy 1.35 m above the counter it can't be stood on, so it is not vaultable.
-  cart: { width: 2.2, depth: 0.75, height: 1.05, roofY: 2.4, roofThickness: 0.09, slotSpacing: 0.72, signWidth: 1.9, productY: 0.83 },
+  cart: { width: 2.2, depth: 0.75, height: 1.05, roofY: 2.4, roofThickness: 0.09, slotSpacing: 0.35, signWidth: 1.9, productY: 0.83 },
   spawnClearance: 5, // m: no zombie spawn this close to a site's stand point (checked by the tests)
   // The mall PA, played when Kevin first opens in a run (`opened` + `stock`) and when he moves to another site (`moved` + `stock`),
   // in ONE banner ({where} = the site's `where`, {stock} = the block's three products, {pick} = Kevin's Pick). Entry 0 is the original line.
@@ -221,10 +221,15 @@ export const kiosk = {
   // to be the Pick across blocks (ties: left to right), staying the same for the whole block and never picking one marked noPick
   // (the Sentry): stockFor / pickFor below. (Moving the Pick along the slots instead would lock it onto the Soda Bomb: the Lethal
   // slot's three-block cycle and the Pick's would line up.)
+  // All six items are always stocked on Kevin's cart (no stock rotation); Kevin still relocates every moveEveryRounds rounds,
+  // and Kevin's Pick rotates fairly across the five pickable items every stockEveryRounds block.
   slots: [
-    ['sodaBomb', 'sparklerCake', 'sentry'], // Lethal
+    ['sodaBomb'],
+    ['sparklerCake'],
+    ['sentry'],
     ['bubbleWrap'],
-    ['airHorn', 'glitterBomb'], // Tactical
+    ['airHorn'],
+    ['glitterBomb'],
   ],
   bubbleWrap: {
     name: 'Bubble Wrap',
@@ -237,8 +242,8 @@ export const kiosk = {
     look: { sheet: 0xdcefff, core: 0xc9a46b, bubble: 0xf4fbff }, // the roll on the counter (world/kioskProducts.js)
   },
 
-  // Equipment power (decision 4): 1.0 at round 10 (806 health), about 0.54 at round 1 and 1.7 at round 30.
-  power: { baseHealth: 800, exponent: 0.37 },
+  // Equipment power: 1.0 at round 10 (806 health), scaling at ^0.65 so throwables and Sentry stay viable in R15-R30.
+  power: { baseHealth: 800, exponent: 0.65 },
 
   // SHOPPING BAGS (game/bagDrops.js): a zombie carrying a shopping bag sometimes drops it, with one thing from Kevin's cart inside: a charge
   // of a product (it goes in its pocket) or a Bubble Wrap layer. Walk over the bag to take it. Only something you have ROOM for is ever

@@ -277,15 +277,8 @@ goes back), a Refurbished attachment stacking with a build, and while the finish
 `clawSunny.test.js` Sunny runs away in the real game: from every site the next site is picked at the plush and he walks a real route on the
 zombies' grid (only open floor) there, climbs in and the cabinet shakes and comes back to rest; with part of the mall locked his route stays
 on open floor; with no other site open he walks a lap and climbs back in; a round starting first opens the machine there and he still
-arrives; shooting him (real input) pops him for 25 tickets and re-picks the site, with no kill, no +10, no power-up credit and no kill stats;
+arrives; shooting him (real input) pops him for bonus store credit and re-picks the site, with no kill, no +10, no power-up credit and no kill stats;
 the box cutter pops him too; aim assist (assistable) and the vault (blocksVault) skip him; Play again mid-walk equals a fresh game.
-`prizeCounter.test.js` GRAB-A-GUN's prize tickets (game/tickets.js) and the Prize Counter through real input: tickets are their
-own count (paid only while alive, spent only when enough, tokens, reset); every prize refuses without enough tickets (nothing spent) and
-costs exactly its tickets and no points; each prize works (refill, Slow Claw doubles the next sweep, an attachment for an empty slot and
-owned, a free grab, a keychain in the run summary); the voucher keeps the counter's rules (not mid-reload, never over a fitted slot, not
-for the Courtesy Loaner); tickets never touch points, pricing or income, are lost on death and gone on Play again; the booth has one
-tall collider, a clear reachable spot at every prize, no spawn within 5 m and unchanged zombie routes. clawMachine.test.js checks
-every grab outcome's tickets; receiptReview.test.js the receipt's ticket and keychain lines.
 `economySim.test.js` the economy sim (npm run sim:economy; tools/economyBot.js, economyPlans.js, economyModel.js): the bot plays three rounds headless, buys its
 list in order at the shelf price, and its books balance (every point earned has a round and a source, every point spent a logged purchase);
 a proposal changes config numbers in memory only and puts them back, and a typo in a proposal's path is an error; every proposal and every
@@ -325,7 +318,7 @@ nothing paid or counted after death), `pricing.test.js` prices = config exactly,
 charges + shows the sale price for doors, guns, ammo and the cache, a sale starting mid-hold charges the price at completion, a new run clears it),
 `upgrades.test.js` gun upgrades (tiers + attachments on every gun, whole magazines/bursts, each tier holds until its round,
 one attachment per slot, what fits, roles hold at every tier (near-ties within 3%) and with any one attachment, upgrades live
-with the carried gun in the real game), `meleeUpgrades.test.js` the box cutter tiers (the desk's second window, tiers one at a time at pricing's price, damage x1/x3/x5 stacking with meleeDamageMultiplier, Sharpened keeps one target and the plain cone, the Pro hits the nearest two and reaches wider, walls still block, the 70-point melee bonus per kill and the helmet-pop bonus at every tier, Play again), `upgradeDesk.test.js` the Customer Service desk in the real game/mall (one desk in the hallway, LAYOUT.serviceDesk moves
+with the carried gun in the real game), `upgradeDesk.test.js` the Customer Service desk in the real game/mall (one desk in the hallway, LAYOUT.serviceDesk moves
 prop + collider + buy spot, solid and too tall to climb, tiers one at a time at pricing's price, gun in hand only, no refill,
 nothing past Platinum (including the exact purchase frame and switching back to a Platinum gun), Flash Sale applies,
 no prompt while closed / switching / facing away, Play again resets),

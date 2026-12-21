@@ -85,7 +85,6 @@ export function createHaptics({ gamepad, input, state, health, events, config = 
     events.on('bossSpawn', () => pulse(config.bossSpawn)),
     events.on('bossDefeated', () => pulse(config.bossDefeated)),
     events.on('clawPrize', () => pulse(config.jackpot)),
-    events.on('ticketsWon', () => pulse(config.jackpot)),
     events.on('mascotGold', () => pulse(config.jackpot)),
     events.on('flashSaleStart', ({ kind }) => { if (kind === 'doorbuster') pulse(config.doorbuster); }),
     // A bought door (game/doorOpenings.js): a tick as it unlocks, a thump when it clunks home near you.

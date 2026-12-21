@@ -82,12 +82,12 @@ function choose(game, room, id) {
   return presses;
 }
 
-test('all 12 racks sell through mall input with words on the ticket, the three fitting rooms open the picker, and it all resets with the run', (t) => {
+test('all 12 racks sell through mall input with words on the ticket, owned racks swap back for free, and it all resets with the run', (t) => {
   const game = scenario(t), { g } = game;
   const racks = g.map.features.filter(f => f.kind === 'wardrobeRack');
   const rooms = g.map.features.filter(f => f.kind === 'fittingRoom');
   assert.equal(racks.length, 12);
-  assert.equal(rooms.length, 3);
+  assert.equal(rooms.length, 0);
   const base = { ...g.stats };
   standAt(game, racks[0]);
   assert.notEqual(g.interactions.prompt?.kind, 'wardrobe', 'locked area');
@@ -96,8 +96,6 @@ test('all 12 racks sell through mall input with words on the ticket, the three f
   standAt(game, upstairsRack, 0);
   assert.notEqual(g.interactions.prompt?.id, upstairsRack.item, 'floor below cannot buy');
 
-  standAt(game, rooms[0]);
-  assert.notEqual(g.interactions.prompt?.kind, 'fittingRoom', 'nothing to change into yet');
   standAt(game, racks[0]);
   assert.equal(g.interactions.prompt.canAfford, false);
   const poor = g.wallet.points;
@@ -138,129 +136,35 @@ test('all 12 racks sell through mall input with words on the ticket, the three f
     assert.deepEqual(changes.at(-1), { slot, worn: id, removed: previous });
     assert.deepEqual(purchases.at(-1), { kind: 'wardrobe', id, label: wardrobeItems[id].name, cost: economy.wardrobe[id] });
     assertFactors(g.stats, base, g.wardrobe.status.worn);
-    assert.notEqual(g.interactions.prompt?.id, id, 'bought rack stops offering the item');
+    assert.notEqual(g.interactions.prompt?.id, id, 'worn rack stops offering itself while worn');
   }
   assert.equal(g.wardrobe.status.owned.length, 12);
   assert.equal(g.wardrobe.wear('nope'), false);
   assert.equal(g.wardrobe.wear(g.wardrobe.wearing('head')), false, 'already on');
 
-  const points = g.wallet.points;
-  for (const feature of rooms) {
-    const position = standAt(game, feature);
-    assert.equal(overlapsSolid(position, feel.player.radius, feel.player.height, g.colliders, 0), false, feature.name);
-    assert.equal(g.interactions.prompt.priceLabel, 'Free');
-    assert.equal(g.interactions.prompt.title, 'Change your outfit');
-    const sold = purchases.length;
-    const room = openPicker(game, feature);
-    assert.equal(purchases.length, sold, 'opening the picker is not a purchase');
-    assert.equal(room.view.slots.length, 4);
-    assert.ok(room.view.slots.every(s => s.items.length === 3));
-    const target = g.wardrobe.ownedIn('feet').find(id => id !== g.wardrobe.wearing('feet'));
-    choose(game, room, target);
-    assert.equal(g.wardrobe.wearing('feet'), target);
-    assert.deepEqual(purchases.at(-1), { kind: 'fittingRoom', id: target, label: wardrobeItems[target].name, cost: 0 });
-    assertFactors(g.stats, base, g.wardrobe.status.worn);
-    game.press('KeyQ');
-    assert.equal(g.state.menu, null, 'back closes it');
-    assert.equal(room.view, null);
-  }
-  assert.equal(g.wallet.points, points);
+  // Re-visiting an already-owned rack that isn't currently worn swaps back into it for free.
+  const swapRack = racks.find(r => r.item === 'paperHat');
+  assert.notEqual(g.wardrobe.wearing('head'), 'paperHat');
+  const pointsBeforeSwap = g.wallet.points;
+  const purchasesBeforeSwap = purchases.length;
+  standAt(game, swapRack);
+  assert.equal(g.interactions.prompt?.id, 'paperHat');
+  assert.equal(g.interactions.prompt?.cost, 0);
+  assert.equal(g.interactions.prompt?.priceLabel, 'Free');
+  assert.equal(g.interactions.prompt?.verb, 'wear');
+  game.press('KeyF', holdTicks);
+  assert.equal(g.wardrobe.wearing('head'), 'paperHat');
+  assert.equal(g.wallet.points, pointsBeforeSwap, 'swapping on an owned rack is free');
+  assert.equal(purchases.length, purchasesBeforeSwap, 'free swap does not emit a purchase');
+  assertFactors(g.stats, base, g.wardrobe.status.worn);
 
-  openPicker(game, rooms[0]);
   g.resetRun();
-  assert.equal(g.state.menu, null, 'Play again closes an open picker');
   const fresh = headlessGame();
   t.after(() => fresh.g.map.dispose());
   assert.deepEqual(snapshot(g), snapshot(fresh.g));
 });
 
-test('the picker reaches every one of the 81 outfits, in at most two presses per slot', (t) => {
-  const game = scenario(t), { g } = game;
-  g.debug.run('doors');
-  const base = { ...g.stats };
-  g.debug.run('wardrobe');
-  const bySlot = Object.fromEntries(['head', 'torso', 'feet', 'accessory'].map(slot => [slot, g.wardrobe.ownedIn(slot)]));
-  assert.deepEqual(Object.values(bySlot).map(ids => ids.length), [3, 3, 3, 3]);
-  const room = openPicker(game, g.map.features.find(f => f.name === 'fittingRoom_shoePerSale'));
-  const points = g.wallet.points;
-  const seen = new Set();
-  for (const head of bySlot.head) for (const torso of bySlot.torso) for (const feet of bySlot.feet) for (const accessory of bySlot.accessory) {
-    const outfit = { head, torso, feet, accessory };
-    for (const id of Object.values(outfit)) assert.ok(choose(game, room, id) <= 2, `${id}: two presses at most`);
-    assert.deepEqual(g.wardrobe.status.worn, outfit);
-    assertFactors(g.stats, base, outfit);
-    seen.add(Object.values(outfit).join());
-  }
-  assert.equal(seen.size, 81);
-  assert.equal(g.state.menu, 'fittingRoom', 'it stays open while you change');
-  assert.equal(g.wallet.points, points);
-});
-
-test('the picker closes on a zombie hit, on being moved away and on death, and the player stands still meanwhile', (t) => {
-  const game = scenario(t), { g } = game;
-  g.debug.run('doors');
-  g.debug.run('wardrobe');
-  const feature = g.map.features.find(f => f.name === 'fittingRoom_staffLockers');
-  const room = openPicker(game, feature);
-  const at = g.player.position.clone();
-  game.press('KeyW', 30); // (menuUp, not walking)
-  assert.ok(g.player.position.distanceTo(at) < 1e-6, 'frozen while it is open');
-  assert.ok(room.view);
-
-  g.events.emit('playerHit', { damage: 10 });
-  assert.equal(g.state.menu, null, 'a hit closes it');
-  assert.equal(room.view, null);
-
-  openPicker(game, feature);
-  g.player.teleport({ position: g.map.playerSpawn.position ?? g.player.position.clone().add(new Vector3(0, 0, 8)), yaw: 0 });
-  game.tick();
-  assert.equal(g.state.menu, null, 'leaving the mirror closes it');
-
-  openPicker(game, feature);
-  g.health.takeDamage(10000);
-  assert.equal(g.state.menu, null, 'death closes it');
-});
-
-test('the fitting room keeps PadX tap-to-reload, a hold opens the picker, and the nearby HOFFMAN’S spawn stays shut', (t) => {
-  const game = scenario(t), { g } = game;
-  g.debug.run('doors');
-  for (const id of ['paperHat', 'aviators']) g.wardrobe.buy(id);
-  const feature = g.map.features.find(f => f.name === 'fittingRoom_hoffmans');
-  const room = roomOf(game, feature.name).instance;
-  standAt(game, feature);
-  assert.equal(g.interactions.prompt.kind, 'fittingRoom');
-  const marker = g.map.spawnPoints.find(p => p.name === 'spawn_departmentStore_fittingRoom');
-  const original = [...g.map.spawnPoints];
-  g.map.spawnPoints.splice(0, original.length, marker);
-  try {
-    assert.equal(g.zombies.spawn('shopper', null, { nearest: true }), null);
-  } finally {
-    g.map.spawnPoints.splice(0, 1, ...original);
-  }
-
-  g.gun.weapon.magazine--;
-  game.press('PadX');
-  game.tick();
-  assert.equal(g.gun.weapon.isReloading, true);
-  assert.equal(room.view, null, 'a tap is a reload');
-  g.gun.weapon.cancelReload();
-  game.press('PadX', holdTicks * 3);
-  game.tick();
-  assert.equal(g.gun.weapon.isReloading, false);
-  assert.equal(g.state.menu, 'fittingRoom');
-  assert.equal(g.wardrobe.wearing('head'), 'aviators', 'opening changes nothing');
-  assert.equal(room.view.slot, 'head');
-  game.press('PadDown');
-  assert.equal(room.view.title, wardrobeItems.paperHat.name);
-  assert.ok(room.view.lines.some(l => l.good) && room.view.lines.some(l => !l.good));
-  game.press('PadA');
-  assert.equal(g.wardrobe.wearing('head'), 'paperHat');
-  assert.equal(g.player.velocity.y, 0, 'PadA confirmed: it did not jump');
-  game.press('PadB');
-  assert.equal(g.state.menu, null);
-});
-
-test('Apparel Flash Sales require an available rack and stack with a coupon and Discount Code; a fitting-room change spends neither', (t) => {
+test('Apparel Flash Sales require an available rack and stack with a coupon and Discount Code; swapping on an owned rack spends neither', (t) => {
   const game = scenario(t), { g } = game;
   const groups = economy.flashSales.groups;
   economy.flashSales.groups = groups.filter(({ id }) => id === 'apparel');
@@ -284,10 +188,11 @@ test('Apparel Flash Sales require an available rack and stack with a coupon and 
   collect(game, 'employeeDiscount');
 
   const wallet = g.wallet.points;
-  const room = openPicker(game, g.map.features.find(f => f.name === 'fittingRoom_staffLockers'));
-  choose(game, room, 'paperHat');
+  const paperHatRack = g.map.features.find(f => f.item === 'paperHat');
+  standAt(game, paperHatRack);
+  assert.equal(g.interactions.prompt?.priceLabel, 'Free');
+  game.press('KeyF', holdTicks);
   assert.equal(g.wardrobe.wearing('head'), 'paperHat');
-  game.press('KeyQ');
   assert.equal(g.wallet.points, wallet, 'free');
   assert.equal(g.pricing.voucher, bossVouchers.discountCode);
   assert.ok(g.powerUps.effects.some(e => e.id === 'employeeDiscount'));

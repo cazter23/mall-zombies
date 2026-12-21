@@ -46,7 +46,7 @@ test('Rivet Rifle remains a body-fire alternative to Foam, with slower ADS; Nail
     assert.ok(r.ads.seconds > foam.ads.seconds);
     assert.ok(hitDamage(r, { part: 'head', distance: 10 }, 0, { damageMultiplier: 1 })
       > hitDamage(foam, { part: 'head', distance: 10 }, 0, { damageMultiplier: 1 }));
-    assert.equal(r.pierce, undefined);
+    assert.deepEqual(r.pierce, { maxTargets: 2, damageFalloff: [1, 0.75] });
   }
 });
 
@@ -66,21 +66,22 @@ test('sustained hip fire blooms; ADS is much tighter, with a real recovery delay
   assert.equal(player.aimMoveMultiplier, rifle.ads.moveSpeedMultiplier);
 });
 
-test('real rifle hits only the first zombie, reports the firing weapon, sounds, and normal hit payouts', () => {
+test('real rifle pierces two zombies with falloff, reports the firing weapon, sounds, and hit payouts', () => {
   const t = headlessGame();
   const { g } = t;
   t.tick(); g.rounds.update = () => {}; g.zombies.clear();
   g.gun.give(rifle); t.tick(45);
   t.standAt(0, 12, 0, Math.atan2(1 - g.player.eyeHeight, 3));
-  const zs = [3, 4].map((meters) => {
+  const zs = [3, 4, 5].map((meters) => {
     const z = g.zombies.spawn('shopper', new THREE.Vector3(0, 0, 12 - meters));
     z.setState('chasing'); z.health = 100; z.speed = 0; z.updateHitboxes(); return z;
   });
   const before = g.wallet.points;
   t.press('Mouse0');
   assert.equal(zs[0].health, 100 - rifle.damage);
-  assert.equal(zs[1].health, 100);
-  assert.equal(g.wallet.points - before, economy.payouts.nonLethalHit);
+  assert.equal(zs[1].health, 100 - rifle.damage * rifle.pierce.damageFalloff[1]);
+  assert.equal(zs[2].health, 100);
+  assert.equal(g.wallet.points - before, economy.payouts.nonLethalHit * 2);
   assert.equal(g.gun.lastShot.weaponId, rifle.id);
   assert.ok(t.sounds.includes(rifle.sounds.fire));
 });
@@ -144,7 +145,7 @@ test('a wall buy in the Grand Atrium (tests/lateWallGuns.test.js buys it); the d
   const before = g.wallet.points;
   t.press('KeyF', 30);
   assert.equal(g.gun.weapon.isFull, true);
-  assert.equal(before - g.wallet.points, g.pricing.priceOf('ammoCache', 'default'));
+  assert.equal(before - g.wallet.points, g.pricing.priceOf('ammoCache', rifle.id));
   g.resetRun();
   assert.deepEqual(g.gun.slots, ['stapleGun']);
 });

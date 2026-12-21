@@ -59,15 +59,17 @@ function dressCart({ kit, box, signAt, half, front, back, height, signWidth, slo
   }
   box(-half + .04, .7, front + .005, half - .04, .735, front + .03, gold, own);
 
-  // 3D gold frame & divider mullions around the 3 product label slots (`kevin_labels` sits at v = front + 0.025).
-  const labelsHalf = (kiosk.slots.length * slotSpacing - .04) / 2;
+  // 3D gold frame & divider mullions around the product label slots (`kevin_labels` sits at v = front + 0.025).
+  const nSlots = kiosk.slots.length;
+  const labelsHalf = (nSlots * slotSpacing - .04) / 2;
   const ly0 = productY - .075, ly1 = productY + .075;
   box(-labelsHalf - .025, ly1, front + .005, labelsHalf + .025, ly1 + .022, front + .044, gold, own); // top bar
   box(-labelsHalf - .025, ly0 - .02, front + .005, labelsHalf + .025, ly0, front + .044, gold, own); // bottom bar
   box(-labelsHalf - .025, ly0, front + .005, -labelsHalf, ly1, front + .044, gold, own); // left jamb
   box(labelsHalf, ly0, front + .005, labelsHalf + .025, ly1, front + .044, gold, own); // right jamb
-  for (const divU of [-slotSpacing / 2, slotSpacing / 2]) {
-    box(divU - .016, ly0, front + .005, divU + .016, ly1, front + .044, gold, own); // inner slot divider
+  for (let i = 1; i < nSlots; i++) {
+    const divU = (i - nSlots / 2) * slotSpacing;
+    box(divU - .012, ly0, front + .005, divU + .012, ly1, front + .044, gold, own); // inner slot divider
   }
 
   // Product shelf: a gold lip past the counter edge where the three products sit.
@@ -166,7 +168,8 @@ export function buildKioskCart(kit, site) {
     const [x, z] = at(u, v);
     return kit.sign(text, { x, y: fy + y, z, width: w, height: h, facing: frame.sign, background, color, font: 'kevin' });
   }, half, front, back, height, signWidth, slotSpacing, productY });
-  const slots = kiosk.slots.map((_, index) => ({ position: point((index - 1) * slotSpacing, height + .1, front + .09) }));
+  const slotU = (index) => (index - (kiosk.slots.length - 1) / 2) * slotSpacing;
+  const slots = kiosk.slots.map((_, index) => ({ position: point(slotU(index), height + .1, front + .09) }));
 
   const rig = new THREE.Group();
   rig.name = `kevin_rig_${site.id}`;
@@ -213,9 +216,11 @@ export function buildKioskCart(kit, site) {
   }
 
   // The products on the counter: one model per product a slot can sell, the round's one shown (and only while the lid is up).
+  const displayScale = kiosk.slots.length > 3 ? 0.78 : 1;
   const displays = kiosk.slots.map((choices, index) => Object.fromEntries(choices.map((id) => {
     const model = buildProductDisplay(id, kit.mat);
-    model.position.copy(point((index - 1) * slotSpacing, height + .02, .12));
+    model.position.copy(point(slotU(index), height + .02, .12));
+    model.scale.setScalar(displayScale);
     model.rotation.y = frame.yaw;
     model.visible = false;
     rig.add(model);
@@ -300,7 +305,7 @@ export function buildKioskCart(kit, site) {
   const facing = new THREE.Vector3(frame.normal[0], 0, frame.normal[1]);
   const toViewer = new THREE.Vector3();
   return {
-    position: slots[1].position,
+    position: point(0, height + .1, front + .09),
     stand,
     normal: facing.clone(),
     slots,
@@ -338,7 +343,7 @@ export function buildKioskCart(kit, site) {
       displays.forEach((models, index) => {
         for (const [id, model] of Object.entries(models)) model.visible = goods && products[index] === id;
       });
-      const demo = displays[0].sentry;
+      const demo = displays.find((models) => models.sentry)?.sentry;
       if (demo?.visible) demo.userData.spinner.rotation.y += dt * 9; // (the demo unit spins on the counter)
       // Kevin: gone until the lid is half open, ducked while hiding, otherwise turned to the viewer.
       let look = null;

@@ -10,10 +10,9 @@ import { economy } from '../src/config/economy.js';
 
 test('the mall lists its wall buys, the ammo cache, the upgrade desk and the attachment counters as features, each fully described', () => {
   const { g } = headlessGame();
-  assert.deepEqual(FEATURE_KINDS, ['wallBuy', 'ammoCache', 'upgradeDesk', 'attachmentCounter', 'workshop', 'wardrobeRack', 'fittingRoom', 'wardrobeMachine', 'horror', 'clawMachine', 'prizeCounter', 'kiosk', 'fountainHazard', 'fryerHazard', 'sprinklerHazard', 'paLureHazard', 'nightSafe', 'escapeVan', 'returnsDesk', 'lostProperty', 'refundSign']);
+  assert.deepEqual(FEATURE_KINDS, ['wallBuy', 'ammoCache', 'upgradeDesk', 'attachmentCounter', 'workshop', 'wardrobeRack', 'wardrobeMachine', 'horror', 'clawMachine', 'kiosk', 'fountainHazard', 'fryerHazard', 'sprinklerHazard', 'paLureHazard', 'nightSafe', 'escapeVan', 'returnsDesk', 'lostProperty', 'refundSign']);
   assert.equal(featuresOf(g.map, 'kiosk').length, 1, 'one fixed kiosk cart');
   assert.equal(featuresOf(g.map, 'clawMachine').length, 1, 'one machine (with several sites)');
-  assert.equal(featuresOf(g.map, 'prizeCounter').length, 1, 'one Prize Counter');
   assert.equal(featuresOf(g.map, 'horror').length, 1);
   assert.equal(featuresOf(g.map, 'attachmentCounter').length, 8);
   assert.equal(featuresOf(g.map, 'upgradeDesk').length, 1);
@@ -76,7 +75,7 @@ test('the real game: buy the Price Gun off its wall, then refill it at the RESTO
   t.standAt(cache.position.x + 1.5, cache.position.z, 90); // facing the machine (west)
   t.press('KeyF', 30);
   assert.equal(g.gun.weapon.magazine, weapons.priceGun.magazineSize);
-  assert.equal(before - g.wallet.points, economy.ammoCache.price);
+  assert.equal(before - g.wallet.points, g.pricing.priceOf('ammoCache', 'priceGun'));
 });
 
 test('inherited names are not feature kinds (toString / constructor are errors, not builders)', () => {

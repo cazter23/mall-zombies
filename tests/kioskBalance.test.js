@@ -29,11 +29,11 @@ test('no product is a must-buy at round 2: each costs at least 40% of what the r
 
 test('the Soda Bomb is still worth its price at round 25: weaker, not useless, and small change against the round', () => {
   const late = sodaBomb(25);
-  assert.ok(late.share >= 0.4 && late.share <= 0.6, `the centre takes ${Math.round(late.share * 100)}% of a Shopper`);
+  assert.ok(late.share >= 0.6 && late.share <= 0.85, `the centre takes ${Math.round(late.share * 100)}% of a Shopper`);
   assert.ok(late.crowdZombies >= 1, `a crowd gives up ${late.crowdZombies.toFixed(2)} Shoppers' worth`);
   assert.ok(sodaBomb(10).share >= 1, 'it still kills what it lands on at round 10');
   assert.ok(priceShare('sodaBomb', 25) <= 0.05, `a pocket is ${Math.round(priceShare('sodaBomb', 25) * 100)}% of round 25's income`);
-  // The fade (exponent 0.37): power keeps rising, far slower than zombie health.
+  // The fade (exponent 0.65): power keeps rising, slower than zombie health.
   for (let round = 2; round <= 30; round++) assert.ok(equipmentPower(round) > equipmentPower(round - 1));
 });
 

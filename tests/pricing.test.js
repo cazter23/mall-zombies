@@ -23,7 +23,7 @@ test('no discount: every price is exactly the config price', () => {
     assert.equal(p.priceOf('wardrobe', id), price, id);
     assert.equal(p.priceOf('wearOMatic', id), Math.round((price * economy.wearOMatic.markup) / economy.discountRoundTo) * economy.discountRoundTo, `${id} at the WEAR-O-MATIC`);
   }
-  assert.deepEqual(PRICE_CATEGORIES, ['door', 'weapon', 'ammo', 'ammoCache', 'tier', 'melee', 'workshop', 'attachment', 'wardrobe', 'wearOMatic', 'claw', 'kiosk', 'closing', 'hazard', 'secondChance']);
+  assert.deepEqual(PRICE_CATEGORIES, ['door', 'weapon', 'ammo', 'ammoCache', 'tier', 'workshop', 'attachment', 'wardrobe', 'wearOMatic', 'claw', 'kiosk', 'closing', 'hazard', 'secondChance']);
 });
 
 test('a discount hits only its category, rounds to the nearest 10, and can be removed', () => {

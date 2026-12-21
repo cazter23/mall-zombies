@@ -540,9 +540,6 @@ src/                    The game. Everything the browser loads starts at boot.js
                         "Requires <key>" (Directed) / "Needs <key>" (Classic).
       paLureHazard.js   Kind 'paLureHazard': the Service Corridor paging panel: a clearance chime that holds normal zombies in its radius (applyHold), then a
                         feedback pop (source 'hazard'). Emits 'paLureKill'.
-      prizeCounter.js   Kind 'prizeCounter', REDEMPTION: five prizes paid in tickets (an ammo refill, a Slow Claw token, an attachment voucher, a free grab
-                        token, a Sunny keychain): hold-to-buy items costing 0 points with a ticket label, quiet (not a 'purchase'). voucherChoices(gun);
-                        'prizeRedeemed'.
       refundSign.js     Kind 'refundSign': a NO REFUNDS A-frame floor sign, step 1 of The Return: shootable (or cut), falls flat, pays nothing, no collision;
                         what it shows follows game/returnQuest.js's state.
       retailUnease.js   Called by the horror feature: an unseen mannequin turn, the empty-concourse TV feed, a distant upstairs silhouette
@@ -552,14 +549,12 @@ src/                    The game. Everything the browser loads starts at boot.js
                         its props.
       sprinklerHazard.js Kind 'sprinklerHazard': the Main Hallway fire pull: drenches the concourse, chilling (applySlow) and soaking (applyVulnerable) zombies,
                         bosses and Mascots. Emits 'sprinklerKill'.
-      upgradeDesk.js    Kind 'upgradeDesk', Customer Service's three windows: upgradeDeskItem (what game/warranty.js offers the gun in hand; g.pricing 'tier';
-                        no ammo refill), meleeDeskItem (SHARPENING at feature.meleePosition: the box cutter tiers, 'melee') and secondChanceItem (SECOND CHANCE,
-                        'secondChance'). No prompt while switching, on the loaner, before the area opens or when sold out.
+      upgradeDesk.js    Kind 'upgradeDesk', Customer Service's two windows: upgradeDeskItem (what game/warranty.js offers the gun in hand; g.pricing 'tier';
+                        no ammo refill) and secondChanceItem (SECOND CHANCE, 'secondChance'). No prompt while switching, on the loaner, before the area opens or when sold out.
       wallBuy.js        Kind 'wallBuy': buildWallBuy(wb, ...): chalk display + "buy <Gun>" / "<Gun> ammo" (g.pricing 'weapon' / 'ammo'; use = gun.give(def));
                         only in an opened area, hidden when owned with full ammo; inert for a gun with no config, no price or `clawOnly`.
-      wardrobeFixtures.js Wardrobe racks (buy: the generated ticket), fitting rooms (free: the hold opens fittingRoomPicker.js; its instance has `view`) and
-                        buildWardrobeMachine (kind 'wardrobeMachine', the arenas' WEAR-O-MATIC: a picker in shop mode). A rack with a `showpiece` syncs its sold
-                        state, hums its motif within showpieces.motifRange and on a buy strikes the pose and emits 'wardrobeBuy'.
+      wardrobeFixtures.js Wardrobe racks (buy an item, or re-equip an already-owned item free) and buildWardrobeMachine (kind 'wardrobeMachine', the arenas'
+                        WEAR-O-MATIC: a picker in shop mode). A rack with a `showpiece` syncs its sold state, hums its motif within showpieces.motifRange and on a buy strikes the pose and emits 'wardrobeBuy'.
       workshop.js       The Build-A-Blaster feature: builds the ritual, its effects and the room's spectacle.
       workshopOrderForm.js The bench's order form: every Stuffing and Heart on one sheet, pre-filled, driven by menu actions; sets state.menu while open (the
                         player stands still, the world doesn't).
@@ -591,9 +586,6 @@ src/                    The game. Everything the browser loads starts at boot.js
                         lostFoundProgress(save) for a menu with only the record. The record is guideSave's `found`. Emits 'lostFound'.
     mascotCostumes.js   createMascotCostumes() (g.mascotCostumes): the costume twists beyond the zombie itself, on the bus: Poppy Corn's pop blast (staggers
                         zombies, shoves + butters the player, 'mascotPopBlast'); owns meltTrail and saltTrail (cleared at round end, death, Play again).
-    meleeUpgrades.js    The box cutter tiers sold at Customer Service's Sharpening window (config/upgrades.js melee): offer() = the next tier or null; accept()
-                        writes stats.meleeTier / meleeUpgradeDamage / meleeHalfAngleDegrees / meleeMaxTargets and announces 'meleeUpgrade' (the viewmodel
-                        recolours the cutter). No run state of its own: the stats reset puts it back. g.meleeUpgrades.
     meltTrail.js        Scoops' puddles: one fixed pool for every Scoops (oldest gives way), dropped as he walks; a grounded player in one reports 'melt' to
                         surfaceSlows.
     minimapPlan.js      DOM-free. buildMinimapPlan(map, colliders): the map's `minimap` + cullAreas, cullPortals, colliders.ramps and map.features -> floors,
@@ -657,9 +649,6 @@ src/                    The game. Everything the browser loads starts at boot.js
                         'stragglersCleared' when that stops. Transient reset step.
     surfaceSlows.js     createSurfaceSlows(stats) (g.surfaces): the ONLY writer of stats.surfaceSpeed. Each slow floor sets / clears its own factor by source
                         id; the stat is the lowest, so two never stack. Reset on Play again.
-    tickets.js          GRAB-A-GUN's prize tickets (g.tickets): their own currency, never the wallet, pricing or income. add(amount, reason) (nothing once dead;
-                        'ticketsWon'), spend, won (the receipt), the Prize Counter's tokens (slowClaw, freeGrab, keychain: hold / has / use). Reset step
-                        'tickets'; saved.
     wallet.js           createWallet({ getMultiplier }): points (start 500), earn / award (x getMultiplier(), e.g. Commission Day) / spend / canAfford / refund,
                         lose / recover (a Shoplifter's theft and its return: neither spending nor income), totalEarned, totalSpent, onChange (HUD pop-ups).
                         pointsForHit(): the COD payouts (+10 hit; kill value + head / melee bonus; zombies only).
@@ -758,8 +747,6 @@ src/                    The game. Everything the browser loads starts at boot.js
       parkingStreetDetails.js Bus shelter, bins, street names, roadworks, a stopped car, shop windows, delivery notices. Scenic only.
       parkingSurroundings.js The scenic surroundings: intersection, sidewalks, verges, roadside shops, distant buildings and cars, utility poles, the mall
                         pylon. No colliders or real lights.
-      prizeCounter.js   buildPrizeCounter({ kit, back, faces, floorY }) -> { position, normal, slots }: the Prize Counter booth (five prize cards, display
-                        plush, a bored animatronic, the REDEMPTION header). One collider, 2.3 m; built with clawCabinet.js's wallFrame.
       promenadeDetails.js The upper floor's fixed dressing: sunset medallion, upholstery, directory/phones/magazines, overhead signs, the Build-A-Blaster
                         frontage, a closed Pretzel Palace counter, shoe tickets. No collision, lights, purchases or timers.
       promenadeShop.js  SHOE-PER SALE: two entrances, perimeter shoe shelves, fitting mirror and bench, shoe boxes, a low island you can vault across.

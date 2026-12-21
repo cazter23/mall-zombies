@@ -202,14 +202,10 @@ test('the floor displays have clear approaches, prompts, spawn lanes and entranc
   g.wardrobe.buy('glasses');
   for (const id of ['lightUpSneakers', 'orthopedicWalkers']) {
     standAt(game, spotOf(g, id));
-    assert.equal(g.interactions.prompt?.id, id, `${id}: owns its prompt with the fitting room open`);
+    assert.equal(g.interactions.prompt?.id, id, `${id}: owns its prompt`);
   }
-  standAt(game, g.map.features.find((f) => f.name === 'fittingRoom_shoePerSale'));
-  assert.equal(g.interactions.prompt?.id, 'picker', 'the shoe-store fitting room still has its own prompt');
   standAt(game, g.map.features.find((f) => f.kind === 'upgradeDesk'));
   assert.equal(g.interactions.prompt?.kind, 'tier', 'Customer Service still has its own prompt');
-  standAt(game, g.map.features.find((f) => f.name === 'fittingRoom_staffLockers'));
-  assert.equal(g.interactions.prompt?.id, 'picker', 'staff fitting room still has its own prompt');
 });
 
 test('the burger stays under the 6 m ceiling at the top of its idle bob and its buying pose, and the duct above Burger Barn leaves it room', (t) => {

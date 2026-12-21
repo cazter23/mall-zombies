@@ -138,12 +138,6 @@ export const statBetter = {
   meleeDamageMultiplier: 'higher', killPayMultiplier: 'higher', ownBlastDamage: 'lower',
 };
 
-export const fittingRooms = {
-  hoffmans: { zone: 'departmentStore', at: [-17.1, 23.6], facing: -1 },
-  shoePerSale: { zone: 'upstairs', at: [-7, 10.73], facing: -1 },
-  staffLockers: { zone: 'serviceCorridor', at: [-22.85, -10], facing: 'x+' },
-};
-
 export const wardrobeAnchor = { heightAboveFloor: 1.4, standOff: 0.03 };
 
 // Showpieces (maps/mall/wardrobeShowpieces/, driven by game/features/wardrobeFixtures.js): the big themed fixtures an item is sold from.

@@ -206,7 +206,7 @@ function standBefore(run, { position, normal }, out = 0.9) {
 // The buy spots an arena fixture offers: { position, normal, kind (the prompt kind expected there) }.
 function spotsOf(feature) {
   if (feature.kind === 'upgradeDesk') {
-    return [[feature.position, 'tier'], [feature.meleePosition, 'melee'], [feature.secondChancePosition, 'secondChance']]
+    return [[feature.position, 'tier'], [feature.secondChancePosition, 'secondChance']]
       .map(([position, kind]) => ({ position, normal: feature.normal, kind }));
   }
   if (feature.kind === 'ammoCache') return [{ position: feature.position, normal: feature.normal, kind: 'ammoCache' }];
@@ -311,7 +311,7 @@ for (const arena of arenas.list) {
         const before = g.wallet.points;
         run.press('KeyF', 20);
         assert.ok(g.gun.weapon.isFull, `${feature.name} refilled the gun in hand`);
-        assert.equal(before - g.wallet.points, g.pricing.priceOf('ammoCache'));
+        assert.equal(before - g.wallet.points, g.pricing.priceOf('ammoCache', g.gun.def.id));
       } else if (feature.kind === 'upgradeDesk') {
         const modsBefore = g.gun.modsFor(g.gun.def.id).length;
         standBefore(run, feature);

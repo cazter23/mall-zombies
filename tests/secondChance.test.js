@@ -33,8 +33,6 @@ test('Customer Service sells Second Chance once through shared pricing', (t) => 
   openHallway();
   stand(desk.position);
   assert.equal(g.interactions.prompt.kind, 'tier');
-  stand(desk.meleePosition);
-  assert.equal(g.interactions.prompt.kind, 'melee');
   stand();
   assert.equal(g.interactions.prompt.kind, 'secondChance');
   assert.equal(g.interactions.prompt.cost, 2000);

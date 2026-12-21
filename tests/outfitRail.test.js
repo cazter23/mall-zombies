@@ -198,7 +198,7 @@ test('the rail snapshot lists four slots with the worn item and what it is doing
   assert.equal(tags.torso.lines.find((l) => l.text.startsWith('Reloads')).good, true);
   assert.equal(tags.torso.lines.find((l) => l.text.startsWith('Zombie hits')).good, false);
   assert.equal(tags.torso.lines[0].good, true, 'upsides first');
-  assert.deepEqual(tags.feet.lines.map((l) => l.text), ['Sprints a little faster', 'Sprints a little shorter']);
+  assert.deepEqual(tags.feet.lines.map((l) => l.text), ['Sprints a little faster', 'Slides a little slower']);
   assert.ok(tags.feet.lines.every((l) => !/\d/.test(l.text)), 'words only');
   assert.deepEqual(g.wardrobe.wornLines('cardigan'), [], 'an item that is not worn has no lines');
 });

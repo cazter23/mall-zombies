@@ -52,37 +52,16 @@ export const clawMachine = {
   stock: 6,
   plushChance: [0, 0, 0.2, 0.4, 0.6, 0.8],
   plush: { name: 'Sunny', color: 0xffc21a, label: 'SUNNY' },
-
-  // PRIZE TICKETS (game/tickets.js): what a grab prints. A bad grab prints more; a prize left in the chute until it's gone prints
-  // nothing. By the prize's capsule (a Refurbished prize counts by its colour too).
-  tickets: {
-    capsules: { green: 40, blue: 25, purple: 15, gold: 5, rainbow: 5 },
-    plush: 10, // (the money comes back as well)
-    popSunny: 25, // shooting Sunny as he runs off (phase 7)
-  },
-  slowClawFactor: 2, // a Slow Claw token: the next grab's sweep takes this many times as long
-
-  // THE PRIZE COUNTER (game/features/prizeCounter.js; its booth: maps/mall/prizeCounter.js). One fixed booth, five prizes, paid in
-  // tickets (never points, never g.pricing). `site` passed the same headless checks as the cabinets (tests/prizeCounter.test.js).
-  prizeCounter: {
-    name: 'REDEMPTION',
-    site: { zone: 'hallway', back: { x: -13, z: 6 }, faces: '-z', floorY: 0 }, // the Hallway's north wall, clear of HOFFMAN'S vitrine (ends -14.41) and boarded vent (x -7)
-    size: { width: 2.6, depth: 0.9, height: 2.3 },
-    prizes: [ // left to right as you face it
-      { id: 'ammo', name: 'Ammo refill', tickets: 60, blurb: 'Refills the gun in your hand, like a RESTOCK-O-MATIC' },
-      { id: 'slowClaw', name: 'Slow Claw', tickets: 100, blurb: 'Your next grab sweeps slowly' },
-      { id: 'attachment', name: 'Attachment voucher', tickets: 150, blurb: 'A random attachment for an empty slot on the gun in your hand' },
-      { id: 'freeGrab', name: 'Free grab token', tickets: 200, blurb: 'Your next grab costs nothing' },
-      { id: 'keychain', name: 'Sunny plush keychain', tickets: 300, blurb: 'Purely decorative. Sunny disagrees' },
-    ],
-  },
+  // Bad-luck protection: after this many consecutive Green/Blue grabs, the next grab guarantees at least one Purple+ capsule in the pit.
+  pityGrabs: 3,
 
   // SUNNY RUNS AWAY (game/features/clawSunny.js; his model: world/sunnyModel.js). When a grab lands on him he climbs out of the chute,
   // looks around, and waddles to the machine's next site along the zombies' grid (only through open areas), then climbs into the
-  // cabinet and it shakes. Shoot or slash him and he pops (stuffing and confetti): tickets.popSunny, and the next site is picked
+  // cabinet and it shakes. Shoot or slash him and he pops (stuffing and confetti): popPoints bonus, and the next site is picked
   // again. He is not a zombie: no kill, no +10, no power-up credit, no aim assist pull, never blocks a vault, no collider.
   sunny: {
     speed: 2, // m/s, a waddle
+    popPoints: 250, // store credit bonus for popping Sunny as he runs off
     climbOutSeconds: 0.9, // out of the chute and down to the floor
     lookSeconds: 0.8, // a look left and right before setting off
     climbInSeconds: 0.6, // into the cabinet at the far end

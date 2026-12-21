@@ -119,7 +119,6 @@ export const economy = {
     workshop: { ritual: 4000, restuff: 750 },
     tiers: { deluxe: 1000, premium: 3000, platinum: 6000 },
     renewals: [4000, 5000, 6500, 8000, 10000, 12500, 15000, 18000, 21000, 25000], // Warranty Renewals past Platinum (config/upgrades.js renewals), each dearer than the last
-    melee: { sharpened: 1500, pro: 4000 }, // Box cutter tiers at the Customer Service desk's second window (config/upgrades.js melee)
     attachments: {
       extendedNozzle: 1000, sawnOff: 1000, // barrel (Mega Mart hardware)
       laserPointer: 750, zoomLens: 750, // sight (Byte Me Electronics)
@@ -166,8 +165,8 @@ export const economy = {
   // now (every door already open, every wall gun owned, every gun already Platinum).
   flashSales: {
     enabled: true,
-    firstDelaySeconds: 110, // quiet time into a run before the first teaser (120 s to go-live with teaserSeconds)
-    gapSeconds: { min: 120, max: 240 }, // quiet time after a sale ends
+    firstDelaySeconds: 180, // quiet time into a run before the first teaser (190 s to go-live with teaserSeconds)
+    gapSeconds: { min: 240, max: 420 }, // quiet time after a sale ends (rarer, higher-signal events)
     teaserSeconds: 10, // warning lead time announced on the PA before a sale goes live
     durationSeconds: 45,
     retrySeconds: 30, // when nothing was worth discounting, look again this soon
@@ -187,7 +186,7 @@ export const economy = {
     },
     doorbuster: {
       enabled: true,
-      weight: 0.55, // weighted alongside eligible normal groups (rarer than normal category sales)
+      weight: 0.85, // weighted alongside eligible normal groups
       fromRound: 3, // never before round 3 on scheduled rolls
       durationSeconds: 20, // short window on one specific unowned / reachable item
       discounts: { min: 0.65, max: 0.75, step: 0.05 }, // steep 65-75% off one item
@@ -287,7 +286,7 @@ export const economy = {
       {
         id: 'apparel', label: 'Apparel', categories: ['wardrobe', 'wearOMatic'], weight: 1, // (the racks, and the arenas' WEAR-O-MATIC)
         start: { kicker: 'Flash sale', text: 'Apparel is {pct}% off! Try before you die.' },
-        end: { kicker: 'Sale over', text: 'The apparel sale has ended. Fitting rooms are still free.' },
+        end: { kicker: 'Sale over', text: 'The apparel sale has ended. Style remains optional.' },
       },
       {
         // GRAB-A-GUN (game/features/clawMachine.js). No eligibility rule: a sale while the machine is closed is simply wasted.

@@ -187,7 +187,7 @@ const body = createPlayerBody(scene, effects); // legs + torso you see when look
 connectWardrobeAppearance(g.events, { body, viewmodel });
 const workshop = g.features.instanceOf('workshop'); // Build-A-Blaster (the HUD reads its status)
 const { ritual } = workshop ?? {};
-const fittingRooms = [...g.features.instancesOf('fittingRoom'), ...g.features.instancesOf('wardrobeMachine')]; // (the HUD draws the open picker; the WEAR-O-MATIC is one in shop mode)
+const fittingRooms = [...g.features.instancesOf('wardrobeMachine')]; // (the HUD draws the open WEAR-O-MATIC shop picker in arenas)
 const clawMachine = g.features.instanceOf('clawMachine'); // GRAB-A-GUN (the HUD reads its status)
 const resetRun = g.resetRun;
 hud.connectEvents(g.events);
@@ -796,7 +796,6 @@ function render(alpha, frameTime) {
   hud.setPockets(game.over ? null : g.equipment.status, { lethal: buttonLabel('lethal'), tactical: buttonLabel('tactical') });
   hud.setVaultPrompt(game.running && !game.over && g.vaultPromptVisible, buttonLabel('jump'));
   hud.setPoints(wallet.points);
-  hud.setTickets?.(g.tickets.count); // (GRAB-A-GUN's prize tickets: shown only once you have some)
   hud.setRoundFlashing(rounds.inBreak && rounds.round > 1); // counter blinks in the break between rounds
   hud.setOccupancy?.(rounds.remainingInWave, rounds.inBreak);
   const clockInPrompt = game.over || game.menu ? null : g.clockIn.prompt; // the shopping window: hold to call the next round

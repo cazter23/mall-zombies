@@ -38,7 +38,7 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
    */
   function findTargets(maxRange) {
     player.getAim(eye, aimDir);
-    const minCos = Math.cos(stats.meleeHalfAngleDegrees * DEG_TO_RAD);
+    const minCos = Math.cos(def.hitHalfAngleDegrees * DEG_TO_RAD);
     const found = [];
 
     for (const target of shootables) {
@@ -127,26 +127,16 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
   }
 
   function strike() {
-    // The nearest stats.meleeMaxTargets in the cone (1 for the plain box cutter).
-    const hits = findTargets(def.range).slice(0, stats.meleeMaxTargets);
-    if (hits.length === 0) return null;
-    const damage = def.damage * stats.meleeDamageMultiplier * stats.meleeUpgradeDamage;
-    let first = null;
-    let anyKilled = false;
-    for (const found of hits) {
-      if (!found.target.isAlive) continue; // already dead this swing (a kill listener got it): no hit on a corpse
-      const killed = hitOne(found, applyInstantKillDamage(damage, found.target, stats));
-      first ??= { target: found.target, killed, hits: 0 };
-      first.hits++;
-      anyKilled ||= killed;
-    }
-    if (!first) return null;
+    const found = findTargets(def.range)[0];
+    if (!found || !found.target.isAlive) return null;
+    const damage = def.damage * stats.meleeDamageMultiplier;
+    const killed = hitOne(found, applyInstantKillDamage(damage, found.target, stats));
     if (sound) {
       sound.play('hitBody');
-      if (anyKilled) sound.play('killConfirm');
+      if (killed) sound.play('killConfirm');
     }
     player.addViewKick(-def.impactJoltDegrees * DEG_TO_RAD);
-    return first;
+    return { target: found.target, killed, hits: 1 };
   }
 
   return {

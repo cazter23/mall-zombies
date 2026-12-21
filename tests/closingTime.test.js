@@ -1047,11 +1047,10 @@ function atNightSafe(t) {
   return { ...game, safe, approach, line: () => g.closing.checklist.find(({ bossId }) => bossId === 'guard') };
 }
 
-test('the Night Safe and the three existing counters keep their own prompts', (t) => {
+test('the Night Safe and Customer Service counters keep their own prompts', (t) => {
   const { g, safe, approach, standAt } = atNightSafe(t);
   const desk = g.map.features.find(({ kind }) => kind === 'upgradeDesk');
-  const prize = g.map.features.find(({ kind }) => kind === 'prizeCounter').slots[0];
-  for (const [spot, kind] of [[desk.position, 'tier'], [desk.meleePosition, 'melee'], [prize.position, 'prize']]) {
+  for (const [spot, kind] of [[desk.position, 'tier'], [desk.secondChancePosition, 'secondChance']]) {
     standAt(spot.x, spot.z - 1.4, 180);
     assert.equal(g.interactions.prompt?.kind, kind);
   }
@@ -2056,12 +2055,11 @@ test('the Returns Desk sells half-rate ammo for twenty-five hundred without a ch
   assert.ok(g.interactions.prompt.blocked);
 });
 
-test('the Returns Desk, night safe, three service windows and Prize Counter keep their own prompts', (t) => {
+test('the Returns Desk, night safe, and service windows keep their own prompts', (t) => {
   const { g, approach, standAt } = atReturnsDesk(t);
   const desk = g.map.features.find(({ kind }) => kind === 'upgradeDesk');
   const safe = g.map.features.find(({ kind }) => kind === 'nightSafe');
-  const prize = g.map.features.find(({ kind }) => kind === 'prizeCounter').slots[0];
-  for (const [spot, kind] of [[desk.position, 'tier'], [desk.meleePosition, 'melee'], [desk.secondChancePosition, 'secondChance'], [prize.position, 'prize']]) {
+  for (const [spot, kind] of [[desk.position, 'tier'], [desk.secondChancePosition, 'secondChance']]) {
     standAt(spot.x, spot.z - 1.4, 180);
     assert.equal(g.interactions.prompt?.kind, kind);
   }

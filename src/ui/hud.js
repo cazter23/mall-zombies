@@ -202,12 +202,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const points = el('div', 'points');
   const pointsValue = el('div', 'points-value');
   const pointsLabel = el('span', 'hud-label'); pointsLabel.textContent = 'Store credit';
-  // Under it, once you have some: GRAB-A-GUN's prize tickets (game/tickets.js; not points).
-  const ticketsValue = el('div', 'points-tickets');
-  ticketsValue.hidden = true;
-  points.append(pointsLabel, pointsValue, ticketsValue);
+  points.append(pointsLabel, pointsValue);
   let lastPoints = null;
-  let lastTickets = null;
 
   // Top-left: the round number (flashes during the break between rounds).
   const roundCounter = el('div', 'round-counter');
@@ -610,14 +606,6 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       if (value === lastPoints) return;
       pointsValue.textContent = value.toLocaleString('en-US');
       lastPoints = value;
-    },
-
-    // Prize tickets: hidden until you have some (and again at 0).
-    setTickets(count) {
-      if (count === lastTickets) return;
-      lastTickets = count;
-      ticketsValue.hidden = !(count > 0);
-      ticketsValue.textContent = `${count.toLocaleString('en-US')} ticket${count === 1 ? '' : 's'}`;
     },
 
     // A "+60" (or "-500") that floats up from the points counter and fades out.
@@ -1058,7 +1046,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       interactOriginal.hidden = !info.sale || !(info.originalCost > info.cost);
       interactOriginal.textContent = `${(info.originalCost ?? info.cost).toLocaleString('en-US')}`;
       // Ordinary purchases need one line. Keep the terms only where they affect an upgrade decision.
-      const detail = ['attachment', 'workshop', 'ritual', 'tier', 'melee', 'wardrobe', 'fittingRoom', 'wardrobeMachine', 'armory', 'zombiePen', 'galleryRound', 'claw', 'clawAction', 'prize', 'secondChance'].includes(info.kind) ? info.detail ?? '' : '';
+      const detail = ['attachment', 'workshop', 'ritual', 'tier', 'wardrobe', 'wardrobeMachine', 'armory', 'zombiePen', 'galleryRound', 'claw', 'clawAction', 'secondChance'].includes(info.kind) ? info.detail ?? '' : '';
       if (detail !== lastInteractDetail) {
         lastInteractDetail = detail;
         // (detailLines: the Wardrobe's generated stat lines, each an upside or a downside)

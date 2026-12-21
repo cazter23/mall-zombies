@@ -20,9 +20,6 @@ const mounts = {
   foamFinger: { height: 1.61, depth: 0.13 },
   fannyPack: { height: 1.40, depth: -0.91, lateral: -0.20, supportY: 1.006 },
   goldCard: { height: 1.48, depth: -0.23, post: true },
-  hoffmans: { height: 2.13, depth: 0.22 },
-  shoePerSale: { height: 1.97, depth: 0.13 },
-  staffLockers: { height: 1.62, depth: 0.17 },
 };
 
 function displayTools(kit, name, anchor, facing, normal, floorY, mount) {
@@ -216,15 +213,8 @@ const displays = {
   },
 };
 
-export function buildWardrobeDisplay(kit, { kind, item, name, position, normal }, facing, floorY, title) {
+export function buildWardrobeDisplay(kit, { item, name, position, normal }, facing, floorY, title) {
   const d = displayTools(kit, name, position, facing, normal, floorY, mounts[item]);
-  if (kind === 'fittingRoom') {
-    d.box(0, 0, -0.042, 0.87, 0.26, 0.09, ink);
-    d.frame(0, 0, -0.042, 0.87, 0.26, 0.09, gold, { border: 0.025, proud: 0.016, options: chrome });
-    for (const x of [-0.36, 0.36]) d.drum(x, 0, 0.018, 0.047, 0.026, 0xffc872, glow(0xffc872));
-    d.sign('TRY ON', 0, 0, 0.022, 0.58, 0.18, '#523057');
-  } else {
-    displays[item](d);
-    d.ticket(title, item === 'fannyPack' ? 0.27 : 0.22);
-  }
+  displays[item](d);
+  d.ticket(title, item === 'fannyPack' ? 0.27 : 0.22);
 }

@@ -44,7 +44,6 @@ const BASE = {
     if (transfer && Object.hasOwn(economy.upgrades.tiers, transfer[1])) return Math.round(economy.upgrades.tiers[transfer[1]] * upgrades.transfer.feeFraction);
     return undefined;
   },
-  melee: (id) => (Object.hasOwn(economy.upgrades.melee, id) ? economy.upgrades.melee[id] : undefined), // box cutter tiers: sharpened / pro
   workshop: (id) => (Object.hasOwn(economy.upgrades.workshop, id) ? economy.upgrades.workshop[id] : undefined),
   attachment: (id) => (Object.hasOwn(economy.upgrades.attachments, id) ? economy.upgrades.attachments[id] : undefined),
   wardrobe: (id) => (Object.hasOwn(economy.wardrobe, id) ? economy.wardrobe[id] : undefined),
