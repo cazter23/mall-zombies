@@ -5,6 +5,7 @@ import { renderTrack, songEvents, noteNumber, parseChord, trackById, tapeWear } 
 import { radio } from '../src/config/music.js';
 import { radioTracks } from '../src/config/radioTracks.js';
 import { deathMusic } from '../src/config/deathMusic.js';
+import { closingMusic } from '../src/config/closingMusic.js';
 import { feel } from '../src/config/feel.js';
 import { headlessGame } from './helpers/headlessGame.js';
 import { audio } from '../src/config/audio.js';
@@ -520,5 +521,201 @@ test('decoded audio is cached least-recently-used: old PA clips and tracks are d
     audio.paVoice = prevPa;
     audio.soundtrack = prevMode;
     Object.assign(audio.cache, prevCache);
+  }
+});
+
+test('Bug #13: switching score tracks while a previous load is in flight plays the new track regardless of resolution order', async () => {
+  const prevAC = window.AudioContext, prevFetch = globalThis.fetch, prevMode = audio.soundtrack;
+  const fakeTracks = {
+    bossJanitor: 'mock://bossJanitor.mp3',
+    lastCall: 'mock://lastCall.mp3',
+  };
+  const makeDeferred = () => {
+    let resolve, reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+  };
+  const runScenario = async (resolveOrder) => {
+    const f = fakeAudio();
+    const pending = new Map();
+    const buffers = {
+      bossJanitor: { tag: 'bossJanitor', duration: 60, numberOfChannels: 2, getChannelData: () => new Float32Array(16) },
+      lastCall: { tag: 'lastCall', duration: 60, numberOfChannels: 2, getChannelData: () => new Float32Array(16) },
+    };
+    window.AudioContext = class extends f.AudioContext {
+      decodeAudioData(ab) {
+        const key = new TextDecoder().decode(ab);
+        const d = makeDeferred();
+        pending.set(key, () => d.resolve(buffers[key]));
+        return d.promise;
+      }
+    };
+    globalThis.fetch = async (url) => ({
+      ok: true,
+      async arrayBuffer() {
+        const key = url === fakeTracks.bossJanitor ? 'bossJanitor' : 'lastCall';
+        return new TextEncoder().encode(key).buffer;
+      },
+    });
+    audio.soundtrack = 'studio';
+    const sound = createSound({ studioTracks: fakeTracks, renderMusic: () => pcm(20) });
+    sound.unlock();
+    sound.playScore('bossJanitor');
+    await settle();
+    assert.ok(pending.has('bossJanitor'), 'bossJanitor decode is in flight');
+    sound.playScore('lastCall');
+    await settle();
+    assert.ok(pending.has('lastCall'), 'lastCall decode starts despite bossJanitor still loading');
+    for (const key of resolveOrder) {
+      pending.get(key)();
+      await settle();
+    }
+    const musicSources = f.sources.filter((s) => s.buffer?.tag);
+    assert.equal(musicSources.length, 1, `only one score starts (${resolveOrder.join(' -> ')})`);
+    assert.equal(musicSources[0].buffer.tag, 'lastCall', `lastCall wins (${resolveOrder.join(' -> ')})`);
+    assert.equal(sound.scorePlaying, true);
+
+    // Switching to a cached track while another load is in flight also plays the cached track.
+    sound.stopScore();
+    const bossJanitorBuf = buffers.bossJanitor;
+    sound.playScore('bossJanitor'); // now cached from the earlier resolved decode
+    await settle();
+    assert.equal(f.sources.filter((s) => s.buffer === bossJanitorBuf).length, 1);
+  };
+  try {
+    await runScenario(['bossJanitor', 'lastCall']);
+    await runScenario(['lastCall', 'bossJanitor']);
+
+    // Also test switching from an uncached in-flight load to an already-cached track.
+    const f = fakeAudio();
+    const pending = new Map();
+    const buffers = {
+      bossJanitor: { tag: 'bossJanitor', duration: 60, numberOfChannels: 2, getChannelData: () => new Float32Array(16) },
+      lastCall: { tag: 'lastCall', duration: 60, numberOfChannels: 2, getChannelData: () => new Float32Array(16) },
+    };
+    window.AudioContext = class extends f.AudioContext {
+      decodeAudioData(ab) {
+        const key = new TextDecoder().decode(ab);
+        if (key === 'lastCall') return Promise.resolve(buffers.lastCall);
+        const d = makeDeferred();
+        pending.set(key, () => d.resolve(buffers[key]));
+        return d.promise;
+      }
+    };
+    globalThis.fetch = async (url) => ({
+      ok: true,
+      async arrayBuffer() {
+        const key = url === fakeTracks.bossJanitor ? 'bossJanitor' : 'lastCall';
+        return new TextEncoder().encode(key).buffer;
+      },
+    });
+    audio.soundtrack = 'studio';
+    const sound = createSound({ studioTracks: fakeTracks, renderMusic: () => pcm(20) });
+    sound.unlock();
+    sound.playScore('lastCall');
+    await settle();
+    sound.stopScore();
+    sound.playScore('bossJanitor');
+    await settle();
+    assert.ok(pending.has('bossJanitor'));
+    sound.playScore('lastCall'); // cached hit while bossJanitor is still loading
+    pending.get('bossJanitor')();
+    await settle();
+    const played = f.sources.filter((s) => s.buffer?.tag);
+    assert.equal(played.at(-1).buffer.tag, 'lastCall', 'cached lastCall is not overridden by stale bossJanitor');
+  } finally {
+    window.AudioContext = prevAC;
+    globalThis.fetch = prevFetch;
+    audio.soundtrack = prevMode;
+  }
+});
+
+test('Bug #14: stopping a score only chimes when radio music returns, never over silence or after resetMusic', async () => {
+  const f = fakeAudio();
+  const prevAC = window.AudioContext, prevMode = audio.soundtrack, prevVol = audio.musicVolume;
+  window.AudioContext = f.AudioContext;
+  try {
+    audio.soundtrack = 'synth';
+    audio.musicVolume = 0.5;
+    const sound = createSound({ renderMusic: () => pcm(20) });
+    sound.unlock();
+    const radioMix = [{ id: 'hall', kind: 'music', gain: 1, pan: 0 }];
+
+    // Case 1: stopScore followed by silence (pause/death/title) -> no station chime.
+    sound.playScore(closingMusic.track.id);
+    await settle();
+    const oscBeforeSilence = f.sources.filter((s) => s.kind === 'oscillator').length;
+    sound.stopScore();
+    sound.setAmbience([]);
+    f.context().currentTime += closingMusic.radioReturnDelaySeconds + 0.1;
+    sound.setAmbience([]);
+    assert.equal(f.sources.filter((s) => s.kind === 'oscillator').length, oscBeforeSilence, 'no chime over empty ambience');
+
+    // Case 2: stopScore followed by active radio music -> chime fires after radioReturnDelaySeconds.
+    sound.setAmbience(radioMix);
+    await settle();
+    sound.setAmbience(radioMix);
+    const radioSource = f.sources.filter((s) => s.buffer?.numberOfChannels === 2).at(-1);
+    const radioGain = f.nodes[f.nodes.indexOf(radioSource) + 2];
+    sound.playScore(closingMusic.track.id);
+    await settle();
+    sound.stopScore();
+    const oscBeforeReturn = f.sources.filter((s) => s.kind === 'oscillator').length;
+    sound.setAmbience(radioMix);
+    assert.equal(f.sources.filter((s) => s.kind === 'oscillator').length, oscBeforeReturn, 'no chime before delay');
+    f.context().currentTime += closingMusic.radioReturnDelaySeconds + 0.1;
+    sound.setAmbience(radioMix);
+    const oscAfterReturn = f.sources.filter((s) => s.kind === 'oscillator').length;
+    assert.equal(oscAfterReturn - oscBeforeReturn, radio.chime.notes.length, 'chime fires when music returns');
+
+    // Case 3: resetMusic cancels pending chime and return timer (and restores duck).
+    sound.playScore(closingMusic.track.id);
+    await settle();
+    sound.stopScore();
+    sound.resetMusic();
+    const oscBeforeReset = f.sources.filter((s) => s.kind === 'oscillator').length;
+    f.context().currentTime += closingMusic.radioReturnDelaySeconds + 0.1;
+    sound.setAmbience(radioMix);
+    assert.equal(f.sources.filter((s) => s.kind === 'oscillator').length, oscBeforeReset, 'no chime after resetMusic');
+    const afterResetGain = trackById(sound.nowPlaying.id).gain * 0.5;
+    assert.ok(Math.abs(radioGain.gain.value - afterResetGain) < 1e-9, 'radio is not left ducked after resetMusic');
+  } finally {
+    window.AudioContext = prevAC;
+    audio.soundtrack = prevMode;
+    audio.musicVolume = prevVol;
+  }
+});
+
+test('Bug #33: setSleeping swallows rejected suspend and resume promises', async () => {
+  const f = fakeAudio();
+  const prevAC = window.AudioContext;
+  let suspendCalls = 0, resumeCalls = 0;
+  window.AudioContext = class extends f.AudioContext {
+    suspend() {
+      suspendCalls++;
+      this.state = 'suspended';
+      return Promise.reject(new Error('suspend blocked'));
+    }
+    resume() {
+      resumeCalls++;
+      return Promise.reject(new Error('resume blocked'));
+    }
+  };
+  const rejections = [];
+  const onUnhandled = (err) => rejections.push(err);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const sound = createSound({ renderMusic: () => pcm(20) });
+    sound.unlock();
+    sound.setSleeping(true);
+    sound.setSleeping(false);
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(suspendCalls, 1);
+    assert.equal(resumeCalls, 1);
+    assert.deepEqual(rejections, [], 'no unhandled promise rejections from suspend/resume');
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+    window.AudioContext = prevAC;
   }
 });
