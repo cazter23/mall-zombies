@@ -387,3 +387,56 @@ test('Title groups reference screens under Employee file, and Settings hides adv
     assert.equal(controlsOpened, 1);
   } finally { menu.close(); }
 });
+
+test('modal works with an HTMLCollection-like document.body.children that has no .includes() method', () => {
+  const { document, key } = menuDom();
+  const background = document.createElement('div');
+  const root = document.createElement('div');
+  root.className = 'hidden';
+  const btn = document.createElement('button');
+  root.append(btn);
+  document.body.append(background, root);
+  // Replace document.body.children with an iterable array-like without .includes (like real HTMLCollection).
+  const nodes = [background, root];
+  const htmlCollection = {
+    length: nodes.length,
+    item: (i) => nodes[i] ?? null,
+    [Symbol.iterator]: () => nodes[Symbol.iterator](),
+  };
+  nodes.forEach((n, i) => { htmlCollection[i] = n; });
+  Object.defineProperty(document.body, 'children', { configurable: true, get: () => htmlCollection });
+  const modal = createModal(root, () => modal.close());
+  modal.open();
+  assert.equal(background.inert, true);
+  assert.equal(root.inert, false);
+  assert.equal(document.activeElement, btn);
+  key('Escape');
+  assert.equal(background.inert, false);
+  assert.equal(root.classList.contains('hidden'), true);
+});
+
+test('switching screens and collapsing Loadout clear stale .focused highlights', () => {
+  const { document } = menuDom();
+  const screens = createScreens();
+  const pauseScreen = document.querySelector('.pause-screen');
+  const resultsScreen = document.querySelector('.results-screen');
+  const loadoutBtn = pauseScreen.querySelector('[data-action="loadout"]');
+  const noticesBtn = pauseScreen.querySelector('[data-action="notices"]');
+
+  // Open pause with a pad focus on Resume, switch to results, and confirm pause has no stale .focused.
+  screens.show('pause', { round: 2, points: 500, time: 60, kills: 5 });
+  screens.padNav(padInput());
+  assert.ok(pauseScreen.querySelector('[data-action="resume"]').classList.contains('focused'));
+  screens.show('results', { round: 2, timeAlive: 60, kills: 5, headshotKills: 1, meleeKills: 0, accuracy: 0.5, pointsEarned: 500 });
+  assert.equal(pauseScreen.querySelector('.focused'), null, 'old screen loses .focused');
+  assert.equal(resultsScreen.querySelector('.focused'), null, 'mouse-shown results screen starts without .focused');
+
+  // Open pause, expand Loadout, manually mark Notices focused (simulating pad nav), collapse Loadout -> cleared.
+  screens.show('pause', { round: 2, points: 500, time: 60, kills: 5 });
+  loadoutBtn.click();
+  noticesBtn.classList.add('focused');
+  assert.equal(noticesBtn.hidden, false);
+  loadoutBtn.click();
+  assert.equal(noticesBtn.hidden, true);
+  assert.equal(noticesBtn.classList.contains('focused'), false, 'collapsing Loadout clears .focused on Notices');
+});

@@ -272,3 +272,100 @@ test('HUD setInteract shows detail for kiosk and hazard, and does not mark free:
   hud.setInteract({ kind: 'ritual', label: 'Stuff your Nail Gun', detail: 'Opens the order form', cost: 0, priceLabel: '1,500', free: false, canAfford: true, progress: 0 });
   assert.equal(prompt.classList.contains('free'), false, 'BAB bench 1,500 prompt is not styled as .free');
 });
+
+test('round banner ignores ::after pseudo-element animationend and closes only on its own animationend', () => {
+  menuDom();
+  const hud = createHud();
+  const banner = hud.element.querySelector('.round-banner');
+  hud.showRoundBanner(3);
+  assert.equal(banner.classList.contains('show'), true);
+
+  const pseudo = new Event('animationend');
+  pseudo.pseudoElement = '::after';
+  banner.dispatchEvent(pseudo);
+  assert.equal(banner.classList.contains('show'), true, 'pseudo-element animationend keeps banner visible');
+
+  const child = new Event('animationend');
+  child.pseudoElement = '';
+  Object.defineProperty(child, 'target', { value: {} });
+  banner.dispatchEvent(child);
+  assert.equal(banner.classList.contains('show'), true, 'other target animationend keeps banner visible');
+
+  const own = new Event('animationend');
+  own.pseudoElement = '';
+  banner.dispatchEvent(own);
+  assert.equal(banner.classList.contains('show'), false, 'banner own animationend clears .show');
+});
+
+test('Closing Time checklist starts hidden and stays hidden when setClosing receives null', () => {
+  menuDom();
+  const hud = createHud();
+  const checklist = hud.element.querySelector('.closing-boxes');
+  assert.ok(checklist);
+  assert.equal(checklist.hidden, true, 'hidden immediately after createHud');
+  hud.setClosing(null, {});
+  assert.equal(checklist.hidden, true, 'stays hidden after setClosing(null)');
+});
+
+test('scopeView is stacked before crosshair, hitMarker, orderFormView, and fittingRoomView', () => {
+  menuDom();
+  const hud = createHud();
+  const kids = [...hud.element.children];
+  const idx = (selector) => kids.indexOf(hud.element.querySelector(selector));
+  const scope = idx('.scope-view');
+  const crosshair = idx('.crosshair');
+  const hitMarker = idx('.hitmarker');
+  const orderForm = idx('.order-form');
+  const fittingRoom = idx('.fitting-form');
+  assert.ok(scope >= 0 && crosshair > scope && hitMarker > crosshair, 'scope sits beneath crosshair and hit marker');
+  assert.ok(orderForm > scope && fittingRoom > scope, 'in-game forms sit above scope glass');
+});
+
+test('butter splat clears on animationend, death, and runReset; runReset clears armour without popping bursts', () => {
+  menuDom();
+  const events = {
+    listeners: new Map(),
+    on(name, fn) { (this.listeners.get(name) ?? this.listeners.set(name, []).get(name)).push(fn); },
+    emit(name, payload) { for (const fn of this.listeners.get(name) ?? []) fn(payload); },
+  };
+  const hud = createHud();
+  hud.connectEvents(events);
+  const butter = hud.element.querySelector('.butter-splat');
+  const armour = hud.element.querySelector('.armour-layers');
+
+  events.emit('mascotPopBlast', { butter: true, butterSeconds: 2 });
+  assert.equal(butter.classList.contains('show'), true);
+  butter.dispatchEvent(new Event('animationend'));
+  assert.equal(butter.classList.contains('show'), false, 'butter clears on animationend');
+
+  events.emit('mascotPopBlast', { butter: true, butterSeconds: 2 });
+  assert.equal(butter.classList.contains('show'), true);
+  events.emit('playerDeath');
+  assert.equal(butter.classList.contains('show'), false, 'butter clears on playerDeath');
+
+  events.emit('mascotPopBlast', { butter: true, butterSeconds: 2 });
+  hud.setArmour(2);
+  assert.equal(armour.children.length, 2);
+  events.emit('runReset');
+  assert.equal(butter.classList.contains('show'), false, 'butter clears on runReset');
+  assert.equal(armour.children.length, 0, 'armour cleared on runReset');
+  hud.setArmour(0);
+  assert.equal(armour.querySelectorAll('.popping').length, 0, 'no popping bursts on frame 1 of a new run');
+});
+
+test('secondary weapon chip clears .switched on animationend so every swap replays the glow', () => {
+  menuDom();
+  const hud = createHud();
+  const secondaryEl = hud.element.querySelector('.ammo-secondary');
+  const staple = { def: weapons.stapleGun, mods: [], weapon: { magazine: 12, reserve: 48 }, index: 0 };
+  const price = { def: weapons.priceGun, mods: [], weapon: { magazine: 8, reserve: 32 }, index: 1 };
+
+  hud.setAmmo(staple.weapon.magazine ? { ...staple.weapon, def: staple.def } : staple.weapon, 'R', price, '2');
+  assert.equal(secondaryEl.classList.contains('switched'), false);
+  hud.setAmmo({ ...price.weapon, def: price.def }, 'R', staple, '1');
+  assert.equal(secondaryEl.classList.contains('switched'), true, 'first swap adds .switched');
+  secondaryEl.dispatchEvent(new Event('animationend'));
+  assert.equal(secondaryEl.classList.contains('switched'), false, 'animationend removes .switched');
+  hud.setAmmo({ ...staple.weapon, def: staple.def }, 'R', price, '2');
+  assert.equal(secondaryEl.classList.contains('switched'), true, 'second swap adds .switched again');
+});

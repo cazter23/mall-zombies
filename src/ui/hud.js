@@ -51,9 +51,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const ritualTicket = createRitualHud();
   hud.append(ritualTicket.element);
   const orderFormView = createOrderFormView();
-  hud.append(orderFormView.element);
   const fittingRoomView = createFittingRoomView();
-  hud.append(fittingRoomView.element);
   const bagMarker = createBagMarker();
   hud.append(bagMarker.element);
   const certificate = createBirthCertificate();
@@ -80,6 +78,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
   // Poppy Corn's butter on the screen ('mascotPopBlast' with butter): greasy blobs that fade away.
   const butter = el('div', 'butter-splat');
+  butter.addEventListener('animationend', () => butter.classList.remove('show'));
   hud.append(butter);
   let butterAlt = false;
   function splatButter(seconds) {
@@ -133,6 +132,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const hitMarker = el('div', 'hitmarker');
   for (let i = 0; i < 4; i++) hitMarker.append(el('span'));
   hud.append(hitMarker);
+  // In-game forms sit above the scope glass, crosshair and hit marker.
+  hud.append(orderFormView.element, fittingRoomView.element);
   let hitMarkerTimeout = null;
 
   // Damage direction indicator: COD Zombies-style curved red neon arc centered around the crosshair.
@@ -208,6 +209,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     clearTimeout(purchaseTimer);
     purchaseStamp.classList.remove('show');
     roundBanner.classList.remove('show');
+    butter.classList.remove('show');
     certificate.hide();
     damageIndicators.replaceChildren();
   }
@@ -272,7 +274,10 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   // Middle of the screen: "ROUND 3" announcement when a round starts.
   const roundBanner = el('div', 'round-banner');
   roundBanner.style.setProperty('--round-seconds', `${ui.roundSeconds}s`);
-  roundBanner.addEventListener('animationend', () => roundBanner.classList.remove('show'));
+  roundBanner.addEventListener('animationend', (event) => {
+    if (event.target !== roundBanner || event.pseudoElement) return;
+    roundBanner.classList.remove('show');
+  });
   hud.append(roundBanner);
 
   const bossBar = el('section', 'boss-bar');
@@ -357,6 +362,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   `;
   const ammoSecondary = ammo.querySelector('.ammo-secondary');
   ammoSecondary.hidden = true;
+  ammoSecondary.addEventListener('animationend', () => ammoSecondary.classList.remove('switched'));
   const ammoSecondaryPip = ammo.querySelector('.ammo-secondary-pip');
   const ammoSecondaryKey = ammo.querySelector('.ammo-secondary-key');
   const ammoSecondaryName = ammo.querySelector('.ammo-secondary-name');
@@ -425,6 +431,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
   // Flowing lanes keep growing rewards/PA copy clear of other tickets and bosses.
   const checklist = el('div', 'closing-boxes');
+  checklist.hidden = true;
   checklist.setAttribute('role', 'group');
   checklist.setAttribute('aria-label', closingTime.title);
   const closingLines = Object.entries(closingTime.lines).map(([id, { duty }]) => {
@@ -566,6 +573,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
         ammoSecondary.hidden = true;
         ammoSecondary.classList.remove('show');
         ammoSecondary.classList.remove('switched');
+        lastArmourCount = 0;
+        armour.replaceChildren();
       });
       events.on('runReset', clearNotices);
       events.on('runReset', () => {

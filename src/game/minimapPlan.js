@@ -71,14 +71,16 @@ export function buildMinimapPlan(map, colliders = []) {
     across: p.maxX - p.minX < p.maxZ - p.minZ ? 'x' : 'z', // (the thin axis: the wall's thickness)
   }));
 
-  // Places: map features of the kinds config/minimap.js lists. Kevin's carts are one feature with five sites (shown live).
+  // Places: map features of the kinds config/minimap.js lists. Kevin's carts and GRAB-A-GUN are multi-site features (shown live).
+  // The escape van is left off in sealed arena modes where Closing Time is disabled.
   // Each gets a number in the store index; places of one kind with the same name in the same area share it (the eight
   // attachment counters are one entry).
   const zoneLabel = (zone) => map.zones[zone]?.label ?? zone;
   const places = [];
   for (const feature of map.features ?? []) {
     const look = config.places[feature.kind];
-    if (!look || feature.kind === 'kiosk') continue;
+    if (!look || feature.kind === 'kiosk' || feature.kind === 'clawMachine') continue;
+    if (feature.kind === 'escapeVan' && map.areaUnlocks?.sealed) continue;
     const p = feature.position;
     const gun = look.label === 'weapon' ? weapons[feature.weapon]?.name ?? null : null;
     places.push({
@@ -108,7 +110,7 @@ export function buildMinimapPlan(map, colliders = []) {
 /**
  * What the board shows right now. `g` = the game (createGame), `guidance` = the run shows Closing Time help (Directed).
  * Returns { you: { x, z, yaw, floor, area }, open: Set of bought zones, shutters: [{ ...shutter, price }] (shut ones only),
- *           kevin: { x, z, floor, area } | null, keys: [{ x, z, floor }] }.
+ *           kevin: { x, z, floor, area } | null, claw: { x, z, floor, area, zone } | null, keys: [{ x, z, floor }] }.
  */
 export function minimapState(plan, g, { guidance = false } = {}) {
   const { map, player } = g;
@@ -121,6 +123,12 @@ export function minimapState(plan, g, { guidance = false } = {}) {
   }
   const kiosk = g.features?.instanceOf('kiosk');
   const cart = kiosk?.status.open ? kiosk.site.cart.position : null;
+  const clawInst = g.features?.instanceOf('clawMachine');
+  const clawSite = clawInst?.site ?? null;
+  const clawPos = clawSite?.cabinet?.position ?? null;
+  const claw = clawPos && clawSite
+    ? { x: clawPos.x, z: clawPos.z, floor: plan.floorAt(clawPos.y + 0.1), area: plan.zoneLabel(clawSite.zone), zone: clawSite.zone }
+    : null;
   const activeSale = g.flashSales?.active ?? (g.flashSales?.pending ? { ...g.flashSales.pending, soon: true } : null);
   const sales = activeSale
     ? collectSaleSpots({
@@ -151,6 +159,7 @@ export function minimapState(plan, g, { guidance = false } = {}) {
     shutters,
     sales,
     kevin: cart && { x: cart.x, z: cart.z, floor: plan.floorAt(cart.y), area: plan.zoneLabel(kiosk.site.zone) },
+    claw,
     keys: guidance ? (g.closing?.pickups ?? []).map(({ position }) => ({ x: position.x, z: position.z, floor: plan.floorAt(position.y) })) : [],
   };
 }

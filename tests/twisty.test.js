@@ -433,3 +433,11 @@ test('a second bare-headed Twisty crunches independently from the first', (t) =>
   assert.equal(fromA.length, 3, `Twisty A crunched 3 times (${fromA.length})`);
   assert.equal(fromB.length, 3, `Twisty B crunched 3 times independently (${fromB.length})`);
 });
+
+test("Twisty's Survival Guide notes accurately describe salt slow and sprint drain", async () => {
+  const { guideEntry } = await import('../src/config/guide.js');
+  const text = guideEntry('twisty').notes.join(' ');
+  assert.doesNotMatch(text, /won't hurt or slow/i);
+  assert.match(text, new RegExp(`${Math.round(patchCfg.speedFraction * 100)}%`));
+  assert.match(text, /sprint/i);
+});
