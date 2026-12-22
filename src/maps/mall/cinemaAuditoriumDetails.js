@@ -99,7 +99,7 @@ export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y 
     }
   }
   // A local screen wash; there is no flashing light or full-screen modulation.
-  const screenWash = looks.pool(-33, Y + 2.5, A.maxZ - .035, 15.5, 4.3, -1, '#cbb5df', d.motion.screenWashOpacity);
+  const screenWash = looks.pool(-33, Y + 2.5, A.maxZ - .035, 15.5, 4.3, -1, '#cbb5df', d.motion.screenWashOpacity, { animated: true });
   looks.pool(-33, Y + .016, 25.6, 12, 3.5, 'floor', '#bdabcf', .035);
   return { screenWash };
 }

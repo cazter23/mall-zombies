@@ -140,10 +140,20 @@ export function createMapKit(group, colliders) {
     return mesh;
   }
 
+  const signCache = new Map();
   /** A flat sign. `facing` is +1 (faces +Z) or -1 (faces -Z); or 'x+'/'x-' for side walls. */
   function sign(text, { x, y, z, width, height, facing, background, color, ...extra }) {
-    const texture = makeSignTexture(text, { background, color, aspect: width / height, pixelsWide: signPixels(width), ...extra });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), printedMaterial(texture, { transparent: Boolean(texture.userData?.transparent) }));
+    const aspect = width / height;
+    const pixelsWide = signPixels(width);
+    const cacheKey = JSON.stringify([text, background ?? null, color ?? null, Math.round(aspect * 1000), pixelsWide, extra]);
+    let entry = signCache.get(cacheKey);
+    if (!entry) {
+      const texture = makeSignTexture(text, { background, color, aspect, pixelsWide, ...extra });
+      const material = printedMaterial(texture, { transparent: Boolean(texture.userData?.transparent) });
+      entry = { texture, material };
+      signCache.set(cacheKey, entry);
+    }
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), entry.material);
     mesh.position.set(x, y, z);
     if (facing === -1) mesh.rotation.y = Math.PI;
     if (facing === 'x+') mesh.rotation.y = Math.PI / 2;
@@ -152,6 +162,9 @@ export function createMapKit(group, colliders) {
     return mesh;
   }
 
+  let sharedTileRoughness = null;
+  let sharedTileBump = null;
+  const tileMaterials = new Map();
   /**
    * A 0.2m floor slab (top at y = 0) with a procedural tile texture (1 texture repeat = 2m).
    * `top`, `thickness` and `collide` place it elsewhere: a thin tiled skin over an existing floor (collide: false).
@@ -159,15 +172,26 @@ export function createMapKit(group, colliders) {
    */
   function tiledFloor(minX, minZ, maxX, maxZ, textureOptions, { top = 0, thickness = 0.2, collide = true } = {}) {
     const { roughness, ...tileOptions } = textureOptions ?? {};
-    const texture = makeTileTexture(tileOptions);
-    texture.repeat.set((maxX - minX) / 2, (maxZ - minZ) / 2);
-    const roughnessMap = makeTileRoughness();
-    roughnessMap.repeat.copy(texture.repeat);
-    const bumpMap = makeTileBump();
-    bumpMap.repeat.copy(texture.repeat);
-    const material = new THREE.MeshStandardMaterial({ map: texture, roughnessMap, bumpMap, ...atmosphere.surfaces.tile,
-      ...(roughness != null ? { roughness } : {}) });
-    return box(minX, top - thickness, minZ, maxX, top, maxZ, material, { name: 'floor', collide });
+    const key = JSON.stringify([roughness ?? null, tileOptions]);
+    let material = tileMaterials.get(key);
+    if (!material) {
+      sharedTileRoughness ??= makeTileRoughness();
+      sharedTileBump ??= makeTileBump();
+      const texture = makeTileTexture(tileOptions);
+      material = new THREE.MeshStandardMaterial({
+        map: texture, roughnessMap: sharedTileRoughness, bumpMap: sharedTileBump, ...atmosphere.surfaces.tile,
+        ...(roughness != null ? { roughness } : {}),
+      });
+      tileMaterials.set(key, material);
+    }
+    const mesh = box(minX, top - thickness, minZ, maxX, top, maxZ, material, { name: 'floor', collide });
+    // Scale UVs on the slab geometry instead of mutating texture.repeat so all floor slabs share textures & batch cleanly.
+    const rx = (maxX - minX) / 2;
+    const rz = (maxZ - minZ) / 2;
+    const uv = mesh.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rx, uv.getY(i) * rz);
+    uv.needsUpdate = true;
+    return mesh;
   }
 
   /** A flat solid slab from y0 to y1 (a ceiling, say), optionally with a hole or several `holes` (see slabPieces). */

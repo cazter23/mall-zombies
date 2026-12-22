@@ -417,8 +417,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 @media (prefers-reduced-motion: no-preference) {
   .ammo-mag.kick { animation: hud-ammo-kick .11s ease-out; }
+  .ammo-mag.kick.alt { animation-name: hud-ammo-kick-b; }
 }
 @keyframes hud-ammo-kick {
+  0% { transform: translateY(-2.5px); color: #fff; }
+  100% { transform: translateY(0); }
+}
+@keyframes hud-ammo-kick-b {
   0% { transform: translateY(-2.5px); color: #fff; }
   100% { transform: translateY(0); }
 }

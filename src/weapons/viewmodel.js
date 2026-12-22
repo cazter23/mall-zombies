@@ -505,6 +505,28 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       meleeArm.userData.setColors(colors);
     },
 
+    /** Temporarily attach unequipped gun models (hidden) to viewmodel.scene so shader warm-up compiles every gun upfront. */
+    warmupExtras() {
+      const warmupGroup = new THREE.Group();
+      warmupGroup.name = 'viewmodel_warmup';
+      warmupGroup.visible = false;
+      const borrowed = [];
+      for (const entry of guns.values()) {
+        if (entry === active || entry.model.root.parent) continue;
+        borrowed.push(entry.model.root);
+        warmupGroup.add(entry.model.root);
+      }
+      return {
+        roots: [warmupGroup],
+        dispose() {
+          for (const root of borrowed) {
+            if (root.parent === warmupGroup) warmupGroup.remove(root);
+          }
+          warmupGroup.removeFromParent();
+        },
+      };
+    },
+
     /** Apply the shared metal-sheen environment map to every built gun, future skinned variants, and the melee arm. */
     setEnvironment(nextEnv, cfg) {
       envMap = nextEnv;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { atmosphere } from '../config/environment.js';
 import { makeSoftFootprint } from '../world/atmosphereTextures.js';
 import { rampHeightAt, colliderSignature } from '../world/collision.js';
+import { cellFor } from '../world/colliderGrid.js';
 
 /**
  * One instanced draw, independent of hitboxes, navigation and damage.
@@ -27,7 +28,10 @@ export function createContactShadows(scene, colliders) {
     if (!entry) nearby.set(zombie, entry = { x: NaN, z: 0, signature: '', boxes: [] });
     if (entry.signature !== signature || !(Math.abs(position.x - entry.x) <= m && Math.abs(position.z - entry.z) <= m)) {
       entry.x = position.x; entry.z = position.z; entry.signature = signature; entry.boxes.length = 0;
-      for (const b of colliders) {
+      const cell = cellFor(colliders, position.x, position.z, m);
+      const source = cell ? cell.boxes : colliders;
+      for (let i = 0; i < source.length; i++) {
+        const b = source[i];
         if (b.min.x <= position.x + m && b.max.x >= position.x - m && b.min.z <= position.z + m && b.max.z >= position.z - m) entry.boxes.push(b);
       }
     }

@@ -31,14 +31,21 @@ export function createSoundStage({ map, player, sound, zombies = () => [], cfg =
   const portalsOf = new Map(areas.map((a) => [a.id, []]));
   for (const p of portals) { portalsOf.get(p.a)?.push(p); portalsOf.get(p.b)?.push(p); }
 
+  const doors = map.doors ?? [];
   const inside = (box, p, pad) => p.x >= box.minX - pad && p.x <= box.maxX + pad && p.y >= box.minY - pad && p.y <= box.maxY + pad
     && p.z >= box.minZ - pad && p.z <= box.maxZ + pad;
   /** The areas a point is in: its own, or both sides of an opening it stands in. [] = outside the map (the test range). */
-  function areasNear(p) {
-    const out = [];
-    for (const a of areas) if (inside(a, p, 0.05)) out.push(a.id);
+  function areasNear(p, out = []) {
+    out.length = 0;
+    for (let i = 0; i < areas.length; i++) {
+      const a = areas[i];
+      if (inside(a, p, 0.05)) out.push(a.id);
+    }
     if (out.length) return out;
-    for (const portal of portals) if (inside(portal, p, cfg.occlusion.doorwayPadding)) out.push(portal.a, portal.b);
+    for (let i = 0; i < portals.length; i++) {
+      const portal = portals[i];
+      if (inside(portal, p, cfg.occlusion.doorwayPadding)) out.push(portal.a, portal.b);
+    }
     return out;
   }
 
@@ -53,46 +60,90 @@ export function createSoundStage({ map, player, sound, zombies = () => [], cfg =
     return listener;
   }
   let here = [];
+  const hereScratch = [];
+  const thereScratch = [];
+  let frontierA = [];
+  let frontierB = [];
+  let lastDoorMask = -1;
+  let graphBuilt = false;
   const hops = new Map();
   const reach = new Set();
+  function sameIds(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
   function walkGraph() {
     readListener();
-    here = areasNear(listener);
+    areasNear(listener, hereScratch);
+    let doorMask = 0;
+    for (let i = 0; i < doors.length; i++) if (doors[i].isOpen) doorMask |= 1 << (i & 30);
+    if (graphBuilt && doorMask === lastDoorMask && sameIds(hereScratch, here)) return;
+    graphBuilt = true;
+    lastDoorMask = doorMask;
+    here.length = 0;
+    for (let i = 0; i < hereScratch.length; i++) here.push(hereScratch[i]);
     hops.clear(); reach.clear();
-    let frontier = [...here];
-    for (const id of here) { hops.set(id, 0); reach.add(id); }
-    for (let depth = 1; frontier.length; depth++) {
-      const next = [];
-      for (const id of frontier) for (const p of portalsOf.get(id) ?? []) {
-        if (!isOpen(p)) continue;
-        const other = p.a === id ? p.b : p.a;
-        if (!hops.has(other)) { hops.set(other, depth); reach.add(other); next.push(other); }
+    frontierA.length = 0;
+    for (let i = 0; i < here.length; i++) {
+      const id = here[i];
+      hops.set(id, 0); reach.add(id); frontierA.push(id);
+    }
+    for (let depth = 1; frontierA.length; depth++) {
+      frontierB.length = 0;
+      for (let i = 0; i < frontierA.length; i++) {
+        const id = frontierA[i];
+        const list = portalsOf.get(id);
+        if (!list) continue;
+        for (let j = 0; j < list.length; j++) {
+          const p = list[j];
+          if (!isOpen(p)) continue;
+          const other = p.a === id ? p.b : p.a;
+          if (!hops.has(other)) { hops.set(other, depth); reach.add(other); frontierB.push(other); }
+        }
       }
-      frontier = next;
+      const tmp = frontierA; frontierA = frontierB; frontierB = tmp;
     }
     // (through closed shutters too: somewhere you could open your way to)
-    frontier = [...reach];
-    while (frontier.length) {
-      const next = [];
-      for (const id of frontier) for (const p of portalsOf.get(id) ?? []) {
-        const other = p.a === id ? p.b : p.a;
-        if (!reach.has(other)) { reach.add(other); next.push(other); }
+    frontierA.length = 0;
+    for (const id of reach) frontierA.push(id);
+    while (frontierA.length) {
+      frontierB.length = 0;
+      for (let i = 0; i < frontierA.length; i++) {
+        const id = frontierA[i];
+        const list = portalsOf.get(id);
+        if (!list) continue;
+        for (let j = 0; j < list.length; j++) {
+          const p = list[j];
+          const other = p.a === id ? p.b : p.a;
+          if (!reach.has(other)) { reach.add(other); frontierB.push(other); }
+        }
       }
-      frontier = next;
+      const tmp = frontierA; frontierA = frontierB; frontierB = tmp;
     }
   }
 
   function levelAt(point) {
     if (!here.length) return 'clear'; // (you are outside the map: nothing to muffle by)
-    const there = areasNear(point);
-    if (!there.length || there.some((id) => here.includes(id))) return 'clear';
+    const there = areasNear(point, thereScratch);
+    if (!there.length) return 'clear';
+    for (let i = 0; i < there.length; i++) if (here.includes(there[i])) return 'clear';
     let best = Infinity;
-    for (const id of there) best = Math.min(best, hops.get(id) ?? Infinity);
+    for (let i = 0; i < there.length; i++) {
+      const h = hops.get(there[i]);
+      if (h !== undefined && h < best) best = h;
+    }
     let level;
     if (best === 1) {
       // Straight through an open opening between the two (a doorway, the escalator well): you hear it as it is.
-      const seen = portals.some((p) => isOpen(p) && ((here.includes(p.a) && there.includes(p.b)) || (here.includes(p.b) && there.includes(p.a)))
-        && segmentHitsBox(listener, point, p, 0.1));
+      let seen = false;
+      for (let i = 0; i < portals.length; i++) {
+        const p = portals[i];
+        if (isOpen(p) && ((here.includes(p.a) && there.includes(p.b)) || (here.includes(p.b) && there.includes(p.a)))
+          && segmentHitsBox(listener, point, p, 0.1)) {
+          seen = true; break;
+        }
+      }
       level = seen ? 'clear' : 'neighbour';
     } else if (best < Infinity) level = 'far';
     else level = 'closed';

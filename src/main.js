@@ -82,7 +82,7 @@ import { setRimDaylight, setStragglerPulse, syncStragglerHighlights } from './zo
 import { createDetailCulling } from './fx/detailCulling.js';
 import { createRoomCulling } from './fx/roomCulling.js';
 import { createShaderWarmup, createFirstFrameGate } from './fx/shaderWarmup.js';
-import { buildWarmupZombies } from './zombies/warmupModels.js';
+import { createIncrementalWarmupZombies } from './zombies/warmupModels.js';
 import { look } from './config/look.js';
 import { powerUps } from './config/powerUps.js';
 import { createCareerStats } from './game/careerStats.js';
@@ -99,7 +99,9 @@ import { waitForFonts } from './core/fontsReady.js';
 
 // In the offline build Rollup inlines this module before the importing boot script.
 // Wait here so map construction always sees the bundled typefaces.
+const yieldBoot = () => new Promise((resolve) => setTimeout(resolve, 0));
 await waitForFonts(document, fonts);
+await yieldBoot(); // let the loading splash paint before map construction starts
 
 // --- Renderer, scene, camera ---------------------------------------------------
 
@@ -150,6 +152,7 @@ const hud = createHud({
   challenges: challengeBoard,
   onIncentiveReady: () => sound.play(powerUps.meter.sound),
 });
+hud.setDimmed(true); // keep combat HUD hidden from the first paint until a run actually starts
 // The mall directory (ui/minimap.js): a tap of the minimap button shows or hides the corner map (remembered), a hold shows it all.
 hud.minimap = createMinimap({ onCornerChange: (on) => settings.set('minimap', on) });
 hud.element.append(hud.minimap.element);
@@ -360,12 +363,14 @@ if (cullingOn) {
   roomCulling.tagProps(scene); // (features' still props: wall-buy guns, Lost and Found, hazard switches, NO REFUNDS signs)
   roomCulling.tagOutside(g.arena?.group); // (the debug test range is only drawn when you are in it, not from inside the mall)
 }
+await yieldBoot(); // yield between map build and static batching/atlasing
 if (!new URLSearchParams(location.search).has('nobatch')) batchStatic(map.group, { shade: look.bakedShade, cellSize: look.batchCellSize }); // (?nobatch: off, to compare)
 effects.refreshSurfaces(); // (impact marks list the map's meshes: the merged ones now, fx/impactMarks.js)
 // What never moves stops rebuilding its matrix every frame (world/staticBatch.js freezeStatic): everything under the map
 // that is not under a userData.dynamic parent or a shutter. ?nofreeze: off, to compare.
 if (!new URLSearchParams(location.search).has('nofreeze')) freezeStatic(map.group);
 if (cullingOn) roomCulling.collect(scene); // (after batching: each room's meshes, for the doorway test)
+await yieldBoot(); // yield before sheen & impact shader prep
 // Small detail distance (Graphics > Small detail, fx/detailCulling.js): collected after batching, from what is still its own mesh.
 const detailCulling = createDetailCulling(map.group);
 // Metal sheen (fx/metalSheen.js): a tiny baked gradient for metal materials only, after batching so the merged ones get it.
@@ -380,7 +385,7 @@ for (const root of sheenRoots) worldMetals.push(...applyMetalSheenTracked(root, 
 // Transient runtime displays (Build-A-Blaster conveyor gun, GRAB-A-GUN chute prize) receive sheen without pinning disposed materials.
 scene.userData.applyMetalSheen = (root) => applyMetalSheen(root, metalSheen, look.metalSheen);
 viewmodel.setEnvironment(metalSheen, look.metalSheen);
-effects.prepare(renderer, camera); // shared impact graphics warmed before the first shot
+effects.prepare(renderer, camera, { lazyGrids: true }); // compile impact materials now; build triangle grids incrementally behind the title
 const ballView = createBallView(scene, g.balls); // the Tennis Ball Launcher's balls in the air
 const rungUpView = createRungUpView(scene, g.zombies); // the Barcode Scanner's price tags over RUNG UP zombies (game/rungUp.js)
 const scanLine = createScanLine(scene, weapons.barcodeScanner); // its red scan line while the trigger is held
@@ -399,9 +404,10 @@ const vanLights = createVanLights({ scene, sound }); // Skylar's van: hazards on
 const shaderWarmup = new URLSearchParams(location.search).has('nowarmup') ? null : createShaderWarmup({
   renderer,
   views: [{ scene, camera }, { scene: viewmodel.scene, camera: viewmodel.camera }],
-  target: () => (postProcessing.usesComposer ? postProcessing.composer.renderTarget1 : null),
+  target: () => postProcessing.worldTarget,
   signature: () => `${postProcessing.usesComposer}|${lightPool.size}`,
-  extras: buildWarmupZombies, // (one zombie of every type: their materials only exist once they spawn)
+  extras: createIncrementalWarmupZombies, // (built 1-2 models/frame so title frames never stall for ~1.3 s)
+  viewExtras: [null, () => viewmodel.warmupExtras()], // (warm every unequipped gun model so first switch never hitches)
   // Not while the first launch is measuring the title's frame rate to pick a preset (the warm-up's work would count against
   // this computer). Only on the title: a player who presses Play before the measurement is over still gets the warm-up.
   holdOff: () => !autoGraphics.done && screens.showsFlyover,
@@ -409,7 +415,7 @@ const shaderWarmup = new URLSearchParams(location.search).has('nowarmup') ? null
 // The title's first frame waits for its shaders (fx/shaderWarmup.js createFirstFrameGate): they compile in the background
 // while the menu is already up, instead of the page freezing ~2 s on the first draw. ?nowarmup turns this off too.
 const firstFrameGate = shaderWarmup ? createFirstFrameGate({
-  renderer, scene, camera, target: () => (postProcessing.usesComposer ? postProcessing.composer.renderTarget1 : null),
+  renderer, scene, camera, target: () => postProcessing.worldTarget,
 }) : null;
 
 // --- Menus and the run's flow ------------------------------------------------------
@@ -658,6 +664,17 @@ const fpsMeter = { frames: 0, time: 0 };
 let activeScoreId = null; // current boss / Last Call track id while the run is on
 let titleMusicOn = false; // Title theme playing during the main menu flyover
 
+// Scratch containers reused every render frame to avoid per-frame object/array churn in HUD updates.
+const attachmentSlotEntries = Object.entries(upgrades.attachmentSlots);
+const upgradeSlotsScratch = attachmentSlotEntries.map(([, def]) => ({ name: def.name, fitted: false }));
+const upgradeBuildScratch = { color: 0xffffff, accent: null, label: '' };
+const upgradeRowScratch = { renewals: 0, build: null, slots: upgradeSlotsScratch };
+const powerUpsScratch = { pickup: null, effects: null };
+const menuLabelsScratch = { confirm: '', back: '', move: '', switch: '' };
+const pocketsKeysScratch = { lethal: '', tactical: '' };
+const emptyClosingMarkers = {};
+const stragglersScratch = [];
+
 function render(alpha, frameTime) {
   if (debugPanel) debugPanel.update(frameTime);
   fpsMeter.frames++;
@@ -772,29 +789,48 @@ function render(alpha, frameTime) {
   {
     const mods = gun.modsFor(gun.def.id) ?? [];
     const build = buildOf(mods), fitted = attachmentsOf(mods);
-    hud.setUpgradeRow({
-      renewals: renewalsOf(mods),
-      build: build && { color: workshopStuffings[build.stuffing]?.color ?? 0xffffff, accent: gunStyle.heart.colors[build.heart] ?? null, label: `${qualityById(build.quality)?.name ?? ''} ${workshopStuffings[build.stuffing]?.name ?? ''}`.trim() },
-      slots: Object.entries(upgrades.attachmentSlots).map(([slot, def]) => ({ name: def.name, fitted: !!fitted[slot] })),
-    });
+    upgradeRowScratch.renewals = renewalsOf(mods);
+    if (build) {
+      upgradeBuildScratch.color = workshopStuffings[build.stuffing]?.color ?? 0xffffff;
+      upgradeBuildScratch.accent = gunStyle.heart.colors[build.heart] ?? null;
+      upgradeBuildScratch.label = `${qualityById(build.quality)?.name ?? ''} ${workshopStuffings[build.stuffing]?.name ?? ''}`.trim();
+      upgradeRowScratch.build = upgradeBuildScratch;
+    } else {
+      upgradeRowScratch.build = null;
+    }
+    for (let i = 0; i < attachmentSlotEntries.length; i++) {
+      upgradeSlotsScratch[i].fitted = !!fitted[attachmentSlotEntries[i][0]];
+    }
+    hud.setUpgradeRow(upgradeRowScratch);
   }
   const prompt = game.over || game.menu ? null : interactions.prompt; // (no shelf ticket behind an open menu)
   // A Flash Sale (or Doorbuster) shows as a SALE mark on the price of whatever it discounted.
-  hud.setInteract(prompt && {
-    ...prompt,
-    sale: !prompt.owned && PRICE_CATEGORIES.includes(prompt.kind) && pricing.discountOf(prompt.kind, prompt.pricingId ?? prompt.id) > 0,
-    originalCost: PRICE_CATEGORIES.includes(prompt.kind) ? pricing.basePriceOf(prompt.kind, prompt.pricingId ?? prompt.id) : prompt.cost,
-  }, buttonLabel('interact'));
+  if (prompt) {
+    const priced = PRICE_CATEGORIES.includes(prompt.kind);
+    const pid = prompt.pricingId ?? prompt.id;
+    prompt.sale = !prompt.owned && priced && pricing.discountOf(prompt.kind, pid) > 0;
+    prompt.originalCost = priced ? pricing.basePriceOf(prompt.kind, pid) : prompt.cost;
+  }
+  hud.setInteract(prompt, buttonLabel('interact'));
   hud.setFlashSale(game.over ? null : flashSales.active, game.over ? null : flashSales.pending);
   saleTags.update(game.running ? frameTime : 0);
   doorOpenView.update(game.running ? frameTime : 0); // (paused: the light holds)
-  hud.setPowerUps(game.over ? null : { pickup: g.powerUps.pickup, effects: g.powerUps.effects });
+  if (game.over) {
+    hud.setPowerUps(null);
+  } else {
+    powerUpsScratch.pickup = g.powerUps.pickup;
+    powerUpsScratch.effects = g.powerUps.effects;
+    hud.setPowerUps(powerUpsScratch);
+  }
   hud.setRitual(game.over ? null : ritual?.status ?? null);
-  const menuLabels = { confirm: buttonLabel('menuConfirm'), back: buttonLabel('menuBack'), move: buttonLabel('menuMove'), switch: buttonLabel('menuSwitch') };
-  hud.setOrderForm(game.over ? null : ritual?.form ?? null, menuLabels);
-  hud.setFittingRoom(game.over ? null : fittingRooms.find((room) => room.view)?.view ?? null, menuLabels);
+  menuLabelsScratch.confirm = buttonLabel('menuConfirm');
+  menuLabelsScratch.back = buttonLabel('menuBack');
+  menuLabelsScratch.move = buttonLabel('menuMove');
+  menuLabelsScratch.switch = buttonLabel('menuSwitch');
+  hud.setOrderForm(game.over ? null : ritual?.form ?? null, menuLabelsScratch);
+  hud.setFittingRoom(game.over ? null : fittingRooms.find((room) => room.view)?.view ?? null, menuLabelsScratch);
   rangeReadout?.update(game.running && !game.over && g.arena?.inGallery?.(player.position) ? g.arena.gallery.view : null); // (debug mode: the test range's gallery)
-  benchForm?.update(game.over ? null : g.arena.armory.view ?? g.arena.pen.form.view, menuLabels);
+  benchForm?.update(game.over ? null : g.arena.armory.view ?? g.arena.pen.form.view, menuLabelsScratch);
   movementReadout?.update(game.running && !game.over && !game.menu && g.arena.inHall(player.position) ? g.arena.movement.view : null);
   hud.setBagDrop(game.over ? null : g.bagDrops.status);
   const objectiveArea = ui.startObjective.until;
@@ -806,11 +842,13 @@ function render(alpha, frameTime) {
       : game.showClosingGuidance ? g.closing.nextStep : null);
   hud.setClosing(
     game.showClosingGuidance ? g.closing.checklist : null,
-    game.showClosingGuidance && !game.over ? g.closing.markers : {},
+    game.showClosingGuidance && !game.over ? g.closing.markers : emptyClosingMarkers,
   );
   hud.setOvertime(game.won && !game.winPending && !game.over);
   hud.setClawMachine?.(game.over ? null : clawMachine?.status ?? null, game.running ? frameTime : 0); // (its banner's clock stops while paused)
-  hud.setPockets(game.over ? null : g.equipment.status, { lethal: buttonLabel('lethal'), tactical: buttonLabel('tactical') });
+  pocketsKeysScratch.lethal = buttonLabel('lethal');
+  pocketsKeysScratch.tactical = buttonLabel('tactical');
+  hud.setPockets(game.over ? null : g.equipment.status, pocketsKeysScratch);
   hud.setVaultPrompt(game.running && !game.over && g.vaultPromptVisible, buttonLabel('jump'));
   hud.setPoints(wallet.points);
   hud.setRoundFlashing(rounds.inBreak && rounds.round > 1); // counter blinks in the break between rounds
@@ -825,15 +863,17 @@ function render(alpha, frameTime) {
       minimapMap = g.map;
       minimapArena = game.arena;
     }
-    const stragglers = active && minimapPlan && activeStragglerZombies.length
-      ? activeStragglerZombies
-        .filter((z) => z.isAlive)
-        .map((z) => ({ x: z.position.x, z: z.position.z, floor: minimapPlan.floorAt(z.position.y + 0.1) }))
-      : [];
+    stragglersScratch.length = 0;
+    if (active && minimapPlan && activeStragglerZombies.length) {
+      for (let i = 0; i < activeStragglerZombies.length; i++) {
+        const z = activeStragglerZombies[i];
+        if (z.isAlive) stragglersScratch.push({ x: z.position.x, z: z.position.z, floor: minimapPlan.floorAt(z.position.y + 0.1) });
+      }
+    }
     hud.minimap.update({
       plan: minimapPlan, active, held: input.actionDown('minimap'), dt: frameTime, guidance: game.showClosingGuidance,
       state: active && minimapPlan ? minimapState(minimapPlan, g, { guidance: game.showClosingGuidance }) : null,
-      stragglers,
+      stragglers: stragglersScratch,
     });
   }
 
@@ -847,6 +887,7 @@ function render(alpha, frameTime) {
 // The main menu's backdrop: the camera glides through the mall (map.titleShots), fading through black at each cut.
 // The game itself is frozen (nothing ticks without the mouse lock or a controller), and no gun or body is drawn.
 function renderTitle(frameTime) {
+  effects.stepPrepare(4); // build still-mesh impact triangle grids incrementally behind the title screen
   if (firstFrameGate && !firstFrameGate.ready) { // (shaders still compiling: the black fade, the menu, no 3D yet)
     screens.setFade(1);
     return;
@@ -879,6 +920,12 @@ function applyDeathCamera(alpha) {
     camera.rotation.y,
     d.rollRadians * t,
   );
+}
+
+const bootSplash = document.getElementById('boot-splash');
+if (bootSplash) {
+  bootSplash.style.opacity = '0';
+  setTimeout(() => bootSplash.remove(), 260);
 }
 
 const loop = startLoop({

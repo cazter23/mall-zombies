@@ -30,7 +30,8 @@ export function createShopperMaterial() {
   return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
 }
 
-const cache = new Map(); // signature -> { geometry, refs }
+const cache = new Map(); // signature -> { geometry, refs } (Map insertion order tracks LRU for zero-ref entries)
+let lruLimit = 0; // 0 = dispose immediately on last ref (default for standalone tests); zombieManager enables LRU mid-run
 const geometryIds = new WeakMap();
 let nextGeometryId = 1;
 const idOf = (geometry) => {
@@ -94,7 +95,11 @@ export function bakeShopper(root, material, skip = null) {
     const meshes = bone.children.filter((child) => child.isMesh && child.material?.isPaint);
     const key = signatureOf(meshes);
     let entry = cache.get(key);
-    if (!entry) {
+    if (entry) {
+      // Touch for LRU ordering when reusing a cached bone geometry.
+      cache.delete(key);
+      cache.set(key, entry);
+    } else {
       entry = { geometry: buildGeometry(meshes), refs: 0 };
       cache.set(key, entry);
     }
@@ -111,11 +116,44 @@ export function bakeShopper(root, material, skip = null) {
     released = true;
     for (const key of used) {
       const entry = cache.get(key);
+      if (!entry) continue;
       if (--entry.refs > 0) continue;
-      entry.geometry.dispose();
-      cache.delete(key);
+      if (lruLimit <= 0) {
+        entry.geometry.dispose();
+        cache.delete(key);
+      } else {
+        // Retain zero-ref entry for fast respawn reuse; evict oldest zero-ref entries past lruLimit.
+        cache.delete(key);
+        cache.set(key, entry);
+        evictIdle(lruLimit);
+      }
     }
   };
+}
+
+function evictIdle(limit) {
+  let idle = 0;
+  for (const entry of cache.values()) if (entry.refs === 0) idle++;
+  if (idle <= limit) return;
+  for (const [key, entry] of cache) {
+    if (idle <= limit) break;
+    if (entry.refs === 0) {
+      entry.geometry.dispose();
+      cache.delete(key);
+      idle--;
+    }
+  }
+}
+
+/** Configure how many zero-ref baked bone geometries stay cached between zombie respawns (0 = none). */
+export function setBakedGeometryCacheLimit(limit) {
+  lruLimit = Math.max(0, limit | 0);
+  evictIdle(lruLimit);
+}
+
+/** Dispose every zero-ref cached bone geometry (called on zombieManager.clear() / run reset). */
+export function flushBakedGeometryCache() {
+  evictIdle(0);
 }
 
 function isUnder(node, ancestor) {

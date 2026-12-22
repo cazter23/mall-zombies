@@ -115,7 +115,7 @@ export function buildArenas({ group, colliders, zones, areaUnlocks, spawnPoints,
   const root = new THREE.Group();
   root.name = 'arenas';
   root.userData.dynamic = true; // (shown and hidden at runtime: never batched or frozen)
-  group.add(root);
+  // Kept detached from `group` during normal runs so its 500+ inactive meshes are never walked by scene updates.
   const list = {};
   const kits = [];
   for (const arena of config.list) {
@@ -162,12 +162,15 @@ export function buildArenas({ group, colliders, zones, areaUnlocks, spawnPoints,
     current = id;
     if (areaUnlocks) areaUnlocks.sealed = id !== null;
     if (id !== null) {
+      if (root.parent !== group) group.add(root);
       const now = list[id];
       for (const box of now.colliders) { colliders.push(box); changed = true; }
       spawnPoints.push(...now.spawnPoints);
       features.push(...now.features);
       now.group.visible = true;
       for (const [zoneId, zone] of Object.entries(zones)) zone.open = now.zones.includes(zoneId);
+    } else if (root.parent) {
+      root.removeFromParent();
     }
     if (changed) markCollidersChanged(colliders);
   }

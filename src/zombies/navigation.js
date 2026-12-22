@@ -25,6 +25,7 @@
 // =============================================================================
 
 import { zombieNav } from '../config/zombies.js';
+import { perf } from '../config/performance.js';
 import { colliderSignature } from '../world/collision.js';
 
 const SQRT2 = Math.SQRT2;
@@ -59,6 +60,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   let walkable = new Uint8Array(0); // all layers, layer-major: index = layer * cells + row * cols + col
   let nearWall = new Uint8Array(0); // 1 = walkable cell touching a blocked one (costs extra to walk)
   let dist = new Float32Array(0);
+  let workDist = new Float32Array(0); // double-buffered field being flooded incrementally (swapped into dist on completion)
   let spreadFrom = new Float32Array(0); // computeField's own notes: the distance each cell last spread to its neighbours at
   let linkEdges = new Map(); // global cell index -> [{ to, cost (cells), link }]
   let hasLink = new Uint8Array(0); // 1 = this cell has an entry in linkEdges (a typed flag is cheaper to ask than the Map)
@@ -75,6 +77,17 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   let fieldX = NaN;
   let fieldY = NaN;
   let fieldZ = NaN;
+  let fieldCol = -1;
+  let fieldRow = -1;
+  let fieldLayer = -1;
+  let fieldOnRamp = false;
+  // Incremental flood state (double-buffered into workDist, swapped into dist when complete).
+  let floodActive = false;
+  let floodBucket = 0;
+  let floodReached = 0;
+  let floodPocket = false;
+  let floodOnRamp = false;
+  const floodTarget = { x: 0, y: 0, z: 0 };
 
   // Does a solid box stand between (x0,z0) and (x1,z1), anywhere between heights yLow and yHigh?
   // A real physical check against the colliders (the grid alone can't see walls thinner than a cell).
@@ -138,11 +151,15 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     walkable = new Uint8Array(layers * cells);
     nearWall = new Uint8Array(layers * cells);
     dist = new Float32Array(layers * cells);
+    workDist = new Float32Array(layers * cells);
     spreadFrom = new Float32Array(layers * cells);
     hasLink = new Uint8Array(layers * cells);
     openTo = new Uint8Array(layers * cells);
     hasField = false;
+    floodActive = false;
     fieldX = fieldY = fieldZ = NaN; // (a new grid: the next field is drawn wherever the player stands)
+    fieldCol = fieldRow = fieldLayer = -1;
+    fieldOnRamp = false;
 
     const floorTol = zombieNav.floorTolerance;
     for (let layer = 0; layer < layers; layer++) {
@@ -282,7 +299,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   let entryCount = 0;
   let topBucket = -1; // the highest bucket used so far
   function queueCell(i) {
-    const b = Math.floor(dist[i]);
+    const b = Math.floor(workDist[i]);
     if (b >= bucketHead.length) {
       const bigger = new Int32Array(Math.max(bucketHead.length * 2, b + 1)).fill(-1);
       bigger.set(bucketHead);
@@ -302,7 +319,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     if (b > topBucket) topBucket = b;
   }
 
-  // The same queue as a binary min-heap keyed by dist[]: the way the field was drawn before the buckets. Kept as the
+  // The same queue as a binary min-heap keyed by workDist[]: the way the field was drawn before the buckets. Kept as the
   // REFERENCE the test compares against (createNavigation(..., { queue: 'heap' })); the game never uses it.
   let heap = new Int32Array(1024);
   let heapSize = 0;
@@ -317,7 +334,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     while (k > 0) {
       const p = (k - 1) >> 1;
       const parent = heap[p];
-      if (dist[parent] <= dist[i]) break;
+      if (workDist[parent] <= workDist[i]) break;
       heap[p] = i;
       heap[k] = parent;
       k = p;
@@ -333,8 +350,8 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
         const l = 2 * k + 1;
         const r = l + 1;
         let m = k;
-        if (l < heapSize && dist[heap[l]] < dist[heap[m]]) m = l;
-        if (r < heapSize && dist[heap[r]] < dist[heap[m]]) m = r;
+        if (l < heapSize && workDist[heap[l]] < workDist[heap[m]]) m = l;
+        if (r < heapSize && workDist[heap[r]] < workDist[heap[m]]) m = r;
         if (m === k) break;
         const moved = heap[m];
         heap[m] = heap[k];
@@ -345,24 +362,39 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     return top;
   }
 
-  function computeField(target, pocket = false) {
-    dist.fill(Infinity);
+  function recordFieldOrigin(tx, ty, tz, onRamp) {
+    fieldX = tx;
+    fieldY = ty;
+    fieldZ = tz;
+    fieldCol = colOf(tx);
+    fieldRow = rowOf(tz);
+    fieldLayer = layerOf(ty);
+    fieldOnRamp = onRamp;
+  }
+
+  function seedFlood(target, pocket = false) {
+    workDist.fill(Infinity);
     heapSize = 0;
     bucketHead.fill(-1);
     entryCount = 0;
     topBucket = -1;
     const push = useHeap ? heapPush : queueCell;
     const ty = target.y ?? 0;
+    floodTarget.x = target.x;
+    floodTarget.y = ty;
+    floodTarget.z = target.z;
+    floodPocket = pocket;
 
     // Seed: walkable cells near the player (the player might stand on a bench zombies can't),
     // but only ones with no wall in between: a cell on the far side of a wall isn't "next to the
     // player", it's a dead end (zombies would walk into the wall instead of around through a door).
     // A player standing ON a ramp seeds both of its ends (zombies come from either floor).
     const onRamp = rampAt(target.x, ty, target.z);
+    floodOnRamp = !!onRamp;
     let seeded = false;
     if (onRamp) {
       for (const [cell, end] of [[onRamp.lowerCell, onRamp.lower], [onRamp.upperCell, onRamp.upper]]) {
-        dist[cell] = Math.hypot(end.x - target.x, end.z - target.z) / cs;
+        workDist[cell] = Math.hypot(end.x - target.x, end.z - target.z) / cs;
         push(cell);
         seeded = true;
       }
@@ -389,48 +421,62 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
             if (d > reach) continue;
             if (clearOnly && wallBetween(target.x, target.z, centerX(c), centerZ(r), yLow, yHigh)) continue;
             const i = base + r * cols + c;
-            dist[i] = d / cs; // distances are stored in cells
+            workDist[i] = d / cs; // distances are stored in cells
             push(i);
             seeded = true;
           }
         }
       }
     }
-    hasField = seeded;
-    if (!seeded) return;
-
-    const wallPenalty = zombieNav.wallPenalty;
-    let reached = 0; // cells the field got to
+    if (!seeded) {
+      const tmp = dist; dist = workDist; workDist = tmp;
+      hasField = false;
+      floodActive = false;
+      recordFieldOrigin(target.x, ty, target.z, floodOnRamp);
+      return false;
+    }
     spreadFrom.fill(Infinity);
-    let bucket = 0;
+    floodBucket = 0;
+    floodReached = 0;
+    floodActive = true;
+    return true;
+  }
+
+  function stepFlood(maxExpansions) {
+    if (!floodActive) return true;
+    const push = useHeap ? heapPush : queueCell;
+    const wallPenalty = zombieNav.wallPenalty;
+    let expanded = 0;
     for (;;) {
+      if (expanded >= maxExpansions) return false;
       // The next cell to spread: the nearest in the heap, or the next entry of the lowest bucket that has any.
       let i;
       if (useHeap) {
         if (heapSize === 0) break;
         i = heapPop();
       } else {
-        while (bucket <= topBucket && bucketHead[bucket] === -1) bucket++;
-        if (bucket > topBucket) break;
-        const entry = bucketHead[bucket];
-        bucketHead[bucket] = entryNext[entry];
+        while (floodBucket <= topBucket && bucketHead[floodBucket] === -1) floodBucket++;
+        if (floodBucket > topBucket) break;
+        const entry = bucketHead[floodBucket];
+        bucketHead[floodBucket] = entryNext[entry];
         i = entryCell[entry];
-        if (Math.floor(dist[i]) !== bucket) continue; // (a shorter way was found since: it is queued in a lower bucket)
+        if (Math.floor(workDist[i]) !== floodBucket) continue; // (a shorter way was found since: it is queued in a lower bucket)
       }
-      const d = dist[i];
+      const d = workDist[i];
       // A cell is queued again every time a shorter way to it turns up, so most cells come out of the heap more than
       // once. Spreading from one again at the SAME distance can't shorten anything (its neighbours already have that
       // offer), so only the first visit at each distance does the work. Same field, fewer visits.
       if (spreadFrom[i] === d) continue;
-      if (spreadFrom[i] === Infinity) reached += 1;
+      if (spreadFrom[i] === Infinity) floodReached += 1;
       spreadFrom[i] = d;
+      expanded++;
       const open = openTo[i]; // (which neighbours can be stepped to: worked out when the grid was built)
       for (let n = 0; n < NEIGHBOR_COUNT; n++) {
         if (!(open & (1 << n))) continue;
         const ni = i + neighborOffset[n];
         const nd = d + NEIGHBOR_COST[n] * (1 + wallPenalty * nearWall[ni]);
-        if (nd < dist[ni]) {
-          dist[ni] = nd;
+        if (nd < workDist[ni]) {
+          workDist[ni] = nd;
           push(ni);
         }
       }
@@ -439,8 +485,8 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
         for (let e = 0; e < edges.length; e++) {
           const edge = edges[e];
           const nd = d + edge.cost;
-          if (nd < dist[edge.to]) {
-            dist[edge.to] = nd;
+          if (nd < workDist[edge.to]) {
+            workDist[edge.to] = nd;
             push(edge.to);
           }
         }
@@ -448,7 +494,22 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     }
     // The field stayed inside a few cells: the player's pocket has floor of its own, sealed off from the mall (behind a
     // bench between two machines). That is no field for the horde either: do it again from the cells around the pocket.
-    if (!pocket && !onRamp && reached < zombieNav.pocketCells) computeField(target, true);
+    if (!floodPocket && !floodOnRamp && floodReached < zombieNav.pocketCells) {
+      if (seedFlood(floodTarget, true)) {
+        return maxExpansions === Infinity ? stepFlood(Infinity) : false;
+      }
+      return true;
+    }
+    // Flood finished: swap workDist into active dist atomically so zombies always read a complete field.
+    const tmp = dist; dist = workDist; workDist = tmp;
+    hasField = true;
+    floodActive = false;
+    recordFieldOrigin(floodTarget.x, floodTarget.y, floodTarget.z, floodOnRamp);
+    return true;
+  }
+
+  function computeField(target, pocket = false) {
+    if (seedFlood(target, pocket)) stepFlood(Infinity);
   }
 
   // --- Queries -------------------------------------------------------------------
@@ -508,26 +569,53 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     rampAt,
 
     // Fixed-tick update: rebuild the grid if colliders changed (e.g. a shutter opened),
-    // and refresh the field toward the player a few times a second.
+    // and refresh the field toward the player a few times a second (time-sliced across ticks on normal 60 Hz steps).
     update(dt, target) {
       let rebuilt = false;
       if (colliderSignature(colliders) !== builtForSignature) {
         build();
         rebuilt = true;
       }
-      refreshTimer -= dt;
-      if (rebuilt || refreshTimer <= 0) {
-        // The field depends only on the grid and on exactly where the player stands. Same grid, same spot (holding a
-        // corner, an open menu, the death camera): the field in hand is already the one this would draw, so keep it.
-        const ty = target.y ?? 0;
-        if (rebuilt || target.x !== fieldX || ty !== fieldY || target.z !== fieldZ) {
-          computeField(target);
-          fieldX = target.x;
-          fieldY = ty;
-          fieldZ = target.z;
+      const ty = target.y ?? 0;
+      const sync = rebuilt || !hasField || dt >= zombieNav.refreshSeconds || useHeap;
+      if (sync) {
+        floodActive = false;
+        refreshTimer -= dt;
+        if (rebuilt || !hasField || refreshTimer <= 0) {
+          if (rebuilt || !hasField || target.x !== fieldX || ty !== fieldY || target.z !== fieldZ) {
+            computeField(target);
+          }
+          refreshTimer = zombieNav.refreshSeconds;
         }
-        refreshTimer = zombieNav.refreshSeconds;
+        return;
       }
+      const budget = perf.nav?.cellsPerTick ?? 3500;
+      if (floodActive) {
+        if (stepFlood(budget)) refreshTimer = zombieNav.refreshSeconds;
+        return;
+      }
+      refreshTimer -= dt;
+      if (refreshTimer <= 0) {
+        // Same cell on the same floor (not on a ramp): the existing flow field already routes to this cell.
+        const onRamp = !!rampAt(target.x, ty, target.z);
+        const sameCell = !onRamp && !fieldOnRamp
+          && colOf(target.x) === fieldCol && rowOf(target.z) === fieldRow && layerOf(ty) === fieldLayer;
+        if (!sameCell && (target.x !== fieldX || ty !== fieldY || target.z !== fieldZ)) {
+          if (seedFlood(target) && stepFlood(budget)) {
+            refreshTimer = zombieNav.refreshSeconds;
+          }
+        } else {
+          refreshTimer = zombieNav.refreshSeconds;
+        }
+      }
+    },
+
+    // Synchronous refresh for callers/tests that want a completed field immediately.
+    computeNow(target) {
+      if (colliderSignature(colliders) !== builtForSignature) build();
+      floodActive = false;
+      computeField(target);
+      refreshTimer = zombieNav.refreshSeconds;
     },
 
     // Force a rebuild next tick (normally not needed: colliderSignature() catches every marked change).

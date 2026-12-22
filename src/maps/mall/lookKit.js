@@ -133,11 +133,12 @@ export function createLookKit({ kit, colliders }) {
     return poolMaterials.get(key);
   };
   /** A glow on a wall (facing as for signs) or on the floor ('floor'), centred at (x, y, z), w x h metres. */
-  function pool(x, y, z, w, h, facing, color, opacity, { wash: isWash = false } = {}) {
+  function pool(x, y, z, w, h, facing, color, opacity, { wash: isWash = false, animated = false } = {}) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), poolMat(color, opacity, isWash ? wash : soft));
     m.position.set(x, y, z);
     facingRotation(m, facing);
     m.name = 'light_pool';
+    if (!animated) m.userData._poolSpec = { x, y, z, w, h, facing, color, opacity, isWash };
     poolGroup.add(m);
     return m;
   }
@@ -168,14 +169,21 @@ export function createLookKit({ kit, colliders }) {
     }
   }
 
+  const posterCache = new Map();
   /**
    * A poster / banner / notice (world/posterTextures.js): printed, so it takes the room's light (world/mapKit.js printedMaterial).
    * Mounts onto a flush 0.025 m backing/bezel by default so wall posters never float in mid-air; casual handwritten flyers
    * default to lightweight tape tabs (`frame: 'taped'`), ghost murals default to `frame: false`.
    */
   function poster(kind, options, x, y, z, w, h, facing, mount = {}) {
-    const texture = makePosterTexture(kind, options);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), printedMaterial(texture));
+    const key = JSON.stringify([kind, options ?? null]);
+    let material = posterCache.get(key);
+    if (!material) {
+      const texture = makePosterTexture(kind, options);
+      material = printedMaterial(texture);
+      posterCache.set(key, material);
+    }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
     m.position.set(x, y, z);
     facingRotation(m, facing);
     m.name = `poster_${kind}`;
@@ -295,8 +303,55 @@ export function createLookKit({ kit, colliders }) {
     for (const c of clutters) c.setDensity(density);
   }
 
+  // Merge steady neon tubes per area/cell and static light_pool quads per cell (zero visual change, big draw-call drop).
+  function compact({ cellSize = 16, upperY = 6 } = {}) {
+    for (const n of neons) n.compact({ cellSize, upperY });
+    const buckets = new Map();
+    for (const child of poolGroup.children) {
+      const spec = child.userData?._poolSpec;
+      if (!spec) continue;
+      // Keep floor pools flat on the floor and wall pools grouped by wall facing so merged bounds stay tight.
+      const key = `${spec.isWash ? 1 : 0}|${spec.facing}|${Math.floor(spec.x / cellSize)}|${Math.floor(spec.z / cellSize)}|${spec.y > upperY ? 1 : 0}`;
+      let list = buckets.get(key);
+      if (!list) { list = []; buckets.set(key, list); }
+      list.push(child);
+    }
+    const pose = new THREE.Object3D();
+    const tint = new THREE.Color();
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      const texture = list[0].userData._poolSpec.isWash ? wash : soft;
+      const planes = [];
+      for (const m of list) {
+        const s = m.userData._poolSpec;
+        const plane = new THREE.PlaneGeometry(s.w, s.h);
+        pose.rotation.set(0, 0, 0);
+        facingRotation(pose, s.facing);
+        pose.updateMatrix();
+        plane.applyQuaternion(pose.quaternion).translate(s.x, s.y, s.z);
+        tint.set(s.color);
+        const rgba = new THREE.Float32BufferAttribute(new Float32Array(16), 4);
+        for (let i = 0; i < 4; i++) rgba.setXYZW(i, tint.r, tint.g, tint.b, s.opacity);
+        plane.setAttribute('color', rgba);
+        planes.push(plane);
+      }
+      const geometry = mergeGeometries(planes, false);
+      for (const p of planes) p.dispose();
+      if (!geometry) continue;
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+      const mergedMesh = new THREE.Mesh(geometry, poolMat(0xffffff, 1, texture, true));
+      mergedMesh.name = 'light_pool';
+      poolGroup.add(mergedMesh);
+      for (const m of list) {
+        m.removeFromParent();
+        m.geometry.dispose();
+      }
+    }
+  }
+
   return {
-    bands, neon, pool, staticPools, poster, clutter, glowSet,
+    bands, neon, pool, staticPools, poster, clutter, glowSet, compact,
     parts: { neons, neonsByName, clutters, posters, pools: poolGroup, neonPlacements },
     update(dt) {
       follow();

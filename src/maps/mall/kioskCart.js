@@ -48,7 +48,125 @@ const star = (ctx, x, y, radius) => {
 
 const nameOf = (id) => productOf(id)?.name ?? kiosk.bubbleWrap.name;
 
-function dressCart({ kit, box, point, yaw, half, front, back, height, slotSpacing }) {
+// Per-map shared assets & single active Kevin rig (only one of the 5 kiosk sites is live at a time).
+const sharedByKit = new WeakMap();
+
+function cropPlaneTopUV(geometry, remaining) {
+  const uv = geometry.attributes.uv;
+  uv.setY(0, remaining);
+  uv.setY(1, remaining);
+  uv.setY(2, 0);
+  uv.setY(3, 0);
+  uv.needsUpdate = true;
+}
+
+function getSharedKioskAssets(kit) {
+  let assets = sharedByKit.get(kit);
+  if (assets) return assets;
+  const { depth, height, slotSpacing, productY } = kiosk.cart;
+  const front = depth / 2;
+  const back = -depth / 2;
+  const slotU = (index) => (index - (kiosk.slots.length - 1) / 2) * slotSpacing;
+
+  const sticker = cartPrint(256, 62, (c, w, h) => {
+    c.fillStyle = '#fffaf1';
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#b82b36';
+    c.lineWidth = 4;
+    c.strokeRect(4, 4, w - 8, h - 8);
+    drawType(c, 'NO REFUNDS', w / 2, h / 2, { role: 'wayfinding', size: 43, fill: '#b82b36', maxWidth: w - 22 });
+  });
+  const sideShutterMap = cartPrint(256, 512, paintShutterSlats);
+  const shutterCache = new Map();
+  const shutterMapFor = (text) => {
+    let tex = shutterCache.get(text);
+    if (!tex) {
+      tex = cartPrint(1024, 512, (ctx, w, h) => paintShutter(ctx, w, h, text));
+      shutterCache.set(text, tex);
+    }
+    return tex;
+  };
+
+  // Single live actor rig (Kevin, 6 product displays, price labels strip, speech bubble, beacon) in cart-local space.
+  // Parented to kit.group once and positioned at whichever site is currently live.
+  const liveRig = new THREE.Group();
+  liveRig.name = 'kevin_live_rig';
+  liveRig.userData.dynamic = true;
+  liveRig.visible = false;
+  kit.group.add(liveRig);
+
+  const labelsCanvas = document.createElement('canvas');
+  labelsCanvas.width = kiosk.slots.length * 198;
+  labelsCanvas.height = 96;
+  const labelsCtx = labelsCanvas.getContext('2d');
+  const labelsTex = new THREE.CanvasTexture(labelsCanvas);
+  labelsTex.colorSpace = THREE.SRGBColorSpace;
+  const labelsMesh = new THREE.Mesh(new THREE.PlaneGeometry(kiosk.slots.length * slotSpacing, railHeight), printedMaterial(labelsTex));
+  labelsMesh.name = 'kevin_labels';
+  labelsMesh.position.set(0, productY, front + .025);
+  liveRig.add(labelsMesh);
+
+  const displayScale = kiosk.slots.length > 3 ? 0.78 : 1;
+  const displays = kiosk.slots.map((choices, index) => Object.fromEntries(choices.map((id) => {
+    const model = buildProductDisplay(id, kit.mat);
+    model.position.set(slotU(index), height + .104, .17);
+    model.scale.setScalar(displayScale);
+    model.visible = false;
+    liveRig.add(model);
+    return [id, model];
+  })));
+
+  const kevin = buildKevin(kit.mat);
+  kevin.group.position.set(0, 0, back + .23);
+  liveRig.add(kevin.group);
+
+  const bubble = buildSpeechBubble();
+  bubble.sprite.position.set(0, 2.18, front + .115);
+  liveRig.add(bubble.sprite);
+
+  const beacon = createBeacon({ color: look.beacons.kevin, ring: false, base: 1.95 });
+  beacon.root.visible = false;
+  liveRig.add(beacon.root);
+
+  function drawLabels(stock, prices, state) {
+    const cell = labelsCanvas.width / kiosk.slots.length;
+    labelsCtx.fillStyle = '#fff4dd';
+    labelsCtx.fillRect(0, 0, labelsCanvas.width, labelsCanvas.height);
+    stock.forEach((id, index) => {
+      const x = (index + .5) * cell;
+      if (index) {
+        labelsCtx.fillStyle = '#999994';
+        labelsCtx.fillRect(index * cell - 2, 0, 4, labelsCanvas.height);
+      }
+      drawType(labelsCtx, nameOf(id), x, 23, { role: 'cinemaBody', tracking: .015, size: 30, fill: '#382832', maxWidth: cell - 16 });
+      const fill = prices[index] < economy.kiosk[id] ? '#b32532' : '#382832';
+      drawType(labelsCtx, prices[index] ?? '', x, 64, { role: 'wayfinding', tracking: .02, size: 48, fill, maxWidth: cell - 60 });
+      if (id === state) {
+        star(labelsCtx, x - cell / 2 + 23, 64, 13);
+        labelsCtx.fillRect(x - cell / 2 + 6, labelsCanvas.height - 6, cell - 12, 6);
+      }
+    });
+    labelsTex.needsUpdate = true;
+  }
+
+  assets = {
+    sticker,
+    sideShutterMap,
+    shutterMapFor,
+    liveRig,
+    labelsMesh,
+    drawLabels,
+    displays,
+    kevin,
+    bubble,
+    beacon,
+    owner: null,
+  };
+  sharedByKit.set(kit, assets);
+  return assets;
+}
+
+function dressCart({ kit, box, point, yaw, half, front, back, height, slotSpacing, sticker }) {
   const { roofY, width, depth } = kiosk.cart;
   const cream = kit.mat(0xf2e4c8), teal = kit.mat(0x146b70), coral = kit.mat(0xe65368);
   const chrome = kit.mat(0xb9bcbc, { metalness: .35 }), dark = kit.mat(0x382832);
@@ -129,14 +247,6 @@ function dressCart({ kit, box, point, yaw, half, front, back, height, slotSpacin
     block(x, 1.34, -.14, x + .035, 1.355, -.09, i === 3 ? coral : dark);
   }
   add(new THREE.CylinderGeometry(.05, .05, .115, 12).rotateZ(Math.PI / 2), cream, .68, 1.374, -.21);
-  const sticker = cartPrint(256, 62, (c, w, h) => {
-    c.fillStyle = '#fffaf1';
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#b82b36';
-    c.lineWidth = 4;
-    c.strokeRect(4, 4, w - 8, h - 8);
-    drawType(c, 'NO REFUNDS', w / 2, h / 2, { role: 'wayfinding', size: 43, fill: '#b82b36', maxWidth: w - 22 });
-  });
   decal(sticker, .26, .064, .715, 1.271, -.026).rotation.z = -.07;
   // Empty business card holder and pocket calculator.
   block(-.88, 1.08, -.205, -.65, 1.155, -.19, chrome);
@@ -189,7 +299,8 @@ export function buildKioskCart(kit, site) {
     kit.addCollider(Math.min(ax, bx), fy, Math.min(az, bz), Math.max(ax, bx), fy + kiosk.cart.roofY + kiosk.cart.roofThickness, Math.max(az, bz))
       .kioskCart = site.id; // (tagged: tests/showpieces.test.js knowingly lets a cart hide a display, see there)
   }
-  const trim = dressCart({ kit, box, point, yaw: frame.yaw, half, front, back, height, slotSpacing });
+  const shared = getSharedKioskAssets(kit);
+  const trim = dressCart({ kit, box, point, yaw: frame.yaw, half, front, back, height, slotSpacing, sticker: shared.sticker });
   const slotU = (index) => (index - (kiosk.slots.length - 1) / 2) * slotSpacing;
   const slots = kiosk.slots.map((_, index) => ({ position: point(slotU(index), height + .1, front + .09) }));
 
@@ -205,78 +316,39 @@ export function buildKioskCart(kit, site) {
   ]);
   let awayCount = 0; // each time this cart is left, its notice is the next of kiosk.lid.notices
   const noticeFor = (state) => (state === 'away' ? kiosk.lid.notices[awayCount % kiosk.lid.notices.length] : notices[state]);
-  // A canvas strip on the front (the notice above the counter, and the product labels: they change with the round).
-  const strip = (name, w, h, pixels, y) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = pixels;
-    canvas.height = name === 'kevin_labels' ? 96 : 50;
-    const ctx = canvas.getContext('2d');
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), printedMaterial(texture));
-    mesh.name = name;
-    mesh.position.copy(point(0, y, front + (name === "kevin_notice" ? .05 : .025)));
-    mesh.rotation.y = frame.yaw;
-    rig.add(mesh);
-    return { canvas, ctx, texture, mesh };
-  };
-  const notice = strip('kevin_notice', signWidth + .1, .092, 768, height + .078);
-  const labelsWidth = kiosk.slots.length * slotSpacing;
-  const labels = strip('kevin_labels', labelsWidth, railHeight, kiosk.slots.length * 198, productY);
-  function drawLabels(stock, prices, state) {
-    const { canvas, ctx, texture } = labels;
-    const cell = canvas.width / kiosk.slots.length;
-    ctx.fillStyle = '#fff4dd';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    stock.forEach((id, index) => {
-      const x = (index + .5) * cell;
-      if (index) {
-        ctx.fillStyle = '#999994';
-        ctx.fillRect(index * cell - 2, 0, 4, canvas.height);
-      }
-      drawType(ctx, nameOf(id), x, 23, { role: 'cinemaBody', tracking: .015, size: 30, fill: '#382832', maxWidth: cell - 16 });
-      const fill = prices[index] < economy.kiosk[id] ? '#b32532' : '#382832';
-      drawType(ctx, prices[index] ?? '', x, 64, { role: 'wayfinding', tracking: .02, size: 48, fill, maxWidth: cell - 60 });
-      if (id === state) {
-        star(ctx, x - cell / 2 + 23, 64, 13);
-        ctx.fillRect(x - cell / 2 + 6, canvas.height - 6, cell - 12, 6);
-      }
-    });
-    texture.needsUpdate = true;
-  }
+  // The header notice strip on each cart (repainted only when this cart's state changes).
+  const noticeCanvas = document.createElement('canvas');
+  noticeCanvas.width = 768;
+  noticeCanvas.height = 50;
+  const noticeCtx = noticeCanvas.getContext('2d');
+  const noticeTex = new THREE.CanvasTexture(noticeCanvas);
+  noticeTex.colorSpace = THREE.SRGBColorSpace;
+  const noticeMesh = new THREE.Mesh(new THREE.PlaneGeometry(signWidth + .1, .092), printedMaterial(noticeTex));
+  noticeMesh.name = 'kevin_notice';
+  noticeMesh.position.copy(point(0, height + .078, front + .05));
+  noticeMesh.rotation.y = frame.yaw;
+  rig.add(noticeMesh);
 
-  // The products on the counter: one model per product a slot can sell, the round's one shown (and only while the shutter is up).
-  const displayScale = kiosk.slots.length > 3 ? 0.78 : 1;
-  const displays = kiosk.slots.map((choices, index) => Object.fromEntries(choices.map((id) => {
-    const model = buildProductDisplay(id, kit.mat);
-    model.position.copy(point(slotU(index), height + .104, .17));
-    model.scale.setScalar(displayScale);
-    model.rotation.y = frame.yaw;
-    model.visible = false;
-    rig.add(model);
-    return [id, model];
-  })));
-
-  // Crop the shutter texture at the top as it rolls into the canopy, keeping the slats the same size.
+  // Crop the shutter UVs at the top as it rolls into the canopy, keeping slats the same size while sharing textures.
   const shutterHeight = kiosk.cart.roofY - .04 - height - .125;
   const shutterFront = front + .042;
   const sideBack = back + .154;
   const sideSpan = shutterFront - sideBack;
   const sideCenterV = (sideBack + shutterFront) / 2;
-  const shutterMap = cartPrint(1024, 512, () => {});
-  const sideShutterMap = cartPrint(256, 512, paintShutterSlats);
-  const shutter = new THREE.Mesh(new THREE.PlaneGeometry(width, shutterHeight),
-    new THREE.MeshStandardMaterial({ map: shutterMap, roughness: .52, metalness: .35, side: THREE.DoubleSide }));
+  const shutterMat = new THREE.MeshStandardMaterial({ map: shared.shutterMapFor('OPENS ROUND TWO'), roughness: .52, metalness: .35, side: THREE.DoubleSide });
+  const shutterGeo = new THREE.PlaneGeometry(width, shutterHeight);
+  const shutter = new THREE.Mesh(shutterGeo, shutterMat);
   shutter.name = 'kevin_lid';
   shutter.rotation.y = frame.yaw;
   rig.add(shutter);
+  const sideShutterMat = new THREE.MeshStandardMaterial({ map: shared.sideShutterMap, roughness: .52, metalness: .35, side: THREE.DoubleSide });
   const sideShutters = [-1, 1].map((side) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sideSpan, shutterHeight),
-      new THREE.MeshStandardMaterial({ map: sideShutterMap, roughness: .52, metalness: .35, side: THREE.DoubleSide }));
+    const geo = new THREE.PlaneGeometry(sideSpan, shutterHeight);
+    const mesh = new THREE.Mesh(geo, sideShutterMat);
     mesh.name = 'kevin_lid_side';
     mesh.rotation.y = frame.yaw + side * Math.PI / 2;
     rig.add(mesh);
-    return { side, mesh };
+    return { side, mesh, geo };
   });
   const handle = new THREE.Mesh(new THREE.BoxGeometry(.34, .036, .045), kit.mat(0xb9bcbc));
   handle.rotation.y = frame.yaw;
@@ -285,34 +357,22 @@ export function buildKioskCart(kit, site) {
     const remaining = 1 - open;
     shutter.visible = remaining > 0;
     handle.visible = remaining > .07;
-    shutter.scale.y = shutterMap.repeat.y = sideShutterMap.repeat.y = remaining;
+    shutter.scale.y = remaining;
+    cropPlaneTopUV(shutterGeo, remaining);
     const top = kiosk.cart.roofY - .04;
     const midY = top - shutterHeight * remaining / 2;
     shutter.position.copy(point(0, midY, shutterFront));
     handle.position.copy(point(0, top - shutterHeight * remaining + .04, front + .064));
-    for (const { side, mesh } of sideShutters) {
+    for (const { side, mesh, geo } of sideShutters) {
       mesh.visible = remaining > 0;
       mesh.scale.y = remaining;
+      cropPlaneTopUV(geo, remaining);
       mesh.position.copy(point(side * half, midY, sideCenterV));
     }
   }
   rollShutter(0);
 
-  // Kevin himself (mall/kioskKevin.js) on his stand point, facing out of the front, and the bubble over his head.
   const stand = point(0, 0, back + .23);
-  const kevin = buildKevin(kit.mat);
-  kevin.group.position.copy(stand);
-  kevin.group.rotation.y = frame.yaw;
-  rig.add(kevin.group);
-  const bubble = buildSpeechBubble();
-  bubble.sprite.position.copy(point(0, 2.18, front + .115));
-  rig.add(bubble.sprite);
-  // While Kevin is at this cart, a light column rises over it (fx/beacon.js), so the open cart reads across a room.
-  const beacon = createBeacon({ color: look.beacons.kevin, ring: false, base: 1.95 });
-  beacon.root.position.copy(point(0, 0, 0));
-  beacon.root.visible = false;
-  rig.add(beacon.root);
-
   let shown;
   let shownStock = '';
   let products = kiosk.slots.map((choices) => choices[0]);
@@ -320,7 +380,7 @@ export function buildKioskCart(kit, site) {
   const here = () => shown !== undefined && shown !== 'closed' && shown !== 'away';
   const facing = new THREE.Vector3(frame.normal[0], 0, frame.normal[1]);
   const toViewer = new THREE.Vector3();
-  return {
+  const cartApi = {
     position: point(0, height + .1, front + .09),
     stand,
     normal: facing.clone(),
@@ -328,65 +388,80 @@ export function buildKioskCart(kit, site) {
     show(state, stock = null, prices = []) {
       const key = stock ? stock.join() + '/' + prices.join() : shownStock;
       if (state === shown && key === shownStock) return;
+      const wasHere = here();
+      if (state === 'away' && wasHere) awayCount++; // (he's just left: the next notice)
+      shown = state;
+      const isHere = here();
+      if (isHere) {
+        shared.owner = cartApi;
+        shared.liveRig.position.set(site.x, fy, site.z);
+        shared.liveRig.rotation.y = frame.yaw;
+        shared.liveRig.visible = true;
+        shared.labelsMesh.visible = true;
+        shared.beacon.root.visible = true;
+      } else if (shared.owner === cartApi) {
+        shared.labelsMesh.visible = false;
+        shared.beacon.root.visible = false;
+        shared.bubble.hide();
+        shared.liveRig.visible = false;
+        shared.owner = null;
+      }
       if (stock) {
         shownStock = key;
         products = [...stock];
-        drawLabels(stock, prices, state);
+        if (isHere) shared.drawLabels(stock, prices, state);
       }
-      if (state === 'away' && here()) awayCount++; // (he's just left: the next notice)
-      shown = state;
       const text = noticeFor(state);
-      const { canvas, ctx, texture } = notice;
       const scared = state === 'hiding';
-      trim.lights.color.set(scared ? 0xffae28 : here() ? 0xffefbf : 0x807973);
-      trim.logo.color.set(here() ? 0xffffff : 0xb5ada5);
-      trim.logo.emissiveIntensity = here() ? look.print.glow : 0.08;
-      labels.mesh.visible = here();
-      ctx.fillStyle = scared ? '#ffae28' : '#10585c';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      drawType(ctx, here() ? text : 'KIOSK KEVIN   ·   EST. 1986', canvas.width / 2, canvas.height / 2,
-        { role: 'wayfinding', size: 40, tracking: here() ? .065 : .13,
-          fill: scared ? '#382832' : '#fff3d9', maxWidth: canvas.width - 110 });
-      if (here() && !scared) star(ctx, 31, 25, 18);
-      texture.needsUpdate = true;
-      if (!here()) {
-        paintShutter(shutterMap.image.getContext('2d'), 1024, 512, text);
-        shutterMap.needsUpdate = true;
-        bubble.hide();
+      trim.lights.color.set(scared ? 0xffae28 : isHere ? 0xffefbf : 0x807973);
+      trim.logo.color.set(isHere ? 0xffffff : 0xb5ada5);
+      trim.logo.emissiveIntensity = isHere ? look.print.glow : 0.08;
+      noticeCtx.fillStyle = scared ? '#ffae28' : '#10585c';
+      noticeCtx.fillRect(0, 0, noticeCanvas.width, noticeCanvas.height);
+      drawType(noticeCtx, isHere ? text : 'KIOSK KEVIN   ·   EST. 1986', noticeCanvas.width / 2, noticeCanvas.height / 2,
+        { role: 'wayfinding', size: 40, tracking: isHere ? .065 : .13,
+          fill: scared ? '#382832' : '#fff3d9', maxWidth: noticeCanvas.width - 110 });
+      if (isHere && !scared) star(noticeCtx, 31, 25, 18);
+      noticeTex.needsUpdate = true;
+      if (!isHere) {
+        shutterMat.map = shared.shutterMapFor(text);
+        shutterMat.needsUpdate = true;
       }
-      beacon.root.visible = here();
     },
     say(line) {
-      if (here()) bubble.say(line);
+      if (here() && shared.owner === cartApi) shared.bubble.say(line);
     },
     animate(dt, time, viewer = null) {
       // The shutter rolls up once he's here (he springs up as it clears the counter) and shuts once he's gone.
+      const isHere = here();
       const was = shutterOpen;
-      shutterOpen = THREE.MathUtils.clamp(shutterOpen + (here() ? dt : -dt) / kiosk.lid.seconds, 0, 1);
-      if (was < .5 && shutterOpen >= .5) kevin.popUp();
+      shutterOpen = THREE.MathUtils.clamp(shutterOpen + (isHere ? dt : -dt) / kiosk.lid.seconds, 0, 1);
+      if (was < .5 && shutterOpen >= .5 && shared.owner === cartApi) shared.kevin.popUp();
       if (was !== shutterOpen) {
         rollShutter(shutterOpen * shutterOpen * (3 - 2 * shutterOpen));
-        if (here()) {
+        if (isHere) {
           const lit = shutterOpen >= .25;
           trim.logo.color.set(lit ? 0xffffff : 0xb5ada5);
           trim.logo.emissiveIntensity = lit ? look.print.glow : 0.08;
         }
       }
+      if (shared.owner !== cartApi) return;
       const goods = shutterOpen > .35;
-      displays.forEach((models, index) => {
+      shared.displays.forEach((models, index) => {
         for (const [id, model] of Object.entries(models)) model.visible = goods && products[index] === id;
       });
-      const demo = displays.find((models) => models.sentry)?.sentry;
+      const demo = shared.displays.find((models) => models.sentry)?.sentry;
       if (demo?.visible) demo.userData.spinner.rotation.y += dt * 9; // (the demo unit spins on the counter)
       // Kevin: gone until the shutter is half open, ducked while hiding, otherwise turned to the viewer.
-      let look = null;
+      let lookAngle = null;
       if (viewer) {
         toViewer.set(viewer.x - stand.x, 0, viewer.z - stand.z);
         // (the angle from his front to the viewer, positive to his left: a turn about +y)
-        if (toViewer.lengthSq() > 1e-4) look = Math.atan2(facing.z * toViewer.x - facing.x * toViewer.z, facing.dot(toViewer));
+        if (toViewer.lengthSq() > 1e-4) lookAngle = Math.atan2(facing.z * toViewer.x - facing.x * toViewer.z, facing.dot(toViewer));
       }
-      kevin.animate(dt, time, { mode: shutterOpen < .5 ? 'gone' : shown === 'hiding' ? 'hiding' : 'open', talking: bubble.talking, look });
-      bubble.animate(dt);
+      shared.kevin.animate(dt, time, { mode: shutterOpen < .5 ? 'gone' : shown === 'hiding' ? 'hiding' : 'open', talking: shared.bubble.talking, look: lookAngle });
+      shared.bubble.animate(dt);
     },
   };
+  return cartApi;
 }

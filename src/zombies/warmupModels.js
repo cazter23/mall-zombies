@@ -25,3 +25,34 @@ export function buildWarmupZombies() {
     },
   };
 }
+
+/**
+ * Incremental version of buildWarmupZombies for browser title warm-up: builds 1+ zombie/mascot/boss models per frame
+ * within `budgetMs` so title frames never freeze for ~1.3 s constructing every model synchronously.
+ */
+export function createIncrementalWarmupZombies() {
+  const below = new THREE.Vector3(0, -40, 0);
+  const types = warmupTypes();
+  const zombies = [];
+  const roots = [];
+  let cursor = 0;
+  return {
+    roots,
+    get done() { return cursor >= types.length; },
+    step(budgetMs = 6, now = () => performance.now()) {
+      const t0 = now();
+      while (cursor < types.length) {
+        const z = new Zombie({ type: types[cursor++], health: 1, position: below, yaw: 0, lookSeed: 1 });
+        z.model.root.visible = false;
+        zombies.push(z);
+        roots.push(z.model.root);
+        if (now() - t0 >= budgetMs) break;
+      }
+    },
+    dispose() {
+      for (const z of zombies) z.model.dispose();
+      zombies.length = 0;
+      roots.length = 0;
+    },
+  };
+}

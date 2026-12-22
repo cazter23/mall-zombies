@@ -16,6 +16,7 @@ import { mascotFoamColors } from '../config/zombies.js';
 import { makePoolTexture } from '../world/textures.js';
 import { makeSoftFootprint } from '../world/atmosphereTextures.js';
 import { rampHeightAt } from '../world/collision.js';
+import { boxesAtXZ } from '../world/colliderGrid.js';
 import { createImpactMarks } from './impactMarks.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -50,7 +51,9 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     if (!colliders.length && !(colliders.ramps?.length)) return 0;
     let best = -Infinity;
     const ceiling = y + 0.2;
-    for (const b of colliders) {
+    const list = boxesAtXZ(colliders, x, z);
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
       if (b.max.y <= ceiling && b.max.y > best && b.min.x <= x && b.max.x >= x && b.min.z <= z && b.max.z >= z) {
         best = b.max.y;
       }
@@ -280,7 +283,8 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
 
   const marks = createImpactMarks(scene, surfaces);
   return {
-    prepare(renderer, camera) { marks.prepare(renderer, camera); },
+    prepare(renderer, camera, opts) { marks.prepare(renderer, camera, opts); },
+    stepPrepare(budgetMs) { return marks.stepPrepare(budgetMs); },
     // Persistent, gun-specific world aftermath. Pure decoration: no colliders or damage.
     impact(gunId, origin, worldHit) { return marks.add(gunId, origin, worldHit); },
     // The map's meshes changed (a barrier opened, static batching ran): impact marks list their surfaces again (fx/impactMarks.js).

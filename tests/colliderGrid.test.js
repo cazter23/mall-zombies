@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { moveAndCollide, overlapsSolid, hasHeadroom, markCollidersChanged } from '../src/world/collision.js';
-import { cellFor, checkColliderGrid } from '../src/world/colliderGrid.js';
+import { cellFor, checkColliderGrid, boxesAtXZ, raycastColliders } from '../src/world/colliderGrid.js';
+import { castShot } from '../src/weapons/hitscan.js';
 import { perf } from '../src/config/performance.js';
 import { weapons } from '../src/config/weapons.js';
 
@@ -156,4 +157,53 @@ test('a played run never moves a box without marking the list', () => {
   }
   assert.ok(g.colliders.grid?.usable, 'the grid was in use for the run');
   assert.equal(g.colliders.gridStale ?? 0, 0, 'a collider box was moved in place: add / remove it and call markCollidersChanged instead');
+});
+
+test('raycastColliders and boxesAtXZ give the exact same results as the plain loop on the real mall', () => {
+  const { g } = headlessGame();
+  warm(g.colliders);
+  const plain = plainCopy(g.colliders);
+  const random = seeded(77);
+  const between = (a, b) => a + (b - a) * random();
+  const origin = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  const ray = new THREE.Ray();
+  const hitA = new THREE.Vector3();
+  const hitB = new THREE.Vector3();
+
+  // 1,500 random rays across the entire mall (including vertical, horizontal, and grazing shots).
+  let hits = 0;
+  for (let i = 0; i < 1500; i++) {
+    origin.set(between(mallBounds.minX, mallBounds.maxX), [0.2, 1.6, 4.0, 7.9, 12.0][i % 5], between(mallBounds.minZ, mallBounds.maxZ));
+    if (i % 25 === 0) dir.set(0, i % 50 === 0 ? -1 : 1, 0);
+    else dir.set(between(-1, 1), between(-0.6, 0.6), between(-1, 1)).normalize();
+    const range = between(5, 90);
+    const a = castShot(origin, dir, range, g.colliders, []);
+    const b = castShot(origin, dir, range, plain, []);
+    assert.ok(Math.abs(a.distance - b.distance) < 1e-6, `ray ${i}: dist ${a.distance} vs ${b.distance}`);
+    assert.equal(a.worldHit?.box ?? null, b.worldHit?.box ?? null, `ray ${i}: hit box mismatch`);
+    if (a.worldHit) {
+      hits++;
+      assert.ok(a.point.distanceTo(b.point) < 1e-5, `ray ${i}: point mismatch`);
+      assert.deepEqual(a.normal.toArray(), b.normal.toArray(), `ray ${i}: normal mismatch`);
+    }
+    ray.set(origin, dir);
+    const anyA = !!raycastColliders(g.colliders, ray, range, hitA, { ignoreShots: true, anyHit: true });
+    const anyB = !!raycastColliders(plain, ray, range, hitB, { ignoreShots: true, anyHit: true });
+    assert.equal(anyA, anyB, `ray ${i}: anyHit mismatch`);
+  }
+  assert.ok(hits > 500, `tested ${hits} wall hits`);
+
+  // 500 random XZ columns: boxesAtXZ must contain every collider whose XZ footprint covers (x, z).
+  for (let i = 0; i < 500; i++) {
+    const x = between(mallBounds.minX, mallBounds.maxX);
+    const z = between(mallBounds.minZ, mallBounds.maxZ);
+    const y = [0.2, 1.8, 6.5, 11.6][i % 4];
+    const floorFrom = (list) => {
+      let best = -Infinity;
+      for (const b of list) if (b.max.y <= y + 0.2 && b.max.y > best && b.min.x <= x && b.max.x >= x && b.min.z <= z && b.max.z >= z) best = b.max.y;
+      return best;
+    };
+    assert.equal(floorFrom(boxesAtXZ(g.colliders, x, z)), floorFrom(plain), `column ${i} floor mismatch`);
+  }
 });

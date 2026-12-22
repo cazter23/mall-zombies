@@ -52,6 +52,23 @@ canvas {
   opacity: 0;
 }
 
+/* Instant zero-asset boot splash (created by boot.js before main.js builds the mall) */
+.boot-splash {
+  font-family: var(--font-ui, system-ui, sans-serif);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.boot-splash-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: #ff8cc8;
+  text-shadow: 0 0 18px rgba(255, 89, 148, 0.53);
+}
+.boot-splash-sub {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
 /* Crosshair: a zero-size anchor at screen center. --gap is set from JS (the spread cone's edge). */
 .crosshair {
   --gap: 6px;
@@ -64,32 +81,33 @@ canvas {
 }
 .ch-line {
   position: absolute;
+  top: 0;
+  left: 0;
   background: #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  will-change: transform;
 }
 .ch-top,
 .ch-bottom {
-  left: -1px;
   width: 2px;
   height: var(--len);
 }
 .ch-top {
-  top: calc(-1 * (var(--gap) + var(--len)));
+  transform: translate3d(-1px, calc(-1 * (var(--gap) + var(--len))), 0);
 }
 .ch-bottom {
-  top: var(--gap);
+  transform: translate3d(-1px, var(--gap), 0);
 }
 .ch-left,
 .ch-right {
-  top: -1px;
   width: var(--len);
   height: 2px;
 }
 .ch-left {
-  left: calc(-1 * (var(--gap) + var(--len)));
+  transform: translate3d(calc(-1 * (var(--gap) + var(--len))), -1px, 0);
 }
 .ch-right {
-  left: var(--gap);
+  transform: translate3d(var(--gap), -1px, 0);
 }
 /* The Barcode Scanner's scan: a red ring round the crosshair filling clockwise (hud.setCharge), brighter when the scan completes. */
 .ch-charge {
@@ -133,7 +151,7 @@ canvas {
   background: radial-gradient(ellipse at center, rgba(200, 0, 20, 0) 45%, rgba(200, 0, 20, 0.85) 100%);
 }
 
-/* Poppy Corn's butter (ui/hud.js splatButter): greasy blobs, kept off the crosshair; JS sets opacity and its fade */
+/* Poppy Corn's butter (ui/hud.js splatButter): greasy blobs, kept off the crosshair; JS sets duration and toggles .show/.alt */
 .butter-splat {
   position: absolute;
   inset: 0;
@@ -147,6 +165,20 @@ canvas {
     radial-gradient(circle at 29% 82%, rgba(255, 230, 140, 0.78) 0 9%, rgba(255, 230, 140, 0) 10.5%),
     radial-gradient(circle at 88% 58%, rgba(255, 214, 80, 0.8) 0 4%, rgba(255, 214, 80, 0) 5.5%),
     radial-gradient(ellipse at center, rgba(255, 200, 60, 0) 50%, rgba(255, 200, 60, 0.5) 100%);
+}
+.butter-splat.show {
+  animation: butter-fade 3s ease-in forwards;
+}
+.butter-splat.show.alt {
+  animation-name: butter-fade-b;
+}
+@keyframes butter-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes butter-fade-b {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 /* A scoped gun's eyepiece (ui/hud.js setScope): a square the height of the screen, centred, holding a circle of tinted glass in a dark ring;
@@ -416,6 +448,7 @@ kbd {
   width: 0;
   height: 0;
   opacity: 0;
+  will-change: transform, opacity;
 }
 .hitmarker span {
   position: absolute;
@@ -436,8 +469,14 @@ kbd {
   opacity: 1;
   animation: hitmarker-pop 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+.hitmarker.show.alt {
+  animation-name: hitmarker-pop-b;
+}
 .hitmarker.show.head {
   animation: hitmarker-head 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.hitmarker.show.head.alt {
+  animation-name: hitmarker-head-b;
 }
 .hitmarker.head span {
   width: 2.5px;
@@ -446,6 +485,9 @@ kbd {
 }
 .hitmarker.show.kill {
   animation: hitmarker-kill 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.hitmarker.show.kill.alt {
+  animation-name: hitmarker-kill-b;
 }
 .hitmarker.kill span {
   width: 2.5px;
@@ -456,11 +498,23 @@ kbd {
   0% { transform: scale(1.35); }
   100% { transform: scale(1); }
 }
+@keyframes hitmarker-pop-b {
+  0% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
 @keyframes hitmarker-head {
   0% { transform: scale(1.85); }
   100% { transform: scale(1.45); }
 }
+@keyframes hitmarker-head-b {
+  0% { transform: scale(1.85); }
+  100% { transform: scale(1.45); }
+}
 @keyframes hitmarker-kill {
+  0% { transform: scale(2.0); }
+  100% { transform: scale(1.5); }
+}
+@keyframes hitmarker-kill-b {
   0% { transform: scale(2.0); }
   100% { transform: scale(1.5); }
 }
@@ -682,6 +736,7 @@ kbd {
 }
 /* Floats up from just ABOVE the store-credit card, so it never covers the card's label (it used to start inside it). */
 .points-pop {
+  --pop-x: 0px;
   position: absolute;
   right: 14px;
   bottom: calc(100% + 4px);
@@ -691,7 +746,15 @@ kbd {
   line-height: 0.9;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
   white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.points-pop.show {
   animation: points-float 0.9s ease-out forwards;
+}
+.points-pop.show.alt {
+  animation-name: points-float-b;
 }
 .points-pop.gain {
   color: #69ffad;
@@ -704,11 +767,21 @@ kbd {
 @keyframes points-float {
   from {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(var(--pop-x), 0, 0);
   }
   to {
     opacity: 0;
-    transform: translateY(-46px);
+    transform: translate3d(var(--pop-x), -46px, 0);
+  }
+}
+@keyframes points-float-b {
+  from {
+    opacity: 1;
+    transform: translate3d(var(--pop-x), 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--pop-x), -46px, 0);
   }
 }
 
@@ -1076,20 +1149,45 @@ kbd {
   margin: 0;
   text-align: center;
 }
-/* FPS counter (Settings > Video) */
+/* FPS counter (Settings > Graphics): minimal floating HUD readout */
 .fps {
   position: absolute;
-  top: 8px;
-  right: 12px;
+  top: var(--hud-margin);
+  right: var(--hud-margin);
   display: none;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.5);
-  color: #9ef0b5;
-  font: 13px/1.4 monospace;
+  align-items: baseline;
+  gap: 5px;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.85;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
 }
 .fps.show {
-  display: block;
+  display: inline-flex;
+}
+.fps-value {
+  font: 600 22px/0.95 var(--font-hud);
+  font-variant-numeric: tabular-nums;
+  color: var(--paper-light, #fff8e8);
+  letter-spacing: 0.02em;
+}
+.fps-unit {
+  font: 700 10px/1 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mint, #b5e1cf);
+}
+.fps.warn .fps-value {
+  color: var(--mall-yellow, #ffd166);
+}
+.fps.low .fps-value {
+  color: var(--sunset-pink, #ff5994);
+}
+.hud.minimap-on .fps {
+  right: calc(var(--hud-margin) + var(--minimap-size) * var(--ui-space) + 14px);
+}
+.hud:has(.fps.show):not(.minimap-on) .hud-right-stack {
+  top: calc(var(--hud-margin) + 28px);
 }
 
 .controls-list {

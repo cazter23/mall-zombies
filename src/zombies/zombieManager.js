@@ -9,6 +9,8 @@
 
 import * as THREE from 'three';
 import { createTankDeaths } from './tankDeath.js';
+import { setBakedGeometryCacheLimit, flushBakedGeometryCache } from './shopperBake.js';
+import { perf } from '../config/performance.js';
 import { feel } from '../config/feel.js';
 import { mascotGold, mascotGoldTypes, mascotTypes, zombieTypes, zombieCrowd, zombieFailsafe, zombieSpawn } from '../config/zombies.js';
 import { pickMascotVariant } from './mascotVariants.js';
@@ -323,6 +325,13 @@ export function createZombieManager({
   const slotPoint = { x: 0, z: 0 };
   const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   let playerStillTime = 0; // seconds the player has been (nearly) standing still
+  // Preallocated containers reused at 60 Hz to avoid per-tick Map/Set/object churn.
+  const surroundSlots = new Map();
+  const surroundSlotPool = [];
+  const surroundCandidates = [];
+  const surroundCandPool = [];
+  const surroundTaken = new Set();
+  const compareCandidates = (a, b) => a.d - b.d;
 
   function assignSurroundSlots(dt) {
     const crowd = zombieCrowd;
@@ -337,7 +346,8 @@ export function createZombieManager({
     const sector = (crowd.surroundSectorDegrees + (180 - crowd.surroundSectorDegrees) * wrap) * (Math.PI / 180);
 
     // Build this tick's valid slots (walkable, and no wall between the player and the slot).
-    const slots = new Map(); // key -> { x, z, ring }
+    surroundSlots.clear();
+    let poolIdx = 0;
     for (let ring = 0; ring < crowd.surroundRings; ring++) {
       const radius = contact + ring * crowd.surroundRingSpacing;
       const count = Math.max(1, Math.floor((2 * Math.PI * radius) / crowd.surroundSlotSpacing));
@@ -348,43 +358,56 @@ export function createZombieManager({
         slotPoint.z = p.z + Math.sin(angle) * radius;
         if (!nav.isWalkableAt(slotPoint.x, slotPoint.z, p.y)) continue;
         if (!nav.clearLine(p.x, p.z, slotPoint.x, slotPoint.z, p.y)) continue;
-        slots.set(ring * 1000 + k, { x: slotPoint.x, z: slotPoint.z, ring, angle });
+        let slotObj = surroundSlotPool[poolIdx];
+        if (!slotObj) surroundSlotPool[poolIdx] = slotObj = { x: 0, z: 0, ring: 0, angle: 0 };
+        poolIdx++;
+        slotObj.x = slotPoint.x; slotObj.z = slotPoint.z; slotObj.ring = ring; slotObj.angle = angle;
+        surroundSlots.set(ring * 1000 + k, slotObj);
       }
     }
 
     // Who's close enough to take a slot? Nearest first, so the front of the crowd gets the inner ring.
-    const candidates = [];
-    for (const z of zombies) {
+    surroundCandidates.length = 0;
+    let candIdx = 0;
+    const playerLayer = nav.layerOf(p.y);
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
       z.slot = null;
       if (!z.isAlive || z.type.boss || z.state === 'spawning') continue;
       const d = z.distanceTo(player);
       if (d > crowd.surroundRadius) continue;
-      if (nav.layerOf(z.position.y) !== nav.layerOf(p.y)) continue; // (a zombie on another floor takes the route to you, not a slot)
+      if (nav.layerOf(z.position.y) !== playerLayer) continue; // (a zombie on another floor takes the route to you, not a slot)
       if (!nav.clearLine(z.position.x, z.position.z, p.x, p.z, p.y)) continue;
-      candidates.push({ z, d });
+      let entry = surroundCandPool[candIdx];
+      if (!entry) surroundCandPool[candIdx] = entry = { z: null, d: 0 };
+      candIdx++;
+      entry.z = z; entry.d = d;
+      surroundCandidates.push(entry);
     }
-    candidates.sort((a, b) => a.d - b.d);
+    surroundCandidates.sort(compareCandidates);
 
-    const taken = new Set();
-    for (const { z } of candidates) {
+    surroundTaken.clear();
+    for (let i = 0; i < surroundCandidates.length; i++) {
+      const z = surroundCandidates[i].z;
       // Only slots on my side of the player (the sector widens when the player stands still).
       const bearing = Math.atan2(z.position.z - p.z, z.position.x - p.x);
-      const onMySide = (s) => Math.abs(wrapAngle(s.angle - bearing)) <= sector;
       // Innermost ring with a free slot on my side (inner rings fill first, so zombies close in).
       let freeRing = Infinity;
-      for (const [k, s] of slots) if (!taken.has(k) && s.ring < freeRing && onMySide(s)) freeRing = s.ring;
+      for (const [k, s] of surroundSlots) {
+        if (!surroundTaken.has(k) && s.ring < freeRing && Math.abs(wrapAngle(s.angle - bearing)) <= sector) freeRing = s.ring;
+      }
       if (freeRing === Infinity) {
         z.slotKey = null;
         continue; // nothing free on my side: follow the route with spacing (bunching up behind)
       }
       // Keep my slot if it's still there, on my side, nobody nearer took it, and nothing's free further in.
-      const prev = z.slotKey !== null ? slots.get(z.slotKey) : null;
-      let key = prev && !taken.has(z.slotKey) && onMySide(prev) && prev.ring <= freeRing ? z.slotKey : null;
+      const prev = z.slotKey !== null ? surroundSlots.get(z.slotKey) : null;
+      let key = prev && !surroundTaken.has(z.slotKey) && Math.abs(wrapAngle(prev.angle - bearing)) <= sector && prev.ring <= freeRing ? z.slotKey : null;
       if (key === null) {
         // Otherwise the free slot on that ring, on my side, closest to me.
         let best = Infinity;
-        for (const [k, s] of slots) {
-          if (taken.has(k) || s.ring !== freeRing || !onMySide(s)) continue;
+        for (const [k, s] of surroundSlots) {
+          if (surroundTaken.has(k) || s.ring !== freeRing || Math.abs(wrapAngle(s.angle - bearing)) > sector) continue;
           const d = Math.hypot(s.x - z.position.x, s.z - z.position.z);
           if (d < best) {
             best = d;
@@ -396,12 +419,15 @@ export function createZombieManager({
         z.slotKey = null;
         continue; // all slots taken: just follow the route with spacing
       }
-      taken.add(key);
-      const s = slots.get(key);
-      z.slot = { x: s.x, z: s.z };
+      surroundTaken.add(key);
+      const s = surroundSlots.get(key);
+      if (!z._slotPoint) z._slotPoint = { x: 0, z: 0 };
+      z._slotPoint.x = s.x;
+      z._slotPoint.z = s.z;
+      z.slot = z._slotPoint;
       z.slotKey = key;
     }
-    for (const z of zombies) if (!z.slot) z.slotKey = null;
+    for (let i = 0; i < zombies.length; i++) if (!zombies[i].slot) zombies[i].slotKey = null;
   }
 
   let updating = false; // true while update() walks the zombie list
@@ -453,6 +479,7 @@ export function createZombieManager({
     // instead of a random nearby one (debug); `fanOwner` / `healthMultiplier` = a boss's summoned fan (no rewards, never
     // past the round's max alive, never out of the chute).
     spawn(typeId = 'shopper', at = null, { variant = null, gold = null, nearest = false, fanOwner = null, healthMultiplier = 1, spawnPoints: requestedPoints = null } = {}) {
+      setBakedGeometryCacheLimit(perf.shopperBake?.lruEntries ?? 256);
       if (fanOwner && zombies.filter(z => z.isAlive).length >= maxAliveForRound(getRound())) return null;
       const cap = economy.zombieMix[typeId]?.maxAlive;
       if (cap && zombies.filter(z => z.isAlive && z.type.id === typeId).length >= cap) typeId = 'shopper';
@@ -539,6 +566,8 @@ export function createZombieManager({
       spawnClock = 0;
       for (const { helmet } of helmets) helmet.dispose();
       helmets.length = 0;
+      setBakedGeometryCacheLimit(0);
+      flushBakedGeometryCache();
     },
 
     // Fixed-tick update.
@@ -548,6 +577,7 @@ export function createZombieManager({
       soundClock += dt;
       nav.update(dt, player.position);
       ctx.canAttack = canAttack();
+      ctx.deferHitboxes = true; // manager refreshes every alive zombie's hitboxes once below, after overlap shoves
       assignSurroundSlots(dt);
       for (const z of zombies) {
         if (z.leaveTimer !== undefined) {

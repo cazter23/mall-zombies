@@ -65,7 +65,19 @@ function build(colliders) {
       }
     }
   }
-  return Object.assign(grid, { usable: true, minX, minZ, cols, rows, cellSize, cells });
+  return Object.assign(grid, {
+    usable: true,
+    minX,
+    minZ,
+    maxX: minX + cols * cellSize,
+    maxZ: minZ + rows * cellSize,
+    cols,
+    rows,
+    cellSize,
+    cells,
+    stamp: new Uint32Array(count),
+    stampGen: 0,
+  });
 }
 
 /** The grid for this list, built or rebuilt if the list changed; null while the list is read whole. */
@@ -109,6 +121,186 @@ export function indexAfter(order, n) {
   let i = 0;
   while (i < order.length && order[i] <= n) i++;
   return i;
+}
+
+/**
+ * The boxes whose XZ footprint can cover point (x, z), in collider list order.
+ * Falls back to the full collider list when no grid is active or (x, z) is outside the grid.
+ */
+export function boxesAtXZ(colliders, x, z) {
+  const cell = cellFor(colliders, x, z, 0);
+  return cell ? cell.boxes : colliders;
+}
+
+const rayScratch = { x: 0, y: 0, z: 0 };
+
+// Exact ray-AABB intersection matching THREE.Ray.intersectBox, returning t >= 0 (or -1 if missed) without allocations.
+function intersectRayBox(ox, oy, oz, dx, dy, dz, box, outPoint) {
+  let tmin, tmax, tymin, tymax, tzmin, tzmax;
+  const invx = 1 / dx;
+  if (invx >= 0) {
+    tmin = (box.min.x - ox) * invx;
+    tmax = (box.max.x - ox) * invx;
+  } else {
+    tmin = (box.max.x - ox) * invx;
+    tmax = (box.min.x - ox) * invx;
+  }
+  const invy = 1 / dy;
+  if (invy >= 0) {
+    tymin = (box.min.y - oy) * invy;
+    tymax = (box.max.y - oy) * invy;
+  } else {
+    tymin = (box.max.y - oy) * invy;
+    tymax = (box.min.y - oy) * invy;
+  }
+  if (tmin > tymax || tymin > tmax) return -1;
+  if (tymin > tmin || isNaN(tmin)) tmin = tymin;
+  if (tymax < tmax || isNaN(tmax)) tmax = tymax;
+  const invz = 1 / dz;
+  if (invz >= 0) {
+    tzmin = (box.min.z - oz) * invz;
+    tzmax = (box.max.z - oz) * invz;
+  } else {
+    tzmin = (box.max.z - oz) * invz;
+    tzmax = (box.min.z - oz) * invz;
+  }
+  if (tmin > tzmax || tzmin > tmax) return -1;
+  if (tzmin > tmin || isNaN(tmin)) tmin = tzmin;
+  if (tzmax < tmax || isNaN(tmax)) tmax = tzmax;
+  if (tmax < 0) return -1;
+  const t = tmin >= 0 ? tmin : tmax;
+  if (outPoint) {
+    outPoint.x = ox + dx * t;
+    outPoint.y = oy + dy * t;
+    outPoint.z = oz + dz * t;
+  }
+  return t;
+}
+
+/**
+ * Raycast against `colliders` using a 2D Amanatides-Woo DDA traversal over the collision grid.
+ * Returns the nearest hit `{ box, distance, point }` (matching the plain linear loop, including tie-breaking by
+ * collider list order), or `null` if nothing is hit within `maxDist`.
+ * With `anyHit: true`, returns `{ box, distance }` on the first blocker strictly closer than `maxDist`.
+ */
+export function raycastColliders(colliders, ray, maxDist, outPoint = null, {
+  ignoreShots = false,
+  skipContainingOrigin = true,
+  anyHit = false,
+} = {}) {
+  const ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z;
+  const dx = ray.direction.x, dy = ray.direction.y, dz = ray.direction.z;
+  const grid = gridOf(colliders);
+  if (!grid) {
+    let bestBox = null;
+    let bestDist = maxDist;
+    for (let i = 0; i < colliders.length; i++) {
+      const box = colliders[i];
+      if (ignoreShots && box.ignoreShots) continue;
+      if (skipContainingOrigin && ox >= box.min.x && ox <= box.max.x && oy >= box.min.y && oy <= box.max.y && oz >= box.min.z && oz <= box.max.z) continue;
+      const t = intersectRayBox(ox, oy, oz, dx, dy, dz, box, rayScratch);
+      if (t >= 0 && t < bestDist) {
+        if (anyHit) return { box, distance: t };
+        bestDist = t;
+        bestBox = box;
+        if (outPoint) outPoint.set(rayScratch.x, rayScratch.y, rayScratch.z);
+      }
+    }
+    return bestBox ? { box: bestBox, distance: bestDist, point: outPoint } : null;
+  }
+
+  // Intersect ray with the grid's XZ rectangle to find [tStart, tEnd] within [0, maxDist].
+  let tStart = 0;
+  let tEnd = maxDist;
+  if (dx === 0) {
+    if (ox < grid.minX || ox > grid.maxX) return null;
+  } else {
+    const inv = 1 / dx;
+    let a = (grid.minX - ox) * inv;
+    let b = (grid.maxX - ox) * inv;
+    if (a > b) { const tmp = a; a = b; b = tmp; }
+    if (a > tStart) tStart = a;
+    if (b < tEnd) tEnd = b;
+    if (tStart > tEnd) return null;
+  }
+  if (dz === 0) {
+    if (oz < grid.minZ || oz > grid.maxZ) return null;
+  } else {
+    const inv = 1 / dz;
+    let a = (grid.minZ - oz) * inv;
+    let b = (grid.maxZ - oz) * inv;
+    if (a > b) { const tmp = a; a = b; b = tmp; }
+    if (a > tStart) tStart = a;
+    if (b < tEnd) tEnd = b;
+    if (tStart > tEnd) return null;
+  }
+
+  const cs = grid.cellSize;
+  const cols = grid.cols;
+  const rows = grid.rows;
+  const cells = grid.cells;
+  const stamp = grid.stamp;
+  let gen = (grid.stampGen + 1) >>> 0;
+  if (gen === 0) { stamp.fill(0); gen = 1; }
+  grid.stampGen = gen;
+
+  let c = Math.floor((ox + dx * tStart - grid.minX) / cs);
+  let r = Math.floor((oz + dz * tStart - grid.minZ) / cs);
+  if (c < 0) c = 0; else if (c >= cols) c = cols - 1;
+  if (r < 0) r = 0; else if (r >= rows) r = rows - 1;
+
+  const stepC = dx > 0 ? 1 : (dx < 0 ? -1 : 0);
+  const stepR = dz > 0 ? 1 : (dz < 0 ? -1 : 0);
+  const tDeltaX = dx !== 0 ? Math.abs(cs / dx) : Infinity;
+  const tDeltaZ = dz !== 0 ? Math.abs(cs / dz) : Infinity;
+  let tMaxX = dx !== 0 ? ((grid.minX + (c + (dx > 0 ? 1 : 0)) * cs) - ox) / dx : Infinity;
+  let tMaxZ = dz !== 0 ? ((grid.minZ + (r + (dz > 0 ? 1 : 0)) * cs) - oz) / dz : Infinity;
+
+  let bestBox = null;
+  let bestDist = maxDist;
+  let bestOrder = Infinity;
+  let tCurrent = tStart;
+
+  for (;;) {
+    const cell = cells[r * cols + c];
+    const boxes = cell.boxes;
+    const order = cell.order;
+    for (let k = 0; k < boxes.length; k++) {
+      const idx = order[k];
+      if (stamp[idx] === gen) continue;
+      stamp[idx] = gen;
+      const box = boxes[k];
+      if (ignoreShots && box.ignoreShots) continue;
+      if (skipContainingOrigin && ox >= box.min.x && ox <= box.max.x && oy >= box.min.y && oy <= box.max.y && oz >= box.min.z && oz <= box.max.z) continue;
+      const t = intersectRayBox(ox, oy, oz, dx, dy, dz, box, rayScratch);
+      if (t >= 0 && (t < bestDist || (t === bestDist && idx < bestOrder))) {
+        if (anyHit && t < maxDist) return { box, distance: t };
+        if (t < maxDist) {
+          bestDist = t;
+          bestOrder = idx;
+          bestBox = box;
+          if (outPoint) outPoint.set(rayScratch.x, rayScratch.y, rayScratch.z);
+        }
+      }
+    }
+
+    if (stepC === 0 && stepR === 0) break;
+    if (tMaxX < tMaxZ) {
+      tCurrent = tMaxX;
+      if (tCurrent > tEnd || tCurrent > bestDist + EPS) break;
+      c += stepC;
+      if (c < 0 || c >= cols) break;
+      tMaxX += tDeltaX;
+    } else {
+      tCurrent = tMaxZ;
+      if (tCurrent > tEnd || tCurrent > bestDist + EPS) break;
+      r += stepR;
+      if (r < 0 || r >= rows) break;
+      tMaxZ += tDeltaZ;
+    }
+  }
+
+  return bestBox ? { box: bestBox, distance: bestDist, point: outPoint } : null;
 }
 
 /**

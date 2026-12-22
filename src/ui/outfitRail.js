@@ -70,9 +70,16 @@ export function createOutfitRail({ variant = 'hud' } = {}) {
     pulse(slot) {
       const tag = tags[slot];
       if (!tag || tag.classList.contains('empty')) return;
-      tag.classList.remove('pulse');
-      void tag.offsetWidth; // (restart the animation)
-      tag.classList.add('pulse');
+      if (tag.classList.contains('pulse')) {
+        if (typeof tag.getAnimations === 'function') {
+          for (const a of tag.getAnimations({ subtree: true })) {
+            a.currentTime = 0;
+            a.play();
+          }
+        }
+      } else {
+        tag.classList.add('pulse');
+      }
       clearTimeout(tag._pulseTimer);
       tag._pulseTimer = setTimeout(() => tag.classList.remove('pulse'), cfg.pulseSeconds * 1000);
     },

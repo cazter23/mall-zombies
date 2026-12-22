@@ -143,8 +143,24 @@ export function createFirstFrameGate({ renderer, scene, camera, target = () => n
   };
 }
 
+/** Release Three.js's cached material -> program bindings on scene materials so stale preset programs drop to 0 refs. */
+function releaseScenePrograms(views) {
+  const seen = new Set();
+  for (const { scene } of views) {
+    scene.traverse((o) => {
+      if (!o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m || seen.has(m)) continue;
+        seen.add(m);
+        m.dispose?.();
+      }
+    });
+  }
+}
+
 export function createShaderWarmup({
-  renderer, views, target = () => null, signature = () => '', extras = null, holdOff = () => false,
+  renderer, views, target = () => null, signature = () => '', extras = null, viewExtras = null, holdOff = () => false,
   budgetMs = perf.warmup.budgetMs, firstBatch = perf.warmup.firstBatch, now = () => performance.now(),
 }) {
   const kept = new Set();
@@ -153,19 +169,38 @@ export function createShaderWarmup({
   let run = 0; // (a compile that finishes after the settings changed again is ignored)
   let queue = []; // [{ view, objects }] still to draw
   let batch = firstBatch;
-  let made = null; // the extras of this warm-up
+  let made = null; // the extras of this warm-up (world scene)
+  let madeViews = []; // optional per-view extras (e.g., all unequipped viewmodel guns)
 
-  function start(sig) {
-    run += 1;
-    builtFor = sig;
+  function disposeExtras() {
     made?.dispose();
-    releasePrograms(renderer, kept); // (the old settings' shaders: the ones still in use stay, the rest go)
-    made = extras?.() ?? null;
-    for (const root of made?.roots ?? []) views[0].scene.add(root);
+    made = null;
+    for (const entry of madeViews) entry?.dispose?.();
+    madeViews = [];
+  }
+
+  function attachBuiltExtras() {
+    for (const root of made?.roots ?? []) {
+      if (!root.parent) views[0].scene.add(root);
+    }
+    if (viewExtras) {
+      for (let i = 0; i < viewExtras.length; i++) {
+        if (!viewExtras[i] || !views[i]) continue;
+        const extra = viewExtras[i]();
+        if (!extra) continue;
+        madeViews.push(extra);
+        for (const root of extra.roots ?? []) {
+          if (!root.parent) views[i].scene.add(root);
+        }
+      }
+    }
+  }
+
+  function beginCompile(mine) {
+    attachBuiltExtras();
     // Every light answers the warm-up layer too, so a warm-up draw is lit by the same lights as a real one.
     for (const { scene } of views) scene.traverse((o) => { if (o.isLight) o.layers.enable(WARM_LAYER); });
     state = 'compiling';
-    const mine = run;
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(target()); // (which target the world is drawn into is part of each shader)
     const compiles = views.map(({ scene, camera }) => renderer.compileAsync(scene, camera));
@@ -182,9 +217,24 @@ export function createShaderWarmup({
     });
   }
 
+  function start(sig) {
+    const switching = builtFor !== null;
+    run += 1;
+    builtFor = sig;
+    disposeExtras();
+    // On a graphics preset switch, release old material -> program references first so stale programs actually free.
+    if (switching) releaseScenePrograms(views);
+    releasePrograms(renderer, kept); // (the old settings' shaders: the ones still in use stay, the rest go)
+    made = extras?.() ?? null;
+    if (made && typeof made.step === 'function' && !made.done) {
+      state = 'building';
+      return;
+    }
+    beginCompile(run);
+  }
+
   function finish() {
-    made?.dispose(); // (their shaders stay: kept above)
-    made = null;
+    disposeExtras(); // (their shaders stay: kept above)
     queue = [];
     state = 'done';
   }
@@ -199,6 +249,11 @@ export function createShaderWarmup({
       if (holdOff()) return;
       const sig = signature();
       if (sig !== builtFor) start(sig);
+      if (state === 'building') {
+        made.step(budgetMs, now);
+        if (made.done) beginCompile(run);
+        return;
+      }
       if (state !== 'drawing') return;
       // A few objects per frame: as many as fit the budget (a batch that ran long is followed by a smaller one).
       const t0 = now();
@@ -218,8 +273,7 @@ export function createShaderWarmup({
 
     dispose() {
       run += 1;
-      made?.dispose();
-      made = null;
+      disposeExtras();
       releasePrograms(renderer, kept);
       state = 'waiting';
       builtFor = null;

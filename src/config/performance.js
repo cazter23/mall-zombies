@@ -27,6 +27,37 @@ export const perf = {
     timeoutMs: 20000, // ...or until this long has passed (a slow or stuck compile): then it draws and compiles what it needs
   },
 
+  // game/ambience.js: how often the continuous ambient mix re-runs wall occlusion rays.
+  ambience: {
+    mixIntervalSeconds: 0.1, // 10 Hz (60 Hz audio panning/occlusion is indistinguishable from 10 Hz)
+    instantTurnRadians: 0.5, // sudden snap/teleport turns bypass the throttle immediately
+  },
+
+  // fx/impactMarks.js: 2D XZ spatial grid for the ~2,200 still meshes so wall hits only test meshes along the ray.
+  impactGrid: {
+    cellSize: 4, // metres per cell
+  },
+
+  // zombies/navigation.js: double-buffered time-slicing for flow-field refreshes so 4 Hz floods never spike a single tick.
+  nav: {
+    cellsPerTick: 3500, // max Dijkstra cell expansions per 60 Hz tick (full open mall ~14k cells -> 4 ticks)
+  },
+
+  // world/staticBatch.js: roughness/metalness step for merging untextured standard materials (0 = exact match),
+  // and automatic per-room sign/poster canvas atlasing parameters.
+  batching: {
+    materialQuantize: 0.05,
+    atlasMaxSize: 2048,
+    atlasMaxSource: 1024, // leave pre-built 2048px multi-sign atlases untouched
+    atlasMaxArea: 393216, // 768x512 max per tile so huge 1024x1024 decals don't punch holes in sign atlases
+    atlasPad: 4, // 2 px extruded gutter per side prevents mipmap bleed at grazing angles
+  },
+
+  // zombies/shopperBake.js: LRU cap of zero-ref baked bone geometries retained mid-run to avoid combat GC churn.
+  shopperBake: {
+    lruEntries: 256,
+  },
+
   // tests/drawBudget.test.js: the most things any benchmark shot may ask the graphics card to draw (counted headless: the
   // map and its props, no gun, zombies or post-processing), every door open. Set a little over what the mall draws today.
   drawBudget: {

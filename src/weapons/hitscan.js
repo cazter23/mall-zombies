@@ -15,6 +15,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { raycastColliders } from '../world/colliderGrid.js';
 
 const ray = new THREE.Ray();
 const localRay = new THREE.Ray();
@@ -42,20 +43,12 @@ export function castShot(origin, direction, range, colliders, shootables, maxTar
   best.normal.copy(direction).negate();
 
   // World geometry. Boxes flagged `ignoreShots` (e.g. a dummy's walk-blocker) don't stop bullets.
-  for (const box of colliders) {
-    if (box.ignoreShots) continue;
-    if (box.containsPoint(origin)) continue; // never hit the box we're standing inside of
-    const hit = ray.intersectBox(box, scratch);
-    if (!hit) continue;
-    const d = hit.distanceTo(origin);
-    if (d < best.distance) {
-      wallBox = box;
-      best.distance = d;
-      best.point.copy(hit);
-      boxNormalAt(box, hit, best.normal);
-      best.target = null;
-      best.part = null;
-    }
+  const wallHit = raycastColliders(colliders, ray, range, scratch, { ignoreShots: true, skipContainingOrigin: true });
+  if (wallHit) {
+    wallBox = wallHit.box;
+    best.distance = wallHit.distance;
+    best.point.copy(scratch);
+    boxNormalAt(wallBox, scratch, best.normal);
   }
 
   // Shootables: each one's nearest hitbox along the ray, if it's in front of the wall.
@@ -103,17 +96,19 @@ export function castShot(origin, direction, range, colliders, shootables, maxTar
   return best;
 }
 
-// Which face of the box is `point` on? Writes that face's outward normal.
+// Which face of the box is `point` on? Writes that face's outward normal (zero allocations).
 function boxNormalAt(box, point, out) {
-  const faces = [
-    [Math.abs(point.x - box.min.x), -1, 0, 0],
-    [Math.abs(point.x - box.max.x), 1, 0, 0],
-    [Math.abs(point.y - box.min.y), 0, -1, 0],
-    [Math.abs(point.y - box.max.y), 0, 1, 0],
-    [Math.abs(point.z - box.min.z), 0, 0, -1],
-    [Math.abs(point.z - box.max.z), 0, 0, 1],
-  ];
-  let nearest = faces[0];
-  for (const f of faces) if (f[0] < nearest[0]) nearest = f;
-  return out.set(nearest[1], nearest[2], nearest[3]);
+  let minD = Math.abs(point.x - box.min.x);
+  let nx = -1, ny = 0, nz = 0;
+  let d = Math.abs(point.x - box.max.x);
+  if (d < minD) { minD = d; nx = 1; ny = 0; nz = 0; }
+  d = Math.abs(point.y - box.min.y);
+  if (d < minD) { minD = d; nx = 0; ny = -1; nz = 0; }
+  d = Math.abs(point.y - box.max.y);
+  if (d < minD) { minD = d; nx = 0; ny = 1; nz = 0; }
+  d = Math.abs(point.z - box.min.z);
+  if (d < minD) { minD = d; nx = 0; ny = 0; nz = -1; }
+  d = Math.abs(point.z - box.max.z);
+  if (d < minD) { nx = 0; ny = 0; nz = 1; }
+  return out.set(nx, ny, nz);
 }

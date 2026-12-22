@@ -364,6 +364,7 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
   const geometries = new Set();
   const materials = new Set();
   const shared = { lit: new Map(), halo: new Map(), dead: new Map(), backing: new Map() };
+  const compacted = { lit: null, halo: null, dead: null, backing: null };
   const halos = []; // every halo mesh (setQuality hides them)
   const flickers = []; // flickering parts: { style, level, on, timer, rand, litMat, haloMat, baseColor }
   const quality = { halo: true, flicker: true };
@@ -607,6 +608,8 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
     const s = supply();
     for (const m of shared.lit.values()) m.color.copy(m.userData.baseColor).multiplyScalar(s);
     for (const m of shared.halo.values()) m.opacity = cfg.halo.opacity * s;
+    if (compacted.lit) compacted.lit.color.setScalar(s);
+    if (compacted.halo) compacted.halo.opacity = cfg.halo.opacity * s;
     for (const part of flickers) applyLevel(part, part.level);
   }
 
@@ -681,12 +684,113 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
     halos.length = 0;
     flickers.length = 0;
     Object.values(shared).forEach((map) => map.clear());
+    compacted.lit = compacted.halo = compacted.dead = compacted.backing = null;
+  }
+
+  /**
+   * Merge steady (non-flickering) neon meshes across all colours inside each spatial cell of this area using vertex
+   * colours (1 lit + 1 halo + 1 dead + 1 backing draw call per cell). Preserves setPower / setBrownout / setQuality
+   * and leaves every flickering part untouched.
+   */
+  function compact({ cellSize = 16, upperY = 6 } = {}) {
+    if (disposed) return;
+    root.updateWorldMatrix(true, true);
+    const invRoot = root.matrixWorld.clone().invert();
+    const matToRoot = new THREE.Matrix4();
+    const box = new THREE.Box3();
+    const center = new THREE.Vector3();
+    const buckets = new Map();
+    const steadyRoles = new Set(['lit', 'halo', 'dead', 'backing']);
+
+    root.traverse((o) => {
+      if (!o.isMesh || !steadyRoles.has(o.userData.neon)) return;
+      box.setFromObject(o).getCenter(center);
+      const role = o.userData.neon;
+      const key = `${role}|${Math.floor(center.x / cellSize)}|${Math.floor(center.z / cellSize)}|${center.y > upperY ? 1 : 0}`;
+      let list = buckets.get(key);
+      if (!list) { list = []; buckets.set(key, list); }
+      list.push(o);
+    });
+
+    function compactedMaterial(role) {
+      if (compacted[role]) return compacted[role];
+      const s = supply();
+      let m;
+      if (role === 'lit') {
+        m = new THREE.MeshBasicMaterial({ color: new THREE.Color(s, s, s), vertexColors: true });
+      } else if (role === 'halo') {
+        m = new THREE.MeshBasicMaterial({
+          color: 0xffffff, vertexColors: true, transparent: true, opacity: cfg.halo.opacity * s,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        });
+      } else if (role === 'dead') {
+        m = new THREE.MeshStandardMaterial({
+          color: 0xffffff, vertexColors: true, roughness: cfg.dead.roughness, metalness: cfg.dead.metalness,
+        });
+      } else {
+        m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8 });
+      }
+      m.userData.neon = role;
+      compacted[role] = own(m, materials);
+      return m;
+    }
+
+    const removedHalos = new Set();
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      const role = list[0].userData.neon;
+      const pieces = [];
+      for (const m of list) {
+        const g = m.geometry.clone();
+        for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+        if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        if (!g.index) {
+          const count = g.attributes.position.count;
+          const idx = count > 65535 ? new Uint32Array(count) : new Uint16Array(count);
+          for (let i = 0; i < count; i++) idx[i] = i;
+          g.setIndex(new THREE.BufferAttribute(idx, 1));
+        }
+        g.clearGroups();
+        matToRoot.multiplyMatrices(invRoot, m.matrixWorld);
+        g.applyMatrix4(matToRoot);
+        // Bake the mesh's un-dimmed colour into vertex colours (HDR intensity included for 'lit'; supply() scales via material).
+        const col = role === 'lit' ? (m.material.userData.baseColor ?? m.material.color) : m.material.color;
+        const vCount = g.attributes.position.count;
+        const rgb = new Float32Array(vCount * 3);
+        for (let i = 0; i < rgb.length; i += 3) {
+          rgb[i] = col.r; rgb[i + 1] = col.g; rgb[i + 2] = col.b;
+        }
+        g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+        pieces.push(g);
+      }
+      const geometry = mergeGeometries(pieces, false);
+      for (const p of pieces) p.dispose();
+      if (!geometry) continue;
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+      addMesh(root, geometry, compactedMaterial(role), role);
+      for (const m of list) {
+        const parent = m.parent;
+        m.removeFromParent();
+        if (role === 'halo') removedHalos.add(m);
+        if (geometries.has(m.geometry)) {
+          m.geometry.dispose();
+          geometries.delete(m.geometry);
+        }
+        if (parent && parent !== root && parent.children.length === 0) parent.removeFromParent();
+      }
+    }
+    if (removedHalos.size) {
+      for (let i = halos.length - 1; i >= 0; i--) {
+        if (removedHalos.has(halos[i])) halos.splice(i, 1);
+      }
+    }
   }
 
   return {
     group: root,
     tube, text, shape, sign,
-    update, setQuality, setPower, setFailures, setBrownout, stats, dispose,
+    update, setQuality, setPower, setFailures, setBrownout, stats, compact, dispose,
     get power() { return power; },
     get brownout() { return brownout; },
     get failure() { return failure; },

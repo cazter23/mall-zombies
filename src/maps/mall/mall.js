@@ -1187,6 +1187,7 @@ export function buildMall(scene, colliders) {
   // The concourse pass (maps/mall/concourse.js, config/concourse.js): shopfronts, the mall section, floor patterns, painted
   // light under panels and neon, fixtures, stories, the campaign and wayfinding. Last, so every neon sign is already placed.
   buildConcourse({ kit, looks, props, layout: LAYOUT, upperY });
+  looks.compact(); // merge steady neon tubes and static light pools per area/cell
 
   // The horror layer (game/features/horror.js, config/look.js horror): which lamps and neon it may kill, area by area
   // (areas are zone lighting's grades, so a power cut darkens the same space its grade covers).

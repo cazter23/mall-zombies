@@ -517,12 +517,12 @@ export class Zombie {
       else if (this.isAlive && this.state !== 'spawning') {
         this.standStill(dt, ctx);
         this.faceToward(this.hold.point, dt);
-        this.updateHitboxes();
+        if (!ctx.deferHitboxes) this.updateHitboxes();
         return;
       }
     }
     if (this.isAlive && this.state !== 'spawning' && this.control?.(dt, ctx)) {
-      this.updateHitboxes();
+      if (!ctx.deferHitboxes) this.updateHitboxes();
       return;
     }
     const attack = this.type.attack;
@@ -543,7 +543,7 @@ export class Zombie {
         }
         this.velocity.x = this.velocity.z = 0;
         this.standStill(dt, ctx); // gravity continues, including on stairs
-        this.updateHitboxes();
+        if (!ctx.deferHitboxes) this.updateHitboxes();
         return;
       }
     }
@@ -553,7 +553,7 @@ export class Zombie {
       this.velocity.z *= Math.exp(-this.staggerDrag * dt);
       this.velocity.y = Math.max(this.velocity.y - feel.movement.gravity * dt, -feel.movement.maxFallSpeed);
       moveAndCollide(this.position, this.velocity, dt, this.type.radius, this.type.height, ctx.colliders, feel.movement.stepTolerance);
-      this.updateHitboxes();
+      if (!ctx.deferHitboxes) this.updateHitboxes();
       return;
     }
 
@@ -566,18 +566,18 @@ export class Zombie {
       }
       this.standStill(dt, ctx);
       this.faceToward(ctx.player.position, dt);
-      this.updateHitboxes();
+      if (!ctx.deferHitboxes) this.updateHitboxes();
       return;
     }
     if ((this.mascotSeek >= 0 || this.mascotLift > 0) && this.isAlive && this.state !== 'spawning') {
       this.updateReclaim(dt, ctx);
-      this.updateHitboxes();
+      if (!ctx.deferHitboxes) this.updateHitboxes();
       return;
     }
 
     if (this.confusion && this.isAlive) {
       updateConfusion(this, dt, ctx);
-      this.updateHitboxes();
+      if (!ctx.deferHitboxes) this.updateHitboxes();
       return;
     }
 
@@ -649,7 +649,7 @@ export class Zombie {
       if (this.stateTime >= t.fallSeconds + t.corpseSeconds + t.sinkSeconds) this.removed = true;
     }
 
-    if (this.isAlive) this.updateHitboxes();
+    if (this.isAlive && !ctx.deferHitboxes) this.updateHitboxes();
   }
 
   // --- Charge (Cart Pusher) -----------------------------------------------------------

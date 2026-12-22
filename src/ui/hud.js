@@ -64,15 +64,29 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   hud.append(hurt);
   let lastHurt = -1;
 
+  // Restart a CSS animation without a synchronous layout reflow (uses Web Animations API when available).
+  function restartCssClass(node, cls) {
+    if (node.classList.contains(cls)) {
+      if (typeof node.getAnimations === 'function') {
+        for (const a of node.getAnimations({ subtree: true })) {
+          a.currentTime = 0;
+          a.play();
+        }
+      }
+    } else {
+      node.classList.add(cls);
+    }
+  }
+
   // Poppy Corn's butter on the screen ('mascotPopBlast' with butter): greasy blobs that fade away.
   const butter = el('div', 'butter-splat');
   hud.append(butter);
+  let butterAlt = false;
   function splatButter(seconds) {
-    butter.style.transition = 'none';
-    butter.style.opacity = '1';
-    void butter.offsetWidth; // (restart the fade)
-    butter.style.transition = `opacity ${seconds}s ease-in`;
-    butter.style.opacity = '0';
+    butterAlt = !butterAlt;
+    butter.style.animationDuration = `${seconds}s`;
+    butter.classList.toggle('alt', butterAlt);
+    butter.classList.add('show');
   }
 
   // Cartoon speed lines at the screen edges while sprinting.
@@ -206,6 +220,19 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   pointsHorizon.setAttribute('aria-hidden', 'true');
   points.append(pointsLabel, pointsValue, pointsHorizon);
   let lastPoints = null;
+  // Ring buffer of reusable .points-pop elements so automatic fire never creates/destroys DOM nodes mid-combat.
+  const POINTS_POOL_SIZE = 12;
+  const pointsPool = Array.from({ length: POINTS_POOL_SIZE }, () => {
+    const pop = el('div', 'points-pop');
+    pop.hidden = true;
+    pop.addEventListener('animationend', () => {
+      pop.classList.remove('show', 'gold-card');
+      pop.hidden = true;
+    });
+    points.append(pop);
+    return { el: pop, alt: false };
+  });
+  let pointsPoolCursor = 0;
 
   // Top-left: the round number (flashes during the break between rounds).
   const roundCounter = el('div', 'round-counter');
@@ -289,9 +316,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       announceBanner.style.animationDuration = `${seconds}s`;
       announceKicker.textContent = kicker;
       announceText.textContent = text;
-      announceBanner.classList.remove('show');
-      void announceBanner.offsetWidth;
-      announceBanner.classList.add('show');
+      restartCssClass(announceBanner, 'show');
     },
     hide() { announceBanner.classList.remove('show'); },
   });
@@ -388,10 +413,14 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   vitals.append(secondChance, outfitRail.el, armour, health, sprint);
   hud.append(vitals);
 
-  // FPS counter (Settings > Video), top right.
+  // FPS counter (Settings > Graphics), top right.
   const fpsCounter = el('div', 'fps');
+  const fpsValue = el('span', 'fps-value');
+  const fpsUnit = el('span', 'fps-unit', 'FPS');
+  fpsCounter.append(fpsValue, fpsUnit);
   hud.append(fpsCounter);
   let lastFps = -1;
+  let lastFpsBand = 0; // 0 = normal (>=55), 1 = warn (30..54), 2 = low (<30)
 
   // Flowing lanes keep growing rewards/PA copy clear of other tickets and bosses.
   const checklist = el('div', 'closing-boxes');
@@ -430,6 +459,17 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   let lastFull = null;
   let uiScale = 1, textSize = 1;
   const refreshTextLayout = () => document.documentElement.classList.toggle('ui-expanded', uiScale * textSize > 1.35);
+  let lastBossHp = -1;
+  let lastBossNotice = null;
+  let lastOrderOpen = false;
+  let lastFittingOpen = false;
+  let lastRoundFlashing = false;
+  let lastSecondChance = false;
+  let lastClosingNull = true;
+  let lastDimmed = false;
+  let lastDead = false;
+  let hitMarkerAlt = false;
+  let ammoKickAlt = false;
 
   return {
     element: hud,
@@ -443,6 +483,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     setBoss(zombie) {
       if (zombie !== displayedBoss) {
         displayedBoss = zombie;
+        lastBossHp = -1;
+        lastBossNotice = null;
         bossBar.hidden = !zombie;
         bossBar.setAttribute('data-boss', zombie?.type.id ?? '');
         bossBar.classList.toggle('boss-bar-janitor', zombie?.type.id === 'janitor');
@@ -450,6 +492,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
         if (zombie) {
           bossWarning.textContent = zombie.type.barSymbol ?? '!';
           bossNotice.textContent = zombie.type.barNotice ?? '';
+          lastBossNotice = bossNotice.textContent;
           bossName.textContent = zombie.type.name;
           bossTitle.textContent = zombie.type.title;
           bossHealth.setAttribute('aria-label', `${zombie.type.name} health`);
@@ -457,9 +500,18 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
         }
       }
       if (zombie) {
-        bossHealth.value = Math.max(0, zombie.health - (zombie.type.damageFloor ?? 0));
-        if (zombie.type.speechlessNotice) bossNotice.textContent = zombie.state === 'speechless' ? zombie.type.speechlessNotice : zombie.type.barNotice;
-        if (zombie.followers !== undefined) bossNotice.textContent = `${zombie.type.barNotice}: ${Math.floor(zombie.followers)}%`;
+        const hp = Math.max(0, zombie.health - (zombie.type.damageFloor ?? 0));
+        if (hp !== lastBossHp) {
+          lastBossHp = hp;
+          bossHealth.value = hp;
+        }
+        let notice = lastBossNotice;
+        if (zombie.type.speechlessNotice) notice = zombie.state === 'speechless' ? zombie.type.speechlessNotice : zombie.type.barNotice;
+        if (zombie.followers !== undefined) notice = `${zombie.type.barNotice}: ${Math.floor(zombie.followers)}%`;
+        if (notice !== lastBossNotice) {
+          lastBossNotice = notice;
+          bossNotice.textContent = notice;
+        }
       }
     },
 
@@ -485,9 +537,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
         clearTimeout(purchaseTimer);
         purchaseStamp.textContent = kind === 'fittingRoom' ? `Changed into ${label}`
           : kind === 'workshop' || kind === 'ritual' ? label : `${kind === 'attachment' && cost === 0 ? 'Refitted' : 'Purchased'}: ${kind === 'attachment' ? upgrades.attachments[id]?.name ?? label : label}`;
-        purchaseStamp.classList.remove('show');
-        void purchaseStamp.offsetWidth;
-        purchaseStamp.classList.add('show');
+        restartCssClass(purchaseStamp, 'show');
         purchaseTimer = setTimeout(() => purchaseStamp.classList.remove('show'), ui.purchaseSeconds * 1000);
       });
       events.on('wardrobeChange', ({ slot, worn }) => {
@@ -547,14 +597,22 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
     // Build-A-Blaster's order form: null hides it. labels = button names for the device in use.
     setOrderForm(view, labels) {
-      orderFormView.update(view, labels);
-      hud.classList.toggle('menu-open', !!view); // (no crosshair over the form)
+      const open = !!view;
+      if (open || lastOrderOpen) orderFormView.update(view, labels);
+      if (open !== lastOrderOpen) {
+        lastOrderOpen = open;
+        hud.classList.toggle('menu-open', open); // (no crosshair over the form)
+      }
     },
 
     // The fitting-room picker: null hides it (game/features/fittingRoomPicker.js view). Same labels as the order form.
     setFittingRoom(view, labels) {
-      fittingRoomView.update(view, labels);
-      hud.classList.toggle('fitting-open', !!view);
+      const open = !!view;
+      if (open || lastFittingOpen) fittingRoomView.update(view, labels);
+      if (open !== lastFittingOpen) {
+        lastFittingOpen = open;
+        hud.classList.toggle('fitting-open', open);
+      }
     },
 
     // A dropped shopping bag's direction: null hides it (game/bagDrops.js status).
@@ -567,7 +625,10 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     },
 
     setClosing(lines, markers) {
-      checklist.hidden = lines === null;
+      const isNull = lines === null;
+      if (isNull && lastClosingNull) return;
+      lastClosingNull = isNull;
+      checklist.hidden = isNull;
       for (const [index, { id, box, marker }] of closingLines.entries()) {
         marker.update(lines ? markers[id] ?? null : null);
         if (!lines) continue;
@@ -602,19 +663,31 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     setFps(fps) {
       if (fps === lastFps) return;
       lastFps = fps;
-      fpsCounter.textContent = `${fps} FPS`;
+      fpsValue.textContent = String(fps);
+      const band = fps < 30 ? 2 : fps < 55 ? 1 : 0;
+      if (band !== lastFpsBand) {
+        lastFpsBand = band;
+        fpsCounter.classList.toggle('warn', band === 1);
+        fpsCounter.classList.toggle('low', band === 2);
+      }
     },
 
     // While a menu is up the combat HUD fades out.
     setDimmed(dimmed) {
-      hud.classList.toggle('dimmed', dimmed);
-      if (dimmed) clearNotices();
+      const next = !!dimmed;
+      if (next === lastDimmed) return;
+      lastDimmed = next;
+      hud.classList.toggle('dimmed', next);
+      if (next) clearNotices();
     },
 
     // Dead: hide the combat HUD (crosshair, ammo, prompts).
     setDead(dead) {
-      hud.classList.toggle('dead', dead);
-      if (dead) clearNotices();
+      const next = !!dead;
+      if (next === lastDead) return;
+      lastDead = next;
+      hud.classList.toggle('dead', next);
+      if (next) clearNotices();
     },
 
     // --- Points ---
@@ -625,16 +698,18 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       lastPoints = value;
     },
 
-    // A "+60" (or "-500") that floats up from the points counter and fades out.
+    // A "+60" (or "-500") that floats up from the points counter and fades out (pooled, compositor-only).
     pointsPopup(amount, style) {
       if (amount === 0) return;
-      const pop = el('div', `points-pop ${amount > 0 ? 'gain' : 'spend'}`);
+      const slot = pointsPool[pointsPoolCursor];
+      pointsPoolCursor = (pointsPoolCursor + 1) % POINTS_POOL_SIZE;
+      const pop = slot.el;
+      slot.alt = !slot.alt;
       const gold = style === 'goldCard' && amount > 0;
-      pop.classList.toggle('gold-card', gold);
+      pop.className = `points-pop ${amount > 0 ? 'gain' : 'spend'}${gold ? ' gold-card' : ''} show${slot.alt ? ' alt' : ''}`;
       pop.textContent = `${amount > 0 ? '+' : '-'}${Math.abs(amount)}${gold ? ' ★' : ''}`;
-      pop.style.right = `${Math.round(Math.random() * 40)}px`; // a little scatter so pop-ups don't stack
-      points.append(pop);
-      pop.addEventListener('animationend', () => pop.remove());
+      pop.style.setProperty('--pop-x', `${-Math.round(Math.random() * 40)}px`); // scatter via transform, zero layout
+      pop.hidden = false;
     },
 
     // --- Rounds ---
@@ -656,14 +731,15 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
     showRoundBanner(n, label = null) {
       roundBanner.textContent = label ?? `Round ${n}`;
-      roundBanner.classList.remove('show');
-      void roundBanner.offsetWidth; // restart the animation
-      roundBanner.classList.add('show');
+      restartCssClass(roundBanner, 'show');
     },
 
     // The counter blinks during the break between rounds.
     setRoundFlashing(flashing) {
-      roundCounter.classList.toggle('flashing', flashing);
+      const next = !!flashing;
+      if (next === lastRoundFlashing) return;
+      lastRoundFlashing = next;
+      roundCounter.classList.toggle('flashing', next);
     },
 
     // Retail store occupancy / wave progress tracker.
@@ -718,7 +794,10 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     },
 
     setSecondChance(held) {
-      secondChance.hidden = !held;
+      const next = !!held;
+      if (next === lastSecondChance) return;
+      lastSecondChance = next;
+      secondChance.hidden = !next;
     },
 
     setHealth(fraction, regenWait = null) {
@@ -804,11 +883,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
     // A shot connected. Headshots get a bigger yellow marker; kills get a red one.
     showHitMarker({ headshot, killed }) {
-      hitMarker.className = 'hitmarker';
-      void hitMarker.offsetWidth; // force a reflow so rapid hits re-trigger cleanly
-      hitMarker.classList.add('show');
-      if (headshot) hitMarker.classList.add('head');
-      if (killed) hitMarker.classList.add('kill');
+      hitMarkerAlt = !hitMarkerAlt;
+      hitMarker.className = `hitmarker show${hitMarkerAlt ? ' alt' : ''}${headshot ? ' head' : ''}${killed ? ' kill' : ''}`;
       clearTimeout(hitMarkerTimeout);
       hitMarkerTimeout = setTimeout(() => { hitMarker.className = 'hitmarker'; }, feel.effects.hitMarkerSeconds * 1000);
     },
@@ -945,9 +1021,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
       const sameGun = lastActiveGunId === weapon.def.id;
       if (lastActiveGunId && !sameGun && secondary) {
-        ammoSecondary.classList.remove('switched');
-        void ammoSecondary.offsetWidth;
-        ammoSecondary.classList.add('switched');
+        restartCssClass(ammoSecondary, 'switched');
       }
       lastActiveGunId = weapon.def.id;
 
@@ -966,8 +1040,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       if (key === lastAmmoKey) return;
       lastAmmoKey = key;
       if (sameGun && lastMag !== null && weapon.magazine < lastMag) {
-        ammoMag.classList.remove('kick');
-        void ammoMag.offsetWidth;
+        ammoKickAlt = !ammoKickAlt;
+        ammoMag.classList.toggle('alt', ammoKickAlt);
         ammoMag.classList.add('kick');
       }
       lastMag = weapon.magazine;

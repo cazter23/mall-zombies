@@ -48,14 +48,17 @@ test('post-processing starts on High and switches between High, Low and Off by f
   assert.equal(post.quality, 'high');
   assert.equal(post.bloomPass.enabled, true);
   assert.equal(post.lensPass.enabled, true);
-  const high = post.composer.renderTarget1.samples;
-  assert.ok(high >= 1, 'MSAA on High');
+  const high = post.sceneTarget.samples;
+  assert.ok(high >= 1, 'MSAA on High lives on the dedicated sceneTarget');
+  assert.equal(post.composer.renderTarget1.samples, 0, 'composer ping-pong targets stay non-MSAA');
+  assert.equal(post.composer.renderTarget2.samples, 0, 'composer ping-pong targets stay non-MSAA');
   const passes = [...post.composer.passes];
 
   post.setQuality('low');
   assert.equal(post.quality, 'low');
   assert.equal(post.bloomPass.enabled, false);
   assert.equal(post.lensPass.enabled, false);
+  assert.equal(post.sceneTarget.samples, 0);
   assert.equal(post.composer.renderTarget1.samples, 0);
   assert.equal(post.composer.renderTarget2.samples, 0);
 
@@ -64,8 +67,9 @@ test('post-processing starts on High and switches between High, Low and Off by f
 
   post.setQuality('high');
   assert.equal(post.bloomPass.enabled && post.lensPass.enabled, true, 'back to the full look');
-  assert.equal(post.composer.renderTarget1.samples, high);
-  assert.equal(post.composer.renderTarget2.samples, high);
+  assert.equal(post.sceneTarget.samples, high);
+  assert.equal(post.composer.renderTarget1.samples, 0);
+  assert.equal(post.composer.renderTarget2.samples, 0);
   assert.deepEqual(post.composer.passes, passes, 'the same pass objects: nothing was rebuilt');
   assert.throws(() => post.setQuality('ultra'), /unknown quality/);
 });
