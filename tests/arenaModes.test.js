@@ -419,3 +419,15 @@ test('an arena death files its best round under its arena, counts in the totals,
   // Read back by a new session.
   assert.deepEqual(createCareerStats({ storage }).snapshot().arenas.cinema, { best: 9, runs: 2 });
 });
+
+test('Last Showing Box Office removes the cut SHARPENING window and meleePosition', (t) => {
+  const { g } = game(t);
+  const cinema = g.map.arenas.cinema;
+  const desk = cinema.features.find((f) => f.kind === 'upgradeDesk');
+  assert.ok(desk);
+  assert.equal(desk.meleePosition, undefined);
+  assert.ok(desk.secondChancePosition);
+  const labels = [];
+  cinema.group.traverse((o) => { if (o.name === 'arena_boxoffice_label') labels.push(o); });
+  assert.equal(labels.length, 2, 'only WARRANTIES and SECOND CHANCE labels remain');
+});

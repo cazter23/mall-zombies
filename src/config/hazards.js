@@ -190,7 +190,7 @@ export const hazards = {
     hitFlashRadius: 1.25,
     hitFlashDuration: 0.12,
     triggerSound: 'incentiveSecurity',
-    pulseSound: 'hit',
+    pulseSound: 'stuffingNeon',
   },
 
   // --- Phase 2: Food Court Fryer Blast (game/features/fryerHazard.js) ---
@@ -222,7 +222,6 @@ export const hazards = {
     playerSlowFactor: 0.8,
     playerGraceSeconds: 1.0, // (the valve stands on the apron: time to step off it)
     // Visuals & audio. The slick is dark, glossy hot oil with a bright rim so it reads on the warm Food Court tiles.
-    slickColor: 0x6e3208,
     slickEdgeColor: 0xffa21f,
     waveColor: 0xffd27a,
     slickOpacity: 0.87,
@@ -294,7 +293,6 @@ export const hazards = {
     playerDamage: 0,
     playerSlowFactor: 0.9,
     // Visuals & audio.
-    slickColor: 0x38b8ff,
     slickEdgeColor: 0x8ef2ff,
     waveColor: 0xc8faff,
     slickOpacity: 0.3,
@@ -477,7 +475,7 @@ export const hazards = {
     finaleFlashRadius: 2.2,
     finaleFlashDuration: 0.28,
     triggerSound: 'incentiveSecurity',
-    pulseSound: 'stuffingLaser',
+    pulseSound: 'stuffingFryer',
     finaleSound: 'stuffingNeon',
   },
 };

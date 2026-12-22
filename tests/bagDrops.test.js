@@ -111,3 +111,17 @@ test('a bag you no longer have room for waits on the floor until it runs out; Pl
   assert.equal(bags.status, null);
   g.map.dispose();
 });
+
+test('pickupHeight is wired as floorTolerance for bag collection', () => {
+  const t = fixture(), { g, bags } = t;
+  const tooHigh = new THREE.Vector3(0, cfg.pickupHeight + 0.5, 12);
+  bags.debugDrop('sodaBomb', tooHigh);
+  t.walkTo(new THREE.Vector3(0, 0, 12));
+  assert.equal(bags.bag?.id, 'sodaBomb', 'above pickupHeight is not collected');
+  const within = new THREE.Vector3(0, cfg.pickupHeight - 0.1, 12);
+  bags.reset();
+  bags.debugDrop('sodaBomb', within);
+  t.walkTo(new THREE.Vector3(0, 0, 12));
+  assert.equal(bags.bag, null, 'within pickupHeight is collected');
+  g.map.dispose();
+});

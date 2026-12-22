@@ -191,12 +191,14 @@ test('Apparel Flash Sales require an available rack and stack with a coupon and 
   const paperHatRack = g.map.features.find(f => f.item === 'paperHat');
   standAt(game, paperHatRack);
   assert.equal(g.interactions.prompt?.priceLabel, 'Free');
+  assert.equal(g.interactions.prompt?.owned, true, 'owned rack reports owned: true during Apparel Flash Sales');
   game.press('KeyF', holdTicks);
   assert.equal(g.wardrobe.wearing('head'), 'paperHat');
   assert.equal(g.wallet.points, wallet, 'free');
   assert.equal(g.pricing.voucher, bossVouchers.discountCode);
   assert.ok(g.powerUps.effects.some(e => e.id === 'employeeDiscount'));
   standAt(game, rack);
+  assert.equal(g.interactions.prompt.owned, false, 'unowned rack reports owned: false');
   assert.equal(g.interactions.prompt.cost, expected);
   const before = g.wallet.points;
   game.press('KeyF', holdTicks);

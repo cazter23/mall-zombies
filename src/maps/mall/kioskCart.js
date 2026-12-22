@@ -127,6 +127,10 @@ function getSharedKioskAssets(kit) {
   const beacon = createBeacon({ color: look.beacons.kevin, ring: false, base: 1.95 });
   beacon.root.visible = false;
   liveRig.add(beacon.root);
+  // liveRig sits at the origin (inside hallway) when room culling tags the map; keep it off any room layer so Kevin stays visible everywhere.
+  liveRig.traverse((o) => {
+    if (o.isMesh || o.isSprite || o.isPoints || o.isLine) o.userData.alwaysVisible = true;
+  });
 
   function drawLabels(stock, prices, state) {
     const cell = labelsCanvas.width / kiosk.slots.length;

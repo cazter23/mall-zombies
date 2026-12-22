@@ -71,6 +71,16 @@ test('tagging: room meshes go on their room\'s layer, shared walls stay on layer
   for (const id of ['byteMe', 'playTimeToys'])
     assert.ok(byName(`store_${id}_back`).layers.isEnabled(courtLayer), `${id} stays sealed when the hallway is culled`);
   assert.equal(byName('storefront_0').layers.mask, 1, 'the start room / hallway wall is always drawn');
+  const kevinRig = byName('kevin_live_rig');
+  assert.ok(kevinRig, 'kevin_live_rig exists');
+  let kevinRenderables = 0;
+  kevinRig.traverse((o) => {
+    if (o.isMesh || o.isSprite || o.isPoints || o.isLine) {
+      kevinRenderables++;
+      assert.equal(o.layers.mask, 1, `${o.name || o.type} in kevin_live_rig stays on layer 0`);
+    }
+  });
+  assert.ok(kevinRenderables > 0, 'kevin_live_rig contains renderable nodes');
   culling.update();
   assert.deepEqual([...culling.visible], ['startRoom']);
   assert.equal(cam.layers.mask, 1 | (1 << 1), 'layer 0 + the start room');

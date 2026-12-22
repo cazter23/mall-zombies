@@ -140,6 +140,15 @@ export function createHazard({
 
   events?.on('playerDeath', () => {
     applyPlayerSlow(false);
+    if (phase === 'active') {
+      onStop?.({ finished: false });
+      phase = 'ready';
+      timer = 0;
+      pulseTimer = 0;
+      graceLeft = 0;
+    }
+    onCooldown?.(Infinity, 0);
+    show(phase, progress(), 0);
   });
 
   function update(dt) {
@@ -156,6 +165,7 @@ export function createHazard({
       if (pulseTimer <= 1e-9 && timer > -1e-9) {
         pulseTimer += cfg.pulseInterval;
         runPulse(false);
+        if (state.over || phase !== 'active') return;
       }
       if (timer <= 1e-9) {
         applyPlayerSlow(false);

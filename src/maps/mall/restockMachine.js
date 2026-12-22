@@ -202,7 +202,9 @@ export function buildRestockMachine({ kit, center, wallAt, facing, floorY = 0, s
   place(colU0 - 0.035, 1.49, colU1 + 0.035, 1.53, d(depth), d(depth + 0.048), trimMat); // bottom bezel
   place(colU0 - 0.035, 1.53, colU0, 1.84, d(depth), d(depth + 0.052), trimMat); // left bezel
   place(colU1, 1.53, colU1 + 0.035, 1.84, d(depth), d(depth + 0.052), trimMat); // right bezel
-  place(colU0, 1.53, colU1, 1.84, d(depth + 0.008), d(depth + 0.018), new THREE.MeshBasicMaterial({ map: screen.texture }));
+  const screenMat = new THREE.MeshBasicMaterial({ map: screen.texture });
+  screenMat.userData.animated = true;
+  place(colU0, 1.53, colU1, 1.84, d(depth + 0.008), d(depth + 0.018), screenMat);
 
   place(colU0, 0.98, colU1, 1.44, d(depth), d(depth + 0.022), trimMat); // keypad panel
   for (let r = 0; r < 4; r++) {

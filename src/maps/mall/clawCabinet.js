@@ -359,7 +359,9 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
   place(-half - 0.005, 0.86, half + 0.005, 0.9, 0, depth + 0.005, chromeMat); // chrome lip
   const screen = createScreen();
   place(-0.58, 0.5, 0.16, 0.84, depth, depth + 0.012, trimMat); // bezel
-  place(-0.55, 0.53, 0.13, 0.81, depth + 0.012, depth + 0.018, new THREE.MeshBasicMaterial({ map: screen.texture }));
+  const screenMat = new THREE.MeshBasicMaterial({ map: screen.texture });
+  screenMat.userData.animated = true;
+  place(-0.55, 0.53, 0.13, 0.81, depth + 0.012, depth + 0.018, screenMat);
   place(0.24, 0.54, 0.6, 0.84, depth, depth + 0.015, bodyDarkMat); // button panel
   sign('DROP!', 0.42, 0.805, depth + 0.025, { width: 0.2, height: 0.045, background: '#b8236f', color: '#fff3d6', font: 'arcade' });
   const button = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.05, 20), glow(colors.button));
