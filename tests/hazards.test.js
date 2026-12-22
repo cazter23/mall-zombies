@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { hazards } from '../src/config/hazards.js';
+import { audio } from '../src/config/audio.js';
 import { economy } from '../src/config/economy.js';
 import { hasStatNumber } from '../src/config/effectWords.js';
 
@@ -1533,11 +1534,14 @@ test('Projector Overdrive: standing inside the beam scorches the player with the
   assert.ok(g.stats.health <= healthBefore - projectorCfg.playerDamage, 'player standing in the center aisle takes scorch damage');
   assert.equal(g.stats.surfaceSpeed, projectorCfg.playerSlowFactor, 'glare slows a player inside the beam');
 
-  // Let a low-HP player expire to confirm the custom projector death report.
+  // Let a low-HP player expire to confirm the custom projector death report and immediate hazard shutdown.
   g.health.takeDamage(g.stats.health - 1);
   game.tick(Math.ceil((projectorCfg.pulseInterval + 0.05) / dt));
   assert.equal(g.health.isDead, true);
   assert.deepEqual(g.health.killedBy, { type: 'hazard', id: 'projector' });
+  assert.equal(projector.phase, 'ready', 'active hazard stops immediately on playerDeath');
+  assert.equal(g.stats.surfaceSpeed, 1, 'slow clears on playerDeath');
+  assert.equal(g.map.cinema.presentation.screen.userData.overdrive, false, 'screen overdrive turns off on playerDeath');
 
   // Play again resets active state, slow, screen overdrive, and matches a fresh snapshot.
   g.resetRun();
@@ -1568,6 +1572,16 @@ test('visual tails fade during cooldown and reset clears them immediately', () =
       else hazard.reset();
       assert.equal(tail.visible, false, name);
       hazard.reset();
+    }
+  }
+});
+
+test('every configured hazard sound exists in config/audio.js', () => {
+  for (const [key, entry] of Object.entries(hazards)) {
+    if (!entry || typeof entry !== 'object') continue;
+    for (const field of ['triggerSound', 'pulseSound', 'finaleSound', 'popSound']) {
+      if (entry[field] == null) continue;
+      assert.ok(Object.hasOwn(audio.sounds, entry[field]), `hazards.${key}.${field} (${entry[field]}) missing from audio.sounds`);
     }
   }
 });

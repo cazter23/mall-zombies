@@ -218,3 +218,47 @@ test('the screen shows the gun in hand and its ammo: the price when it needs a r
   assert.equal(shown.length, 2, 'the hook asks again each tick; the screen itself skips unchanged words');
   assert.equal(shown.at(-1).line, '400 PTS');
 });
+
+test('Return to Sender ammo redirects to the Returns Desk in whole-mall mode, but is buyable at RESTOCK-O-MATIC in sealed arenas', async () => {
+  const { headlessGame } = await import('./helpers/headlessGame.js');
+  const t = headlessGame(), { g } = t;
+  try {
+    g.gun.give(weapons.returnToSender);
+    t.tick(60);
+    g.gun.weapon.magazine = 0;
+    g.gun.weapon.reserve = 0;
+    const mallCache = featuresOf(g.map, 'ammoCache')[0];
+    g.map.areaUnlocks.unlock(mallCache.zone);
+    const mallItem = ammoCacheItem({ cache: mallCache, zones: g.map.zones, gun: g.gun, price: 400, sealed: false });
+    assert.ok(mallItem.blocked, 'redirected in whole-mall mode');
+    assert.equal(ammoScreenText({ gun: g.gun, price: 2500, sealed: false }).line, 'RETURNS DESK');
+
+    for (const arenaId of ['cinema', 'parkingLot']) {
+      g.setArena(arenaId);
+      g.gun.give(weapons.returnToSender);
+      t.tick(60);
+      g.gun.weapon.magazine = 0;
+      g.gun.weapon.reserve = 0;
+      g.wallet.earn(10000);
+      const cache = featuresOf(g.map, 'ammoCache').find((c) => c.zone === arenaId);
+      assert.ok(cache, `${arenaId}: has an open RESTOCK-O-MATIC`);
+      const p = cache.position;
+      const floorY = p.y > 4 ? g.map.navigation.floors[1] : 0;
+      g.player.teleport({
+        position: new THREE.Vector3(p.x + cache.normal.x * 1.1, floorY, p.z + cache.normal.z * 1.1),
+        yaw: Math.atan2(cache.normal.x, cache.normal.z),
+      });
+      g.player.pitch = 0;
+      t.tick(2);
+      const expectedCost = g.pricing.priceOf('closing', 'returnsAmmo');
+      assert.equal(g.interactions.prompt?.kind, 'ammoCache', `${arenaId}: RESTOCK-O-MATIC prompt`);
+      assert.equal(g.interactions.prompt.blocked, null, `${arenaId}: not blocked`);
+      assert.equal(g.interactions.prompt.cost, expectedCost, `${arenaId}: charges returnsAmmo price`);
+      assert.equal(ammoScreenText({ gun: g.gun, price: expectedCost, sealed: true }).line, `${expectedCost} PTS`);
+      const before = g.wallet.points;
+      t.press('KeyF', 40);
+      assert.equal(before - g.wallet.points, expectedCost, `${arenaId}: paid returnsAmmo price`);
+      assert.ok(g.gun.weapon.reserve > 0, `${arenaId}: refilled Return to Sender`);
+    }
+  } finally { g.map.dispose(); }
+});

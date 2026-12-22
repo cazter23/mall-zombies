@@ -50,7 +50,7 @@ export function buildRetailUnease({ map, player, rounds }) {
       if (look.runtime.horror === false || !atmosphere.ambient.enabled) { if (active) reset(); active = false; return; }
       active = true;
       if (!map.zones.atrium?.open) return;
-      forward.set(-Math.sin(player.yaw) * Math.cos(player.pitch ?? 0), -Math.sin(player.pitch ?? 0), -Math.cos(player.yaw) * Math.cos(player.pitch ?? 0));
+      forward.set(-Math.sin(player.yaw) * Math.cos(player.pitch ?? 0), Math.sin(player.pitch ?? 0), -Math.cos(player.yaw) * Math.cos(player.pitch ?? 0));
       const gaze = view(head);
       if (gaze.distance > cfg.range) { figure.visible = false; showing = 0; return; }
       cooldown = Math.max(0, cooldown - dt); feedTime -= dt; figureTime -= dt;

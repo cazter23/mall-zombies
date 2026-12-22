@@ -73,12 +73,11 @@ function boxOffice(kit, arena) {
   const label = (text, x, width, color, font) => {
     kit.sign(text, { x, y: Y + L.y, z: b.front + L.proud, width, height: L.height, facing: 1, background: '#1d1626', color, font }).name = 'arena_boxoffice_label';
   };
-  label('SHARPENING', b.center + b.windowOffset, 0.9, '#ffd23f', 'industrial');
   label('WARRANTIES', b.center, 0.9, '#7fe3e8', 'cinemaBody');
   label('SECOND CHANCE', b.center - b.windowOffset, 0.95, '#a4f3c4', 'dinerScript');
   return [{
     kind: 'upgradeDesk', name: `upgradedesk_arena_${arena.id}`, position: at(b.center), normal: new THREE.Vector3(0, 0, 1),
-    meleePosition: at(b.center + b.windowOffset), secondChancePosition: at(b.center - b.windowOffset),
+    secondChancePosition: at(b.center - b.windowOffset),
   }];
 }
 

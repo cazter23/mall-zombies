@@ -26,6 +26,7 @@ export function createBagDrops({ events, equipment, health, player, colliders = 
   const pickups = createFloorPickups(colliders, {
     ...pickupDefaults,
     pickupRadius: cfg.pickupRadius,
+    floorTolerance: cfg.pickupHeight,
   });
   let bag = null;
   let spin = 0;

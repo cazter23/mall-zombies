@@ -66,3 +66,15 @@ test('unsettling local sounds respect zone ownership, pause and comfort/atmosphe
     mix.reset(); mix.update(.1, true); assert.equal(calls.length, 1);
   } finally { look.runtime.horror = saved; atmosphere.ambient.enabled = ambient; }
 });
+
+test('positive pitch looks upward toward an elevated silhouette', () => {
+  const s = scene();
+  s.figure.position.set(0, 7, -6); // elevated above eye height (1.6 m), distance ~12.3 m (within range 15, >= minRange 7)
+  s.player.pitch = Math.atan2(7 - 1.6, 11); // looking up at the elevated silhouette
+  s.effect.update(cfg.silhouetteSeconds + 1);
+  assert.equal(s.figure.visible, true, 'positive pitch aims upward and triggers the silhouette sight check');
+  s.effect.reset();
+  s.player.pitch = -Math.atan2(7 - 1.6, 11); // looking down, away from the elevated silhouette
+  s.effect.update(cfg.silhouetteSeconds + 1);
+  assert.equal(s.figure.visible, false, 'negative pitch looks away downward');
+});

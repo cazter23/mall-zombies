@@ -13,6 +13,7 @@ export function buildWardrobeRack(spot, { map, pricing, interactions, wardrobe, 
     id,
     label: name,
     get verb() { return wardrobe.owns(id) ? 'wear' : 'buy'; },
+    get owned() { return wardrobe.owns(id); },
     position,
     get detail() { return wardrobe.ticketDetail(id); },
     get detailLines() { return wardrobe.statLines(id); }, // (which terms are upsides and which downsides: the HUD colours them)

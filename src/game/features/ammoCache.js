@@ -18,32 +18,37 @@
 
 import { closingTime } from '../../config/closingTime.js';
 
-const returnsOnly = (gun) => gun.def.id === closingTime.returnsDesk.weaponId;
+const isReturnsGun = (gun) => gun.def.id === closingTime.returnsDesk.weaponId;
+const returnsOnly = (gun, sealed = false) => !sealed && isReturnsGun(gun);
 
 export function buildAmmoCache(cache, { map, gun, pricing, interactions }) {
-  interactions.add(ammoCacheItem({ cache, zones: map.zones, gun, price: () => pricing.priceOf('ammoCache', gun.def.id) }));
+  const sealed = () => Boolean(map.areaUnlocks?.sealed);
+  const price = () => (isReturnsGun(gun) ? pricing.priceOf('closing', 'returnsAmmo') : pricing.priceOf('ammoCache', gun.def.id));
+  const onSale = () => (isReturnsGun(gun) ? pricing.discountOf('closing', 'returnsAmmo') : pricing.discountOf('ammoCache', gun.def.id)) > 0;
+  interactions.add(ammoCacheItem({ cache, zones: map.zones, gun, price, sealed }));
   if (!cache.screen) return null;
-  const refresh = () => cache.screen.show(ammoScreenText({ gun, price: pricing.priceOf('ammoCache', gun.def.id), sale: pricing.discountOf('ammoCache', gun.def.id) > 0 }));
+  const refresh = () => cache.screen.show(ammoScreenText({ gun, price: price(), sale: onSale(), sealed: sealed() }));
   refresh();
   return { update: refresh, reset: refresh }; // (features tick only while playing: the screen is cheap, it only redraws on a change)
 }
 
 // What the machine's screen says: the gun in hand, its ammo, and either FULL or the price.
-export function ammoScreenText({ gun, price, sale = false }) {
+export function ammoScreenText({ gun, price, sale = false, sealed = false }) {
   const w = gun.weapon;
   const name = gun.def.name.toUpperCase();
-  if (returnsOnly(gun)) return { title: name, ...closingTime.returnsDesk.screen };
+  if (returnsOnly(gun, sealed)) return { title: name, ...closingTime.returnsDesk.screen };
   if (w.isFull) return { title: name, line: 'FULL', note: `${w.magazine} / ${w.reserve}`, tone: '#7dffb0' };
   return { title: name, line: `${price} PTS`, note: `${w.magazine} / ${w.reserve}${sale ? '  SALE' : ''}`, tone: sale ? '#ffd23f' : '#ff9f43' };
 }
 
-export function ammoCacheItem({ cache, zones, gun, price }) {
+export function ammoCacheItem({ cache, zones, gun, price, sealed = false }) {
+  const isSealed = () => (typeof sealed === 'function' ? sealed() : Boolean(sealed));
   return {
     get label() {
       return `Ammo · ${gun.def.name}`; // shows which gun it's for
     },
-    get blocked() { return returnsOnly(gun) ? closingTime.returnsDesk.redirect : null; },
-    get priceLabel() { return returnsOnly(gun) ? closingTime.returnsDesk.name : null; },
+    get blocked() { return returnsOnly(gun, isSealed()) ? closingTime.returnsDesk.redirect : null; },
+    get priceLabel() { return returnsOnly(gun, isSealed()) ? closingTime.returnsDesk.name : null; },
     verb: 'buy',
     detail: 'Refills the held weapon’s magazine and reserve',
     kind: 'ammoCache',
@@ -54,7 +59,7 @@ export function ammoCacheItem({ cache, zones, gun, price }) {
       return typeof price === 'function' ? price() : price;
     },
     position: cache.position,
-    available: () => zones[cache.zone].open && (returnsOnly(gun) || !gun.weapon.isFull),
+    available: () => zones[cache.zone].open && (returnsOnly(gun, isSealed()) || !gun.weapon.isFull),
     use: () => gun.weapon.refill(),
   };
 }

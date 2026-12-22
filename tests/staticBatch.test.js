@@ -49,6 +49,13 @@ test('nothing dynamic, hidden, transparent, instanced or one-of-a-kind is merged
   }
   const tube = meshes(map.group).find((m) => m.name === 'service_aging_tube');
   assert.ok(tube.material.userData.animated && !tube.material.vertexColors, 'the flickering tube keeps its own material');
+  const boundMaps = new Set(meshes(map.group).map((m) => m.material?.map).filter(Boolean));
+  const ammoCaches = map.features.filter((f) => f.kind === 'ammoCache');
+  const clawSites = map.features.find((f) => f.kind === 'clawMachine').sites;
+  assert.equal(ammoCaches.length, 3);
+  assert.equal(clawSites.length, 6);
+  for (const cache of ammoCaches) assert.ok(boundMaps.has(cache.screen.texture), `${cache.name}: live LCD texture survives batching`);
+  for (const site of clawSites) assert.ok(boundMaps.has(site.cabinet.screen.texture), `claw ${site.id}: live LCD texture survives batching`);
   assert.ok(map.group.getObjectByName('markers').children.every((m) => m.parent), 'debug markers untouched');
   map.dispose();
 });
