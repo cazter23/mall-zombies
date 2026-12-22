@@ -304,19 +304,23 @@ test('the blast never touches Sunny, a practice dummy or anything else without a
   const fake = (extra) => {
     const position = new THREE.Vector3(0.5, 0, 9);
     const target = {
-      ...extra, isAlive: true, position, struck: 0,
+      ...extra, isAlive: true, position, struck: 0, splatColors: ['#ffffff'],
       hitboxes: [{ part: 'body', box: new THREE.Box3(new THREE.Vector3(0.2, 0, 8.7), new THREE.Vector3(0.8, 1.2, 9.3)) }],
       takeHit() { this.struck += 1; return { killed: false }; },
     };
     g.shootables.push(target);
     return target;
   };
-  const sunny = fake({ isSunny: true, noRewards: true, ignoreAimAssist: true, type: { id: 'plush' } }); // (noRewards, even with a type)
+  const sunny = fake({ isSunny: true, noRewards: true, ignoreAimAssist: true, type: { id: 'plush' } }); // (flagged Sunny, even with a type)
+  const sign = fake({ isRefundSign: true, noRewards: true, type: { id: 'sign' } }); // (a NO REFUNDS sign)
   const dummy = fake({}); // (a test-range dummy: no type)
+  const fan = fake({ noRewards: true, type: { id: 'shopper' } }); // (Skylar's fan: pays nothing, still a zombie)
   g.equipment.detonate('sodaBomb', new THREE.Vector3(0, 0.13, 9));
   assert.equal(sunny.struck, 0, 'Sunny untouched');
+  assert.equal(sign.struck, 0, 'sign untouched');
   assert.equal(dummy.struck, 0, 'dummy untouched');
-  for (const target of [sunny, dummy]) g.shootables.splice(g.shootables.indexOf(target), 1);
+  assert.equal(fan.struck, 1, 'a noRewards fan still takes the blast');
+  for (const target of [sunny, sign, dummy, fan]) g.shootables.splice(g.shootables.indexOf(target), 1);
 });
 
 test('melee is still V and R3 (R3 alone on the controller); RB is the Lethal throw now', () => {
@@ -418,4 +422,14 @@ test('death and Play again leave nothing behind: every thrown thing removed, the
   assert.equal(t2.g.equipment.isBusy, false);
   assert.deepEqual(snapshot(t2.g).equipment, fresh.equipment);
   assert.ok(t2.g.resetSteps.indexOf('equipment') === t2.g.resetSteps.indexOf('balls') + 1, 'right after balls');
+});
+
+test('throwing right into a thin wall pulls the start position back to this side', () => {
+  const t = fixture(), { g } = t;
+  const wallZ = g.player.position.z - 0.2;
+  g.colliders.push(new THREE.Box3(new THREE.Vector3(-4, 0, wallZ - 0.05), new THREE.Vector3(4, 3, wallZ + 0.05)));
+  t.press('KeyG', 1);
+  const ball = g.throwables.list[0];
+  assert.ok(ball, 'thrown');
+  assert.ok(ball.position.z > wallZ + 0.04, `pulled back to player side of wall (got ${ball.position.z} vs ${wallZ})`);
 });

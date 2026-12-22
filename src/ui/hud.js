@@ -1078,7 +1078,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     // `button` is the interact button for the device in use ("F", "X", "□").
     setInteract(info, button = 'F') {
       const key = info
-        ? JSON.stringify([info.blocked, info.title, info.label, info.verb, info.detail, info.kind, info.cost, info.originalCost, info.shortfall, info.canAfford, info.denied, button, info.progress.toFixed(2), !!info.sale])
+        ? JSON.stringify([info.blocked, info.title, info.label, info.verb, info.detail, info.kind, info.cost, info.originalCost, info.shortfall, info.canAfford, info.denied, info.free, button, info.progress.toFixed(2), !!info.sale])
         : '';
       if (key === lastInteractKey) return;
       lastInteractKey = key;
@@ -1088,13 +1088,13 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       // (an instant, free action like the claw's drop shows no price: the "[F] Press" badge says it all)
       interactCost.textContent = info.priceLabel
         ?? (info.instant && !info.cost ? '' : info.owned ? 'Owned · Free' : info.cost.toLocaleString('en-US'));
-      const isFree = !info.blocked && !info.sale && (info.owned || (info.cost === 0 && interactCost.textContent !== ''));
+      const isFree = !info.blocked && !info.sale && (info.owned || (info.cost === 0 && info.free !== false && interactCost.textContent !== ''));
       interact.classList.toggle('free', isFree);
       interact.classList.toggle('holding', !info.instant && info.progress > 0);
       interactOriginal.hidden = !info.sale || !(info.originalCost > info.cost);
       interactOriginal.textContent = `${(info.originalCost ?? info.cost).toLocaleString('en-US')}`;
       // Ordinary purchases need one line. Keep the terms only where they affect an upgrade decision.
-      const detail = ['attachment', 'workshop', 'ritual', 'tier', 'wardrobe', 'wardrobeMachine', 'armory', 'zombiePen', 'galleryRound', 'claw', 'clawAction', 'secondChance'].includes(info.kind) ? info.detail ?? '' : '';
+      const detail = ['attachment', 'workshop', 'ritual', 'tier', 'wardrobe', 'wardrobeMachine', 'armory', 'zombiePen', 'galleryRound', 'claw', 'clawAction', 'secondChance', 'kiosk', 'hazard'].includes(info.kind) ? info.detail ?? '' : '';
       if (detail !== lastInteractDetail) {
         lastInteractDetail = detail;
         // (detailLines: the Wardrobe's generated stat lines, each an upside or a downside)

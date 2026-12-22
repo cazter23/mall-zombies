@@ -1,7 +1,8 @@
 // =============================================================================
 // THE SPIN-O-MATIC SENTRY (Kiosk Kevin, Lethal; numbers: config/kiosk.js products.sentry.turret).
 // Once deployed (game/equipment.js settles it where it lands) it fires at the nearest zombie it can see, every fireSeconds, for
-// lifeSeconds. Targets: alive, a zombie type, not noRewards (never Sunny, fans or dummies), up out of the floor, within range,
+// lifeSeconds. Targets: alive, a real zombie type (zombies/targets.js: never Sunny, signs or dummies; fans are hit, they pay
+// nothing), up out of the floor, within range,
 // with nothing solid between its muzzle and the zombie's body. The shot is the hitscan (weapons/hitscan.js castShot) from its own
 // muzzle, against zombies only, so nothing else can soak it up. Damage: turret.damage x equipmentPower(round), always a body hit
 // (it can't aim: no headshot pay, no helmet bonus); bosses are hit normally. takeHit source 'equipment', weaponId 'sentry': its
@@ -14,11 +15,12 @@
 import * as THREE from 'three';
 import { castShot } from '../../weapons/hitscan.js';
 import { equipmentPower } from './equipmentDamage.js';
+import { isZombieTarget } from '../../zombies/targets.js';
 
 const centre = new THREE.Vector3();
 const toTarget = new THREE.Vector3();
 
-const canTarget = (target) => target.isAlive && target.type && !target.noRewards && target.state !== 'spawning';
+const canTarget = (target) => target.isAlive && isZombieTarget(target) && target.state !== 'spawning';
 
 /** The middle of a zombie's body hitbox (where it aims). */
 function bodyCentre(target, out) {

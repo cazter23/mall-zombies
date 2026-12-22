@@ -7,6 +7,9 @@ import { zombieTypes } from '../src/config/zombies.js';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound, zombieCountForRound } from '../src/config/economy.js';
 import { isObserved } from '../src/zombies/observation.js';
 import { createRounds } from '../src/game/rounds.js';
+import { workshopStuffings } from '../src/config/workshop.js';
+import { feel } from '../src/config/feel.js';
+import { createEffects } from '../src/fx/effects.js';
 
 function fixture() {
   const t = headlessGame(); t.tick();
@@ -109,6 +112,59 @@ test('plastic model preserves frozen limb transforms, animates death and release
   assert.notEqual(z.model.root.children[0].rotation.z, 0);
   let disposed = 0; z.model.root.children[0].children.find(o => o.isMesh).geometry.addEventListener('dispose', () => disposed++);
   z.model.dispose(); assert.equal(disposed, 1);
+});
+
+test('the plastic model slips onto its back with the hitboxes, glows with status, and tumbles in from the Returns Chute', () => {
+  const z = new Zombie({ type: zombieTypes.mannequin, health: 100, position: new THREE.Vector3(2, 0, 9), yaw: 0 });
+  z.setState('chasing');
+  const body = z.model.root.children[0];
+  // Popcorn Butter: down on its back with its head box.
+  z.applySlip(2, 6);
+  z.slipTotal = 2; z.slipTimer = 1; // fully lying down
+  z.model.update(0, z, 1);
+  assert.ok(Math.abs(body.rotation.x - workshopStuffings.popcornButter.puddle.slipAngle) < 1e-9, 'the plastic body lies flat');
+  z.updateHitboxes();
+  assert.ok(z.hitboxes[0].box.max.y < z.position.y + zombieTypes.mannequin.hitbox.headTop, 'the head box follows');
+  const headCenter = z.hitboxes[0].box.getCenter(new THREE.Vector3());
+  assert.ok(headCenter.z > z.position.z + 1.0, `slipped head box lies behind yaw=0 (+Z), got z=${headCenter.z.toFixed(2)}`);
+  // Status glow on the plastic materials, and back to clean.
+  z.slipTimer = 0;
+  z.applySlow(2, .5, 'antifreeze');
+  z.model.update(.016, z, 1);
+  const materials = new Set(); body.traverse(o => { if (o.isMesh) materials.add(o.material); });
+  assert.ok([...materials].every(m => m.emissive.r + m.emissive.g + m.emissive.b > 0), 'it glows with the chill');
+  z.slowTimer = 0; z.slowKind = null;
+  z.model.update(.016, z, 1);
+  assert.ok([...materials].every(m => m.emissive.r + m.emissive.g + m.emissive.b === 0), 'and clean again');
+  // Out of the Returns Chute: falls in tumbling, not rising through the floor.
+  z.setState('spawning'); z.stateTime = 0; z.dropHeight = 2;
+  z.model.update(.016, z, 1);
+  assert.ok(z.model.root.position.y > 1, 'still up in the chute');
+  assert.ok(body.rotation.x > 0, 'tumbling as it comes in');
+  z.dropHeight = 0;
+});
+
+test('mannequin plastic splatter keeps its beige chips under the Red setting', () => {
+  const plastic = zombieTypes.mannequin.splatColors;
+  assert.equal(plastic.foam, true);
+  const scene = new THREE.Scene();
+  const fx = createEffects(scene);
+  const saved = feel.effects.blood.mode;
+  feel.effects.blood.mode = 'red';
+  try {
+    fx.splat(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0), plastic, 12, { flesh: true });
+    fx.update(0);
+    assert.equal(fx.counts.particles, 12, 'not scaled up to blood droplets');
+    const [particles] = scene.children.filter(c => c.isInstancedMesh);
+    const wanted = new Set(plastic.map(hex => new THREE.Color(hex).getHexString()));
+    const color = new THREE.Color();
+    for (let i = 0; i < particles.count; i++) {
+      particles.getColorAt(i, color);
+      assert.ok(wanted.has(color.getHexString()), `plastic chip ${color.getHexString()}`);
+    }
+  } finally {
+    feel.effects.blood.mode = saved;
+  }
 });
 
 test('an unwatched mannequin traverses the real cinema stairs and pause freezes its release delay', () => {

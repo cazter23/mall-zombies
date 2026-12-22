@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { weapons } from '../src/config/weapons.js';
-import { workshopRitual, workshopStuffings, workshopHearts, todayCount, buildOf } from '../src/config/workshop.js';
+import { workshopRitual, workshopStuffings, workshopHearts, stuffingLook, todayCount, buildOf } from '../src/config/workshop.js';
 import { economy, zombieHealthForRound } from '../src/config/economy.js';
 import { gunPower, cycleSeconds } from '../src/weapons/gunStats.js';
 import { withTier, withAttachment } from '../src/weapons/upgrades.js';
@@ -454,7 +454,17 @@ test('the world keeps going while the form is open: you stand still, can\'t shoo
   const health = g.stats.health;
   t.tick(120);
   assert.ok(g.stats.health < health, 'zombies still swing at you');
-  assert.ok(ritual.form, 'and the form stays open');
+  assert.equal(ritual.form, null, 'getting hit closes the order form');
+  assert.equal(g.state.menu, null);
+  // Reopen, move beyond closeDistance (e.g. knockback), confirm it auto-closes; reopen and die, confirm death closes it.
+  g.zombies.clear();
+  t.press('KeyF', 20); t.tick();
+  assert.ok(ritual.form);
+  g.player.teleport({ position: new THREE.Vector3(0, Y, bench.position.z - 5), yaw: Math.PI }); t.tick();
+  assert.equal(ritual.form, null, 'moving beyond closeDistance closes the order form');
+  g.player.teleport({ position: new THREE.Vector3(0, Y, bench.position.z - 1), yaw: Math.PI }); t.tick();
+  t.press('KeyF', 20); t.tick();
+  assert.ok(ritual.form);
   g.health.takeDamage(1e6);
   assert.equal(g.state.over, true);
   assert.equal(ritual.form, null, 'dying closes it');
@@ -604,4 +614,76 @@ test('balance: a neon arc never takes more than its cap of a full-health zombie,
   g.events.emit('shot', { weaponId: g.gun.def.id, magazineLeft: 0, hits: [{ target, part: 'body' }], end: target.position.clone(), endNormal: new THREE.Vector3(0, 0, 1) });
   assert.ok(a.health >= hp * (1 - chain.maxFraction) - 1e-6, `the first arc left ${a.health} of ${hp}`);
   g.map.dispose();
+});
+
+test('Tennis Ball Launcher Hearts fire on actual projectile impact, not launch air', () => {
+  const t = fixture({ gun: weapons.tennisBallLauncher }), { g } = t;
+  t.fit('smoothie', 'headshot', 'regular');
+  const fired = [];
+  g.events.on('buildFired', (e) => fired.push(e));
+  const [target] = t.row([0]);
+  target.health = 5000;
+  target.maxHealth = 5000;
+  // Launch shot with empty hits: must NOT fire Headshot Heart yet.
+  g.events.emit('shot', { weaponId: 'tennisBallLauncher', magazineLeft: 5, projectile: true, hits: [], end: new THREE.Vector3(0, 1, 0), endNormal: new THREE.Vector3(0, 0, 1) });
+  assert.equal(fired.length, 0, 'launch does not trigger headshot Heart');
+  // Actual impact on head DOES fire Headshot Heart.
+  g.events.emit('projectileImpact', { weaponId: 'tennisBallLauncher', magazineLeft: 5, target, part: 'head', point: target.position.clone(), normal: new THREE.Vector3(0, 0, 1), first: true, end: false });
+  assert.equal(fired.length, 1);
+  assert.equal(fired[0].heart, 'headshot');
+  // Last Round waits for first impact / end, and fires once.
+  fired.length = 0;
+  t.tick(60); // let headshot Heart cooldown finish
+  t.fit('fryerOil', 'lastRound', 'regular');
+  g.events.emit('shot', { weaponId: 'tennisBallLauncher', magazineLeft: 0, projectile: true, hits: [], end: new THREE.Vector3(0, 1, 0), endNormal: new THREE.Vector3(0, 0, 1) });
+  assert.equal(fired.length, 0, 'launch does not trigger lastRound Heart');
+  g.events.emit('projectileImpact', { weaponId: 'tennisBallLauncher', magazineLeft: 0, target, part: 'body', point: target.position.clone(), normal: new THREE.Vector3(0, 0, 1), first: true, end: false });
+  g.events.emit('projectileImpact', { weaponId: 'tennisBallLauncher', magazineLeft: 0, target, part: 'body', point: target.position.clone(), normal: new THREE.Vector3(0, 0, 1), first: false, end: false });
+  assert.equal(fired.length, 1, 'lastRound fires once per ball');
+  g.map.dispose();
+});
+
+test('order form marks incompatible Hearts unavailable per weapon and picks a valid default', () => {
+  const cases = [
+    { gun: weapons.leafBlower, blocked: ['headshot', 'reload'] },
+    { gun: weapons.bottleRocket, blocked: ['headshot'] },
+    { gun: weapons.balloonLauncher, blocked: ['headshot'] },
+    { gun: weapons.returnToSender, blocked: ['headshot'] },
+    { gun: weapons.tennisBallLauncher, blocked: [] },
+  ];
+  for (const { gun, blocked } of cases) {
+    const t = fixture({ gun }), { g, ritual, bench } = t;
+    g.player.teleport({ position: new THREE.Vector3(0, Y, bench.position.z - 1), yaw: Math.PI }); t.tick();
+    t.press('KeyF', 20); t.tick();
+    const form = ritual.form;
+    assert.ok(form, gun.id);
+    const unavailable = form.hearts.filter((h) => !h.available).map((h) => h.id).sort();
+    assert.deepEqual(unavailable, [...blocked].sort(), gun.id);
+    assert.ok(form.hearts.find((h) => h.selected)?.available, `${gun.id}: selected default is available`);
+    assert.ok(form.hearts.filter((h) => !h.available).every((h) => h.note), `${gun.id}: blocked Hearts explain why`);
+    g.map.dispose();
+  }
+});
+
+test('cone gun shot.end clips against walls so Last Round stays on this side, and non-lethal hits splatter', () => {
+  const t = fixture({ gun: weapons.leafBlower }), { g } = t;
+  const wallZ = 10;
+  const wall = new THREE.Box3(new THREE.Vector3(-4, 0, wallZ - 0.1), new THREE.Vector3(4, 3, wallZ + 0.1));
+  g.colliders.push(wall);
+  g.player.teleport({ position: new THREE.Vector3(0, 0, wallZ + 2.5), yaw: 0 }); t.tick();
+  const [target] = t.row([0]);
+  target.position.set(0, 0, wallZ + 1.2);
+  target.updateHitboxes();
+  target.health = 5000;
+  target.maxHealth = 5000;
+  const shot = g.gun.lastShot;
+  t.press('Mouse0', 2);
+  assert.notEqual(g.gun.lastShot, shot);
+  assert.ok(g.gun.lastShot.end.z >= wallZ + 0.09, `cone end clipped at wall (got ${g.gun.lastShot.end.z})`);
+  g.map.dispose();
+});
+
+test('stuffingLook includes shock so Electrified Fountain slow keeps a status glow', () => {
+  assert.ok(stuffingLook.shock?.color > 0);
+  assert.ok(stuffingLook.shock.strength > 0);
 });

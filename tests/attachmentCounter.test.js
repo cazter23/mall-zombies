@@ -79,7 +79,7 @@ test('no prompt for an attachment the gun already has, one that does nothing on 
   assert.ok(!g.interactions.prompt?.label.startsWith('Extended Nozzle'), 'the Nail Gun has no falloff to extend');
   g.gun.give(weapons.priceGun); // starts a switch
   standAt('laserPointer'); t.tick(1);
-  assert.equal(g.interactions.prompt, null, 'mid switch');
+  assert.equal(g.interactions.prompt?.blocked, 'Busy · Finish switching weapons first', 'mid switch');
   t.tick(40);
   assert.equal(g.interactions.prompt?.label, 'Laser Pointer on the Price Gun', 'names the gun in hand');
   assert.equal(g.interactions.prompt.verb, 'fit');

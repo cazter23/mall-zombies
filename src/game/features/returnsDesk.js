@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { closingTime } from '../../config/closingTime.js';
 import { returnQuest as questCfg } from '../../config/returnQuest.js';
 import { weapons } from '../../config/weapons.js';
+import { gunBusyReason } from '../interactions.js';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 
@@ -72,7 +73,8 @@ export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactio
     get quiet() { return !sale; },
     get holdSeconds() { return ammo() ? undefined : words.holdSeconds; },
     get blocked() {
-      if (gun.isSwitching) return cfg.busy;
+      const busy = gunBusyReason(gun);
+      if (busy) return busy;
       if (ammo()) return gun.weapon.isFull ? cfg.full : null;
       if (gun.owns(def.id)) return cfg.equip;
       if (away()) return cfg.away;
@@ -105,7 +107,7 @@ export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactio
     priceLabel: slot.priceLabel,
     quiet: true,
     holdSeconds: slot.holdSeconds,
-    get blocked() { return gun.isSwitching ? cfg.busy : null; },
+    get blocked() { return gunBusyReason(gun); },
     position: slotPosition,
     available: () => open() && ammo() && quest.labels.length > 0,
     use() {

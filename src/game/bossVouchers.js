@@ -9,6 +9,9 @@ export function configureBossVouchers({ pricing, wallet, map, gun, state }) {
       // (Sealed exits, arena survival: a door voucher has nothing to open, so it pays its points instead.)
       if (voucher.category === 'door') return !map.areaUnlocks?.sealed && Object.keys(map.zones).some(id => !map.zones[id].open);
       if (voucher.category === 'tier') {
+        // (Sealed arena with no reachable Customer Service desk: convert to points instead of jamming the slot.)
+        const hasDesk = (map.features ?? []).some(f => f.kind === 'upgradeDesk' && (!map.areaUnlocks?.sealed || map.zones[f.zone]?.open));
+        if (!hasDesk) return false;
         // (a gun handed over at Build-A-Blaster comes back: the voucher still has a use)
         return gun.slots.some(id => voucher.ids.includes(nextTier(gun.modsFor(id))))
           || (!!gun.away && voucher.ids.includes(nextTier(gun.away.mods)));

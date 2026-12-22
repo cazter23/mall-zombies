@@ -26,12 +26,14 @@ test('the falloff: 1 at the centre, edgeFraction at the edge, a straight line be
   assert.equal(blastFalloff(NaN, blast), 0);
 });
 
-test('who is caught: live zombies whose nearest hitbox point is in the radius, nearest first; never Sunny (noRewards), a dummy (no type) or a corpse', () => {
+test('who is caught: live zombies whose nearest hitbox point is in the radius, nearest first; never Sunny, a sign or a dummy, but a noRewards fan is still hurt', () => {
   const near = zombie(1, 0), far = zombie(4.2, 0), out = zombie(5, 0); // `far`: its body's near face is 3.9 m off (inside); `out`: 4.7 m (outside)
-  const sunny = zombie(0.5, 1, { noRewards: true }), dummy = { ...zombie(0, 1.5), type: null }, dead = zombie(-1, 0, { isAlive: false });
-  const found = findInBlast(v(0, 0.5, 0), blast, [], [out, far, sunny, near, dummy, dead]);
-  assert.deepEqual(found.map((f) => f.target), [near, far]);
-  assert.ok(Math.abs(found[0].distance - 0.7) < 1e-9 && Math.abs(found[1].distance - 3.9) < 1e-9);
+  const sunny = zombie(0.5, 1, { isSunny: true, noRewards: true }), sign = zombie(0.5, -1, { isRefundSign: true, noRewards: true });
+  const dummy = { ...zombie(0, 1.5), type: null }, dead = zombie(-1, 0, { isAlive: false });
+  const fan = zombie(-0.5, 1, { noRewards: true }); // (Skylar's fans pay nothing, but they are zombies and take the damage)
+  const found = findInBlast(v(0, 0.5, 0), blast, [], [out, far, sunny, sign, fan, near, dummy, dead]);
+  assert.deepEqual(found.map((f) => f.target), [near, fan, far]);
+  assert.ok(Math.abs(found[0].distance - 0.7) < 1e-9 && Math.abs(found[2].distance - 3.9) < 1e-9);
 });
 
 test('a wall between the blast and a zombie shields it; one standing beside the same wall, in sight, is caught', () => {

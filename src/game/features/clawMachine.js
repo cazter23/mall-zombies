@@ -54,6 +54,7 @@ import { upgrades } from '../../config/upgrades.js';
 import { buildOf, paLine } from '../../config/workshop.js';
 import { unlockAttachment } from './attachmentCounter.js';
 import { createClawSunny } from './clawSunny.js';
+import { gunBusyReason } from '../interactions.js';
 
 /** The plush's capsule. */
 export const PLUSH = Object.freeze({ plush: true, id: null, capsule: 'plush' });
@@ -311,8 +312,6 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
 
   // A Refurbished take changes a carried gun's mods (setMods cancels a reload or burst), so like the attachment counter it waits
   // while the gun in hand is switching, reloading, bursting or charging.
-  const busy = (id) => gun.isSwitching || (gun.def.id === id && (gun.weapon.isReloading || gun.weapon.isBursting || gun.weapon.isCharging));
-
   function take() {
     const { id } = grab.prize;
     const outcome = takeOutcome(gun, grab.prize); // (checked again now: see the header)
@@ -468,7 +467,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
       const lost = replaces();
       return lost ? `Replaces your ${lost}` : 'Fills your free slot';
     },
-    get blocked() { return takeOutcome(gun, grab.prize).kind === 'refurbish' && busy(grab.prize.id) ? 'Busy · Finish reloading first' : null; },
+    get blocked() { return takeOutcome(gun, grab.prize).kind === 'refurbish' ? gunBusyReason(gun, grab.prize.id) : null; },
     verb: 'take',
     kind: 'clawAction',
     id: 'take',

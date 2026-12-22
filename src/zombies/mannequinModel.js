@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { statusGlow } from './statusTint.js';
+import { workshopStuffings } from '../config/workshop.js';
+
+const SLIP_ANGLE = workshopStuffings.popcornButter.puddle.slipAngle;
 
 // Separate plastic display body; the same root/update/dispose contract as shoppers.
 export function createMannequinModel(type) {
@@ -7,6 +11,7 @@ export function createMannequinModel(type) {
   const plastic = new THREE.MeshStandardMaterial({ color: type.plastic.color, roughness: type.plastic.roughness, flatShading: true });
   const joint = new THREE.MeshStandardMaterial({ color: type.plastic.jointColor, roughness: .65 });
   const tag = new THREE.MeshStandardMaterial({ color: type.plastic.tagColor });
+  const materials = [plastic, joint, tag];
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   function block(parent, mat, size, at) {
     const m = new THREE.Mesh(geometry, mat); m.scale.set(...size); m.position.set(...at); parent.add(m); return m;
@@ -35,26 +40,72 @@ export function createMannequinModel(type) {
     for (let i = 0; i < 3; i++) block(arm, plastic, [.022, .08, .04], [-.032 + i * .032, -.70, -.02]);
   }
   let phase = 0;
+  let clock = 0; // seconds drawn: status tints flicker/cycle on it
+  let lastFlash = -1;
+  let lastGlow = 0;
+  const glowColor = new THREE.Color();
   return {
     root,
     update(dt, z, alpha) {
       root.position.lerpVectors(z.prevPosition, z.position, alpha);
       root.rotation.y = z.prevYaw + Math.atan2(Math.sin(z.yaw - z.prevYaw), Math.cos(z.yaw - z.prevYaw)) * alpha;
       // Preserve the exact limb pose when watched. Death always animates.
+      let flinchPose = 0;
       if (!z.frozen || !z.isAlive) {
         phase += z.horizontalSpeed * dt * 4;
         const stride = Math.sin(phase) * Math.min(1, z.horizontalSpeed / type.speed);
         legs[0].rotation.x = stride * .65; legs[1].rotation.x = -stride * .65;
         arms[0].rotation.x = -stride * .55; arms[1].rotation.x = stride * .55;
+        head.rotation.x = 0;
         if (z.state === 'windup') for (const arm of arms) arm.rotation.x = Math.PI * Math.min(1, z.stateTime / z.windupSeconds);
         if (z.state === 'swing') for (const arm of arms) arm.rotation.x = 1.3;
+        // Shot flinch: head and arms jolt back, the whole plastic body rocks a little.
+        const flinchDur = z.flinchDuration || type.flinchSeconds;
+        const flinch = flinchDur > 0 ? Math.max(0, Math.min(1, z.flinchTimer / flinchDur)) : 0;
+        const strength = Math.min(2.2, z.flinchStrength ?? 1);
+        head.rotation.x = flinch * (z.flinchPart === 'head' ? 0.5 : 0.28) * strength;
+        for (const arm of arms) arm.rotation.x += flinch * 0.32 * strength;
+        flinchPose = flinch * 0.22 * strength;
       }
-      body.rotation.z = z.isAlive ? 0 : Math.min(1, z.stateTime / type.fallSeconds) * Math.PI / 2;
+      // Hit flash and Build-A-Blaster status glow, as on every other zombie (zombies/statusTint.js).
+      clock += dt;
+      const flinchDur = z.flinchDuration || type.flinchSeconds;
+      const flinch = flinchDur > 0 ? Math.max(0, Math.min(1, z.flinchTimer / flinchDur)) : 0;
+      const flash = flinch > 0 ? 0.52 * (flinch * flinch) : 0;
+      const glow = flash < 0.25 ? statusGlow(z, clock, glowColor) * (1 - flash * 2) : 0;
+      if (glow > 0) {
+        for (const m of materials) {
+          m.emissive.copy(glowColor).multiplyScalar(glow);
+          if (flash > 0) { m.emissive.r += flash; m.emissive.g += flash; m.emissive.b += flash; }
+        }
+        lastFlash = -1;
+      } else if (flash !== lastFlash || lastGlow > 0) {
+        for (const m of materials) m.emissive.setScalar(flash);
+        lastFlash = flash;
+      }
+      lastGlow = glow;
+
+      // Body pose: flat on its back while slipping, tumbling in from the Returns Chute, or tipping over dead.
+      body.rotation.set(0, 0, 0);
       body.position.y = 0;
-      if (z.state === 'spawning') body.position.y = -type.height * (1 - Math.min(1, z.stateTime / type.spawnSeconds));
-      if (!z.isAlive) body.position.y = -Math.max(0, z.stateTime - type.fallSeconds - type.corpseSeconds) / type.sinkSeconds * type.height;
-      plastic.emissive.setHex(z.flinchTimer > 0 ? 0x444444 : 0);
+      if (!z.isAlive) {
+        const impulse = Math.max(1, z.deathImpulse ?? 1);
+        const fallDur = type.fallSeconds / Math.min(1.55, Math.sqrt(impulse));
+        const tip = Math.min(1, z.stateTime / fallDur);
+        const eased = tip * tip * (3 - 2 * tip);
+        body.rotation.z = eased * Math.PI / 2;
+        body.rotation.y = eased * (z.deathTwist ?? 0);
+        body.position.y = -Math.max(0, z.stateTime - type.fallSeconds - type.corpseSeconds) / type.sinkSeconds * type.height;
+      } else if (z.state === 'spawning') {
+        const t = Math.min(1, z.stateTime / type.spawnSeconds);
+        const left = 1 - t * t * (3 - 2 * t);
+        root.position.y += z.dropHeight > 0 ? z.dropHeight * left : -type.height * left;
+        if (z.dropHeight > 0) body.rotation.x = left * 2.4;
+      } else {
+        // Popcorn Butter: flat on its back (hitboxes follow: zombie.slipPose and updateHitboxes).
+        body.rotation.x = (z.slipPose ?? 0) * SLIP_ANGLE + flinchPose;
+      }
     },
-    dispose() { root.removeFromParent(); geometry.dispose(); plastic.dispose(); joint.dispose(); tag.dispose(); },
+    dispose() { root.removeFromParent(); geometry.dispose(); for (const m of materials) m.dispose(); },
   };
 }

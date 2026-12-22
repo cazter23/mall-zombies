@@ -15,8 +15,8 @@
 //   (game/equipment/sentry.js; one out at a time: a second can't be thrown while one is out). The Air Horn isn't thrown: it
 //   sounds at once. Nothing thrown is ever saved (Save & Quit keeps only the pockets, as of the round's start).
 //   Equipment damage goes through zombie.takeHit({ source: 'equipment' }), so a kill pays through 'kill' like any other. It
-//   never emits 'hit' (no +10, no boss onHit reactions) and skips anything that isn't a zombie (no `type`) or pays nothing
-//   (`noRewards`: Sunny, fans).
+//   never emits 'hit' (no +10, no boss onHit reactions) and skips anything that isn't a real zombie (zombies/targets.js:
+//   never Sunny, signs or dummies; fans are zombies and take damage, they just pay nothing).
 //
 //   const equipment = createEquipment({ input, player, gun, melee, health, state, shootables, colliders, effects, sound, events,
 //                                       throwables, getRound })
@@ -44,6 +44,7 @@ import { blastDamage } from './equipment/equipmentDamage.js';
 import { openGlitterBomb } from './equipment/glitterBomb.js';
 import { pulseSparklerCake } from './equipment/sparklerCake.js';
 import { sentryTarget, fireSentry } from './equipment/sentry.js';
+import { isZombieTarget } from '../zombies/targets.js';
 
 const DEG_TO_RAD = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -92,6 +93,15 @@ export function createEquipment({
     throwDirection(aim);
     const start = eye.clone().addScaledVector(aim, kiosk.throw.startOffset);
     start.y -= kiosk.throw.startDrop;
+    // Against a thin wall or shutter, the throw point would lie on the far side: pull it back to this side.
+    const toStart = start.clone().sub(eye);
+    const reach = toStart.length();
+    if (reach > 1e-6) {
+      toStart.divideScalar(reach);
+      const radius = product.projectile?.radius ?? 0.08;
+      const wall = castShot(eye, toStart, reach + radius, colliders, []);
+      if (wall.distance < reach + radius) start.copy(eye).addScaledVector(toStart, Math.max(0, wall.distance - radius * 2));
+    }
     const item = newItem(id, product, start);
     item.ball = throwables.launch({
       position: start,
@@ -121,7 +131,7 @@ export function createEquipment({
   function targetsNear(point, radius, floorTolerance) {
     const found = [];
     for (const target of shootables) {
-      if (!target.isAlive || !target.type || target.noRewards) continue; // (only zombies: never Sunny, fans or dummies)
+      if (!target.isAlive || !isZombieTarget(target)) continue; // (only real zombies: never Sunny, signs or dummies)
       const above = point.y - target.position.y;
       if (above < -floorTolerance || above > (target.type.height ?? 2) + floorTolerance) continue;
       const distance = distanceTo(target, point);
@@ -209,7 +219,7 @@ export function createEquipment({
     player.getAim(eye, aim);
     let pushed = 0;
     for (const target of shootables) {
-      if (!target.isAlive || !target.type || target.noRewards || target.type.boss) continue;
+      if (!target.isAlive || !isZombieTarget(target) || target.type.boss) continue;
       const { x, y, z } = target.position;
       if (Math.abs(y - origin.y) > horn.floorTolerance || Math.hypot(x - origin.x, z - origin.z) > horn.radius) continue;
       toTarget.set(x, y + horn.chestHeight, z).sub(eye);
@@ -255,7 +265,7 @@ export function createEquipment({
     // Snapshot first: a kill listener can change the list of targets.
     const inRange = [];
     for (const target of shootables) {
-      if (!target.isAlive || !target.type || target.noRewards) continue; // (only zombies: never Sunny, fans or dummies)
+      if (!target.isAlive || !isZombieTarget(target)) continue; // (only real zombies: never Sunny, signs or dummies)
       const distance = distanceTo(target, centre);
       if (distance > blast.radius || !inView(centre, target)) continue;
       inRange.push({ target, distance });

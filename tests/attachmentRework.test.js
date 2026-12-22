@@ -52,7 +52,7 @@ test('real counter purchases unlock for the run; swaps and replacement weapons r
     g.gun.give(weapons.foamDartBlaster); t.tick(40);
     assert.equal(fit('jumboPack'), 0, 'ownership survives replacing a weapon');
     g.gun.weapon.magazine = 0; g.gun.weapon.startReload();
-    assert.equal(counter('speedLoader').available(), false, 'refitting cannot bypass reloads');
+    assert.equal(counter('speedLoader').blocked, 'Busy · Finish reloading first', 'refitting cannot bypass reloads');
     g.resetRun(); assert.equal(counter('jumboPack').cost, 1000);
   } finally { g.map.dispose(); }
 });

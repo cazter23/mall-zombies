@@ -55,6 +55,7 @@ export function createPlayerGun({
   aimAssist = null, // optional (weapons/aimAssist.js): controller aim help, applied before each shot
   balls = null, // optional (weapons/ballistics.js): the bouncing balls of a gun with a `projectile` (the Tennis Ball Launcher)
   onProjectileHit = null, // () a ball touched its first zombie (run accuracy: the throw was a shot, this makes it a hit)
+  onProjectileImpact = null, // ({ weaponId, magazineLeft, target, part, point, normal, first, end }) a bouncing projectile hit something or ended (Build-A-Blaster Hearts)
   rockets = null, // optional (weapons/ballistics.js, zombies 'bounce'): the rockets of a gun with `blast` (the Bottle Rocket Bazooka) in the air
   onBlast = null, // ({ weaponId, position, radius, hits, selfDamage }) a rocket burst; selfDamage = what it does to you (createGame applies it)
 }) {
@@ -213,14 +214,19 @@ export function createPlayerGun({
       hit.interrupted = attacking && blown?.pushed === true;
       resolved.push({ hit, killed, returned: returned && killed, paid: killed || pay.take(target) });
     }
-    const end = origin.clone().addScaledVector(direction, cone.range);
+    const wall = castShot(origin, direction, cone.range, colliders, []);
+    const end = wall.worldHit ? wall.end.clone() : origin.clone().addScaledVector(direction, cone.range);
+    const endNormal = wall.worldHit ? wall.endNormal.clone() : direction.clone().negate();
     const gust = cone.gust;
-    effects.confetti(origin.clone().addScaledVector(direction, cone.range * 0.55), direction, gust);
+    effects.confetti(origin.clone().addScaledVector(direction, (wall.worldHit ? wall.distance : cone.range) * 0.55), direction, gust);
     let paidAny = false;
     let anyKilled = false;
     for (const { hit, killed, returned, paid } of resolved) {
       anyKilled ||= killed;
-      if (killed && !returned) effects.splat(hit.point, hit.normal, hit.target.splatColors, feel.effects.splatCount, { flesh: true, speedScale: 1, direction });
+      if (!returned && (killed || paid)) {
+        const count = killed ? feel.effects.splatCount : Math.max(4, Math.round(feel.effects.splatCount * 0.5));
+        effects.splat(hit.point, hit.normal, hit.target.splatColors, count, { flesh: true, speedScale: 1, direction });
+      }
       if (paid) {
         paidAny = true;
         if (onHit) onHit({ target: hit.target, killed, headshot: false, melee: false, weaponId: d.id });
@@ -230,8 +236,8 @@ export function createPlayerGun({
       hud.showHitMarker({ headshot: false, killed: anyKilled });
       if (sound) { sound.play('hitBody'); if (anyKilled) sound.play('killConfirm'); }
     }
-    const shot = { origin: origin.clone(), end, endNormal: direction.clone().negate(), point: end.clone(), normal: direction.clone().negate(), distance: cone.range,
-      target: hits[0]?.target ?? null, part: hits[0] ? 'body' : null, hits, worldHit: null, cone: true };
+    const shot = { origin: origin.clone(), end, endNormal, point: end.clone(), normal: endNormal.clone(), distance: wall.worldHit ? wall.distance : cone.range,
+      target: hits[0]?.target ?? null, part: hits[0] ? 'body' : null, hits, worldHit: wall.worldHit, cone: true };
     shot.weaponId = d.id;
     shot.magazineLeft = weapon.magazine;
     if (onShot) onShot(shot);
@@ -268,9 +274,11 @@ export function createPlayerGun({
       throwDirection.copy(zero.normalize());
     }
     const ahead = start.clone().addScaledVector(throwDirection, 6);
+    const magazineLeft = weapon.magazine;
     const shot = { origin: start.clone(), end: ahead, endNormal: throwDirection.clone().negate(), point: ahead.clone(), normal: throwDirection.clone().negate(),
-      distance: 6, target: null, part: null, hits: [], worldHit: null, projectile: true, weaponId: d.id, magazineLeft: weapon.magazine };
+      distance: 6, target: null, part: null, hits: [], worldHit: null, projectile: true, weaponId: d.id, magazineLeft };
     let counted = false;
+    let impactSent = false;
     balls.launch({
       weaponId: d.id,
       position: start,
@@ -289,10 +297,25 @@ export function createPlayerGun({
           sound.play(headshot ? 'hitHead' : 'hitBody');
           if (killed) sound.play('killConfirm');
         }
+        const first = !impactSent;
+        impactSent = true;
+        onProjectileImpact?.({ weaponId: d.id, magazineLeft, target, part, point: point.clone(), normal: normal.clone(), first, end: false });
       },
       onBounce({ point, normal, target, ball }) {
         if (sound) sound.play(projectile.bounceSound, { step: Math.max(0, (ball?.bounces ?? 1) - 1) }); // (climbs in pitch along the chain)
-        if (!target) effects.puff(point, normal);
+        if (!target) {
+          effects.puff(point, normal);
+          if (!impactSent) {
+            impactSent = true;
+            onProjectileImpact?.({ weaponId: d.id, magazineLeft, target: null, part: null, point: point.clone(), normal: normal.clone(), first: true, end: false });
+          }
+        }
+      },
+      onEnd({ ball }) {
+        if (impactSent) return;
+        impactSent = true;
+        const normal = ball.velocity.lengthSq() > 1e-6 ? ball.velocity.clone().normalize().negate() : new THREE.Vector3(0, 1, 0);
+        onProjectileImpact?.({ weaponId: d.id, magazineLeft, target: null, part: null, point: ball.position.clone(), normal, first: true, end: true });
       },
     });
     if (onShot) onShot(shot);
@@ -468,7 +491,7 @@ export function createPlayerGun({
       if (onHit) onHit({ target, killed, headshot, melee: false, weaponId: d.id });
     }
     if (targets.size > 0) {
-      const isHead = d.pellets ? anyHeadshot : shot.hits[0].part === 'head';
+      const isHead = anyHeadshot;
       hud.showHitMarker({ headshot: isHead, killed: anyKilled });
       if (sound) {
         sound.play(isHead ? 'hitHead' : 'hitBody');

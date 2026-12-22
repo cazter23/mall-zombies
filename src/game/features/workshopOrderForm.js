@@ -9,9 +9,9 @@
 // menuConfirm/menuBack) plus the left stick, read through core/menuNav.js (the one menu model: a held direction repeats),
 // so keyboard, mouse wheel and controller all work.
 //
-//   const form = createOrderForm({ input, state, wallet, events, sound, price, options, defaults, onOrder })
+//   const form = createOrderForm({ input, state, wallet, events, sound, price, options, defaults, onOrder, label, player, position })
 //     price()      what this order costs now (g.pricing)
-//     options()    { stuffings: [{ id, available, note }], hearts: [id] } in display order
+//     options()    { stuffings: [{ id, available, note }], hearts: [{ id, available, note }] } in display order
 //     defaults()   { stuffing, heart } to fill the form with
 //     onOrder(stuffing, heart)  the order went through (points already spent)
 //   form.open() / form.close() / form.update(dt) / form.isOpen / form.view
@@ -21,7 +21,9 @@ import { workshopStuffings, workshopHearts, stuffingBlurb, orderForm as cfg } fr
 import { gunStyle } from '../../config/gunStyle.js';
 import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.js';
 
-export function createOrderForm({ input, state, wallet, events, sound, price, options, defaults, onOrder, label }) {
+const normalizeHearts = (hearts) => hearts.map((h) => (typeof h === 'string' ? { id: h, available: true, note: null } : h));
+
+export function createOrderForm({ input, state, wallet, events, sound, price, options, defaults, onOrder, label, player = null, position = null }) {
   let open = false;
   let column = 0; // 0 = Stuffing, 1 = Heart
   let stuffing = null, heart = null;
@@ -33,6 +35,8 @@ export function createOrderForm({ input, state, wallet, events, sound, price, op
     state.menu = value ? 'orderForm' : null;
   }
 
+  events?.on('playerHit', () => { if (open) setOpen(false); });
+
   function move(column_, step) {
     const { stuffings, hearts } = options();
     if (column_ === 0) {
@@ -41,8 +45,10 @@ export function createOrderForm({ input, state, wallet, events, sound, price, op
       const i = ids.indexOf(stuffing);
       stuffing = ids[(Math.max(0, i) + step + ids.length) % ids.length];
     } else {
-      const i = hearts.indexOf(heart);
-      heart = hearts[(Math.max(0, i) + step + hearts.length) % hearts.length];
+      const ids = normalizeHearts(hearts).filter((h) => h.available !== false).map((h) => h.id);
+      if (!ids.length) return;
+      const i = ids.indexOf(heart);
+      heart = ids[(Math.max(0, i) + step + ids.length) % ids.length];
     }
   }
 
@@ -81,6 +87,10 @@ export function createOrderForm({ input, state, wallet, events, sound, price, op
     update(dt) {
       if (!open) return;
       denied = Math.max(0, denied - dt);
+      if (player && position && Math.hypot(player.position.x - position.x, player.position.z - position.z) > cfg.closeDistance) {
+        setOpen(false);
+        return;
+      }
       const step = nav.read(input, dt);
       if (step.back) {
         setOpen(false);
@@ -89,9 +99,14 @@ export function createOrderForm({ input, state, wallet, events, sound, price, op
       if (step.x) column = step.x > 0 ? 1 : 0;
       if (step.y) move(column, step.y); // (+1 = down the list)
       // The bins re-roll every round, form open or not: a pick that left them moves to one that is in (none: no order).
-      if (!options().stuffings.some((s) => s.id === stuffing && s.available)) {
+      const currentOptions = options();
+      if (!currentOptions.stuffings.some((s) => s.id === stuffing && s.available)) {
         stuffing = null;
         move(0, 0);
+      }
+      if (!normalizeHearts(currentOptions.hearts).some((h) => h.id === heart && h.available !== false)) {
+        heart = null;
+        move(1, 0);
       }
       if (step.confirm && stuffing && heart) confirm();
     },
@@ -113,7 +128,10 @@ export function createOrderForm({ input, state, wallet, events, sound, price, op
           id: s.id, name: workshopStuffings[s.id].name, blurb: stuffingBlurb(s.id), color: workshopStuffings[s.id].color,
           available: s.available, note: s.note, selected: s.id === stuffing,
         })),
-        hearts: hearts.map((id) => ({ id, name: workshopHearts[id].name, blurb: workshopHearts[id].blurb, color: gunStyle.heart.colors[id], selected: id === heart })), // (color: its badge on the gun)
+        hearts: normalizeHearts(hearts).map((h) => ({
+          id: h.id, name: workshopHearts[h.id].name, blurb: workshopHearts[h.id].blurb, color: gunStyle.heart.colors[h.id],
+          available: h.available !== false, note: h.note ?? null, selected: h.id === heart,
+        })), // (color: its badge on the gun)
       };
     },
 

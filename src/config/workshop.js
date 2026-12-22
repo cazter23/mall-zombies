@@ -81,6 +81,7 @@ export const workshopRitual = {
 export const orderForm = {
   buildBlurb: fillSize('A built blaster hits {size} harder and holds more ammo.', workshopRitual.qualities[0].gun.damage),
   deniedSeconds: .6, // how long "not enough points" shows
+  closeDistance: 3, // metres from the bench before the form closes itself (matches fittingRoomPicker)
 };
 
 // Where a stuffing goes off, in metres (game/features/workshopStuffings.js).
@@ -149,6 +150,7 @@ export const stuffingLook = {
   antifreeze: { color: 0x8fe8ff, strength: .6 },
   smoothie: { color: 0xff6fb0, strength: .5 },
   butter: { color: 0xffd24a, strength: .35 },
+  shock: { color: 0x5fe3ff, strength: .7, flicker: 18 }, // Electrified Fountain slow
   glitter: { strength: .65, hueSpeed: .9 }, // a rainbow that cycles
   flame: { colors: [0xff5a1a, 0xffb02e, 0xffe27a], count: 2, speed: 1.6, size: .06 }, // flames licking up a burning zombie
   frost: { colors: [0xeafcff, 0x8fe8ff, 0xffffff], count: 18, speed: 3.4, size: .07 }, // the ice burst when one shatters
@@ -166,6 +168,14 @@ export const workshopHearts = {
   reload: { name: 'Reload', blurb: 'Fires a big blast when you reload with zombies close', strength: 2.5, cooldownSeconds: 3, nearRange: 6 }, // nearRange: a living zombie this close (metres)
   everyTenth: { name: 'Every 5th', blurb: 'Fires on every 5th kill with this gun', strength: 2.5, cooldownSeconds: 0, everyKills: 5 }, // (the id keeps its old name: saved names and combos use it)
 };
+
+/** Whether a Heart can ever fire on `def` (null = available; string = why not). */
+export function heartBlockReason(heartId, def) {
+  if (!def) return null;
+  if (heartId === 'headshot' && (def.cone || def.blast)) return 'Body shots only';
+  if (heartId === 'reload' && def.fuel) return 'No reload';
+  return null;
+}
 
 // Every finished gun gets a name at the Naming Booth, and keeps it through a re-stuff. A run uses each name once while any are left.
 export const workshopNames = ['Gerald', 'Doris', 'Mavis', 'Todd', 'Nigel', 'Beverly', 'Clive', 'Agnes', 'Stanley', 'Rhonda', 'Gus', 'Mildred',

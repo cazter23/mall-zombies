@@ -22,7 +22,9 @@ export function statusGlow(zombie, time, out) {
   const kind = zombie.slowKind && stuffingLook[zombie.slowKind];
   if (zombie.slowTimer > 0 && kind) {
     out.setHex(kind.color);
-    return kind.strength;
+    return kind.flicker
+      ? kind.strength * (0.7 + 0.3 * Math.sin(time * kind.flicker) * Math.sin(time * kind.flicker * 0.37 + 1.3))
+      : kind.strength;
   }
   return 0;
 }

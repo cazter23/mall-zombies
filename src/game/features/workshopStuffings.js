@@ -193,16 +193,24 @@ export function createBuildEffects({ events, gun, player, zombies, colliders, ef
   const firstZombieHit = (shot) => shot.hits?.find((hit) => hit.target.type);
   const HEARTS = {
     headshot: { shot(shot) {
+      if (shot.projectile) return null; // (projectile guns wait for actual impact: 'projectileImpact')
       const hit = firstHeadHit(shot);
       return hit ? { target: hit.target } : null;
+    }, impact(impact) {
+      return impact.target && impact.part === 'head' && impact.target.type ? { target: impact.target } : null;
     } },
     // The last round fires it whether or not it hits anything: at a miss, it goes off where the round landed.
-    // A blast gun's round is its BURST, not its launch (the rocket is still in the air at the shot): it waits for 'gunBlast'.
+    // A blast gun's round is its BURST ('gunBlast'); a projectile gun's round waits for its first impact or end ('projectileImpact').
     lastRound: { shot(shot) {
-      if (shot.magazineLeft !== 0 || shot.blast) return null;
+      if (shot.magazineLeft !== 0 || shot.blast || shot.projectile) return null;
       const hit = firstZombieHit(shot);
       // (Stepped off the surface it hit, so the wall itself doesn't block the splash.)
       return hit ? { target: hit.target } : { point: shot.end.clone().addScaledVector(shot.endNormal, MISS_OFFSET) };
+    }, impact(impact) {
+      if (impact.magazineLeft !== 0 || !impact.first) return null;
+      return impact.target?.type
+        ? { target: impact.target }
+        : { point: impact.point.clone().addScaledVector(impact.normal, MISS_OFFSET) };
     }, blast({ magazineLeft, hits, position }) {
       if (magazineLeft !== 0) return null;
       const hit = hits.find((h) => h.target.type);
@@ -255,6 +263,7 @@ export function createBuildEffects({ events, gun, player, zombies, colliders, ef
     fire(build, weaponId, trigger);
   }
   events.on('shot', (shot) => offer('shot', shot, shot.weaponId));
+  events.on('projectileImpact', (impact) => offer('impact', impact, impact.weaponId));
   events.on('reload', (reload) => offer('reload', reload, reload.weaponId));
   events.on('gunBlast', (blast) => offer('blast', blast, blast.weaponId));
   // A named gun's record: its own kills and its stuffing's, for the receipt. Nothing counts once you're dead.

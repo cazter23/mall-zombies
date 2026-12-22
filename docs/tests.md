@@ -60,7 +60,7 @@ zone and up to Build-A-Blaster from directly below the player, without a rescue 
 `tests/workshopRoom.test.js` covers the Build-A-Blaster room: plot limits, lanes of at least 3 m round the island, a player lap both ways, every floor point
 reachable by zombies, a zombie following round each side, the hall as its own culling room and its grade.
 
-`tests/workshopBuilds.test.js` also covers the order form: everything listed, today's first and the rest with a reason, pre-filled, keys / wheel / stick / D-pad, unavailable rows skipped, Q and B cancel, the last order remembered, standing still but still getting hit, death closing it.
+`tests/workshopBuilds.test.js` also covers the order form: everything listed, today's first and the rest with a reason, pre-filled, keys / wheel / stick / D-pad, unavailable rows skipped, Q and B cancel, the last order remembered, standing still while getting hit (auto-closing on hit, knockback beyond closeDistance, and death), incompatible Hearts marked per weapon, Tennis Ball Launcher deferred impact Hearts, cone wall-clipping, and `stuffingLook.shock`.
 
 `tests/orderFormView.test.js` covers the order form's summary line: every stuffing and heart pair reads as one short sentence.
 

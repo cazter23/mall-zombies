@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { buildMascotBadge, buildMascotHead } from './mascotHeads.js';
 import { statusGlow } from './statusTint.js';
+import { workshopStuffings } from '../config/workshop.js';
+
+const SLIP_ANGLE = workshopStuffings.popcornButter.puddle.slipAngle;
 
 // Each articulated foam piece supplies the same local box to the model and the
 // shot test. The fixed tick places hitboxes, while render can interpolate the root.
@@ -39,6 +42,10 @@ export function createMascotModel(type, random) {
   const geometry = makeBeveledUnitBox();
   const materials = new Map();
   const ownMaterials = []; // a head's own materials (textured print...), freed with the colour ones
+  const eachMaterial = (fn) => {
+    for (const m of materials.values()) fn(m);
+    for (const m of ownMaterials) fn(m);
+  };
   function colorMaterial(color) {
     if (!materials.has(color)) {
       materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: type.plastic.roughness }));
@@ -178,13 +185,13 @@ export function createMascotModel(type, random) {
     const flash = flinch > 0 ? 0.48 * (flinch * flinch) : 0;
     const glow = flash < 0.25 ? statusGlow(zombie, clock, glowColor) * (1 - flash * 2) : 0;
     if (glow > 0) {
-      for (const m of materials.values()) {
+      eachMaterial((m) => {
         m.emissive.copy(glowColor).multiplyScalar(glow);
         if (flash > 0) { m.emissive.r += flash; m.emissive.g += flash; m.emissive.b += flash; }
-      }
+      });
       lastFlash = -1;
     } else if (flash !== lastFlash || lastGlow > 0) {
-      for (const m of materials.values()) m.emissive.setScalar(flash);
+      eachMaterial((m) => m.emissive.setScalar(flash));
       lastFlash = flash;
     }
     lastGlow = glow;
@@ -238,6 +245,9 @@ export function createMascotModel(type, random) {
       legs[1].rotation.z = 0.08 * tip;
       const sink = (zombie.stateTime - type.fallSeconds - type.corpseSeconds) / type.sinkSeconds;
       root.position.y -= tuning.sinkDepth * THREE.MathUtils.clamp(sink, 0, 1);
+    } else {
+      // Popcorn Butter: flat on its back (pose() is also read by updateHitboxes, so the boxes follow).
+      body.rotation.x = (zombie.slipPose ?? 0) * SLIP_ANGLE;
     }
   }
 

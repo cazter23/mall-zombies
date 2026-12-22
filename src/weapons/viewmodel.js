@@ -37,6 +37,7 @@ import { samplePose } from '../core/keyframes.js';
 import { buildWeaponModel } from './models/index.js';
 import { createMuzzleFlash } from './muzzleFlash.js';
 import { buildOf, workshopStuffings } from '../config/workshop.js';
+import { kiosk } from '../config/kiosk.js';
 import { createUpgradeVisuals } from './models/upgradeParts.js';
 import { tierOf, attachmentsOf, renewalsOf } from './upgrades.js';
 import { applyMetalSheen } from '../fx/metalSheen.js';
@@ -210,6 +211,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
   let time = 0; // for breathing
   let sinceFire = Infinity; // seconds since the last trigger squeeze (drives the model's trigger)
   let reloadWeight = 0; // 1 while reloading; eases to 0 if a reload is cancelled
+  let throwWeight = 0; // 1 while throwing equipment; eases in/out smoothly
   let reloadShown = 0; // reload progress being shown (kept after a cancel so it can ease out)
   let prevYaw = null;
   let prevPitch = null;
@@ -304,7 +306,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
      * `aimAmount` 0 (hip) .. 1 (fully aimed). `meleeProgress` 0..1 through a box cutter
      * swing, or null. `player` gives look angles, movement and footstep phase.
      */
-    update(frameTime, worldCamera, { weapon, shownDef = weapon.def, switchLower = 0, aimAmount, meleeProgress = null, player, inspectProgress = null }) {
+    update(frameTime, worldCamera, { weapon, shownDef = weapon.def, switchLower = 0, aimAmount, meleeProgress = null, throwBusy = false, player, inspectProgress = null }) {
       const dt = frameTime;
       setActive(shownDef);
       const { model, flash } = active;
@@ -434,6 +436,15 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
         holder.rotation.x -= tuck * feel.vault.gunTiltDegrees * DEG_TO_RAD;
       }
 
+      // Thrown equipment (Kiosk Kevin): dip the gun out of the way while throwing.
+      const throwTarget = throwBusy ? 1 : 0;
+      throwWeight += (throwTarget - throwWeight) * Math.min(1, dt * kiosk.throw.gunBlendSpeed);
+      if (throwWeight > 0.001) {
+        const e = throwWeight * throwWeight * (3 - 2 * throwWeight);
+        holder.position.y -= e * kiosk.throw.gunDrop;
+        holder.rotation.x -= e * kiosk.throw.gunTiltDegrees * DEG_TO_RAD;
+      }
+
       // Weapon inspect: smoothly raise and tilt the gun across the view to admire tier finish and attachments
       if (inspectProgress !== null && aimAmount < 0.05 && meleeProgress === null) {
         const envelope = Math.sin(inspectProgress * Math.PI);
@@ -533,6 +544,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       worldLight.intensity = 0;
       sinceFire = Infinity;
       reloadWeight = 0;
+      throwWeight = 0;
       prevYaw = null;
       prevPitch = null;
       yawRate = 0;

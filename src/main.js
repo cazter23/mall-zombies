@@ -154,6 +154,8 @@ const hud = createHud({
 hud.minimap = createMinimap({ onCornerChange: (on) => settings.set('minimap', on) });
 hud.element.append(hud.minimap.element);
 let minimapPlan;
+let minimapMap = null;
+let minimapArena = undefined;
 const noticesMenu = createNoticesMenu(hud.history);
 // Galleria FM's "Now playing" card, shown when a song starts where you can hear it (ui/radioTicker.js).
 const radioTicker = createRadioTicker();
@@ -735,6 +737,7 @@ function render(alpha, frameTime) {
     switchLower: gun.switchLower,
     aimAmount,
     meleeProgress: melee.progress,
+    throwBusy: g.equipment.isBusy,
     player,
     inspectProgress: gun.inspectProgress,
   });
@@ -809,7 +812,11 @@ function render(alpha, frameTime) {
   sound.setTapeWear(tapeWear(rounds.round, look.runtime.horror !== false)); // (the radio wears out with the later rounds)
   {
     const active = game.running && !game.over && !game.menu;
-    minimapPlan ??= buildMinimapPlan(g.map, g.colliders);
+    if (!minimapPlan || minimapMap !== g.map || minimapArena !== game.arena) {
+      minimapPlan = buildMinimapPlan(g.map, g.colliders);
+      minimapMap = g.map;
+      minimapArena = game.arena;
+    }
     const stragglers = active && minimapPlan && activeStragglerZombies.length
       ? activeStragglerZombies
         .filter((z) => z.isAlive)

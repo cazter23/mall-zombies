@@ -15,13 +15,18 @@
 
 import * as THREE from 'three';
 import { kiosk, productOf } from '../config/kiosk.js';
-import { pickupDirection } from './floorPickups.js';
+import { powerUps as pickupDefaults } from '../config/powerUps.js';
+import { createFloorPickups, pickupDirection } from './floorPickups.js';
 
 const cfg = kiosk.bagDrops;
 const nameOf = (id) => productOf(id)?.name ?? kiosk.bubbleWrap.name;
 const fill = (line, values) => ({ ...line, text: line.text.replace(/\{(\w+)\}/g, (_, key) => values[key]) });
 
-export function createBagDrops({ events, equipment, health, player, scene, getRound, state, sound }) {
+export function createBagDrops({ events, equipment, health, player, colliders = [], scene, getRound, state, sound }) {
+  const pickups = createFloorPickups(colliders, {
+    ...pickupDefaults,
+    pickupRadius: cfg.pickupRadius,
+  });
   let bag = null;
   let spin = 0;
 
@@ -60,14 +65,17 @@ export function createBagDrops({ events, equipment, health, player, scene, getRo
     return null;
   }
 
-  function put(id, position) {
-    bag = { id, position: position.clone(), remaining: cfg.lifetimeSeconds };
+  function put(id, position, { force = false } = {}) {
+    const spot = colliders.length ? (pickups.findPosition(position) ?? (force ? position.clone() : null)) : position.clone();
+    if (!spot) return false;
+    bag = { id, position: spot, remaining: cfg.lifetimeSeconds };
     root.position.copy(bag.position);
     const color = cfg.contents[id]?.color ?? 0xffffff;
     paper.color.setHex(color);
     paper.emissive.setHex(color);
     root.visible = true;
     events.emit('bagDrop', { id, position: bag.position.clone(), pa: fill(cfg.pa.drop, { name: nameOf(id) }) });
+    return true;
   }
 
   function remove() {
@@ -96,7 +104,7 @@ export function createBagDrops({ events, equipment, health, player, scene, getRo
       if (!bag) return null;
       return { name: nameOf(bag.id), seconds: Math.ceil(bag.remaining), ...pickupDirection(player, bag.position, cfg.marker) };
     },
-    debugDrop(id, at = player.position) { put(id, at); },
+    debugDrop(id, at = player.position) { put(id, at, { force: true }); },
 
     update(dt) {
       if (!bag) return;
@@ -107,8 +115,7 @@ export function createBagDrops({ events, equipment, health, player, scene, getRo
       }
       spin += cfg.spinSpeed * dt;
       root.rotation.y = spin;
-      const reached = Math.hypot(player.position.x - bag.position.x, player.position.z - bag.position.z) <= cfg.pickupRadius
-        && Math.abs(player.position.y - bag.position.y) <= cfg.pickupHeight;
+      const reached = pickups.reached(player, bag.position);
       if (reached && !state.over && hasRoom(bag.id)) take(bag);
     },
 

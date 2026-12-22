@@ -12,7 +12,8 @@
 //   cost         points (number)
 //   title/detail optional shelf-ticket heading and explanation (strings or getters); label remains the purchase-event text
 //   priceLabel   optional text instead of the number on the ticket (a free action: "Free")
-//   quiet        optional: use() isn't a purchase (it opens a menu): no 'purchase' sound or event
+//   quiet        optional: use() isn't a purchase (it opens a menu): no 'purchase' sound or event.
+//                Read AFTER use(), like blocked: a feature may turn out to be a paid sale only once its use() has run.
 //   blocked      optional text (string or getter): shown on the ticket instead of being bought, and refused like too few points
 //   position     THREE.Vector3 the player interacts with (distance + facing are measured to it)
 //   seeThrough   optional [Box3]: solids that don't block the line of sight to it (a door's own shutter)
@@ -38,6 +39,17 @@ import { PRICE_CATEGORIES } from './pricing.js';
 import * as THREE from 'three';
 
 const DEG_TO_RAD = Math.PI / 180;
+
+/** Why a gun-modifying interaction can't run right now (null = ready). Pass `weaponId` when only that gun matters (GRAB-A-GUN refurbish). */
+export function gunBusyReason(gun, weaponId = null) {
+  if (!gun) return null;
+  if (gun.isSwitching) return 'Busy · Finish switching weapons first';
+  if (weaponId !== null && gun.def?.id !== weaponId) return null;
+  if (gun.weapon?.isReloading) return 'Busy · Finish reloading first';
+  if (gun.weapon?.isBursting) return 'Busy · Finish firing first';
+  if (gun.weapon?.isCharging) return 'Busy · Finish charging first';
+  return null;
+}
 const eye = new THREE.Vector3();
 const toItem = new THREE.Vector3();
 const sightRay = new THREE.Ray();
@@ -108,7 +120,6 @@ export function createInteractions({ input, player, wallet, sound = null, onRelo
       return;
     }
     // What is being bought, as it is NOW (use() can change it: a bought gun's prompt becomes its ammo, an owned rack becomes free/quiet).
-    const quiet = Boolean(item.quiet);
     const purchase = { label: item.label, cost: item.cost, kind: item.kind ?? 'other', id: item.id ?? null };
     if (wallet.spend(purchase.cost)) {
       const result = item.use(purchase);
@@ -116,6 +127,7 @@ export function createInteractions({ input, player, wallet, sound = null, onRelo
         purchase.areaId = result.areaId;
         purchase.openedDoorIds = result.openedDoorIds;
       }
+      const quiet = Boolean(item.quiet); // after use(): the Returns Desk records whether this use was its paid ammo sale
       if (!quiet && sound) sound.play('purchase');
       if (!quiet && onPurchase) onPurchase(purchase);
     } else {
@@ -163,6 +175,7 @@ export function createInteractions({ input, player, wallet, sound = null, onRelo
         detail: focused.detail ?? '',
         detailLines: focused.detailLines ?? null, // optional [{ text, good }]: which detail terms are upsides (the Wardrobe)
         owned: focused.owned ?? false,
+        free: focused.free ?? null,
         priceLabel: focused.priceLabel ?? null, // shown instead of the number ("Free")
         instant: focused.instant ?? false, // a press, not a hold
         blocked: focused.blocked ?? null,

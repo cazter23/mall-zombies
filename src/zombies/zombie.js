@@ -411,7 +411,7 @@ export class Zombie {
       perTick: Math.max(perTick, previous?.perTick ?? 0),
       tickSeconds,
       nextTick: previous?.nextTick ?? tickSeconds,
-      left: seconds,
+      left: Math.max(seconds, previous?.left ?? 0),
       weaponId: keepPrevious ? previous.weaponId : weaponId,
       source: keepPrevious ? previous.source : source,
     };
@@ -447,14 +447,18 @@ export class Zombie {
     const y = p.y + rise;
     // A zombie down on the butter lies back along its facing: the head box follows the head, the body box covers the whole body.
     const lean = this.slipPose * SLIP_ANGLE;
-    const headMid = (hb.headBottom + hb.headTop) / 2, backX = -Math.sin(this.yaw), backZ = -Math.cos(this.yaw);
+    const headMid = (hb.headBottom + hb.headTop) / 2, backX = Math.sin(this.yaw), backZ = Math.cos(this.yaw);
     const headY = lean ? headMid * Math.cos(lean) - headMid : 0, headBack = lean ? headMid * Math.sin(lean) : 0;
     this.hitboxes[0].box.min.set(p.x + backX * headBack - hb.headHalfSize, y + hb.headBottom + headY, p.z + backZ * headBack - hb.headHalfSize);
     this.hitboxes[0].box.max.set(p.x + backX * headBack + hb.headHalfSize, y + hb.headTop + headY, p.z + backZ * headBack + hb.headHalfSize);
     const reach = hb.bodyTop * Math.sin(lean);
     this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth + Math.min(0, backX * reach), y, p.z - hb.bodyHalfWidth + Math.min(0, backZ * reach));
     this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth + Math.max(0, backX * reach), y + Math.max(hb.bodyHalfWidth * 2, hb.bodyTop * Math.cos(lean)), p.z + hb.bodyHalfWidth + Math.max(0, backZ * reach));
-    if (this.type.cartHitbox) applyCartHitboxes(this, y); // the Cart Pusher leans: its boxes follow the pose
+    if (this.type.cartHitbox) {
+      // Slid onto its back: the cart stays upright (on the model's root) and the body is flat, so no leaned cart boxes.
+      if (this.slipPose > 0) this.hitboxes[2].box.copy(this.hitboxes[1].box);
+      else applyCartHitboxes(this, y); // the Cart Pusher leans: its boxes follow the pose
+    }
   }
 
   // --- Tick ----------------------------------------------------------------------

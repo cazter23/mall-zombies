@@ -128,3 +128,31 @@ test('Master Key buys any destination for zero and converts immediately when all
   standAt(0,8,0); press('KeyF',30);
   assert.equal(g.map.zones.hallway.open,true); assert.equal(g.wallet.points,points); assert.equal(g.pricing.voucher,null);
 });
+
+test('in a sealed arena with no open barriers, Officer Kettle skips lockdown PA announcements', t => {
+  const { g, tick } = fixture(t);
+  const phases = [];
+  g.events.on('bossPhase', (e) => phases.push(e.phase));
+  const orig = g.map.barriersAround;
+  g.map.barriersAround = () => [];
+  try {
+    const z = summon(g);
+    lock(z, tick);
+    assert.ok(!phases.includes('alarm'), 'no alarm PA when zero open barriers exist');
+    assert.ok(!phases.includes('lockdown'), 'no lockdown PA when zero open barriers exist');
+    z.takeHit({ damage: z.health, part: 'body' });
+    assert.ok(!phases.includes('released'), 'no released PA when lockdown was never announced');
+  } finally {
+    g.map.barriersAround = orig;
+  }
+});
+
+test('Signed Approval voucher converts to points in a sealed arena without Customer Service', t => {
+  const { g } = fixture(t);
+  g.setArena('startRoom');
+  const before = g.wallet.points;
+  g.pricing.setVoucher(bossVouchers.signedApproval);
+  assert.equal(g.pricing.voucher, null);
+  assert.equal(g.wallet.points, before + bossVouchers.signedApproval.pointsInstead);
+  g.setArena(null);
+});

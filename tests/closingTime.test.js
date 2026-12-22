@@ -2055,6 +2055,23 @@ test('the Returns Desk sells half-rate ammo for twenty-five hundred without a ch
   assert.ok(g.interactions.prompt.blocked);
 });
 
+test('the first Returns Desk ammo sale is a real purchase: till sound and purchase event, even before any earlier use', (t) => {
+  const { g, tick, press } = atReturnsDesk(t);
+  const purchases = [];
+  g.events.on('purchase', event => purchases.push(event));
+  g.gun.give(weapons.returnToSender); tick(60);
+  g.gun.weapon.magazine = g.gun.weapon.reserve = 0;
+  const price = g.pricing.priceOf('closing', 'returnsAmmo');
+  g.wallet.earn(price);
+  press('KeyF', holdTicks);
+  assert.equal(purchases.length, 1, 'the ammo sale announced itself on its very first use');
+  assert.equal(purchases[0].id, 'returnsAmmo');
+  assert.equal(purchases[0].kind, 'closing');
+  assert.equal(purchases[0].cost, price);
+  press('KeyF', holdTicks);
+  assert.equal(purchases.length, 1, 'a refused second sale is not a purchase');
+});
+
 test('the Returns Desk, night safe, and service windows keep their own prompts', (t) => {
   const { g, approach, standAt } = atReturnsDesk(t);
   const desk = g.map.features.find(({ kind }) => kind === 'upgradeDesk');
