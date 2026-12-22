@@ -50,6 +50,13 @@ export const audio = {
   musicVolume: 0.45,
   soundtrack: 'studio', // 'studio' (generated MP3s + CC0 SFX) | 'synth' (classic procedural music + SFX)
   paVoice: 'full', // 'full' | 'minimal' | 'off' (Settings > Audio > PA voice)
+  // Decoded MP3s are huge (a ~2.4 MB track is ~45 MB of PCM), so only the most recently used stay decoded. A voice that is
+  // still playing keeps its own reference, so eviction never cuts a sound off; a clip played again later is just decoded again.
+  cache: {
+    studioBuffers: 4, // radio tracks + scores: the playing one, the queued one, and a couple of recent ones (the title theme is kept on top of this)
+    paBuffers: 24, // PA announcement clips
+    pinnedStudio: ['titleTheme'], // never evicted: it must start instantly when you return to the title
+  },
   pa: {
     volume: 0.9,
     dryGain: 1.65,

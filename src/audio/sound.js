@@ -71,6 +71,24 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   const studioRaw = new Map();
   const studioBuffers = new Map();
   const studioLoading = new Map();
+  // Decoded audio is kept in least-recently-used caches (audio.cache): a Map remembers insertion order, so re-inserting marks a use.
+  // A voice that is playing holds its own reference to its buffer, so dropping one from here never cuts a sound off.
+  const recall = (map, key) => {
+    const value = map.get(key);
+    if (value !== undefined) { map.delete(key); map.set(key, value); }
+    return value;
+  };
+  function remember(map, key, value, max, pinned = []) {
+    map.delete(key);
+    map.set(key, value);
+    let over = [...map.keys()].filter((k) => !pinned.includes(k)).length - max;
+    for (const k of map.keys()) {
+      if (over <= 0) break;
+      if (pinned.includes(k)) continue;
+      map.delete(k);
+      over--;
+    }
+  }
   const sfxBuffers = new Map();
   const sfxLoading = new Set();
   const sfxLastPick = new Map();
@@ -101,11 +119,16 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     return promise;
   }
   function loadStudioBuffer(id) {
-    if (studioBuffers.has(id)) return Promise.resolve(studioBuffers.get(id));
+    if (studioBuffers.has(id)) return Promise.resolve(recall(studioBuffers, id));
     if (studioLoading.has(id)) return studioLoading.get(id);
     const promise = prefetchStudio(id)
       .then((ab) => ctx.decodeAudioData(ab.slice(0)))
-      .then((buf) => { studioBuffers.set(id, buf); studioLoading.delete(id); return buf; })
+      .then((buf) => {
+        remember(studioBuffers, id, buf, audio.cache.studioBuffers, audio.cache.pinnedStudio);
+        studioRaw.delete(id); // the compressed bytes are no longer needed once decoded
+        studioLoading.delete(id);
+        return buf;
+      })
       .catch((err) => { studioLoading.delete(id); throw err; });
     studioLoading.set(id, promise);
     return promise;
@@ -931,7 +954,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   }
   function startTitleMusic() {
     if (!title.wanted || title.voice || !useStudio('titleTheme') || !ctx || ctx.state !== 'running') return;
-    if (studioBuffers.has('titleTheme')) { launchTitleBuffer(studioBuffers.get('titleTheme')); return; }
+    if (studioBuffers.has('titleTheme')) { launchTitleBuffer(recall(studioBuffers, 'titleTheme')); return; }
     if (title.loading) return;
     title.loading = true;
     loadStudioBuffer('titleTheme').then((buffer) => {
@@ -984,11 +1007,16 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   function loadPaBuffer(text) {
     const url = paClips?.[text];
     if (!url) return Promise.resolve(null);
-    if (pa.buffers.has(url)) return Promise.resolve(pa.buffers.get(url));
+    if (pa.buffers.has(url)) return Promise.resolve(recall(pa.buffers, url));
     if (pa.loading.has(url)) return pa.loading.get(url);
     const promise = prefetchPaClip(text)
       .then((ab) => ctx.decodeAudioData(ab.slice(0)))
-      .then((buf) => { pa.buffers.set(url, buf); pa.loading.delete(url); return buf; })
+      .then((buf) => {
+        remember(pa.buffers, url, buf, audio.cache.paBuffers);
+        pa.raw.delete(url); // the compressed bytes are no longer needed once decoded
+        pa.loading.delete(url);
+        return buf;
+      })
       .catch((err) => { pa.loading.delete(url); throw err; });
     pa.loading.set(url, promise);
     return promise;
@@ -1099,7 +1127,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     const gen = ++pa.gen;
     const url = paClips[text];
     if (pa.buffers.has(url)) {
-      launchPaBuffer(pa.buffers.get(url), { delay, gen, important });
+      launchPaBuffer(recall(pa.buffers, url), { delay, gen, important });
       return true;
     }
     loadPaBuffer(text).then((buffer) => {
@@ -1163,7 +1191,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     score.duckFade = closingMusic.radioDuckOutSeconds;
     score.duckUntil = (ctx?.currentTime ?? 0) + closingMusic.radioDuckOutSeconds;
     if (!ctx) return;
-    if (studio && studioBuffers.has(trackId)) { startScore(studioBuffers.get(trackId)); return; }
+    if (studio && studioBuffers.has(trackId)) { startScore(recall(studioBuffers, trackId)); return; }
     if (!studio && score.synthBuffer) { startScore(score.synthBuffer); return; }
     if (score.loading) return;
     const gen = ++score.gen;

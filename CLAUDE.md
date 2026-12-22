@@ -73,13 +73,12 @@ tests/docs.test.js fails if a new src/ file or test file isn't described in the 
 | work in an area or add a door/spawn/buy spot | its entry in docs/map.md (adding an area: its checklist at the top) |
 | want the background of a past decision, a measured number, or how an area was built | docs/history.md (newest first; older: docs/archive/) |
 | want to know what is still open, or plan something new | docs/open-ideas.md (unbuilt ideas and balance proposals); finished plans are in docs/archive/ (README lists them) |
-| want to know how COD zombies does something | docs/research/ (BO1, BO3, BO4 and Cold War script analyses, and a balance comparison) |
 | touch behaviour and want to know which test guards it | docs/tests.md |
 | add or restyle a sign, poster, neon or label (fonts, roles) | docs/typefaces.md (the type system); docs/typefaces-ledger.md (the signs as of 13 November) |
 | change a gun | `npm run balance`; the reasons behind today's numbers: docs/archive/balance-review.md and docs/history.md |
 | change a gun's or a hit's sound | docs/gun-sounds.md (config/gunSounds.js; listen and measure: `npm run dev`, /tools/audition.html) |
 | change a zombie's sound, or where sounds come from (3D, walls, the crowd) | docs/spatial-audio.md (config/spatialAudio.js; the audition page's 3D card) |
-| change a price, a payout or how strong an upgrade is | docs/economy-report.md and `npm run sim:economy` |
+| change a price, a payout or how strong an upgrade is | `npm run sim:economy` (tools/economySim.mjs) |
 | write or change any line of game text | docs/voice.md |
 | touch a menu, a prompt or anything a controller does (one menu model: core/menuNav.js) | docs/controller-audit.md; HUD text sizes: docs/ui-readability.md |
 
@@ -92,7 +91,7 @@ src/core/  src/player/  src/weapons/  src/zombies/  src/maps/ (index.js = THE MA
 src/world/ (shared building blocks)  src/fx/  src/audio/  src/ui/
 tests/          node:test files + helpers/headlessGame.js (the real game running headless)
 tools/          the test runner, the single-file build + play, the reports above
-docs/           history, folder-structure, map, tests, open-ideas, topic guides; archive/ (finished plans, old history); research/
+docs/           history, folder-structure, map, tests, open-ideas, topic guides; archive/ (finished plans, old history)
 ```
 
 ## How the pieces connect (the full walkthrough: docs/folder-structure.md, "How the pieces connect")

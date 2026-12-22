@@ -1112,7 +1112,7 @@ tools/                  Dev scripts and pages (never bundled into the game). The
   economyPlans.js       Plain data for the sim: PLANS (buy orders: SENSIBLE, PRICE_GUN_ONLY, NO_BAB, BAB_AFTER_PREMIUM, CLAW_FIRST, KIOSK, NOTHING) and
                         PROPOSALS (config changes applied in memory only, so a before/after is measured without touching src/config); applyOverrides,
                         withProposal.
-  economySim.mjs        `npm run sim:economy` (docs/economy-report.md is written from its tables; ~90 min from an empty cache, --quick for a short noisy look):
+  economySim.mjs        `npm run sim:economy` (it prints the economy report tables; ~90 min from an empty cache, --quick for a short noisy look):
                         many seeds in parallel child processes with economyBot.js following economyPlans.js, beside economyModel.js. Finished runs are kept in
                         scratch/economy-sim/ until the code or the plan changes.
   exportMusic.mjs       `node tools/exportMusic.mjs <folder> [trackId ...]`: full-volume WAV previews of Galleria FM's songs (before the in-game speakers' EQ).
@@ -1123,7 +1123,7 @@ tools/                  Dev scripts and pages (never bundled into the game). The
                         everything at once); gun, view (left | right | front | top), stuffing, heart in the address.
   kioskBalance.js       Kiosk Kevin's balance maths from the game's own config and functions (equipment power, Soda Bomb share and kill radius by round and
                         type, the Sparkler Cake's burn, the Sentry against the Price Gun, Bubble Wrap hits to death, damage per point against wall ammo, prices
-                        as a share of a round's measured income: ROUND_INCOME, copied from docs/economy-report.md). tests/kioskBalance.test.js holds its bar.
+                        as a share of a round's measured income: ROUND_INCOME, measured with economySim). tests/kioskBalance.test.js holds its bar.
   kioskReport.mjs       `npm run kiosk`: prints kioskBalance.js. Run before and after changing economy.kiosk or config/kiosk.js.
   meleeReport.mjs       `npm run melee`: swings to kill a Shopper by round, plain box cutter vs each Customer Service tier, and with the x1.5 melee bonuses.
   neonDemo.html         The neon sample wall page (`npm run dev`, /tools/neonDemo.html), with a halo toggle.

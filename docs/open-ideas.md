@@ -15,7 +15,7 @@ From docs/archive/balance-review.md (judged for a human player; G1-G10 and P1-P6
 - **A short hit grace** (e.g. 0.4 s) so three swings landing at once don't down you instantly (player/health.js; section 8).
 - **Guns or zombies** (section 8): a small gun damage pass, or slower health growth after round 9 (1.075 -> 1.065). Only after playtesting.
 - **C1-C4**, the extra modes and Closing Time notes (section 7).
-- The Build-A-Blaster price: proposal B in docs/economy-report.md.
+- The Build-A-Blaster price: proposal B of the economy report (the report itself has been deleted; re-measure with `npm run sim:economy`).
 
 ## Features
 - **Kiosk Kevin** (docs/archive/kiosk-kevin-plan.md, "Later"): Prize Counter equipment for tickets; a "Utility Belt" Wardrobe

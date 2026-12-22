@@ -1000,7 +1000,7 @@ export const weapons = {
           { t: 0.4, pos: [-0.05, -0.12, 0.08], rot: [-15, 0, 0] }, // grabs a ball
           { t: .52, pos: [-.1, .14, .05], rot: [8, -6, 15] },
           { t: .62, pos: [.092, .225, .05] }, // clear the angled hopper lip
-          { t: .72, pos: [.082, .165, .05] }, // meet the top ball inside the tube
+          { t: .72, pos: [.1112, .151, .05] }, // meet the top ball inside the tube
           { t: .78, pos: [-.064, .193, .05], rot: [8, 0, 16] },
           { t: 0.9, pos: [0, 0, 0] },
         ],

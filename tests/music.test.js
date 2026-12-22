@@ -474,3 +474,51 @@ test('Pass C: Classic synth boss no-op leaves scorePlaying false; PA ducks boss 
     audio.paVoice = prevPa;
   }
 });
+
+test('decoded audio is cached least-recently-used: old PA clips and tracks are dropped, the pinned title theme and recent ones stay', async () => {
+  const f = fakeAudio();
+  const prevAC = window.AudioContext, prevFetch = globalThis.fetch, prevPa = audio.paVoice, prevMode = audio.soundtrack;
+  const prevCache = { ...audio.cache };
+  window.AudioContext = class extends f.AudioContext {
+    async decodeAudioData() {
+      return { duration: 3, numberOfChannels: 2, getChannelData: () => new Float32Array(16) };
+    }
+  };
+  const fetched = [];
+  globalThis.fetch = async (url) => { fetched.push(url); return { ok: true, async arrayBuffer() { return new ArrayBuffer(8); } }; };
+  const fakePa = { A: 'mock://pa_a.mp3', B: 'mock://pa_b.mp3', C: 'mock://pa_c.mp3' };
+  try {
+    audio.paVoice = 'full';
+    audio.cache.paBuffers = 2;
+    const sound = createSound({ paClips: fakePa, renderMusic: () => pcm(20) });
+    sound.unlock();
+    for (const line of ['A', 'B', 'C']) { sound.playPA(line, { important: true }); await settle(); }
+    assert.deepEqual(fetched, ['mock://pa_a.mp3', 'mock://pa_b.mp3', 'mock://pa_c.mp3']);
+    sound.playPA('C', { important: true }); await settle();
+    sound.playPA('B', { important: true }); await settle();
+    assert.equal(fetched.length, 3, 'the two most recent clips are still decoded: no new fetch');
+    sound.playPA('A', { important: true }); await settle();
+    assert.equal(fetched.length, 4, 'the oldest clip was dropped, so it is fetched and decoded again');
+    assert.equal(fetched.at(-1), 'mock://pa_a.mp3');
+
+    // Studio tracks: only audio.cache.studioBuffers stay decoded; the pinned title theme never counts against the limit.
+    audio.soundtrack = 'studio';
+    audio.cache.studioBuffers = 2;
+    fetched.length = 0;
+    const tracks = { titleTheme: 'mock://title.mp3', t1: 'mock://t1.mp3', t2: 'mock://t2.mp3', t3: 'mock://t3.mp3' };
+    const studio = createSound({ studioTracks: tracks, renderMusic: () => pcm(20) });
+    studio.unlock();
+    for (const id of ['titleTheme', 't1', 't2', 't3']) { studio.playScore(id); await settle(); studio.stopScore(); await settle(); }
+    fetched.length = 0;
+    for (const id of ['titleTheme', 't3', 't2']) { studio.playScore(id); await settle(); studio.stopScore(); await settle(); }
+    assert.deepEqual(fetched, [], 'the title theme (pinned) and the two newest tracks are still decoded');
+    studio.playScore('t1'); await settle();
+    assert.deepEqual(fetched, ['mock://t1.mp3'], 'the evicted track is fetched and decoded again');
+  } finally {
+    window.AudioContext = prevAC;
+    globalThis.fetch = prevFetch;
+    audio.paVoice = prevPa;
+    audio.soundtrack = prevMode;
+    Object.assign(audio.cache, prevCache);
+  }
+});

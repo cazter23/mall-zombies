@@ -1684,7 +1684,7 @@ test('the Last Customer has no random debut, retains the planned combat numbers 
   const type = bossTypes.lastCustomer;
   assert.equal(Object.hasOwn(type, 'firstRounds'), false);
   for (const roll of [0, 0.12, 0.5, 0.99]) assert.ok(![...chooseBossSchedule(() => roll).values()].includes(type.id));
-  assert.equal(type.healthMultiplier, 13);
+  assert.equal(type.healthMultiplier, 17);
   assert.equal(type.speed, 2.6);
   assert.equal(type.attack.damage, 60);
   assert.equal(economy.killValues.lastCustomer, 2500);

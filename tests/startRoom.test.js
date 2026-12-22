@@ -44,6 +44,7 @@ test('the dressed starting room still supports a real vault and Price Gun purcha
   t.tick(); g.zombies.clear(); g.rounds.update = () => {};
   t.standAt(-2.2, 12.9, 180);
   g.player.velocity.set(0, 0, 5);
+  g.player.moveStrength = 1; // vaults need movement input; this test drives the player directly
   assert.equal(g.player.vault.tryStart(), true, 'original counter still vaultable');
   let ticks = 0;
   while (g.player.vault.active && ticks++ < 90) t.tick();

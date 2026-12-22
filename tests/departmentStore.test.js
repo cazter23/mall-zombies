@@ -234,6 +234,7 @@ test('the cosmetics, fragrance and layaway counters are real vaults from both si
     for (const dir of [1, -1]) {
       t.standAt(x, c.z - dir * 1.3, dir > 0 ? 180 : 0);
       g.player.velocity.set(0, 0, dir * 5);
+      g.player.moveStrength = 1; // vaults need movement input; this test drives the player directly
       assert.equal(g.player.vault.tryStart(), true, `vault the counter at z ${c.z} going ${dir > 0 ? 'north' : 'south'} (${g.player.vault.lastResult})`);
       let ticks = 0;
       while (g.player.vault.active && ticks++ < 90) t.tick();
