@@ -53,6 +53,9 @@ export function createRungUpView(scene, zombies) {
         mesh.scale.setScalar(Math.min(1, zombie.rungUpTimer / 0.5)); // shrinks away over the last half second
       }
     },
+    clear() {
+      for (const mesh of pool) mesh.visible = false;
+    },
     dispose() {
       scene.remove(group);
       for (const resource of [tagMat, holeMat, card, hole, string]) resource.dispose();

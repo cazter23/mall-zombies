@@ -762,10 +762,11 @@ export function createGame({
       setArena(id);
     }],
     // The stats as they are (clothes, box cutter tiers and health included), stripped of any active
-    // temporary incentive modifiers so a round-start snapshot never leaks timed bonuses into a loaded run.
-    ['stats', () => powerUps.stripEffectModifiers({ ...stats }), (data) => {
+    // temporary incentive modifiers or transient surface slows so a round-start snapshot never leaks them into a loaded run.
+    ['stats', () => ({ ...powerUps.stripEffectModifiers({ ...stats }), surfaceSpeed: 1 }), (data) => {
       Object.assign(stats, data);
       stats.instantKill = false;
+      stats.surfaceSpeed = 1;
     }],
     ['wardrobe', () => wardrobe.serialize(), (data) => wardrobe.restore(data)],
     ['secondChance', () => secondChance.serialize(), (data) => secondChance.restore(data)],
@@ -900,6 +901,7 @@ export function createGame({
     equipment.update(dt, { inMenu });
     // Hands busy with a slash, a throw or a vault: no shooting. A vault only pauses a reload (it carries on after).
     if (!inMenu) gun.update(dt, melee.isBusy || equipment.isBusy || player.vault.active, player.vault.active);
+    else gun.aim.update(dt, false); // ease ADS down while an in-game menu is open without consuming scroll/fire
     warranty.update(dt); // (a replaced gun's warranty goes on file; a dry Platinum gun makes its claim)
     zombies.update(dt);
     balls.update(dt); // after the zombies moved: a ball hits them where they are now

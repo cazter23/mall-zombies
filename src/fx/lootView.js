@@ -44,6 +44,9 @@ export function createLootView(scene, zombies) {
         mesh.rotation.y = clock * look.spin + i;
       }
     },
+    clear() {
+      for (const mesh of pool) mesh.visible = false;
+    },
     dispose() {
       scene.remove(group);
       for (const resource of [face, rim, coin, edge]) resource.dispose();

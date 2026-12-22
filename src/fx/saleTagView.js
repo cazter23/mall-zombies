@@ -179,6 +179,15 @@ export function createSaleTagView(scene, g) {
   return {
     root,
     refresh() { dirty = true; },
+    clear() {
+      spots = [];
+      dirty = true;
+      for (const m of [soonMesh, saleMesh, doorbusterMesh]) {
+        m.visible = false;
+        m.count = 0;
+      }
+      beacon.root.visible = false;
+    },
     // Stop listening and free the tags (their geometry, materials and canvas textures) and the beacon's own material.
     dispose() {
       for (const off of unsubscribe) off();

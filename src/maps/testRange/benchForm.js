@@ -32,7 +32,8 @@ export function createBenchForm({ position, normal, menu, kicker, prompt, column
   function setOpen(value) {
     if (open === value) return;
     open = value;
-    ctx.state.menu = value ? menu : null;
+    if (value) ctx.state.menu = menu;
+    else if (ctx.state.menu === menu) ctx.state.menu = null;
   }
 
   function resetCursors() {
@@ -77,6 +78,7 @@ export function createBenchForm({ position, normal, menu, kicker, prompt, column
       PAGES = [...new Set(COLUMNS.map((c) => c.page))];
       ctx.events.on('playerHit', () => setOpen(false));
       ctx.events.on('playerDeath', () => setOpen(false));
+      ctx.events.on('runReset', () => setOpen(false));
       const form = this;
       ctx.interactions?.add({
         kind: prompt.kind, id: prompt.id, label: prompt.label, title: prompt.label, detail: prompt.detail,

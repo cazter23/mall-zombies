@@ -11,6 +11,7 @@ export function buildWorkshop(bench, { map, gun, pricing, interactions, events, 
 
   return {
     ritual,
+    spectacle,
     update(dt) {
       ritual.update(dt);
       buildEffects.update(dt);
@@ -22,6 +23,7 @@ export function buildWorkshop(bench, { map, gun, pricing, interactions, events, 
     },
     restore(data) {
       ritual.restore(data.ritual);
+      spectacle.sync();
     },
     reset() {
       ritual.reset();

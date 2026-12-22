@@ -19,6 +19,15 @@ import { createCareerStats } from '../src/game/careerStats.js';
 import { saleEligibility, collectSaleSpots } from '../src/game/flashSales.js';
 import { rampHeightAt, overlapsSolid } from '../src/world/collision.js';
 import { headlessGame } from './helpers/headlessGame.js';
+import { createBallView } from '../src/fx/ballView.js';
+import { createRocketView } from '../src/fx/rocketView.js';
+import { createThrowableView } from '../src/fx/throwableView.js';
+import { createRungUpView } from '../src/fx/rungUpView.js';
+import { createLootView } from '../src/fx/lootView.js';
+import { createScanLine } from '../src/fx/scanLine.js';
+import { createSaleTagView } from '../src/fx/saleTagView.js';
+import { createBenchForm } from '../src/maps/testRange/benchForm.js';
+import { createEvents } from '../src/game/events.js';
 
 // A real game with the rounds held still (no zombies of its own) and the hallway bought.
 function quietGame(context) {
@@ -797,4 +806,124 @@ test('a Shoplifter that gets away after you died says nothing over the receipt: 
   t.tick(Math.ceil(thief.fleeTimer * 60) + 10);
   assert.equal(escaped, 1, 'the scenario: it got away after the death (the event still fires)');
   assert.deepEqual([lines(), t.sounds.length], before, 'the PA read "a shoplifter left with your points" over the receipt');
+});
+
+test('opening an in-game menu while ADS eases ADS back down even if aim stays held', (context) => {
+  const t = quietGame(context);
+  const { g } = t;
+  g.wallet.earn(20000);
+  for (const id of Object.keys(g.map.zones)) if (!g.map.zones[id].open) g.map.areaUnlocks.unlock(id, { instant: true });
+  t.tick(5);
+  g.gun.give(weapons.stargazer);
+  t.tick(60);
+  t.input.held.add('Mouse2');
+  t.tick(60);
+  assert.equal(g.gun.aim.amount, 1, 'the scenario: fully aimed in with Stargazer');
+
+  const ritual = g.features.instanceOf('workshop').ritual;
+  ritual.orderForm.open();
+  assert.equal(g.state.menu, 'orderForm');
+  t.tick(60);
+  t.input.held.delete('Mouse2');
+  assert.equal(g.gun.aim.amount, 0, 'ADS eased back down while the in-game menu was open');
+  assert.equal(g.player.isAiming, false);
+});
+
+test('all 7 world FX views hide active meshes immediately on clear() without waiting for update()', (context) => {
+  const t = quietGame(context);
+  const scene = new THREE.Scene();
+  const prevCreate = globalThis.document.createElement;
+  globalThis.document.createElement = () => ({ width: 0, height: 0, getContext: () => null });
+  context.after(() => { globalThis.document.createElement = prevCreate; });
+
+  // 1. ballView
+  const balls = { list: [{ previous: new THREE.Vector3(), position: new THREE.Vector3(1, 1, 1), projectile: { radius: 0.05 } }] };
+  const ballView = createBallView(scene, balls);
+  ballView.update(1);
+  assert.ok(ballView.group.children.some((c) => c.visible));
+  ballView.clear();
+  assert.ok(ballView.group.children.every((c) => !c.visible), 'ballView cleared');
+  ballView.dispose();
+
+  // 2. rocketView
+  const rockets = { list: [{ id: 1, weaponId: 'bottleRocket', previous: new THREE.Vector3(), position: new THREE.Vector3(1, 1, 1), velocity: new THREE.Vector3(0, 0, -10) }] };
+  const rocketView = createRocketView(scene, rockets, null);
+  rocketView.update(1, 1 / 60);
+  assert.ok(rocketView.group.children.some((c) => c.visible));
+  rocketView.clear();
+  assert.ok(rocketView.group.children.every((c) => !c.visible), 'rocketView cleared');
+  rocketView.dispose();
+
+  // 3. throwableView
+  const equipment = { live: [{ flying: true, age: 0.1, previous: new THREE.Vector3(), position: new THREE.Vector3(1, 1, 1), product: kiosk.products.sodaBomb }] };
+  const throwableView = createThrowableView(scene, equipment);
+  throwableView.update(1, 1 / 60);
+  assert.ok(throwableView.group.children.some((c) => c.visible));
+  throwableView.clear();
+  assert.ok(throwableView.group.children.every((c) => !c.visible), 'throwableView cleared');
+  throwableView.dispose();
+
+  // 4. rungUpView
+  const zombies = { zombies: [{ isRungUp: true, rungUpTimer: 5, position: new THREE.Vector3(1, 0, 1), type: { height: 1.8 }, loot: 50, isAlive: true, removed: false }] };
+  const rungUpView = createRungUpView(scene, zombies);
+  rungUpView.update(1 / 60);
+  assert.ok(rungUpView.group.children.some((c) => c.visible));
+  rungUpView.clear();
+  assert.ok(rungUpView.group.children.every((c) => !c.visible), 'rungUpView cleared');
+  rungUpView.dispose();
+
+  // 5. lootView
+  const lootView = createLootView(scene, zombies);
+  lootView.update(1 / 60);
+  assert.ok(lootView.group.children.some((c) => c.visible));
+  lootView.clear();
+  assert.ok(lootView.group.children.every((c) => !c.visible), 'lootView cleared');
+  lootView.dispose();
+
+  // 6. scanLine
+  const scanLine = createScanLine(scene, weapons.barcodeScanner);
+  scanLine.update({
+    progress: 0.5,
+    player: { getAim: (eye, dir) => { eye.set(0, 1.6, 0); dir.set(0, 0, -1); } },
+    colliders: [],
+    shootables: [],
+    viewmodel: { getMuzzleWorldPosition: (out) => out.set(0, 1.5, -0.5) },
+    time: 1,
+  });
+  assert.equal(scanLine.group.visible, true);
+  scanLine.clear();
+  assert.equal(scanLine.group.visible, false, 'scanLine cleared');
+  scanLine.dispose();
+
+  // 7. saleTagView
+  const saleTagView = createSaleTagView(scene, t.g);
+  t.g.flashSales.startNow('doorbuster');
+  saleTagView.update(1 / 60);
+  assert.ok(saleTagView.counts().doorbuster > 0 || saleTagView.counts().sale > 0);
+  saleTagView.clear();
+  assert.deepEqual(saleTagView.counts(), { soon: 0, sale: 0, doorbuster: 0, beacon: false }, 'saleTagView cleared');
+  saleTagView.dispose();
+});
+
+test('debug test-range benchForm closes and clears state.menu on runReset', () => {
+  const events = createEvents();
+  const state = { menu: null, assisted: false };
+  const form = createBenchForm({
+    position: new THREE.Vector3(),
+    normal: new THREE.Vector3(0, 0, 1),
+    menu: 'armoryBench',
+    kicker: 'Test',
+    prompt: { kind: 'bench', id: 'bench', label: 'Bench', detail: '' },
+    columns: () => [{ page: 'Main', id: 'a', name: 'A', options: () => [{ id: 'x', name: 'X' }], current: () => 'x', apply: () => '' }],
+  });
+  form.connect({ events, state, input: { consumeAction: () => false, actionDown: () => false }, player: { position: new THREE.Vector3() } });
+  form.open();
+  assert.equal(form.isOpen, true);
+  assert.equal(state.menu, 'armoryBench');
+  assert.ok(form.view !== null);
+
+  events.emit('runReset');
+  assert.equal(form.isOpen, false);
+  assert.equal(state.menu, null);
+  assert.equal(form.view, null);
 });

@@ -12,15 +12,29 @@
 //   - The mode is remembered between sessions (the 'closingMode' setting, game/settings.js) and focused next time; so is the
 //     arena (the 'arenaChoice' setting: 'none' after a Directed / Classic run).
 //
-//   const runStart = createRunStart({ game, screens, settings, play, setArena })
+//   const runStart = createRunStart({ game, screens, settings, play, setArena, onStart })
 //     setArena(id | null)    game/createGame.js g.setArena: locks the run in an arena (or the whole mall)
-//   runStart.acceptsLock()   may a pointer lock that just arrived start play? (main.js's lock handler asks)
+//     onStart()              runs once play actually enters (pad: immediately; mouse: when pointer lock is granted)
+//   runStart.acceptsLock()        may a pointer lock that just arrived start play? (main.js's lock handler asks)
+//   runStart.commitPendingStart() applies a pending chooser selection right before entering play on pointer lock
+//   runStart.clearPending()       discards any unconfirmed selection (e.g. returning to Title or Continue)
 // =============================================================================
 
-export function createRunStart({ game, screens, settings, play, setArena = (id) => { game.arena = id; } }) {
+export function createRunStart({ game, screens, settings, play, setArena = (id) => { game.arena = id; }, onStart = null }) {
   screens.setRunMode(settings.get('closingMode'));
   const savedArena = settings.get('arenaChoice');
   screens.setArenaChoice?.(savedArena === 'none' ? null : savedArena);
+
+  let pending = null;
+
+  function applyPending() {
+    if (!pending) return false;
+    const { arena } = pending;
+    pending = null;
+    setArena(arena);
+    onStart?.();
+    return true;
+  }
 
   screens.on('startRun', ({ mode, arena = null, pad }) => {
     if (arena) {
@@ -33,16 +47,42 @@ export function createRunStart({ game, screens, settings, play, setArena = (id) 
       screens.setRunMode(mode);
       screens.setArenaChoice?.(null);
     }
-    setArena(arena);
-    play({ pad });
+    pending = { mode, arena };
+    if (pad) {
+      applyPending();
+      play({ pad });
+    } else {
+      play({ pad });
+      // If play() entered playing synchronously (e.g. tests whose play() stand-in calls screens.show(null)),
+      // commit immediately; in the browser, wait for commitPendingStart() once pointer lock is granted.
+      if (pending && screens.current === null) applyPending();
+    }
   });
 
   return {
     // Over the title nothing asked for the mouse. Over the chooser (or the arena list) only a lock that follows a confirmed
     // choice counts: a late grant after Back (or after returning to the chooser without choosing) is given back.
     acceptsLock() {
-      if (screens.current === 'title') return false;
-      return (screens.current !== 'runMode' && screens.current !== 'arenaMode') || screens.startRequested;
+      if (screens.current === 'title') {
+        pending = null;
+        return false;
+      }
+      if ((screens.current === 'runMode' || screens.current === 'arenaMode') && !screens.startRequested) {
+        pending = null;
+        return false;
+      }
+      return true;
+    },
+    commitPendingStart() {
+      const fromChooser = (screens.current === 'runMode' || screens.current === 'arenaMode') && screens.startRequested;
+      if (!fromChooser) {
+        pending = null;
+        return false;
+      }
+      return applyPending();
+    },
+    clearPending() {
+      pending = null;
     },
   };
 }

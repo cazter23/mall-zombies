@@ -108,6 +108,10 @@ export function createRocketView(scene, rockets, effects) {
       if (puffed) sinceTrail = 0;
       for (const [model, pool] of Object.entries(pools)) for (let i = used[model]; i < pool.length; i++) pool[i].visible = false;
     },
+    clear() {
+      sinceTrail = 0;
+      for (const pool of Object.values(pools)) for (const mesh of pool) mesh.visible = false;
+    },
     dispose() {
       scene.remove(group);
       for (const g of Object.values(geometries)) g.dispose();

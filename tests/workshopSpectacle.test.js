@@ -268,3 +268,98 @@ test('Play again mid-ritual puts every part of the room back', () => {
   assert.equal(st.belt.offset.x, 0);
   g.map.dispose();
 });
+
+test('Save & Quit -> Continue restores Build-A-Blaster spectacle in both running and ready phases', (t) => {
+  const makeStorage = () => {
+    const items = new Map();
+    return {
+      getItem: (k) => (items.has(k) ? items.get(k) : null),
+      setItem: (k, v) => { items.set(k, String(v)); },
+      removeItem: (k) => { items.delete(k); },
+    };
+  };
+  const setup = (storage) => {
+    const run = headlessGame({ saveStorage: storage });
+    t.after(() => run.g.map.dispose());
+    const { g } = run;
+    run.tick();
+    g.rounds.update = () => {};
+    g.zombies.clear();
+    g.map.areaUnlocks.openAll();
+    g.health.invulnerable = true;
+    g.wallet.earn(50000);
+    const instance = g.features.list.find((f) => f.feature.kind === 'workshop').instance;
+    const bench = g.map.features.find((f) => f.kind === 'workshop');
+    return { ...run, instance, ritual: instance.ritual, spectacle: instance.spectacle, bench, st: bench.stations };
+  };
+
+  // 1. Mid-ritual ('running'): party mode, tank colour & fill, lever up, belt moving after Continue.
+  const storage1 = makeStorage();
+  const a = setup(storage1);
+  const hall = a.bench.stations.rooms[1];
+  a.ritual.choose('neonTube', 'headshot');
+  a.g.player.teleport({ position: new THREE.Vector3(0, Y, a.bench.position.z - 1), yaw: Math.PI });
+  a.g.player.pitch = 0;
+  a.tick();
+  a.press('KeyF', 20);
+  a.press('KeyF');
+  a.tick();
+  for (let i = 0; i < 10; i++) {
+    const z = a.g.zombies.spawn('shopper', new THREE.Vector3(hall.maxX - 2, 0, hall.minZ + 1));
+    z.position.y = Y;
+    z.setState('chasing');
+    z.takeHit({ damage: z.health + 1, part: 'body', source: 'hazard' });
+  }
+  a.g.rounds.jumpTo(4);
+  a.tick();
+  assert.equal(a.ritual.phase, 'running');
+  assert.equal(a.g.saveGame.saveAndQuit(), true);
+
+  const b = setup(storage1);
+  const homeLamps = b.st.lamps.map((l) => l.color.getHex());
+  assert.equal(b.g.saveGame.load(), true);
+  assert.equal(b.ritual.phase, 'running');
+  assert.equal(b.spectacle.party, true, 'party mode restored on Continue while running');
+  assert.equal(b.st.tank.fill.material.color.getHex(), workshopStuffings.neonTube.color);
+  assert.ok(b.st.tank.fill.scale.y > 0.2, `tank fill restored (${b.st.tank.fill.scale.y})`);
+  assert.ok(b.st.tank.fluff.count > 0, 'tank fluff restored');
+  assert.equal(b.st.leverHandle.rotation.z, b.st.leverAngles.up);
+  b.tick(30);
+  assert.ok(b.st.lamps.some((l, i) => l.color.getHex() !== homeLamps[i]), 'lamps cycle party colours after Continue');
+  assert.notEqual(b.st.belt.offset.x, 0, 'conveyor belt runs after Continue');
+
+  // 2. Finished ('ready'): party mode off, lamps home, tank coloured & filled, lever lowered.
+  const storage2 = makeStorage();
+  const c = setup(storage2);
+  c.g.gun.give(weapons.nailGun); // two guns so ready gun waits at booth instead of auto-collecting if needed
+  c.tick(50);
+  c.ritual.choose('fryerOil', 'headshot');
+  c.g.player.teleport({ position: new THREE.Vector3(0, Y, c.bench.position.z - 1), yaw: Math.PI });
+  c.g.player.pitch = 0;
+  c.tick();
+  c.press('KeyF', 20);
+  c.press('KeyF');
+  c.tick();
+  for (let i = 0; i < cfg.qualities.at(-1).minKills; i++) {
+    const z = c.g.zombies.spawn('shopper', new THREE.Vector3(hall.maxX - 2, 0, hall.minZ + 1));
+    z.position.y = Y;
+    z.setState('chasing');
+    z.takeHit({ damage: z.health + 1, part: 'body', source: 'hazard' });
+  }
+  c.ritual.finishNow();
+  c.g.rounds.jumpTo(5);
+  c.tick();
+  assert.equal(c.ritual.phase, 'ready');
+  assert.equal(c.g.saveGame.saveAndQuit(), true);
+
+  const d = setup(storage2);
+  const homeLampsD = d.st.lamps.map((l) => l.color.getHex());
+  assert.equal(d.g.saveGame.load(), true);
+  assert.equal(d.ritual.phase, 'ready');
+  assert.equal(d.spectacle.party, false, 'party mode off when ready');
+  assert.deepEqual(d.st.lamps.map((l) => l.color.getHex()), homeLampsD, 'lamps stay home colours');
+  assert.equal(d.st.tank.fill.material.color.getHex(), workshopStuffings.fryerOil.color);
+  assert.ok(Math.abs(d.st.tank.fill.scale.y - d.st.tank.height) < 1e-6, 'tank full in stuffing colour');
+  assert.equal(d.st.tank.fluff.count, d.st.tank.fluffCount);
+  assert.equal(d.st.leverHandle.rotation.z, d.st.leverAngles.down, 'lever lowered when ready');
+});

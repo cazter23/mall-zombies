@@ -11,6 +11,8 @@ import { createCareerStats } from '../src/game/careerStats.js';
 import { featuresOf } from '../src/game/features/index.js';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.js';
 import { attachmentsOf } from '../src/weapons/upgrades.js';
+import { buildOf } from '../src/config/workshop.js';
+import * as THREE from 'three';
 
 function memoryStorage() {
   const items = new Map();
@@ -733,4 +735,61 @@ test('a save whose restore throws drops the slot, returns false, and leaves a fr
   assert.equal(loaded.g.rounds.round, 0);
   assert.equal(loaded.g.stats.maxHealth, 100);
   assert.deepEqual(loaded.g.equipment.pockets.lethal, { id: null, count: 0 });
+});
+
+test('transient surface slows do not leak across Save & Quit / Continue (including saves that already captured one)', (t) => {
+  const storage = memoryStorage();
+  const run = game(t, storage);
+  const { g } = run;
+  run.tick();
+  g.surfaces.set('hazard:fountain', 0.75);
+  assert.equal(g.stats.surfaceSpeed, 0.75);
+  g.rounds.jumpTo(3);
+  run.tick();
+  assert.equal(g.saveGame.snapshot.data.stats.surfaceSpeed, 1, 'round-start snapshot strips transient surface slows');
+  assert.equal(g.saveGame.saveAndQuit(), true);
+
+  assert.equal(g.saveGame.load(), true);
+  assert.equal(g.stats.surfaceSpeed, 1);
+
+  // Defense in depth: an existing save whose stats payload already recorded surfaceSpeed < 1 still restores to 1.
+  assert.equal(g.saveGame.saveAndQuit(), true);
+  const raw = JSON.parse(storage.getItem(saveConfig.storageKey));
+  raw.data.stats.surfaceSpeed = 0.75;
+  storage.setItem(saveConfig.storageKey, JSON.stringify(raw));
+
+  assert.equal(g.saveGame.load(), true);
+  assert.equal(g.stats.surfaceSpeed, 1);
+});
+
+test('getting kills with a Build-A-Blaster gun after Continue does not mutate the round-start snapshot on immediate Save & Quit', (t) => {
+  const storage = memoryStorage();
+  const run = game(t, storage);
+  const { g } = run;
+  run.tick();
+  g.rounds.update = () => {};
+  g.zombies.clear();
+  g.health.invulnerable = true;
+  g.gun.setMods('stapleGun', [{
+    id: 'build',
+    build: { name: 'Stapley', stuffing: 'smoothie', heart: 'everyTenth', quality: 'understuffed', kills: 5, confirmed: 2 },
+  }]);
+  g.rounds.jumpTo(3);
+  run.tick();
+  assert.equal(g.saveGame.saveAndQuit(), true);
+
+  assert.equal(g.saveGame.load(), true);
+  g.rounds.update = () => {};
+  g.zombies.clear();
+  g.health.invulnerable = true;
+  assert.equal(buildOf(g.gun.modsFor('stapleGun')).confirmed, 2);
+
+  // Kill a zombie with the Build-A-Blaster gun mid-round after Continue: live confirmed increments, snapshot must not.
+  const z = g.zombies.spawn('shopper', new THREE.Vector3(0, 0, 10));
+  z.takeHit({ damage: z.health + 10, part: 'body', source: 'gun', weaponId: 'stapleGun' });
+  assert.equal(buildOf(g.gun.modsFor('stapleGun')).confirmed, 3, 'live kill count incremented');
+
+  assert.equal(g.saveGame.saveAndQuit(), true);
+  assert.equal(g.saveGame.load(), true);
+  assert.equal(buildOf(g.gun.modsFor('stapleGun')).confirmed, 2, 'round-start snapshot kept its original confirmed count');
 });
