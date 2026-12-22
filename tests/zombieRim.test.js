@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { applyZombieRim, rimColorFor, rimDaylightFor, rimShared, setRimDaylight } from '../src/zombies/zombieRim.js';
+import { applyZombieRim, rimColorFor, rimDaylightFor, rimShared, setRimDaylight, setStragglerPulse } from '../src/zombies/zombieRim.js';
 import { look } from '../src/config/look.js';
 
 test('each kind gets its colour: bosses, every mascot costume, mannequins, the rest by id or the default', () => {
@@ -50,4 +50,21 @@ test('bright views get the dark edge, dim views the light rim, blended in betwee
   assert.equal(rimShared.rimDaylight.value, 0);
   setRimDaylight(1);
   assert.equal(rimShared.rimDaylight.value, 1);
+});
+
+test('setStragglerPulse breathes across [pulseMin, 1] when driven by cumulative time', () => {
+  const { pulseSpeed, pulseMin } = look.zombieRim.straggler;
+  let elapsed = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < 180; i++) {
+    elapsed += 1 / 60;
+    setStragglerPulse(elapsed);
+    min = Math.min(min, rimShared.stragglerPulse.value);
+    max = Math.max(max, rimShared.stragglerPulse.value);
+  }
+  assert.ok(min <= pulseMin + 0.02, `reached trough near ${pulseMin} (got ${min.toFixed(3)})`);
+  assert.ok(max >= 0.98, `reached peak near 1 (got ${max.toFixed(3)})`);
+  assert.ok(pulseSpeed > 0);
+  setStragglerPulse(0);
 });

@@ -151,3 +151,76 @@ test('the receipt and the title name the arena', () => {
   screens.setContinue({ round: 7, arena: null });
   assert.equal(globalThis.document.querySelector('[data-action="continue"]').textContent, 'Continue · Round 7');
 });
+
+test('arena selection on mouse defers map mutation and save discard until pointer lock is granted, while pad commits immediately', (t) => {
+  menuDom();
+  const { ctx } = withStorage(t);
+  const { g } = headlessGame();
+  t.after(() => g.map.dispose());
+  const settings = createSettings(ctx);
+  const screens = createScreens();
+  const button = (action) => globalThis.document.querySelector('[data-action="' + action + '"]');
+  const arenaButton = (id) => globalThis.document.querySelector('[data-arena="' + id + '"]');
+  let discarded = 0;
+  const plays = [];
+  // Stand-in for browser play(): mouse waits for pointer lock (chooser stays open); pad enters play synchronously.
+  const play = (how) => {
+    plays.push(how);
+    if (how.pad) screens.show(null);
+  };
+  const runStart = createRunStart({
+    game: g.state,
+    screens,
+    settings,
+    play,
+    setArena: g.setArena,
+    onStart: () => { discarded += 1; },
+  });
+
+  // Mouse click on an arena when pointer lock is refused: neither map nor save is mutated.
+  screens.show('title');
+  button('play').click();
+  button('extraModes').click();
+  arenaButton('cinema').click();
+  assert.equal(screens.current, 'arenaMode', 'still waiting on pointer lock');
+  assert.equal(g.state.arena, null, 'arena not applied before pointer lock');
+  assert.equal(g.map.arena, null, 'map still whole-mall for the flyover');
+  assert.equal(discarded, 0, 'save not discarded before pointer lock');
+  assert.equal(runStart.acceptsLock(), true);
+
+  // Backing out to title and later taking a lock from pause (e.g. Continue) must not apply the stale arena.
+  button('arenaBack').click();
+  button('modeBack').click();
+  assert.equal(screens.current, 'title');
+  assert.equal(runStart.acceptsLock(), false);
+  assert.equal(runStart.commitPendingStart(), false);
+  screens.show('pause', {});
+  assert.equal(runStart.commitPendingStart(), false, 'pause lock (Continue) ignores stale chooser selection');
+  assert.equal(g.state.arena, null);
+  assert.equal(discarded, 0);
+
+  // Choosing an arena and granting pointer lock commits setArena + onStart cleanly.
+  screens.show('title');
+  button('play').click();
+  button('extraModes').click();
+  arenaButton('cinema').click();
+  assert.equal(g.state.arena, null);
+  assert.equal(runStart.acceptsLock(), true);
+  assert.equal(runStart.commitPendingStart(), true);
+  screens.show(null);
+  assert.equal(g.state.arena, 'cinema');
+  assert.equal(g.map.arena, 'cinema');
+  assert.equal(discarded, 1);
+
+  // Controller selection commits immediately (cinema is remembered, so Extra Modes is already focused on runMode).
+  g.setArena(null);
+  screens.show('title');
+  screens.padNav(padInput('PadStart'));
+  screens.padNav(padInput('PadA')); // opens arenaMode on cinema
+  screens.padNav(padInput('PadDown')); // cinema -> parkingLot
+  assert.equal(globalThis.document.activeElement, arenaButton('parkingLot'));
+  screens.padNav(padInput('PadA'));
+  assert.equal(g.state.arena, 'parkingLot');
+  assert.equal(g.map.arena, 'parkingLot');
+  assert.equal(discarded, 2);
+});

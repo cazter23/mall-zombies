@@ -142,6 +142,25 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
       }
     },
 
+    sync() {
+      this.reset();
+      if (ritual.phase === 'idle') return;
+      kills = ritual.status?.kills ?? 0;
+      shownFill = Math.min(1, kills / topKills);
+      if (ritual.stuffingColor != null) tank.fill.material.color.setHex(ritual.stuffingColor);
+      setFill(shownFill);
+      if (ritual.phase === 'running') {
+        leverTarget = leverUp;
+        leverHandle.rotation.z = leverUp;
+        setParty(true);
+      } else if (ritual.phase === 'ready') {
+        leverTarget = leverDown;
+        leverHandle.rotation.z = leverDown;
+        setParty(false);
+      }
+      placeArm();
+    },
+
     reset() {
       setParty(false);
       clearTank();

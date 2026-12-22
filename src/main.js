@@ -216,12 +216,19 @@ const saleTags = createSaleTagView(scene, g);
 // Last-zombie ("straggler") browser view: listens on the event bus so headless logic stays DOM/Three-free.
 // (Its PA announcement is routed through game/announcer.js so the bundled pa_af3723a9.mp3 clip plays.)
 let activeStragglerZombies = [];
+let stragglerPulseTime = 0;
 g.events.on('stragglers', ({ zombies: targets }) => {
   activeStragglerZombies = targets;
   syncStragglerHighlights(targets.map((z) => z.model.root));
 });
 g.events.on('stragglersCleared', () => {
   activeStragglerZombies = [];
+  stragglerPulseTime = 0;
+  syncStragglerHighlights([]);
+});
+g.events.on('runReset', () => {
+  activeStragglerZombies = [];
+  stragglerPulseTime = 0;
   syncStragglerHighlights([]);
 });
 
@@ -393,6 +400,16 @@ const lootView = createLootView(scene, g.zombies); // the gold coin over a Shopl
 const rocketView = createRocketView(scene, g.rockets, g.effects); // the Bottle Rocket Bazooka's rockets in the air, with their spark trails
 const throwableView = createThrowableView(scene, g.equipment); // Kiosk Kevin's thrown equipment (a Soda Bomb on its fuse)
 throwableView.setEnvironment(metalSheen, look.metalSheen);
+// Hide active world-space FX immediately on reset so nothing stays frozen in the Title flyover (render() returns early there).
+g.events.on('runReset', () => {
+  ballView.clear();
+  rungUpView.clear();
+  scanLine.clear();
+  lootView.clear();
+  rocketView.clear();
+  throwableView.clear();
+  saleTags.clear();
+});
 // A bought door going up: dust at its floor line and housing, light from the new area spilling through (game/doorOpenings.js).
 const doorOpenView = createDoorOpenView({ scene, events: g.events, effects, player });
 // Kiosk Kevin's show: Kevin's animation and shouts, the cola geyser, the glitter, the air-horn rings, bubble-wrap pops, the Sentry's flash and break-up.
@@ -504,6 +521,7 @@ function pauseRun() {
 }
 // A fresh run: everything reset, then straight into play (if the mouse lock is refused, "Back to work" waits).
 function freshRun(how) {
+  runStart.clearPending();
   g.leaveRun(); // (a won run left by Restart run is recorded first)
   screens.setCareerResult(null);
   sound.stopPA?.();
@@ -513,6 +531,7 @@ function freshRun(how) {
   play(how);
 }
 function goToTitle({ saved = false } = {}) {
+  runStart.clearPending();
   game.padPlaying = false;
   if (document.pointerLockElement) document.exitPointerLock();
   // A won run left by Quit to title is recorded first. Not after Save & quit: that run goes on after Continue and is
@@ -521,6 +540,9 @@ function goToTitle({ saved = false } = {}) {
   game.arena = null; // (the title shows the whole mall: an arena is applied again when one is chosen, or by Continue)
   sound.stopPA?.();
   resetRun();
+  benchForm?.update(null);
+  rangeReadout?.update(null);
+  movementReadout?.update(null);
   screens.setArenaBests(careerStats.snapshot().arenas); // (Extra Modes shows the best round filed in each arena)
   screens.setCareerResult(null);
   screens.setContinue(g.saveGame.peek()); // "Continue · Round N" while a save exists
@@ -538,6 +560,7 @@ function saveAndQuit() {
 }
 // Continue: the save is used up, and the run resumes at the start of its round's break.
 function continueRun(how) {
+  runStart.clearPending();
   screens.setCareerResult(null);
   if (!g.saveGame.load()) return goToTitle(); // (an unreadable save is dropped: back to a title without Continue)
   screens.setContinue(null);
@@ -545,18 +568,17 @@ function continueRun(how) {
   hud.setDimmed(true);
   play(how);
 }
-// Play from the title starts a new shift: a save left in the slot is discarded (the button asked twice).
-function newShift(how) {
+// Commits a new shift once play actually enters (after pointer lock on mouse, or at once on pad):
+// refreshes skins from the locker and discards any save left in the slot (the button asked twice).
+function commitNewShift() {
   g.skins.reset(); // the locker may have changed after the title reset the previous run
   g.saveGame.discard();
   screens.setContinue(null);
-  play(how);
 }
 
-// The title's mode chooser (ui/runStart.js): stores the mode and plays. The title already reset the run, so nothing is
-// reset again, and the chooser stays up until play really starts.
-// Starting a new shift there discards a save left in the slot (newShift).
-const runStart = createRunStart({ game, screens, settings, play: newShift, setArena: g.setArena });
+// The title's mode chooser (ui/runStart.js): stores the mode and asks to play. On a controller it commits at once;
+// with the mouse it waits until the browser grants pointer lock before applying an arena or discarding a save.
+const runStart = createRunStart({ game, screens, settings, play, setArena: g.setArena, onStart: commitNewShift });
 screens.on('continue', continueRun);
 screens.on('saveQuit', saveAndQuit);
 screens.on('resume', play);
@@ -592,6 +614,7 @@ input.onLockChange((locked) => {
       document.exitPointerLock();
       return;
     }
+    runStart.commitPendingStart();
     game.padPlaying = false; // the mouse took over
     if (!game.over) enterPlaying();
   } else if (!game.over && !game.winPending && !game.padPlaying && !screens.current) {
@@ -729,7 +752,7 @@ function render(alpha, frameTime) {
   const aimAmount = gun.aim.renderAmount(alpha);
   const baseFov = feel.camera.fov * (1 + (gun.weapon.def.ads.fovMultiplier - 1) * aimAmount);
   // A scoped gun's eyepiece (weapons/scope.js): fills the view as it aims in; once it covers everything the gun model is not drawn.
-  const scoped = game.over ? 0 : scopeOverlay(gun.weapon.def.scope, aimAmount);
+  const scoped = (game.over || game.menu) ? 0 : scopeOverlay(gun.weapon.def.scope, aimAmount);
   hud.setScope(scoped, gun.weapon.def.scope?.look);
   const speedAmount = game.over ? 0 : player.sprintAmount * (1 - aimAmount);
   const fov = baseFov + (atmosphere.postProcessing?.sprintFovDegrees ?? 5.5) * speedAmount;
@@ -744,7 +767,10 @@ function render(alpha, frameTime) {
   if (death.summary) applyDeathCamera(alpha);
   body.root.visible = !death.summary;
   body.update(visualTime, player, alpha);
-  if (activeStragglerZombies.length) setStragglerPulse(visualTime);
+  if (activeStragglerZombies.length) {
+    stragglerPulseTime += visualTime;
+    setStragglerPulse(stragglerPulseTime);
+  }
   zombies.render(visualTime, alpha);
   g.contactShadows.update(zombies.zombies, alpha);
   effects.update(visualTime);

@@ -143,15 +143,16 @@ export function createSaveGame({ steps, events, stats, state, rounds, resetRun, 
         return false;
       }
       resetRun();
+      const restored = structuredClone(saved.data);
       try {
-        for (const [name, , restore] of steps) if (saved.data[name] !== undefined) restore(saved.data[name]);
+        for (const [name, , restore] of steps) if (restored[name] !== undefined) restore(restored[name]);
       } catch (error) {
         console.warn('Save & Quit: the save could not be loaded', error);
         resetRun();
         drop();
         return false;
       }
-      snapshot = { round: saved.round, data: saved.data }; // (save again straight away = the same save)
+      snapshot = { round: saved.round, data: structuredClone(saved.data) }; // (save again straight away = the same save)
       pending = false;
       events.emit('runLoaded', { round: saved.round });
       return true;

@@ -45,6 +45,9 @@ export function createBallView(scene, balls) {
         mesh.rotation.z += 0.25;
       }
     },
+    clear() {
+      for (const mesh of pool) mesh.visible = false;
+    },
     dispose() {
       scene.remove(group);
       geometry.dispose();

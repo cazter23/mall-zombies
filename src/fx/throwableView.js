@@ -122,6 +122,9 @@ export function createThrowableView(scene, equipment) {
       }
       for (const [model, pool] of Object.entries(pools)) for (let i = used[model]; i < pool.length; i++) pool[i].visible = false;
     },
+    clear() {
+      for (const pool of Object.values(pools)) for (const root of pool) root.visible = false;
+    },
     dispose() {
       scene.remove(group);
       group.traverse((o) => {

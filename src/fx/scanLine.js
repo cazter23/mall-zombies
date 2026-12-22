@@ -60,6 +60,9 @@ export function createScanLine(scene, def) {
       bar.quaternion.setFromRotationMatrix(lookAt.lookAt(eye, bar.position, up));
       bar.scale.set(onZombie ? cfg.barWidth : cfg.barWidth * 0.2, cfg.barHeight, cfg.barHeight);
     },
+    clear() {
+      group.visible = false;
+    },
     dispose() {
       scene.remove(group);
       material.dispose();
