@@ -11,6 +11,8 @@
     "dev:vite": "vite",
     "build": "vite build",
     "build:single": "node tools/buildSingle.mjs",
+    "build:launcher": "node tools/buildLauncher.mjs",
+    "build:pages": "vite build --base=/mall-zombies/",
     "preview": "vite preview",
     "play": "node tools/play.mjs",
     "audition": "node tools/openAudition.mjs",

@@ -5,6 +5,9 @@ dist/
 references/
 dist-single/
 dist-audition/
+dist-launcher/
+launcher/game/*
+!launcher/game/.gitkeep
 .claude/
 scratch/
 notes/

@@ -10,6 +10,10 @@ package.json            The npm commands (what each does: CLAUDE.md Commands; to
 vite.config.js          Dev server only: compiles the game at server start (warmup) and skips .claude, dist, dist-single, references and scratch. Paths are
                         absolute from this checkout, so a worktree keeps its own hot reload.
 play.cmd                Double-click version of `npm run play` (tools/play.mjs).
+.github/workflows/      pages.yml: deploys the game to GitHub Pages (base /mall-zombies/) on every push to main. release.yml: on a v* tag, builds the
+                        launcher for every platform + the single file and attaches them to a GitHub Release. docs/release.md.
+launcher/               The Go program a release ships (tools/buildLauncher.mjs builds it): main.go serves the embedded game (game/ = a copy of dist/, git-ignored)
+                        on 127.0.0.1 and states the MIME types itself; browser.go opens it as a Chromium app window or the default browser; main_test.go.
 src/                    The game. Everything the browser loads starts at boot.js.
   boot.js               The page's entry point: loads bundled font styles and imports main.js, which waits for the fonts before building the game.
   main.js               BROWSER SIDE ONLY: renderer, scene, camera, input + gamepad, HUD, sound, viewmodel, player body, menus and the controller menus
@@ -1083,6 +1087,8 @@ tools/                  Dev scripts and pages (never bundled into the game). The
                         hitboxes at a range (expectedShotDamage, hitChance, burstDps, sustainedDps, shotsToKill, killsPerSecond, magazineSeconds,
                         reloadSeconds...).
   buildFontCss.mjs      `node tools/buildFontCss.mjs`: writes src/fonts/fonts.css from config/typefaces.js `families` (run it after adding a family).
+  buildLauncher.mjs     `npm run build:launcher`: a Vite build into dist/, copied into launcher/game/ (embedded by the Go program), then `go build` for this OS or,\r
+                        with --all, Windows / Linux / macOS on x64 and arm64, into dist-launcher/. --no-web reuses dist/; GO names the go binary. docs/release.md.
   buildSingle.mjs       `npm run build:single`: a normal Vite build into dist-single/, then the JS, CSS, the tab icon (a data: URL), the bundled fonts (data:
                         URLs in the stylesheet) and the music worker (a Blob worker) pasted into ONE html file, dist-single/sunset-galleria.html: no server, no
                         Node, no internet. The font licences (src/fonts/LICENSES.md and every licences/*.txt) ride along as one HTML comment at the

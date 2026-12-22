@@ -42,8 +42,13 @@ Inspired by the round-based zombies modes of the *Call of Duty* series, with its
 
 ## Play it
 
-**The easy way:** download `sunset-galleria.html` from the latest [release](https://github.com/cazter23/mall-zombies/releases/latest)
-and open it in a browser (Firefox or Chrome). It is the whole game in one file: no install, no server, no internet.
+**The easy way:** play it in the browser at https://cazter23.github.io/mall-zombies/, or download from the latest
+[release](https://github.com/cazter23/mall-zombies/releases/latest):
+
+- `sunset-galleria-<your system>`: a small launcher (Windows, Linux, macOS). Run it: it opens the game in its own window, offline.
+- `sunset-galleria.html`: the whole game in one file, just open it in a browser (Firefox or Chrome). Slower to load.
+
+Details, and how releases are made: [`docs/release.md`](docs/release.md).
 
 **From the source:** you need [Node.js](https://nodejs.org/) (version 20 or newer).
 

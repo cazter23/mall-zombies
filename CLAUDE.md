@@ -23,6 +23,8 @@ npm run dev           # Vite dev server (hot reload)
 npm run build         # production build into dist/; run after every change to catch errors (it only bundles: it does not run the game)
 npm run preview       # serve the built dist/
 npm run build:single  # dist-single/sunset-galleria.html: the WHOLE game in one file (no server, no Node, no internet)
+npm run build:launcher # dist-launcher/: the game wrapped in one small Go program per OS (needs Go; `-- --all` = every platform). Releasing: docs/release.md
+npm run build:pages   # the dist/ build for GitHub Pages (base /mall-zombies/); .github/workflows deploys it and builds releases
 npm run play          # JUST PLAYING: rebuilds that file only if the code changed, opens it in Firefox (play.cmd = the same by double-click)
 npm run audition      # the gun sound audition (tools/audition.html) as one file in Firefox: listen, compare, Measure
 ```
