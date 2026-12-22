@@ -13,10 +13,12 @@ function release(root) {
   if (!root) return;
   const owned = new Set();
   root.traverse(node => {
-    if (node.geometry) owned.add(node.geometry);
+    if (node.geometry && !node.geometry.userData?.shared) owned.add(node.geometry);
     for (const material of [].concat(node.material ?? [])) {
       owned.add(material);
-      for (const value of Object.values(material)) if (value?.isTexture && !value.userData?.sharedSkinPattern && !value.userData?.sharedEnvMap) owned.add(value); // (shared skin prints and PMREM envMaps outlive individual models)
+      for (const value of Object.values(material)) {
+        if (value?.isTexture && !value.userData?.shared && !value.userData?.sharedSkinPattern && !value.userData?.sharedEnvMap) owned.add(value); // (shared prints, brand labels and PMREM envMaps outlive individual models)
+      }
     }
   });
   root.removeFromParent();

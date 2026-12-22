@@ -788,6 +788,7 @@ export function createPlayerGun({
         shotSide = null;
       } else if (result === 'empty') {
         // Dry click on an empty mag (the weapon starts reloading by itself).
+        if (pair && pair.side !== null) slot.akimbo.request[pair.side] = 0;
         viewmodel.dryFire(slot.def);
         if (sound) sound.play(slot.def.sounds.dryFire);
       }
@@ -817,7 +818,7 @@ export function createPlayerGun({
     restore(data, defs) {
       const slotFrom = (d) => {
         const base = d.loanerName ? { ...defs[d.id], name: d.loanerName, loaner: true } : defs[d.id];
-        const slot = makeSlot(base, d.mods);
+        const slot = makeSlot(base, structuredClone(d.mods));
         if (d.loanerName) slot.loaner = true;
         slot.weapon.magazine = d.magazine;
         slot.weapon.reserve = d.reserve;

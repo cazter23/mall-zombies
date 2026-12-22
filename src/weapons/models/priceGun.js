@@ -41,6 +41,7 @@ const housingGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
   }
   return [nx, ny, z];
 });
+housingGeo.userData.shared = true;
 
 let cachedBrandTex = null;
 function getBrandTexture() {
@@ -59,6 +60,7 @@ function getBrandTexture() {
   drawType(ctx, 'MM-04', 88, 42, { role: 'wayfinding', size: 12, fill: '#ffd23f', align: 'left', baseline: 'alphabetic', maxWidth: 34 });
   cachedBrandTex = new THREE.CanvasTexture(canvas);
   cachedBrandTex.colorSpace = THREE.SRGBColorSpace;
+  cachedBrandTex.userData.shared = true;
   return cachedBrandTex;
 }
 

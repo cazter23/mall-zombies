@@ -34,6 +34,7 @@ const chamberGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
   }
   return [nx, ny, z];
 });
+chamberGeo.userData.shared = true;
 
 let cachedWarningTex = null;
 function getWarningTexture() {
@@ -54,6 +55,7 @@ function getWarningTexture() {
   drawType(ctx, 'WEAR EYE SHIELD', 8, 43, { ...left, fill: '#ff5a2e' });
   cachedWarningTex = new THREE.CanvasTexture(canvas);
   cachedWarningTex.colorSpace = THREE.SRGBColorSpace;
+  cachedWarningTex.userData.shared = true;
   return cachedWarningTex;
 }
 

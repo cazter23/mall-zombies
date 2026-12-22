@@ -192,7 +192,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
   for (const def of weaponDefs) addGun(def);
   let active = guns.get(weaponDefs[0].id);
   holder.add(active.model.root);
-  active.flash.object.add(handLight);
+  rig.add(handLight); // permanently on rig (always visible) so hiding a gun hand never drops it from the scene's light list
 
   const { arm: meleeArm, wrist, setFoam } = buildMeleeArm(meleeDef.colors);
   rig.add(meleeArm);
@@ -254,7 +254,6 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       worldLight.intensity = 0;
       active = next;
       holder.add(active.model.root);
-      active.flash.object.add(handLight); // the hand light follows the gun in hand
       sinceFire = Infinity;
       reloadWeight = 0;
       inspectWeight = 0;
@@ -521,8 +520,13 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
         wrist.rotation.set(-.14 - .14 * turn, -.23 * turn, -.26 * turn);
       }
 
-      // The world flash light sits at the muzzle (only matters while it's lit).
+      // The world and hand flash lights sit at the muzzle/flash (only matter while lit).
       if (worldLight.intensity > 0) this.getMuzzleWorldPosition(worldLight.position);
+      if (handLight.intensity > 0) {
+        rig.updateMatrixWorld(true);
+        active.flash.object.getWorldPosition(handLight.position);
+        rig.worldToLocal(handLight.position);
+      }
     },
 
     // World-space position of the gun's muzzle (where tracers start).
@@ -598,8 +602,13 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       worldLight.intensity = 0;
       sinceFire = Infinity;
       reloadWeight = 0;
+      reloadShown = 0;
+      inspectTime = 0;
       inspectWeight = 0;
       throwWeight = 0;
+      walkBlend = 0;
+      wasGrounded = true;
+      fallSpeed = 0;
       prevYaw = null;
       prevPitch = null;
       yawRate = 0;

@@ -500,3 +500,54 @@ test('a Courtesy Loaner replaced by a bought gun is reported lost', () => {
   assert.equal(certificate[1].note, cfg.loanerNotes.lost);
   g.map.dispose();
 });
+
+test('conveyor display disposes per-instance shimmer emissiveMap on hideGun without disposing shared geometries', () => {
+  const t = fixture({ guns: [weapons.rivetRifle] }), { g } = t;
+  const scene = g.features.context.scene;
+  // Equip the Rivet Rifle's shimmer skin ('gold-standard') before starting the ritual.
+  g.skins.skinFor = (id) => (id === 'rivetRifle' ? 'gold-standard' : 'default');
+  t.startRitual();
+  const gunOnBelt = scene.getObjectByName('ritualGun');
+  assert.ok(gunOnBelt, 'ritual gun is on the conveyor');
+  const emissiveMaps = new Set();
+  gunOnBelt.traverse((o) => {
+    for (const m of [].concat(o.material ?? [])) {
+      if (m.emissiveMap?.isTexture) emissiveMaps.add(m.emissiveMap);
+    }
+  });
+  assert.ok(emissiveMaps.size > 0, 'shimmer skin creates per-instance emissiveMap DataTexture');
+  const disposedMaps = [];
+  for (const tex of emissiveMaps) tex.addEventListener('dispose', () => disposedMaps.push(tex));
+  t.finish();
+  t.collect();
+  assert.equal(disposedMaps.length, emissiveMaps.size, 'every shimmer emissiveMap is disposed when the conveyor hides the gun');
+
+  // Also verify shared module-level geometry (Staple Gun) is NOT disposed when hidden on the conveyor.
+  const t2 = fixture({ guns: [] });
+  t2.startRitual();
+  const stapleOnBelt = t2.g.features.context.scene.getObjectByName('ritualGun');
+  const sharedGeos = new Set();
+  stapleOnBelt.traverse((o) => { if (o.geometry?.userData?.shared) sharedGeos.add(o.geometry); });
+  assert.ok(sharedGeos.size > 0, 'stapleGun uses shared geometry');
+  const disposedShared = [];
+  for (const geo of sharedGeos) geo.addEventListener('dispose', () => disposedShared.push(geo));
+  t2.finish();
+  t2.collect();
+  assert.equal(disposedShared.length, 0, 'shared module-level geometry is never disposed');
+  g.map.dispose();
+  t2.g.map.dispose();
+});
+
+test('playerGun.restore() clones saved mods so mid-round mutations never alias the saved snapshot', () => {
+  const t = fixture({ guns: [] }), { g } = t;
+  t.startRitual();
+  t.finish();
+  t.collect();
+  const saved = g.gun.serialize();
+  const savedBuild = buildOf(saved.slots[0].mods);
+  assert.equal(savedBuild.confirmed, 0);
+  g.gun.restore(saved, weapons);
+  buildOf(g.gun.modsFor('stapleGun')).confirmed += 5;
+  assert.equal(savedBuild.confirmed, 0, 'restored mods are cloned and do not mutate the saved snapshot');
+  g.map.dispose();
+});
