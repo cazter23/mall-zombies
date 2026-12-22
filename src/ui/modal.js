@@ -5,8 +5,9 @@ const stack = [];
 let baselineInert = null;
 
 function syncInert() {
+  const bodyChildren = [...document.body.children];
   for (let i = stack.length - 1; i >= 0; i--) {
-    if (!document.body.children.includes(stack[i].root)) stack.splice(i, 1);
+    if (!bodyChildren.includes(stack[i].root)) stack.splice(i, 1);
   }
   if (!stack.length) {
     if (baselineInert) {
@@ -16,10 +17,10 @@ function syncInert() {
     return;
   }
   if (!baselineInert) {
-    baselineInert = [...document.body.children].map((node) => [node, node.inert]);
+    baselineInert = bodyChildren.map((node) => [node, node.inert]);
   }
   const top = stack.at(-1).root;
-  for (const node of document.body.children) node.inert = node !== top;
+  for (const node of bodyChildren) node.inert = node !== top;
 }
 
 export function createModal(root, onClose) {

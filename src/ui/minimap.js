@@ -378,6 +378,10 @@ function drawFloor(ctx, floor, plan, state, view) {
     const [sx, sy] = project(state.kevin.x, state.kevin.z);
     drawPicto(ctx, config.places.kiosk, sx, sy, size * 1.1);
   }
+  if (state.claw?.floor === floor.index) {
+    const [sx, sy] = project(state.claw.x, state.claw.z);
+    drawPicto(ctx, config.places.clawMachine, sx, sy, size * 1.1, { dim: !state.open.has(state.claw.zone) });
+  }
   for (const key of state.keys) {
     if (key.floor !== floor.index) continue;
     const [sx, sy] = project(key.x, key.z);
@@ -438,7 +442,7 @@ function drawFloor(ctx, floor, plan, state, view) {
       }
       ctx.beginPath();
       ctx.arc(sx, sy, r * (1 + phase * (S.pulseGrow - 1)), 0, Math.PI * 2);
-      ctx.strokeStyle = C.straggler;
+      ctx.strokeStyle = C.stragglerRing;
       ctx.globalAlpha = 1 - phase;
       ctx.lineWidth = 2;
       ctx.stroke();
@@ -508,7 +512,7 @@ export function createMinimap({ onCornerChange = null } = {}) {
   // The store index: the numbered places by group, Kevin's cart this round, keys, and the two marks to know.
   function buildIndex(plan, state, guidance) {
     const saleMode = (state.sales ?? []).some((s) => s.doorbuster) ? 'D' : (state.sales ?? []).some((s) => s.soon) ? 'soon' : (state.sales?.length ? 'sale' : '');
-    const signature = `${[...state.open].sort()}|${state.kevin?.area ?? ''}|${guidance ? state.keys.length : '-'}|${saleMode}`;
+    const signature = `${[...state.open].sort()}|${state.kevin?.area ?? ''}|${state.claw?.area ?? ''}|${state.claw?.zone ?? ''}|${guidance ? state.keys.length : '-'}|${saleMode}`;
     if (plan === indexPlan && signature === indexFor) return;
     indexPlan = plan;
     indexFor = signature;
@@ -528,6 +532,10 @@ export function createMinimap({ onCornerChange = null } = {}) {
     const live = el('section', 'live');
     live.append(el('h3', null, config.places.kiosk.legend),
       el('p', state.kevin ? null : 'locked', state.kevin ? W.kevinOpen(state.kevin.area) : W.kevinClosed));
+    if (state.claw) {
+      live.append(el('h3', null, config.places.clawMachine.legend),
+        el('p', state.open.has(state.claw.zone) ? null : 'locked', state.claw.area));
+    }
     if (guidance && state.keys.length) live.append(el('h3', null, W.keys), el('p', null, String(state.keys.length)));
     const marks = el('div', 'minimap-marks');
     marks.append(el('span', 'mark-tape', W.shutter), el('span', 'mark-you', W.youAreHere));

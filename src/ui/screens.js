@@ -319,6 +319,10 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   function expandLoadout(open) {
     loadout.setAttribute('aria-expanded', String(open));
     shiftInfo.hidden = pauseNotices.hidden = !open;
+    if (!open) {
+      pauseNotices.classList.remove('focused');
+      for (const node of shiftInfo.querySelectorAll('.focused')) node.classList.remove('focused');
+    }
   }
   const pauseKicker = pause.querySelector('.pause-kicker');
   const pauseTitle = pause.querySelector('.pause-title');
@@ -739,8 +743,17 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         button.classList.remove('armed');
       }
       armed.clear();
+      cursor.hide();
       current = name ?? null;
       startRequested = false;
+      if (name === 'pause') fillPause(data);
+      if (name === 'results') {
+        fillResults(data);
+        results.scrollTop = 0;
+        receiptGuardUntil = now() + menuFeel.receiptGuardSeconds * 1000;
+      }
+      if (name === 'help') helpReturn = data?.from ?? 'title';
+      if (name === 'stats') { stats.scrollTop = 0; fillStats(data); }
       cursor.set(0, { show: false });
       if (name === 'runMode' || name === 'arenaMode') {
         const buttons = buttonsOf(name);
@@ -756,15 +769,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         cursor.set(focus, { show: false });
         buttons[focus]?.focus({ preventScroll: true });
       }
-      if (name === 'pause') fillPause(data);
-      if (name === 'results') {
-        fillResults(data);
-        results.scrollTop = 0;
-        receiptGuardUntil = now() + menuFeel.receiptGuardSeconds * 1000;
-        buttonsOf(name)[0]?.focus?.({ preventScroll: true });
-      }
-      if (name === 'help') helpReturn = data?.from ?? 'title';
-      if (name === 'stats') { stats.scrollTop = 0; fillStats(data); }
+      if (name === 'results') buttonsOf(name)[0]?.focus?.({ preventScroll: true });
       if (books[name]) books[name].open();
       if (leaving && name === 'title') {
         const back = title.querySelector(`[data-action="${leaving}"]`) ?? title.querySelector('[data-action="employeeFile"]');

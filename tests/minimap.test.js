@@ -44,7 +44,7 @@ test('places: only the kinds config/minimap.js lists, never lost property or que
   const mapKinds = new Set(g.map.features.map((f) => f.kind));
   for (const kind of Object.keys(config.places)) assert.ok(mapKinds.has(kind), `${kind} is not a feature kind in the mall`);
   const placed = new Set(plan.places.map((p) => p.kind));
-  for (const hidden of ['lostProperty', 'refundSign', 'horror', 'wardrobeRack', 'kiosk']) assert.ok(!placed.has(hidden), `${hidden} must not be placed`);
+  for (const hidden of ['lostProperty', 'refundSign', 'horror', 'wardrobeRack', 'kiosk', 'clawMachine']) assert.ok(!placed.has(hidden), `${hidden} must not be placed`);
   const wallBuys = plan.places.filter((p) => p.kind === 'wallBuy');
   assert.equal(wallBuys.length, g.map.features.filter((f) => f.kind === 'wallBuy').length);
   for (const p of wallBuys) assert.ok(p.label, 'a wall buy names its gun');
@@ -61,7 +61,7 @@ test('state: you, the bought areas, shut shutters priced only where one side is 
   const start = state.shutters.find((s) => s.id === 'startShutter');
   assert.equal(start.price, g.pricing.priceOf('door', 'hallway'));
   assert.equal(state.shutters.find((s) => s.id === 'megaMart').price, null, 'neither side bought: no price');
-  assert.deepEqual(Object.keys(state).sort(), ['kevin', 'keys', 'open', 'sales', 'shutters', 'you'], 'nothing about zombies or bosses');
+  assert.deepEqual(Object.keys(state).sort(), ['claw', 'kevin', 'keys', 'open', 'sales', 'shutters', 'you'], 'nothing about zombies or bosses');
 
   g.map.areaUnlocks.unlock('hallway');
   const after = minimapState(plan, g);
@@ -315,4 +315,78 @@ test('the corner map measures its box when it appears or the window resizes, and
   play(view, { ...state, you: { ...state.you, area: 'Somewhere Else' } }, { held: false, frames: 30 });
   assert.equal(writes, 1);
   assert.equal(text, 'Somewhere Else');
+});
+
+test('GRAB-A-GUN tracks live relocation in whole-mall and arena modes; Escape Van is omitted in sealed parkingLot arena', async () => {
+  const { view, full } = await board();
+  t.reset?.();
+  g.resetRun();
+  g.map.areaUnlocks.unlock('hallway');
+  g.map.areaUnlocks.unlock('foodCourt');
+  g.map.areaUnlocks.unlock('cinema');
+
+  // Whole-mall relocation updates state.claw and live directory index.
+  const claw = g.features.instanceOf('clawMachine');
+  const startState = minimapState(plan, g);
+  assert.ok(startState.claw, 'whole-mall run exposes live claw');
+  const movedSite = claw.moveNow('cinema');
+  assert.ok(movedSite, 'claw relocates to cinema');
+  const movedState = minimapState(plan, g);
+  assert.deepEqual(movedState.claw, {
+    x: movedSite.cabinet.position.x,
+    z: movedSite.cabinet.position.z,
+    floor: plan.floorAt(movedSite.cabinet.position.y + 0.1),
+    area: g.map.zones.cinema.label,
+    zone: 'cinema',
+  });
+  play(view, movedState, { held: true, frames: Math.ceil(config.holdSeconds / frame) + 2 });
+  assert.ok(full.children[1].children[1].textContent.includes(config.places.clawMachine.legend));
+  assert.ok(full.children[1].children[1].textContent.includes(g.map.zones.cinema.label));
+
+  // Cinema arena: claw appears upstairs on floor 1.
+  g.setArena('cinema');
+  const cinemaPlan = buildMinimapPlan(g.map, g.colliders);
+  const cinemaState = minimapState(cinemaPlan, g);
+  assert.equal(cinemaState.claw.zone, 'cinema');
+  assert.equal(cinemaState.claw.floor, 1);
+
+  // Parking lot arena: claw appears on floor 0, Escape Van is omitted from plan.places.
+  g.setArena('parkingLot');
+  const lotPlan = buildMinimapPlan(g.map, g.colliders);
+  const lotState = minimapState(lotPlan, g);
+  assert.equal(lotState.claw.zone, 'parkingLot');
+  assert.equal(lotState.claw.floor, 0);
+  assert.ok(!lotPlan.places.some((p) => p.kind === 'escapeVan'), 'escapeVan omitted when sealed');
+
+  g.setArena(null);
+  g.resetRun();
+});
+
+test('straggler ping ring stroke uses minimap.colors.stragglerRing', async () => {
+  const dom = menuDom();
+  dom.document.documentElement = dom.document.createElement('html');
+  Object.getPrototypeOf(dom.document.body).getBoundingClientRect = () => ({ width: 300, height: 300 });
+  const strokes = [];
+  const make = dom.document.createElement;
+  dom.document.createElement = (tag) => {
+    const node = make(tag);
+    if (tag === 'canvas') {
+      const ctx = new Proxy({}, {
+        get: (target, key) => {
+          if (key === 'stroke') return () => strokes.push(target.strokeStyle);
+          if (key === 'measureText') return (text) => ({ width: String(text).length * 6 });
+          return key in target ? target[key] : (target[key] = () => ctx);
+        },
+        set: (target, key, value) => { target[key] = value; return true; },
+      });
+      node.getContext = () => ctx;
+    }
+    return node;
+  };
+  const { createMinimap } = await import('../src/ui/minimap.js');
+  const view = createMinimap();
+  view.setCornerOn(true);
+  const state = minimapState(plan, g);
+  view.update({ plan, state, held: false, active: true, dt: frame, stragglers: [{ x: 0, z: 10, floor: 0 }] });
+  assert.ok(strokes.includes(config.colors.stragglerRing), 'straggler ring stroke uses config.colors.stragglerRing');
 });
