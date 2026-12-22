@@ -85,6 +85,7 @@ export function buildRivetRifleModel(def, skinId) {
       leftArm.rotation.set(leftArm.rotation.x * reloadWeight, leftArm.rotation.y * reloadWeight, leftArm.rotation.z * reloadWeight);
       const during = ([a, b]) => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
       magazine.visible = !during(r.magazineGone);
+      if (reloadWeight > 0) heldMagazine.position.set(-.03, -.09, -.18);
       heldMagazine.visible = during(r.oldMagazineVisible) || during(r.newMagazineVisible);
     },
     set leftHandVisible(visible) { leftArm.visible = visible; },

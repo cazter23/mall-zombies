@@ -30,6 +30,7 @@ import { buildFountainHazard } from './fountainHazard.js';
 import { buildFryerHazard } from './fryerHazard.js';
 import { buildSprinklerHazard } from './sprinklerHazard.js';
 import { buildPaLureHazard } from './paLureHazard.js';
+import { buildProjectorHazard } from './projectorHazard.js';
 import { buildLostProperty } from './lostProperty.js';
 import { buildRefundSign } from './refundSign.js';
 
@@ -48,6 +49,7 @@ const builders = {
   fryerHazard: buildFryerHazard, // Food Court Corn Dog Corral fryer valve switch (docs/archive/hazards-plan.md)
   sprinklerHazard: buildSprinklerHazard, // Main Hallway south fire alarm pull switch (docs/archive/hazards-plan.md)
   paLureHazard: buildPaLureHazard, // Service Corridor west wall paging panel switch (docs/archive/hazards-plan.md)
+  projectorHazard: buildProjectorHazard, // Sunset Cinema Screen 1 south wall arc-lamp rheostat switch
   nightSafe: buildNightSafe,
   escapeVan: buildEscapeVan,
   returnsDesk: buildReturnsDesk,

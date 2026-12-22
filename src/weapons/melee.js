@@ -140,6 +140,7 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
   }
 
   return {
+    reverseSwing: false,
     lastStrike: null, // most recent hit result (handy for debugging)
 
     get isBusy() {
@@ -163,6 +164,7 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
       if (timer < 0) {
         if (pressed && allowStart && !player.vault.active) {
           this.lastStrike = null;
+          this.reverseSwing = !this.reverseSwing;
           startSwing();
         }
         return;
@@ -182,6 +184,7 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
     },
 
     reset() {
+      this.reverseSwing = false;
       timer = -1;
       hasHit = false;
       this.lastStrike = null;

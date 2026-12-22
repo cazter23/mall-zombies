@@ -61,7 +61,7 @@ function buildGun(colors) {
   // Receiver: a short clearance-red box with a dark deck and a dark frame under it.
   box('bogoReceiver', 0.05, 0.064, 0.2, 0, 0, -0.06, 'bodyColor');
   box('bogoDeck', 0.044, 0.01, 0.12, 0, 0.037, -0.1, 'darkColor');
-  box('bogoFrame', 0.053, 0.014, 0.2, 0, -0.035, -0.06, 'darkColor');
+  box('bogoFrame', 0.053, 0.014, 0.204, 0, -0.035, -0.06, 'darkColor');
   for (const z of [-0.11, -0.125, -0.14]) box('bogoVent', 0.0525, 0.016, 0.006, 0, 0.008, z, 'darkColor');
 
   // The label roll on top at the back (its ammunition, like the Price Gun's), in two cheeks.
@@ -184,7 +184,7 @@ export function buildBogoModel(def, skinId) {
       };
     },
 
-    animate({ reloadProgress, reloadWeight, time = 0, aimAmount = 0 }) {
+    animate({ reloadProgress, reloadWeight, time = 0, aimAmount = 0, inspectTime = 0, inspectWeight = 0 }) {
       const dt = lastTime === null ? 0 : Math.max(0, time - lastTime);
       lastTime = time;
       const f = vm.fire;
@@ -233,11 +233,21 @@ export function buildBogoModel(def, skinId) {
           e * f.kickBack + turn.tip * r.tipBackMeters * w,
         );
         s.kick.rotation.set((e * f.kickPitchDegrees + tipPitch) * DEG_TO_RAD, tipYaw * DEG_TO_RAD, tipRoll * DEG_TO_RAD);
+        // Show the inner sticker on each gun in turn. The other hand stays at rest.
+        const start = i === 1 ? 0 : 0.42;
+        const u = inspectTime - start;
+        const lift = inspectWeight * ramp(u, 0, 0.19) * (1 - ramp(u, 0.34, 0.58));
+        s.kick.position.x -= lift * 0.055;
+        s.kick.position.y += lift * 0.087;
+        s.kick.position.z += lift * 0.032;
+        s.kick.rotation.x += lift * 9 * DEG_TO_RAD;
+        s.kick.rotation.y += lift * 43 * DEG_TO_RAD;
+        s.kick.rotation.z -= lift * (30 - 17 * ramp(u, 0.18, 0.42)) * DEG_TO_RAD;
         const pull = s.since < f.pressSeconds ? s.since / f.pressSeconds
           : Math.max(0, 1 - (s.since - f.pressSeconds) / f.releaseSeconds);
         s.trigger.rotation.x = pull * f.triggerDegrees * DEG_TO_RAD;
         s.roll.rotation.x = -e * 0.5; // the label roll indexes with each shot
-        s.tag.rotation.x = Math.sin(time * 2.3 + i) * 0.12 + e * 0.5; // swings, and jumps when its gun fires
+        s.tag.rotation.x = Math.sin(time * 2.3 + i) * 0.12 + e * 0.5 + lift * (0.35 - ramp(u, 0.14, 0.36) * 0.65); // swings, and jumps when its gun fires
         s.magazine.position.y = magazineRest + turn.magOffset;
         s.magazine.visible = turn.magVisible;
       });

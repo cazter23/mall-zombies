@@ -99,6 +99,7 @@ export const minimap = {
     fryerHazard: { picto: 'bolt', back: '#8f2433', legend: 'Hazard', name: 'Fryer valve' },
     sprinklerHazard: { picto: 'bolt', back: '#8f2433', legend: 'Hazard', name: 'Fire alarm pull' },
     paLureHazard: { picto: 'bolt', back: '#8f2433', legend: 'Hazard', name: 'Paging panel' },
+    projectorHazard: { picto: 'bolt', back: '#8f2433', legend: 'Hazard', name: 'Arc-lamp rheostat' },
     nightSafe: { picto: 'safe', legend: 'Night safe' },
     returnsDesk: { picto: 'return', legend: 'Returns desk' },
     escapeVan: { picto: 'van', legend: 'Van' },
@@ -109,7 +110,7 @@ export const minimap = {
     { title: 'Wall guns', kinds: ['wallBuy'] },
     { title: 'Upgrades', kinds: ['upgradeDesk', 'attachmentCounter', 'workshop'] },
     { title: 'Supplies', kinds: ['ammoCache', 'clawMachine'] },
-    { title: 'Hazards', kinds: ['fountainHazard', 'fryerHazard', 'sprinklerHazard', 'paLureHazard'] },
+    { title: 'Hazards', kinds: ['fountainHazard', 'fryerHazard', 'sprinklerHazard', 'paLureHazard', 'projectorHazard'] },
     { title: 'Customer services', kinds: ['nightSafe', 'returnsDesk', 'escapeVan'] },
   ],
   words: {

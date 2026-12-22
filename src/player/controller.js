@@ -742,9 +742,12 @@ export class PlayerController {
     let vaultRoll = 0;
     const vp = this.vault.progress;
     if (vp !== null) {
-      const s = Math.sin(Math.min(1, vp) * Math.PI);
-      vaultDip = -feel.vault.cameraDipDegrees * DEG_TO_RAD * s;
-      vaultRoll = -feel.body.vaultSide * feel.vault.cameraRollDegrees * DEG_TO_RAD * s;
+      // Look down into the takeoff, then level the gaze ahead of the shoulders.
+      const step = THREE.MathUtils.smoothstep;
+      const dip = step(vp, 0, 0.4) * (1 - step(vp, 0.49, 0.94));
+      const bank = step(vp, 0.06, 0.5) * (1 - step(vp, 0.54, 1));
+      vaultDip = -feel.vault.cameraDipDegrees * DEG_TO_RAD * dip;
+      vaultRoll = -feel.body.vaultSide * feel.vault.cameraRollDegrees * DEG_TO_RAD * bank;
     }
     this.camera.rotation.set(this.pitch + kick + vaultDip, this.yaw + kickYaw, roll + kickRoll + vaultRoll);
   }

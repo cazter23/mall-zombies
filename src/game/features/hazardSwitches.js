@@ -1,3 +1,5 @@
+import { printTexture } from './hazardArt.js';
+import { drawType } from '../../world/typeKit.js';
 // =============================================================================
 // HAZARD SWITCHES (docs/archive/hazards-plan.md): the thing you walk up to and throw, one model per hazard
 // (config/hazards.js `switchStyle`):
@@ -5,6 +7,7 @@
 //   'valve'     the Fryer Blast's gas-line valve on a riser pipe (red handwheel that spins while it vents, oil gauge)
 //   'firePull'  the Fire Sprinklers' red wall pull station with a horn/strobe above it (the handle stays pulled)
 //   'paging'    the PA System Lure's paging panel (ALL CALL button, speaker grille, gooseneck mic, ON AIR lamp)
+//   'rheostat'  the Projector Overdrive's vintage Art Deco booth rheostat (brass frame, amp meter, overdrive lever)
 // Every one carries the same status read-out (config/hazards.js `switchStatus`): a lamp (green ready, a slow blink
 // while it runs, amber while it recharges) and a strip that is full when ready, runs down while active and refills
 // over the cooldown.
@@ -85,6 +88,10 @@ function statusReadout(rig, lampGeometries, strip) {
 }
 
 // --- 'breaker': the fountain's breaker box (the look phase 1 built, merged) ---
+function move(current, target, phase, dt) {
+  return phase === 'ready' ? target : THREE.MathUtils.damp(current, target, 21, dt);
+}
+
 function buildBreaker(rig, { position, postBottomY }) {
   const c = hazards.switchBox;
   const { width: w, height: h, depth: d } = c;
@@ -122,8 +129,8 @@ function buildBreaker(rig, { position, postBottomY }) {
   // Lamp: the beacon dome on top + the indicator on the front.
   const status = statusReadout(rig, [box(0.08, 0.07, 0.08, 0, h / 2 + 0.065, -d / 2), box(0.075, 0.075, 0.03, -0.085, -0.055, 0.03)], c.strip);
   return (phase, progress, dt) => {
-    handlePivot.rotation.x = c.handleAngles[phase];
-    needlePivot.rotation.z = c.needleAngles[phase];
+    handlePivot.rotation.x = move(handlePivot.rotation.x, c.handleAngles[phase], phase, dt);
+    needlePivot.rotation.z = move(needlePivot.rotation.z, c.needleAngles[phase], phase, dt);
     status(phase, progress, dt);
   };
 }
@@ -150,7 +157,7 @@ function buildFirePull(rig) {
   // Lamp: the strobe lens on the horn's front.
   const status = statusReadout(rig, [box(c.strobe.width - 0.04, 0.03, 0.02, 0, c.strobe.y + 0.017, 0.008)], c.strip);
   return (phase, progress, dt) => {
-    handlePivot.rotation.x = phase === 'ready' ? 0 : c.handlePulledAngle;
+    handlePivot.rotation.x = move(handlePivot.rotation.x, phase === 'ready' ? 0 : c.handlePulledAngle, phase, dt);
     status(phase, progress, dt);
   };
 }
@@ -203,7 +210,7 @@ function buildValve(rig, { position, postBottomY = 0 }) {
   const status = statusReadout(rig, [box(c.lamp.size, c.lamp.size, c.lamp.size, 0, c.lamp.y, bodyZ)], c.strip);
   return (phase, progress, dt) => {
     if (phase === 'active') wheel.rotation.z -= c.wheel.spinPerSecond * dt;
-    needlePivot.rotation.z = c.needleAngles[phase];
+    needlePivot.rotation.z = move(needlePivot.rotation.z, c.needleAngles[phase], phase, dt);
     status(phase, progress, dt);
   };
 }
@@ -232,12 +239,106 @@ function buildPaging(rig) {
 
   const status = statusReadout(rig, [box(c.lamp.width, c.lamp.height, 0.012, c.lamp.x, c.lamp.y, 0.006)], c.strip);
   return (phase, progress, dt) => {
-    button.position.z = phase === 'active' ? 0.015 - c.buttonPress : 0.015;
+    button.position.z = move(button.position.z, phase === 'active' ? 0.015 - c.buttonPress : 0.015, phase, dt);
     status(phase, progress, dt);
   };
 }
 
-const builders = { breaker: buildBreaker, firePull: buildFirePull, valve: buildValve, paging: buildPaging };
+// --- 'rheostat': a vintage Art Deco cinema arc-lamp rheostat ---
+function buildRheostat(rig) {
+  const c = hazards.rheostat;
+  const { width: w, height: h, depth: d } = c;
+  rig.add(merged([box(w, h, d, 0, 0, -d / 2)], pbr(c.housingColor, { roughness: 0.48 }), 'hazard_rheostat_housing'));
+
+  // Art Deco brass bezel rails, top pedestal for the indicator dome, and meter bezel.
+  const trim = [
+    box(w + 0.02, 0.026, 0.024, 0, h / 2 - 0.006, 0.002),
+    box(w + 0.02, 0.026, 0.024, 0, -h / 2 + 0.006, 0.002),
+    box(0.022, h, 0.02, -w / 2 - 0.004, 0, 0.002),
+    box(0.022, h, 0.02, w / 2 + 0.004, 0, 0.002),
+    box(c.lamp.width + 0.036, 0.028, c.lamp.depth + 0.024, c.lamp.x, h / 2 + 0.014, -d / 2),
+  ];
+  rig.add(merged(trim, pbrMetal(c.trimColor), 'hazard_rheostat_trim'));
+
+  // Dark vertical lever track on the right and cooling louvres below the amp meter.
+  const slots = [box(0.032, 0.21, 0.014, 0.082, 0.02, 0.004)];
+  for (let i = 0; i < 3; i++) {
+    slots.push(box(0.11, 0.012, 0.008, -0.068, -0.035 - i * 0.026, 0.004));
+  }
+  rig.add(merged(slots, pbr(c.slotColor), 'hazard_rheostat_slots'));
+
+  // Amp-meter face + rotating needle on the upper left.
+  rig.add(merged([box(0.125, 0.095, 0.016, -0.068, 0.085, 0.008)], basic(c.meterBgColor), 'hazard_rheostat_meter'));
+  const needlePivot = new THREE.Group();
+  needlePivot.position.set(-0.068, 0.052, 0.022);
+  needlePivot.add(merged([box(0.011, 0.058, 0.008, 0, 0.026, 0)], basic(c.needleColor), 'hazard_rheostat_needle'));
+  rig.add(needlePivot);
+
+  // Overdrive dimmer lever: pivots upward out of its slot when thrown.
+  const handlePivot = new THREE.Group();
+  handlePivot.position.set(0.082, 0.02, 0.008);
+  handlePivot.add(merged([box(0.016, 0.016, 0.11, 0, 0, 0.052)], pbrMetal(c.metalColor), 'hazard_rheostat_arm'));
+  handlePivot.add(merged([cylinder(0.024, 0.024, 0.068, 12, 0, 0, 0.105, 'y')], pbr(c.handleColor, { roughness: 0.35 }), 'hazard_rheostat_knob'));
+  rig.add(handlePivot);
+
+  const l = c.lamp;
+  const status = statusReadout(rig, [box(l.width, l.height, l.depth, l.x, l.y, -d / 2)], c.strip);
+  return (phase, progress, dt) => {
+    handlePivot.rotation.x = move(handlePivot.rotation.x, c.handleAngles[phase], phase, dt);
+    needlePivot.rotation.z = move(needlePivot.rotation.z, c.needleAngles[phase], phase, dt);
+    status(phase, progress, dt);
+  };
+}
+
+// Printed enamel plates sit clear of the moving hardware. Coordinates are local to the panel.
+function finishPanel(rig, style) {
+  const [label, width, y, z, ink, enamel] = {
+    breaker: ['KEEP DRY', .31, .195, .054, '#25191b', '#ffcb45'],
+    firePull: ['FIRE', .16, .09, .009, '#a91621', '#fff6e3'],
+    paging: ['ALL CALL', .16, .03, .007, '#302123', '#ffcc58'],
+    rheostat: ['ARC LAMP', .26, .168, .003, '#edca82', '#281a29'],
+    valve: ['PRESSURE RELEASE', .265, -.285, .004, '#302123', '#ffcb45'],
+  }[style];
+  const map = printTexture(512, 96, c => {
+    c.fillStyle = enamel;
+    c.fillRect(0, 0, 512, 96);
+    c.strokeStyle = ink;
+    c.lineWidth = 4;
+    c.strokeRect(6, 6, 500, 84);
+    drawType(c, label, 256, 48, { role: 'hazard', size: 66, maxWidth: 414, fill: ink });
+    for (const x of [28, 484]) {
+      c.fillStyle = '#999790';
+      c.beginPath();
+      c.arc(x, 48, 11, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = ink;
+      c.fillRect(x - 7, 46, 14, 4);
+    }
+  });
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(width, width * .1875), new THREE.MeshBasicMaterial({ map }));
+  plate.name = 'hazard_enamel_plate';
+  plate.position.set(0, y, z);
+  rig.add(plate);
+  if (style === 'valve') rig.add(merged([box(width + .01, .059, .062, 0, y, -.03)], pbrMetal(0x69686b), 'hazard_plate_clamp'));
+
+  const dial = {
+    breaker: [-.085, .045, .036, .061],
+    valve: [0, .2, -.038, .048],
+    rheostat: [-.068, .052, .017, .063],
+  }[style];
+  if (!dial) return;
+  const [cx, cy, cz, radius] = dial;
+  const ticks = [];
+  for (let i = -5; i <= 5; i++) {
+    const tick = box(.003, i % 2 ? .007 : .012, .001, 0, radius, 0);
+    tick.rotateZ(i * .181);
+    tick.translate(cx, cy, cz);
+    ticks.push(tick);
+  }
+  rig.add(merged(ticks, basic(0x352638), 'hazard_gauge_ticks'));
+}
+
+const builders = { breaker: buildBreaker, firePull: buildFirePull, valve: buildValve, paging: buildPaging, rheostat: buildRheostat };
 const HAZARD_SWITCH_STYLES = Object.keys(builders);
 
 /** Builds a hazard's switch at `position` facing `normal`, `offset` metres out along it. */
@@ -250,6 +351,7 @@ export function buildHazardSwitch(style, { position, normal, postBottomY, offset
   rig.position.set(position.x, position.y, position.z).addScaledVector(normal, offset);
   rig.rotation.y = Math.atan2(normal.x, normal.z);
   const show = build(rig, { position, postBottomY });
+  finishPanel(rig, style);
   show('ready', 1, 0);
   return { rig, show };
 }

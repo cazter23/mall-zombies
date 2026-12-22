@@ -124,6 +124,25 @@ test('shoes, belt and board use the first-person body pose and reset; wheel spar
     const projected = new THREE.Box3().setFromObject(piece).getCenter(new THREE.Vector3()).project(player.camera);
     assert.ok(Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1, piece.name);
   }
+  const packBox = new THREE.Box3().setFromObject(pack);
+  const boardBox = new THREE.Box3().setFromObject(board);
+  const chest = body.root.getObjectByName('playerChest');
+  const chestBox = new THREE.Box3().setFromObject(chest);
+  assert.ok(packBox.max.z > chestBox.min.z, 'fanny pack attaches flush to the waist instead of floating ahead of it');
+  assert.ok(boardBox.max.z > chestBox.min.z, 'sandwich board straps rest back on the shoulders instead of floating ahead');
+  g.wardrobe.buy('cardigan');
+  update();
+  assert.ok(chest.material.map?.isDataTexture, 'cardigan knits the player torso, not just the sleeves');
+  assert.ok(body.root.getObjectByName('wardrobeCardigan')?.visible);
+  g.wardrobe.buy('hiVisVest');
+  update();
+  assert.equal(chest.material.color.getHex(), wardrobeLook.vest.cloth);
+  assert.ok(body.root.getObjectByName('wardrobeHiVisVest')?.visible);
+  assert.equal(body.root.getObjectByName('wardrobeCardigan'), undefined);
+  g.wardrobe.wear('sandwichBoard');
+  update();
+  assert.equal(chest.material.color.getHex(), feel.body.colors.shirt);
+  assert.equal(body.root.getObjectByName('wardrobeHiVisVest'), undefined);
   const sight = new THREE.Raycaster();
   for (const pitch of [-1.0, -1.2, -1.4, -1.53]) {
     player.pitch = pitch;

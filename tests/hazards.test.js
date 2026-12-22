@@ -21,6 +21,7 @@ const cfg = hazards.fountain;
 const fryerCfg = hazards.fryer;
 const sprinklerCfg = hazards.sprinklers;
 const paLureCfg = hazards.paLure;
+const projectorCfg = hazards.projector;
 const OUTSIDE_Z = 10.5; // 8.1 m south of fountain center (18.6), outside the 7.0 m radius
 const FRYER_OUTSIDE_Z = -5.0; // north of the grease apron (minZ: -13.0, maxZ: -6.5)
 const SPRINKLER_OUTSIDE_X = -15.0; // west of the drenched concourse (minX: -12, maxX: 12)
@@ -68,6 +69,21 @@ function standAtPaLureSwitch(t, distance = 1.25) {
 
 function getPaLureInstance(g) {
   return g.features.list.find((f) => f.feature.kind === 'paLureHazard')?.instance;
+}
+
+function standAtProjectorSwitch(t, distance = 1.25) {
+  const { x, z } = projectorCfg.position;
+  const { x: nx, z: nz } = projectorCfg.normal;
+  t.g.player.teleport({
+    position: new THREE.Vector3(x + nx * distance, projectorCfg.floorY, z + nz * distance),
+    yaw: Math.atan2(nx, nz),
+  });
+  t.g.player.pitch = 0;
+  t.tick(1);
+}
+
+function getProjectorInstance(g) {
+  return g.features.list.find((f) => f.feature.kind === 'projectorHazard')?.instance;
 }
 
 // Ticks past a hazard's stand-clear grace (the seconds after the switch is thrown in which it spares the player)
@@ -411,6 +427,17 @@ test('words-only guard: every hazard config string and live prompt has no stat n
     if (paLurePrompt[key]) {
       assert.ok(!hasStatNumber(paLurePrompt[key]), `paLurePrompt.${key}: "${paLurePrompt[key]}"`);
       assert.ok(!multiplierWords.test(paLurePrompt[key]), `paLurePrompt.${key}: "${paLurePrompt[key]}"`);
+    }
+  }
+
+  g.map.areaUnlocks.unlock('cinema');
+  standAtProjectorSwitch(game);
+  const projectorPrompt = g.interactions.prompt;
+  assert.ok(projectorPrompt);
+  for (const key of ['label', 'title', 'detail', 'blocked']) {
+    if (projectorPrompt[key]) {
+      assert.ok(!hasStatNumber(projectorPrompt[key]), `projectorPrompt.${key}: "${projectorPrompt[key]}"`);
+      assert.ok(!multiplierWords.test(projectorPrompt[key]), `projectorPrompt.${key}: "${projectorPrompt[key]}"`);
     }
   }
 });
@@ -852,11 +879,11 @@ test('sprinklers payout, chill + soak (applyVulnerable) on zombies, bosses, and 
   assert.equal(shopper.vulnerableTimer, sprinklerCfg.vulnerableDuration);
   assert.equal(g.wallet.points, pointsBefore, 'non-lethal hazard pulse pays zero +10 hit points');
 
-  // Verify Boss and Mascot pulse damage cap (6% maxHealth) and soak (applyVulnerable -> 1.35x weapon damage).
-  const bossPulseCap = boss.maxHealth * sprinklerCfg.maxHealthCap;
-  const mascotPulseCap = mascot.maxHealth * sprinklerCfg.maxHealthCap;
-  assert.ok(Math.abs((bossInitialHealth - boss.health) - bossPulseCap) < 1e-6, 'boss pulse damage is capped at 6% of maxHealth');
-  assert.ok(Math.abs((mascotInitialHealth - mascot.health) - mascotPulseCap) < 1e-6, 'Mascot pulse damage is capped at 6% of maxHealth');
+  // Verify Boss and Mascot pulse damage cap (min of baseDamage and 6% maxHealth) and soak (applyVulnerable -> 1.35x weapon damage).
+  const bossPulseCap = Math.min(sprinklerCfg.zombieDamage, boss.maxHealth * sprinklerCfg.maxHealthCap);
+  const mascotPulseCap = Math.min(sprinklerCfg.zombieDamage, mascot.maxHealth * sprinklerCfg.maxHealthCap);
+  assert.ok(Math.abs((bossInitialHealth - boss.health) - bossPulseCap) < 1e-6, 'boss pulse damage respects baseDamage and 6% maxHealth cap');
+  assert.ok(Math.abs((mascotInitialHealth - mascot.health) - mascotPulseCap) < 1e-6, 'Mascot pulse damage respects baseDamage and 6% maxHealth cap');
   assert.equal(boss.vulnerableMultiplier, sprinklerCfg.vulnerableMultiplier, 'boss is soaked (vulnerableMultiplier 1.35)');
   assert.ok(boss.vulnerableTimer > 0);
   assert.equal(mascot.vulnerableMultiplier, sprinklerCfg.vulnerableMultiplier, 'Mascot is soaked (vulnerableMultiplier 1.35)');
@@ -1365,4 +1392,182 @@ test('boss and Mascot hazard damage is capped at maxHealthCap without lifting ba
   assert.equal(getFountainInstance(g).trigger(), true);
   assert.equal(fountainBoss.health, 8000 - cfg.zombieDamage, 'fountain deals baseDamage to high-HP boss');
   assert.equal(lowBoss.health, 900 - 900 * cfg.maxHealthCap, 'fountain caps low-HP boss damage at maxHealthCap');
+});
+
+test('Projector Overdrive: locked until Cinema opens, charges g.pricing, respects Flash Sales, and drives the melting screen', (t) => {
+  const game = headlessGame();
+  t.after(() => game.g.map.dispose());
+  const { g } = game;
+  game.tick(1);
+  g.rounds.update = () => {};
+  g.zombies.clear();
+  g.wallet.earn(10_000);
+
+  standAtProjectorSwitch(game);
+  assert.equal(g.interactions.prompt, null, 'no prompt while Cinema is locked');
+
+  g.map.areaUnlocks.unlock('cinema');
+  standAtProjectorSwitch(game);
+  assert.equal(g.interactions.prompt?.id, 'projector');
+  assert.equal(g.interactions.prompt?.cost, economy.hazards.projector);
+
+  // Flash Sale discount applies cleanly through pricing.
+  g.pricing.setDiscount('hazard', 0.25);
+  assert.equal(g.interactions.prompt?.cost, g.pricing.priceOf('hazard', 'projector'));
+  const expectedCost = g.interactions.prompt.cost;
+  const before = g.wallet.points;
+
+  game.press('KeyF', 20);
+  const projector = getProjectorInstance(g);
+  assert.equal(projector.phase, 'active');
+  assert.equal(before - g.wallet.points, expectedCost);
+  assert.equal(g.map.cinema.presentation.screen.userData.overdrive, true, 'cinema screen enters film-jam overdrive');
+  assert.equal(g.interactions.prompt?.blocked, hazards.status.active);
+
+  // Standing at the switch itself stays safely outside the scorching center aisle.
+  const hpAfterTrigger = g.stats.health;
+  game.tick(Math.ceil((projectorCfg.playerGraceSeconds + projectorCfg.pulseInterval * 2) / dt));
+  assert.equal(g.stats.health, hpAfterTrigger, 'switch stands clear of the beam lane');
+
+  // After the 8 s run finishes, it cools down and restores the normal screen slide.
+  game.tick(Math.ceil((projectorCfg.durationSeconds + 0.2) / dt));
+  assert.equal(projector.phase, 'cooldown');
+  assert.equal(g.map.cinema.presentation.screen.userData.overdrive, false, 'cinema screen returns to normal slides');
+  assert.equal(g.interactions.prompt?.blocked, hazards.status.cooldown);
+
+  game.tick(Math.ceil((projectorCfg.cooldownSeconds + 0.2) / dt));
+  assert.equal(projector.phase, 'ready');
+  assert.equal(g.interactions.prompt?.blocked, null);
+});
+
+test('Projector Overdrive: scorches T-shaped center aisle and screen apron, ignores side aisles and ground floor, caps bosses, and fires film-burn finale', (t) => {
+  const game = headlessGame();
+  t.after(() => game.g.map.dispose());
+  const { g } = game;
+  game.tick(1);
+  g.rounds.update = () => {};
+  g.zombies.clear();
+  g.wallet.earn(10_000);
+  g.map.areaUnlocks.unlock('cinema');
+
+  const Y = projectorCfg.floorY;
+  const kills = [];
+  g.events.on('projectorKill', (e) => kills.push(e));
+
+  // Zombies in the center aisle & front screen apron (high HP to verify normalHealthFraction & finale).
+  const laneZombie = g.zombies.spawn('shopper', new THREE.Vector3(-33, Y, 15));
+  laneZombie.setState('chasing');
+  laneZombie.maxHealth = 1000;
+  laneZombie.health = 1000;
+
+  const apronZombie = g.zombies.spawn('shopper', new THREE.Vector3(-38, Y, 25));
+  apronZombie.setState('chasing');
+  apronZombie.maxHealth = 400;
+  apronZombie.health = 400;
+
+  // Boss in the screen apron: per-pulse capped at maxHealthCap.
+  const boss = g.zombies.spawn('janitor', new THREE.Vector3(-29, Y, 25));
+  boss.setState('chasing');
+  boss.maxHealth = 2000;
+  boss.health = 2000;
+
+  // Zombies outside the T-shape: west side aisle and directly underneath on the ground floor.
+  const sideAisleZombie = g.zombies.spawn('shopper', new THREE.Vector3(-41, Y, 15));
+  sideAisleZombie.setState('chasing');
+  const groundFloorZombie = g.zombies.spawn('shopper', new THREE.Vector3(-33, 0, 15));
+  groundFloorZombie.setState('chasing');
+
+  // Stand safely downstairs and stay invulnerable so test zombies outside the beam cannot end the run while ticking 8 s.
+  g.health.invulnerable = true;
+  game.standAt(0, 12, 0);
+  const projector = getProjectorInstance(g);
+  assert.equal(projector.trigger(), true);
+
+  // Opening pulse hits laneZombie (50% = 500), apronZombie (200), boss (8% = 160), and misses side/ground zombies.
+  assert.equal(laneZombie.health, 500);
+  assert.equal(apronZombie.health, 200);
+  assert.equal(boss.health, 2000 - 2000 * projectorCfg.maxHealthCap);
+  assert.equal(sideAisleZombie.health, sideAisleZombie.maxHealth);
+  assert.equal(groundFloorZombie.health, groundFloorZombie.maxHealth);
+
+  // Second pulse finishes both normal zombies and emits projectorKill (not fountainKill).
+  let fountainKills = 0;
+  g.events.on('fountainKill', () => { fountainKills++; });
+  game.tick(Math.ceil((projectorCfg.pulseInterval + 0.05) / dt));
+  assert.equal(laneZombie.isAlive, false);
+  assert.equal(apronZombie.isAlive, false);
+  assert.equal(kills.length, 2);
+  assert.equal(fountainKills, 0, 'Projector kills stay isolated from Closing Time line 1');
+
+  // Spawn a fresh shopper right before the 8 s film-burn finale to verify the end burst.
+  game.tick(Math.ceil((projectorCfg.durationSeconds - projectorCfg.pulseInterval - 0.15) / dt));
+  const finaleTarget = g.zombies.spawn('shopper', new THREE.Vector3(-33, Y, 25));
+  finaleTarget.setState('chasing');
+  finaleTarget.maxHealth = 200;
+  finaleTarget.health = 200;
+  game.tick(Math.ceil(0.5 / dt));
+  assert.equal(projector.phase, 'cooldown');
+  assert.equal(finaleTarget.isAlive, false, 'film-burn finale kills shoppers left in the screen glare');
+  assert.equal(sideAisleZombie.health, sideAisleZombie.maxHealth);
+  assert.equal(groundFloorZombie.health, groundFloorZombie.maxHealth);
+});
+
+test('Projector Overdrive: standing inside the beam scorches the player with the projector death report, and resetRun cleanly restores everything', (t) => {
+  const game = headlessGame();
+  t.after(() => game.g.map.dispose());
+  const { g } = game;
+  const fresh = snapshot(g);
+  game.tick(1);
+  g.rounds.update = () => {};
+  g.zombies.clear();
+  g.wallet.earn(10_000);
+  g.map.areaUnlocks.unlock('cinema');
+
+  // Stand inside the center aisle after grace expires and confirm self-scorch + slow.
+  const projector = getProjectorInstance(g);
+  g.player.teleport({ position: new THREE.Vector3(-33, projectorCfg.floorY, 15), yaw: 0 });
+  game.tick(1);
+  const healthBefore = g.stats.health;
+  assert.equal(projector.trigger(), true);
+  game.tick(Math.ceil((projectorCfg.playerGraceSeconds + projectorCfg.pulseInterval + 0.05) / dt));
+  assert.ok(g.stats.health <= healthBefore - projectorCfg.playerDamage, 'player standing in the center aisle takes scorch damage');
+  assert.equal(g.stats.surfaceSpeed, projectorCfg.playerSlowFactor, 'glare slows a player inside the beam');
+
+  // Let a low-HP player expire to confirm the custom projector death report.
+  g.health.takeDamage(g.stats.health - 1);
+  game.tick(Math.ceil((projectorCfg.pulseInterval + 0.05) / dt));
+  assert.equal(g.health.isDead, true);
+  assert.deepEqual(g.health.killedBy, { type: 'hazard', id: 'projector' });
+
+  // Play again resets active state, slow, screen overdrive, and matches a fresh snapshot.
+  g.resetRun();
+  assert.equal(projector.phase, 'ready');
+  assert.equal(projector.remaining, 0);
+  assert.equal(g.stats.surfaceSpeed, 1);
+  assert.equal(g.map.cinema.presentation.screen.userData.overdrive, false);
+  assert.deepEqual(snapshot(g), fresh);
+});
+
+test('visual tails fade during cooldown and reset clears them immediately', () => {
+  const { g } = headlessGame();
+  for (const [hazard, name] of [
+    [getFryerInstance(g), 'fryer_residue'],
+    [getSprinklerInstance(g), 'sprinkler_drops'],
+    [getProjectorInstance(g), 'projector_overdrive_embers'],
+    [getPaLureInstance(g), 'pa_clearance_confetti'],
+  ]) {
+    const tail = hazard.rig.parent.getObjectByName(name);
+    assert.equal(tail.visible, false, name);
+    for (const reset of [false, true]) {
+      hazard.trigger();
+      for (let i = 0; hazard.active && i < 12 / dt; i++) hazard.update(dt);
+      hazard.update(dt);
+      assert.equal(hazard.phase, 'cooldown');
+      assert.equal(tail.visible, true, name);
+      if (!reset) hazard.update(2);
+      else hazard.reset();
+      assert.equal(tail.visible, false, name);
+      hazard.reset();
+    }
+  }
 });

@@ -65,7 +65,7 @@ function buildGun(vm) {
   const mouth = tube(0.05, 0.034, 0.045, 0, -0.004, -0.292, 'metalColor'); // flares out at the front
   mouth.name = 'blowerMouth';
   tube(0.043, 0.043, 0.004, 0, -0.004, -0.316, 'darkColor'); // the dark bore
-  box(0.012, 0.014, 0.02, 0, 0.035, -0.28, 'sightColor'); // a bead on top of the mouth
+  box(0.012, 0.014, 0.02, 0, 0.049, -0.285, 'sightColor'); // a bead on top of the mouth
 
   // Grip and trigger: the pistol grip every gun uses, so the same hands fit.
   const grip = box(0.043, 0.12, 0.052, 0, -0.095, 0.028, 'gripColor');

@@ -875,40 +875,82 @@ kbd {
 .round-banner {
   position: absolute;
   left: 50%;
-  top: 22%;
+  top: 18%;
   transform: translateX(-50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   font-family: var(--font-display);
-  font-size: 54px;
-  letter-spacing: 0.06em;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.1em;
   color: #ffffff;
   text-shadow:
-    0 0 30px var(--round-blood-glow),
-    3px 3px 0 var(--round-blood),
-    0 8px 20px rgba(0, 0, 0, 0.7);
+    0 2px 0 #21162c,
+    0 0 24px rgba(242, 56, 125, 0.55),
+    0 6px 16px rgba(0, 0, 0, 0.68);
   text-transform: uppercase;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
 }
+/* 3-bar sunset emblem above the title */
+.round-banner::before {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 2px;
+  margin-top: 8px;
+  background: #f2387d;
+  box-shadow:
+    0 0 8px rgba(242, 56, 125, 0.65),
+    0 -4px 0 0 #f2387d,
+    0 -8px 0 -4px #f2387d;
+}
+/* Expanding pink-to-gold horizon rule underneath */
+.round-banner::after {
+  content: '';
+  display: block;
+  width: min(260px, 120%);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f2387d 22%, #e7c773 50%, #f2387d 78%, transparent);
+  box-shadow: 0 0 10px rgba(242, 56, 125, 0.55);
+  transform-origin: center;
+}
 .round-banner.show {
-  animation: round-banner 2.8s ease-out forwards;
+  animation: round-banner var(--round-seconds, 2.8s) cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+.round-banner.show::after {
+  animation: round-banner-rule 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
 @keyframes round-banner {
   0% {
     opacity: 0;
-    transform: translateX(-50%) scale(1.4);
+    transform: translateX(-50%) translateY(-10px) scale(1.08);
   }
-  12% {
+  14% {
     opacity: 1;
-    transform: translateX(-50%) scale(1);
+    transform: translateX(-50%) translateY(0) scale(1);
   }
-  75% {
+  78% {
     opacity: 1;
-    transform: translateX(-50%) scale(1);
+    transform: translateX(-50%) translateY(0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateX(-50%) scale(0.95);
+    transform: translateX(-50%) translateY(-4px) scale(0.97);
+  }
+}
+@keyframes round-banner-rule {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
   }
 }
 

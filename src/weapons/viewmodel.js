@@ -71,7 +71,9 @@ function buildMeleeArm(meleeColors) {
   const arm = new THREE.Group();
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const fist = new THREE.Group();
-  arm.add(fist);
+  const wrist = new THREE.Group();
+  arm.add(wrist);
+  wrist.add(fist);
   const add = (mesh) => (fist.add(mesh), mesh);
 
   // Faceted fist + curled fingers + thumb bracing the cutter spine
@@ -107,6 +109,7 @@ function buildMeleeArm(meleeColors) {
   part(meleeColors.grip, 0.036, 0.01, 0.095, 0, -0.002, -0.068, null, 0.1, 0.8); // lower rubber grip insert
   part(meleeColors.grip, 0.014, 0.01, 0.035, 0, 0.031, -0.05, null, 0.2, 0.7); // thumb slider
   const bladeMesh = part(meleeColors.blade, 0.005, 0.03, 0.062, 0, 0.008, -0.165, meleeBladeGeo, 0.78, 0.25);
+  bladeMesh.name = 'cutterBlade';
   // The Customer Service tiers recolour the handle and blade (config/upgrades.js melee colors; createGame calls setMeleeColors).
   arm.userData.setColors = ({ handle, blade }) => {
     handleMesh.material.color.setHex(handle);
@@ -131,10 +134,10 @@ function buildMeleeArm(meleeColors) {
     stripe.rotation.z = roll;
     foam.add(stripe);
   }
-  arm.add(foam);
+  wrist.add(foam);
   foam.visible = false;
   arm.visible = false;
-  return { arm, setFoam(worn) { foam.visible = worn; fist.visible = !worn; } };
+  return { arm, wrist, setFoam(worn) { foam.visible = worn; fist.visible = !worn; } };
 }
 
 /**
@@ -191,7 +194,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
   holder.add(active.model.root);
   active.flash.object.add(handLight);
 
-  const { arm: meleeArm, setFoam } = buildMeleeArm(meleeDef.colors);
+  const { arm: meleeArm, wrist, setFoam } = buildMeleeArm(meleeDef.colors);
   rig.add(meleeArm);
   // The sleeve styler scans the rig (the gun in hand, the box cutter arm); every model waiting off the rig is handed to it too.
   const setSleeves = createSleeveStyler(rig);
@@ -220,6 +223,10 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
   let walkBlend = 0;
   let wasGrounded = true;
   let fallSpeed = 0; // fastest downward speed during the current fall
+  let inspectTime = 0;
+  let inspectWeight = 0;
+  const inspectPos = new THREE.Vector3();
+  const inspectRot = new THREE.Vector3();
   const reloadPos = { x: 0, y: 0, z: 0 };
   const reloadRot = { x: 0, y: 0, z: 0 };
 
@@ -250,6 +257,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       active.flash.object.add(handLight); // the hand light follows the gun in hand
       sinceFire = Infinity;
       reloadWeight = 0;
+      inspectWeight = 0;
     }
     active.def = def;
     kickPos.setParams(active.def.recoil.model);
@@ -284,6 +292,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       // A shot ends any reload pose at once (a shell-by-shell gun fired mid-reload: barrels snap shut
       // for the shot instead of easing closed over reloadBlendOutSeconds with the flash showing open).
       reloadWeight = 0;
+      inspectWeight = 0;
     },
 
     // Trigger squeezed on an empty gun: the trigger moves, the gun barely does, no flash.
@@ -306,7 +315,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
      * `aimAmount` 0 (hip) .. 1 (fully aimed). `meleeProgress` 0..1 through a box cutter
      * swing, or null. `player` gives look angles, movement and footstep phase.
      */
-    update(frameTime, worldCamera, { weapon, shownDef = weapon.def, switchLower = 0, aimAmount, meleeProgress = null, throwBusy = false, player, inspectProgress = null }) {
+    update(frameTime, worldCamera, { weapon, shownDef = weapon.def, switchLower = 0, aimAmount, meleeProgress = null, meleeReverse = false, meleeContact = false, throwBusy = false, player, inspectProgress = null }) {
       const dt = frameTime;
       setActive(shownDef);
       const { model, flash } = active;
@@ -344,6 +353,11 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       }
       samplePose(look.reload.gunKeys, reloadShown, reloadPos, reloadRot);
       const rw = reloadWeight;
+      // Small nod on heavier reloads, confined to the hands camera so aim stays fixed.
+      if (rw && look.reload.cameraDipDegrees) {
+        const dip = Math.sin(Math.PI * reloadShown);
+        camera.rotateX(-look.reload.cameraDipDegrees * DEG_TO_RAD * rw * dip * dip);
+      }
 
       // --- Sway: lag behind the turn ---
       const sw = vm.sway;
@@ -426,12 +440,29 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
         const e = switchLower * switchLower * (3 - 2 * switchLower);
         holder.position.y -= e * ws.dropMeters;
         holder.rotation.x -= e * ws.tiltDegrees * DEG_TO_RAD;
+        // Draw along a shallow arc, unwinding the wrist before the gun settles.
+        const arc = 4 * e * (1 - e);
+        holder.position.z += arc * 0.032;
+        if (look.model !== 'bogo') {
+          holder.position.x += e * 0.055;
+          holder.rotation.z -= arc * 13 * DEG_TO_RAD;
+          holder.rotation.y += e * 12 * DEG_TO_RAD;
+        }
       }
 
       // Vaulting: tuck the gun away while the standing body rises over the obstacle.
       const vaultProgress = player.vault.progress;
       if (vaultProgress !== null) {
-        const tuck = Math.sin(vaultProgress * Math.PI);
+        // Pull in before the feet pass, then extend as the body comes down.
+        const stepAt = THREE.MathUtils.smoothstep;
+        const tuck = stepAt(vaultProgress, 0, 0.31) * (1 - stepAt(vaultProgress, 0.61, 1));
+        const turn = stepAt(vaultProgress, 0.06, 0.43) * (1 - stepAt(vaultProgress, 0.55, 0.95));
+        holder.position.z += tuck * 0.023;
+        if (look.model !== 'bogo') {
+          holder.position.x -= feel.body.vaultSide * turn * 0.072;
+          holder.rotation.y += turn * 23 * DEG_TO_RAD;
+          holder.rotation.z += feel.body.vaultSide * turn * 12 * DEG_TO_RAD;
+        }
         holder.position.y -= tuck * feel.vault.gunDrop;
         holder.rotation.x -= tuck * feel.vault.gunTiltDegrees * DEG_TO_RAD;
       }
@@ -445,25 +476,27 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
         holder.rotation.x -= e * kiosk.throw.gunTiltDegrees * DEG_TO_RAD;
       }
 
-      // Weapon inspect: smoothly raise and tilt the gun across the view to admire tier finish and attachments
-      if (inspectProgress !== null && aimAmount < 0.05 && meleeProgress === null) {
-        const envelope = Math.sin(inspectProgress * Math.PI);
-        const pitchAngle = Math.sin(inspectProgress * Math.PI) * -11 * DEG_TO_RAD;
-        const yawAngle = Math.sin(inspectProgress * Math.PI * 1.1) * 24 * DEG_TO_RAD;
-        const rollAngle = Math.sin(inspectProgress * Math.PI) * 38 * DEG_TO_RAD;
-
-        holder.position.x += envelope * -0.05;
-        holder.position.y += envelope * 0.035;
-        holder.position.z += envelope * -0.04;
-        holder.rotation.x += pitchAngle;
-        holder.rotation.y += yawAngle;
-        holder.rotation.z -= rollAngle;
+      // Keep the last pose for a short release when an action interrupts inspection.
+      if (inspectProgress !== null && meleeProgress === null && vaultProgress === null && !throwBusy) {
+        inspectTime = inspectProgress;
+        inspectWeight = 1;
+      } else {
+        inspectWeight = Math.max(0, inspectWeight - dt / 0.09);
+      }
+      const inspectBlend = inspectWeight * (1 - aimAmount);
+      if (inspectBlend && look.model !== 'bogo') {
+        samplePose(vm.inspectKeys, inspectTime, inspectPos, inspectRot);
+        holder.position.addScaledVector(inspectPos, inspectBlend);
+        holder.rotation.x += inspectRot.x * inspectBlend;
+        holder.rotation.y += inspectRot.y * inspectBlend;
+        holder.rotation.z += inspectRot.z * inspectBlend;
       }
 
       // The gun's own moving parts (trigger, hands during the reload, charge state).
       const chargeProgress = weapon.def.id === active.def.id ? (weapon.chargeProgress ?? 0) : 0;
       const loaded = weapon.def.id === active.def.id ? weapon.magazine > 0 : true; // (the Bottle Rocket Bazooka shows its rocket's nose only when loaded)
-      model.animate({ sinceFire, reloadProgress: reloadShown, reloadWeight: rw, chargeProgress, time, loaded, aimAmount });
+      model.animate({ sinceFire, reloadProgress: reloadShown, reloadWeight: rw, chargeProgress, time, loaded, aimAmount,
+        inspectTime, inspectWeight: inspectBlend });
 
       // Melee: drop the gun aside, swap the left hand for the box cutter arm and slash.
       const mel = vm.melee;
@@ -471,22 +504,21 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       model.leftHandVisible = meleeProgress === null;
       if (meleeProgress !== null) {
         const p = meleeProgress;
-        const out = Math.sin(p * Math.PI); // gun drops out and comes back
+        const out = Math.sin(Math.PI * Math.min(1, p / .32) / 2)
+          * Math.cos(Math.PI * Math.max(0, p - .48) / 1.04);
+        holder.position.x += out * .085;
         holder.position.y -= out * mel.gunDrop;
         holder.rotation.z -= out * mel.gunTiltDegrees * DEG_TO_RAD;
-        // Path: enterFrom -> slashFrom -> slashTo -> exitTo
-        let a;
-        let b;
-        let t;
-        if (p < mel.slashStart) [a, b, t] = [mel.enterFrom, mel.slashFrom, p / mel.slashStart];
-        else if (p < mel.slashEnd)
-          [a, b, t] = [mel.slashFrom, mel.slashTo, (p - mel.slashStart) / (mel.slashEnd - mel.slashStart)];
-        else [a, b, t] = [mel.slashTo, mel.exitTo, (p - mel.slashEnd) / (1 - mel.slashEnd)];
-        const e = t * t * (3 - 2 * t);
-        meleeArm.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, a.z + (b.z - a.z) * e);
+
+        // Spend the first ~25 ms of a connected recovery resisting contact.
+        // Catch up by the end, without slowing misses or changing the attack timer.
+        const recovery = Math.max(0, (p - meleeDef.impactProgress) / (1 - meleeDef.impactProgress));
+        const drag = meleeContact ? .07 * (1 - Math.exp(-9 * recovery)) * (1 - recovery) ** 2 : 0;
+        const phase = p - drag;
+        samplePose(meleeReverse ? mel.back : mel.across, phase, meleeArm.position, meleeArm.rotation);
         if (wearingFoam) meleeArm.position.y -= wardrobeLook.foamDrop;
-        // Blade angled along the slash (down and to the right), turning through it.
-        meleeArm.rotation.set(0.15, 0.3 - 0.6 * Math.min(1, p / mel.slashEnd), -0.5);
+        const turn = Math.tanh((phase - meleeDef.impactProgress) * 10) * (meleeReverse ? -1 : 1);
+        wrist.rotation.set(-.14 - .14 * turn, -.23 * turn, -.26 * turn);
       }
 
       // The world flash light sits at the muzzle (only matters while it's lit).
@@ -566,6 +598,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       worldLight.intensity = 0;
       sinceFire = Infinity;
       reloadWeight = 0;
+      inspectWeight = 0;
       throwWeight = 0;
       prevYaw = null;
       prevPitch = null;

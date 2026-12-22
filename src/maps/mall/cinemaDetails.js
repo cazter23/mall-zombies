@@ -310,6 +310,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     color: C.screen, size: .038, opacity: .16, transparent: true, depthWrite: false }));
   dust.name = 'cinema_projector_dust'; root.add(dust);
   let time = 0, slide = -1, drawnFrame = -1;
+  let overdrive = false, overdriveProgress = 0, drawnOverdriveStep = -1;
   function draw(index) {
     const s = p.slides[index]; ctx.fillStyle = s.base; ctx.fillRect(0, 0, 1024, 320);
     ctx.strokeStyle = s.accent; ctx.lineWidth = 3; ctx.strokeRect(22, 20, 980, 280);
@@ -336,10 +337,91 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     }
     texture.needsUpdate = true; slide = index; drawnFrame = Math.floor(time / detailConfig.motion.screenFrameSeconds);
     screen.userData.slideIndex = index;
+    screen.userData.overdrive = false;
+  }
+  const jam = document.createElement('canvas');
+  jam.width = canvas.width;
+  jam.height = canvas.height;
+  function drawOverdrive(progress) {
+    // Freeze the current slide, slip the film through the gate, then burn through the apology card.
+    const slip = Math.round(320 * Math.min(1, progress * 9));
+    ctx.drawImage(jam, 0, slip);
+    ctx.drawImage(jam, 0, slip - 320);
+    ctx.fillStyle = '#140917';
+    ctx.fillRect(0, slip - 6, 1024, 12);
+    const heat = ctx.createRadialGradient(512, 154, 8, 512, 154, 540);
+    heat.addColorStop(0, '#341524');
+    heat.addColorStop(.72, '#73232a');
+    heat.addColorStop(1, '#ff923c');
+    ctx.globalAlpha = Math.min(1, progress * 7);
+    ctx.fillStyle = heat;
+    ctx.fillRect(0, 0, 1024, 320);
+    for (const x of [0, 976]) {
+      ctx.fillStyle = '#190e17';
+      ctx.fillRect(x, 0, 48, 320);
+      ctx.fillStyle = '#f4bc78';
+      for (let i = -1; i < 9; i++) ctx.fillRect(x + 12, i * 40 + 10 + Math.sin(progress * 40) * 5, 24, 17);
+    }
+    ctx.strokeStyle = '#f1b96c';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(69, 19, 886, 282);
+    ctx.strokeRect(76, 26, 872, 268);
+    drawType(ctx, 'TECHNICAL DIFFICULTIES', 512, 125, { role: 'marquee', size: 62, fill: ['#fff8dc', '#ffc368'], maxWidth: 810, outline: { color: '#220918', width: .06 } });
+    drawType(ctx, 'Please remain seated.', 512, 206, { role: 'cinemaBody', size: 38, fill: '#fff1cd', tracking: .08 });
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,230,173,.21)';
+    for (let i = 1; i <= 8; i++) ctx.fillRect(109 * i + Math.sin(i * 37 + progress * 18) * 4, 0, i % 3 + 1, 320);
+    for (const [x, y0, start, size] of [[155, 251, .14, 181], [859, 48, .25, 175], [673, 296, .44, 160], [395, 22, .58, 175], [513, 174, .73, 290]]) {
+      const radius = (progress - start) / (1 - start) * size;
+      if (radius < 1) continue;
+      for (const [rim, color] of [[12, '#ffae42'], [6, '#fff2bc'], [0, '#c03413'], [-6, '#1c0e19']]) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        for (let i = 0; i <= 96; i++) {
+          const a = i * Math.PI / 48;
+          const r = radius * (1 + .12 * Math.sin(a * 5 + x) + .06 * Math.cos(a * 11 + radius * .04) + .04 * Math.sin(a * 23)) + rim;
+          ctx.lineTo(x + r * Math.cos(a), y0 + r * Math.sin(a));
+        }
+        ctx.fill();
+      }
+    }
+    if (progress > .92) {
+      ctx.globalAlpha = Math.min(1, (progress - .92) * 16);
+      ctx.fillStyle = '#fff2cc';
+      ctx.fillRect(0, 0, 1024, 320);
+      ctx.globalAlpha = 1;
+    }
+    texture.needsUpdate = true;
+    screen.userData.overdrive = true;
+  }
+  function setOverdrive(active, progress = 0) {
+    if (active) {
+      const clamped = Math.max(0, Math.min(1, progress));
+      if (!overdrive) jam.getContext('2d').drawImage(canvas, 0, 0);
+      const step = Math.floor(clamped * 64);
+      const changed = !overdrive || step !== drawnOverdriveStep;
+      overdrive = true;
+      overdriveProgress = clamped;
+      if (changed) {
+        drawnOverdriveStep = step;
+        drawOverdrive(overdriveProgress);
+      }
+      return;
+    }
+    if (!overdrive) return;
+    overdrive = false;
+    overdriveProgress = 0;
+    drawnOverdriveStep = -1;
+    draw(Math.max(0, slide));
   }
   function pose() {
     beam.visible = dust.visible = atmosphere.ambient.enabled;
-    const index = Math.floor(time / p.slideSeconds) % p.slides.length; if (index !== slide) draw(index);
+    dust.material.opacity = overdrive ? .74 : .16;
+    dust.material.size = overdrive ? .075 : .038;
+    beam.material.opacity = overdrive ? .22 : q.beamOpacity;
+    if (!overdrive) {
+      const index = Math.floor(time / p.slideSeconds) % p.slides.length; if (index !== slide) draw(index);
+    }
     for (let i = 0; i < 12; i++) {
       dustPositions[i * 3] = cx + Math.sin(i * 3.7 + time * .08) * (1.2 + i * .08);
       dustPositions[i * 3 + 1] = y(2.5 + Math.sin(i * 2.3 + time * .13) * .5);
@@ -350,10 +432,11 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   screen.onBeforeRender = () => {
     // Redraw animation only while the screen is actually rendered. Hidden rooms
     // keep their clock but incur no 5-Hz canvas upload in the rest of the mall.
+    if (overdrive) return;
     if (atmosphere.ambient.enabled && Math.floor(time / detailConfig.motion.screenFrameSeconds) !== drawnFrame) draw(slide);
   };
   draw(0); pose();
-  return { root, screen, beam, dust, story,
+  return { root, screen, beam, dust, story, setOverdrive,
     update(dt) { if (atmosphere.ambient.enabled) time += dt; pose(); story.update(dt); },
-    reset() { time = 0; pose(); draw(0); story.reset(); } };
+    reset() { time = 0; overdrive = false; overdriveProgress = 0; drawnOverdriveStep = -1; pose(); draw(0); story.reset(); } };
 }

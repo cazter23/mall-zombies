@@ -205,8 +205,8 @@ export function makeShutterTexture(message = 'CLOSED', { width = 3, height = 3, 
 }
 
 /**
- * Cartoon muzzle-flash burst: a soft glowing center with pointed rays, white on
- * transparent (tint it with the material color). `rays` = number of spikes.
+ * Stylized muzzle-flash front burst: soft radial halo, tapered gradient-faded
+ * flame tongues, scattered spark flecks, and a hot white center (tint via material).
  */
 export function makeFlashTexture({ rays = 7, seed = 3 } = {}) {
   const size = 128;
@@ -217,27 +217,195 @@ export function makeFlashTexture({ rays = 7, seed = 3 } = {}) {
   const rand = seededRandom(seed);
   const c = size / 2;
 
-  // Pointed rays of uneven length, so it reads as a burst rather than a flower.
-  ctx.fillStyle = '#fff';
-  for (let i = 0; i < rays; i++) {
-    const angle = (i / rays) * Math.PI * 2 + rand() * 0.4;
-    const length = c * (0.65 + rand() * 0.35);
-    const width = 0.22 + rand() * 0.12; // half-width at the base, in radians
+  // Wide soft halo so the burst blends into light instead of reading like a paper cutout.
+  const halo = ctx.createRadialGradient(c, c, 0, c, c, c * 0.62);
+  halo.addColorStop(0, 'rgba(255,255,255,0.75)');
+  halo.addColorStop(0.45, 'rgba(255,255,255,0.28)');
+  halo.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, size, size);
+
+  // Tapered flame spikes with lengthwise gradient fade so tips feather smoothly.
+  const drawSpike = (angle, length, baseHalf, midHalf, peakAlpha) => {
+    const tipX = c + Math.cos(angle) * length;
+    const tipY = c + Math.sin(angle) * length;
+    const grad = ctx.createLinearGradient(c, c, tipX, tipY);
+    grad.addColorStop(0, `rgba(255,255,255,${peakAlpha})`);
+    grad.addColorStop(0.55, `rgba(255,255,255,${(peakAlpha * 0.72).toFixed(2)})`);
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    const midR = length * 0.46;
     ctx.beginPath();
-    ctx.moveTo(c + Math.cos(angle - width) * c * 0.25, c + Math.sin(angle - width) * c * 0.25);
-    ctx.lineTo(c + Math.cos(angle) * length, c + Math.sin(angle) * length);
-    ctx.lineTo(c + Math.cos(angle + width) * c * 0.25, c + Math.sin(angle + width) * c * 0.25);
+    ctx.moveTo(c + Math.cos(angle - baseHalf) * c * 0.14, c + Math.sin(angle - baseHalf) * c * 0.14);
+    ctx.quadraticCurveTo(
+      c + Math.cos(angle - midHalf) * midR,
+      c + Math.sin(angle - midHalf) * midR,
+      tipX,
+      tipY,
+    );
+    ctx.quadraticCurveTo(
+      c + Math.cos(angle + midHalf) * midR,
+      c + Math.sin(angle + midHalf) * midR,
+      c + Math.cos(angle + baseHalf) * c * 0.14,
+      c + Math.sin(angle + baseHalf) * c * 0.14,
+    );
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  for (let i = 0; i < rays; i++) {
+    const angle = (i / rays) * Math.PI * 2 + (rand() - 0.5) * 0.38;
+    const length = c * (0.68 + rand() * 0.30);
+    const half = 0.22 + rand() * 0.14;
+    drawSpike(angle, length, half * 1.15, half * 0.52, 0.96);
+
+    // Shorter filler tongue between primary spikes for an organic burst silhouette.
+    const subAngle = angle + (Math.PI / rays) + (rand() - 0.5) * 0.28;
+    const subLen = c * (0.38 + rand() * 0.24);
+    drawSpike(subAngle, subLen, 0.28, 0.15, 0.72);
+  }
+
+  // Scattered micro-sparks flying past the tips.
+  const sparks = 4 + Math.floor(rand() * 3);
+  for (let i = 0; i < sparks; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = c * (0.64 + rand() * 0.28);
+    const sx = c + Math.cos(a) * r;
+    const sy = c + Math.sin(a) * r;
+    const sr = 1.6 + rand() * 2.2;
+    const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 1.6);
+    sg.addColorStop(0, 'rgba(255,255,255,0.95)');
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hot white center core.
+  const glow = ctx.createRadialGradient(c, c, 0, c, c, c * 0.4);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(0.45, 'rgba(255,255,255,0.88)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, size, size);
+
+  return finish(canvas);
+}
+
+/**
+ * Side-profile axial barrel jet for crossed 3D muzzle-flash planes.
+ * u = 0 (left) sits at the barrel mouth; u = 1 (right) shoots forward along -Z.
+ */
+export function makeFlashJetTexture({ seed = 5 } = {}) {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const rand = seededRandom(seed);
+  const midY = size / 2;
+
+  // Main forward flame plume: flares right out of the barrel crown, tapers to a wispy tip.
+  const drawPlume = (yOffset, lengthFrac, halfWidthFrac, peakAlpha) => {
+    const startX = size * 0.02;
+    const endX = size * lengthFrac;
+    const hw = size * halfWidthFrac;
+    const peakX = size * (0.22 + rand() * 0.12);
+    const grad = ctx.createLinearGradient(startX, 0, endX, 0);
+    grad.addColorStop(0, `rgba(255,255,255,${peakAlpha})`);
+    grad.addColorStop(0.18, `rgba(255,255,255,${peakAlpha})`);
+    grad.addColorStop(0.62, `rgba(255,255,255,${(peakAlpha * 0.65).toFixed(2)})`);
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(startX, midY + yOffset);
+    ctx.quadraticCurveTo(peakX, midY + yOffset - hw, endX, midY + yOffset * 0.35);
+    ctx.quadraticCurveTo(peakX, midY + yOffset + hw, startX, midY + yOffset);
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  // Wide soft outer sheath + 2 slightly asymmetric licks of flame.
+  drawPlume(0, 0.90 + rand() * 0.08, 0.28 + rand() * 0.06, 0.86);
+  drawPlume(-(3 + rand() * 6), 0.72 + rand() * 0.18, 0.18 + rand() * 0.05, 0.72);
+  drawPlume(3 + rand() * 6, 0.72 + rand() * 0.18, 0.18 + rand() * 0.05, 0.72);
+
+  // Side crown vent flares right at the barrel mouth.
+  for (const dir of [-1, 1]) {
+    const ventX = size * (0.14 + rand() * 0.10);
+    const ventY = midY + dir * size * (0.34 + rand() * 0.10);
+    const vg = ctx.createLinearGradient(size * 0.04, midY, ventX, ventY);
+    vg.addColorStop(0, 'rgba(255,255,255,0.85)');
+    vg.addColorStop(0.55, 'rgba(255,255,255,0.45)');
+    vg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = vg;
+    ctx.beginPath();
+    ctx.moveTo(size * 0.02, midY);
+    ctx.quadraticCurveTo(size * 0.06, midY + dir * size * 0.24, ventX, ventY);
+    ctx.quadraticCurveTo(size * 0.20, midY + dir * size * 0.14, size * 0.14, midY);
     ctx.closePath();
     ctx.fill();
   }
 
-  // Bright soft core on top.
-  const glow = ctx.createRadialGradient(c, c, 0, c, c, c * 0.5);
+  // Hot inner spear along the barrel centerline.
+  drawPlume(0, 0.62 + rand() * 0.10, 0.12, 1.0);
+
+  // Fast spark streaks shooting out ahead of the plume.
+  const streaks = 3 + Math.floor(rand() * 2);
+  for (let i = 0; i < streaks; i++) {
+    const sx = size * (0.64 + rand() * 0.22);
+    const sy = midY + (rand() - 0.5) * size * 0.44;
+    const len = 7 + rand() * 11;
+    const sg = ctx.createLinearGradient(sx, sy, sx + len, sy);
+    sg.addColorStop(0, 'rgba(255,255,255,0.9)');
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = sg;
+    ctx.lineWidth = 1.6 + rand() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + len, sy + (sy - midY) * 0.18);
+    ctx.stroke();
+  }
+
+  return finish(canvas);
+}
+
+/**
+ * Smooth additive hot-core glow for the muzzle center (no repeated outer spikes).
+ */
+export function makeFlashCoreTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const c = size / 2;
+
+  const glow = ctx.createRadialGradient(c, c, 0, c, c, c);
   glow.addColorStop(0, 'rgba(255,255,255,1)');
-  glow.addColorStop(0.45, 'rgba(255,255,255,0.85)');
+  glow.addColorStop(0.28, 'rgba(255,255,255,0.92)');
+  glow.addColorStop(0.58, 'rgba(255,255,255,0.36)');
   glow.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, size, size);
+
+  // Subtle 4-point specular glint inside the hot core.
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const gx = c + Math.cos(a) * c * 0.92;
+    const gy = c + Math.sin(a) * c * 0.92;
+    const grad = ctx.createLinearGradient(c, c, gx, gy);
+    grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(c + Math.cos(a - 0.35) * 4, c + Math.sin(a - 0.35) * 4);
+    ctx.lineTo(gx, gy);
+    ctx.lineTo(c + Math.cos(a + 0.35) * 4, c + Math.sin(a + 0.35) * 4);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   return finish(canvas);
 }

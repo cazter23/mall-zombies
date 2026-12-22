@@ -47,6 +47,7 @@ export function createHazard({
   onPulse,
   onTick,
   onStop,
+  onCooldown, // cosmetic wind-down only, cleared immediately on reset
   note = null, // optional () => text | null: one more term on the switch's own prompt (the fountain's closing-duty count)
 }) {
   const { scene, map, events, pricing, interactions, player, health, state, sound, soundStage, effects, surfaces } = ctx;
@@ -165,6 +166,7 @@ export function createHazard({
       }
     } else if (phase === 'cooldown') {
       timer = Math.max(0, timer - dt);
+      onCooldown?.(cfg.cooldownSeconds - timer, dt);
       if (timer <= 1e-9) {
         phase = 'ready';
         timer = 0;
@@ -176,6 +178,7 @@ export function createHazard({
   function reset() {
     applyPlayerSlow(false);
     if (phase === 'active') onStop?.({ finished: false });
+    onCooldown?.(Infinity, 0);
     phase = 'ready';
     timer = 0;
     pulseTimer = 0;

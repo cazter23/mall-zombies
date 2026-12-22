@@ -5,12 +5,13 @@
 // blasts scalding oil (`source: 'hazard'`) that scalds and slips zombies flat on their
 // backs (and lightly scalds/slows a player standing in the grease apron), then enters
 // a recharging cooldown.
-// Looks: a dark glossy oil slick with a bright rim and a hot wave sweeping across it, bubbles that swell and pop
+// Looks: a dark glossy oil slick with a bright rim and grease splatter, bubbles that swell and pop
 // all over it, boiling vats behind the counter, steam puffs and oil streams each pulse. Every bubble is one
 // instance of one mesh (two draw calls for all of them); no lights.
 // =============================================================================
 
 import * as THREE from 'three';
+import { spillMap } from './hazardArt.js';
 import { hazards } from '../../config/hazards.js';
 import { createHazard, dealHazardDamage } from './hazards.js';
 
@@ -36,13 +37,17 @@ export function buildFryerHazard(feature, ctx) {
   fieldGroup.userData.dynamic = true;
   fieldGroup.visible = false;
 
-  // 1. The slick: dark hot oil over the whole apron, a bright rim round it, and a hot wave sweeping away from the counter.
-  const slickMat = floorMaterial(cfg.slickColor, cfg.slickOpacity);
+  // 1. The slick: dark hot oil over the whole apron, a bright rim around it and a fading residue.
+  const slickMat = floorMaterial(0xffffff, cfg.slickOpacity);
+  slickMat.map = spillMap(true);
   const slickGeo = new THREE.PlaneGeometry(spanX, spanZ);
   slickGeo.rotateX(-Math.PI / 2);
   const floorSlick = new THREE.Mesh(slickGeo, slickMat);
   floorSlick.position.set(centerX, cfg.slickY, centerZ);
-  fieldGroup.add(floorSlick);
+  floorSlick.name = 'fryer_residue';
+  floorSlick.visible = false;
+  floorSlick.userData.dynamic = true;
+  scene.add(floorSlick);
 
   const edgeMat = floorMaterial(cfg.slickEdgeColor, cfg.edgeOpacity);
   for (const zEdge of [minZ + ew / 2, maxZ - ew / 2]) {
@@ -60,13 +65,6 @@ export function buildFryerHazard(feature, ctx) {
     fieldGroup.add(vStrip);
   }
 
-  const waveMat = floorMaterial(cfg.waveColor, cfg.waveOpacity);
-  const waveGeo = new THREE.PlaneGeometry(spanX - ew * 2, cfg.waveDepth);
-  waveGeo.rotateX(-Math.PI / 2);
-  const waveMesh = new THREE.Mesh(waveGeo, waveMat);
-  waveMesh.position.set(centerX, cfg.waveY, minZ + cfg.waveDepth / 2);
-  fieldGroup.add(waveMesh);
-
   // 2. Superheated fryer vat glow behind the counter + twin counter-lip vent nozzles.
   const vatMat = new THREE.MeshBasicMaterial({ color: cfg.slickEdgeColor, transparent: true, opacity: cfg.vatGlowOpacity, depthWrite: false });
   for (const vat of cfg.vatCenters) {
@@ -76,7 +74,7 @@ export function buildFryerHazard(feature, ctx) {
   }
   const nozzles = cfg.nozzlePositions.map((n) => new THREE.Vector3(n.x, n.y, n.z));
   for (const p of nozzles) {
-    const nozzleMesh = new THREE.Mesh(new THREE.BoxGeometry(cfg.nozzleSize.width, cfg.nozzleSize.height, cfg.nozzleSize.depth), waveMat);
+    const nozzleMesh = new THREE.Mesh(new THREE.BoxGeometry(cfg.nozzleSize.width, cfg.nozzleSize.height, cfg.nozzleSize.depth), vatMat);
     nozzleMesh.position.copy(p);
     fieldGroup.add(nozzleMesh);
   }
@@ -145,47 +143,38 @@ export function buildFryerHazard(feature, ctx) {
   }
 
   const targetVec = new THREE.Vector3();
-  const prevPt = new THREE.Vector3();
-  const nextPt = new THREE.Vector3();
+  // Each short pulse launches a pair of coherent jets that break up near impact.
+  const oil = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
+    new THREE.MeshBasicMaterial(), nozzles.length * 32);
+  oil.frustumCulled = false;
+  fieldGroup.add(oil);
+  const bead = new THREE.Object3D();
+  const tint = new THREE.Color();
+  for (let i = 0; i < oil.count; i++) oil.setColorAt(i, tint.setHex([0xf39219, 0xffc343, 0xda6809][i % 3]));
+  function animateJets() {
+    const beat = Math.floor(time / cfg.pulseInterval);
+    const phase = time / cfg.pulseInterval - beat;
+    for (let i = 0; i < oil.count; i++) {
+      const nozzle = nozzles[Math.floor(i / 32)];
+      const t = (phase - (i % 32) * .012) / .62;
+      const scatter = t * t;
+      const endX = centerX + Math.sin(beat * 2.3 + Math.floor(i / 32) * 3) * spanX * .37;
+      const endZ = minZ + spanZ * (.78 + .12 * Math.cos(beat + Math.floor(i / 32)));
+      bead.position.set(nozzle.x + (endX - nozzle.x) * t + scatter * Math.sin(i * 7) * .38,
+        nozzle.y * (1 - t) + 4 * cfg.jetArcHeight * t * (1 - t),
+        nozzle.z + (endZ - nozzle.z) * t + scatter * Math.sin(i * 11) * .35);
+      const size = t < 0 || t > 1 ? 0 : (beat === 0 ? .116 : .078) * (1 - .6 * t);
+      bead.scale.set(size, size, size * (2.3 - t));
+      bead.updateMatrix();
+      oil.setMatrixAt(i, bead.matrix);
+    }
+    oil.instanceMatrix.needsUpdate = true;
+  }
+
   const floorJetEnd = new THREE.Vector3();
   const steamPoint = new THREE.Vector3();
-  let waveAge = 0;
   let idleCursor = 0;
   let time = 0;
-
-  /** Fires an arcing multi-segment stream of scalding oil from `from` to `to`. */
-  function fireOilJet(from, to, jitterScale = 1) {
-    if (!effects?.tracer) return;
-    const segs = cfg.jetSegments;
-    const jitter = cfg.jetJitter * jitterScale;
-    prevPt.copy(from);
-    for (let i = 1; i <= segs; i++) {
-      const t = i / segs;
-      nextPt.lerpVectors(from, to, t);
-      if (i < segs) {
-        const arc = Math.sin(t * Math.PI);
-        nextPt.x += (Math.random() - 0.5) * 2 * jitter * arc;
-        nextPt.y += cfg.jetArcHeight * arc + (Math.random() - 0.5) * jitter * arc;
-        nextPt.z += (Math.random() - 0.5) * 2 * jitter * arc;
-      }
-      effects.tracer(prevPt, nextPt, cfg.slickEdgeColor);
-      effects.tracer(prevPt, nextPt, cfg.waveColor);
-      prevPt.copy(nextPt);
-    }
-  }
-
-  function nearestNozzle(pos) {
-    let best = nozzles[0];
-    let bestD = Infinity;
-    for (const p of nozzles) {
-      const d = (p.x - pos.x) ** 2 + (p.z - pos.z) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        best = p;
-      }
-    }
-    return best;
-  }
 
   function isInside(pos) {
     if (!pos || Math.abs(pos.y) > cfg.maxHeight) return false;
@@ -199,25 +188,22 @@ export function buildFryerHazard(feature, ctx) {
     isPlayerInside: isInside,
     onActivate() {
       fieldGroup.visible = true;
-      waveAge = 0;
+      time = 0;
       slickMat.opacity = cfg.slickOpacity;
       vatMat.opacity = cfg.vatGlowOpacity;
-      waveMat.opacity = cfg.waveOpacity;
+      floorSlick.visible = true;
+      animateJets();
       animateBubbles(0, time);
     },
     onTick(dt, remaining) {
       time += dt;
-      waveAge = (waveAge + dt) % cfg.pulseInterval;
-      const progress = waveAge / cfg.pulseInterval;
-      waveMesh.position.z = minZ + cfg.waveDepth / 2 + (spanZ - cfg.waveDepth) * progress;
-      waveMat.opacity = (1 - progress) * cfg.waveOpacity;
       const simmer = cfg.simmer.base + cfg.simmer.amplitude * Math.sin(remaining * cfg.simmer.speed);
       slickMat.opacity = cfg.slickOpacity * simmer;
       vatMat.opacity = cfg.vatGlowOpacity * simmer;
+      animateJets();
       animateBubbles(dt, time);
     },
     onPulse(isOpening) {
-      waveAge = 0;
       for (const nozzle of nozzles) {
         effects?.flash?.(nozzle, cfg.slickEdgeColor, { size: cfg.flashRadius, seconds: cfg.flashDuration });
       }
@@ -241,7 +227,6 @@ export function buildFryerHazard(feature, ctx) {
         const u = ((i + idleCursor) / cfg.idleJetCount) % 1;
         const v = 0.15 + 0.75 * ((idleCursor * 1.7 + i * 0.29) % 1);
         floorJetEnd.set(minX + ew + u * (spanX - ew * 2), cfg.waveY, minZ + ew + v * (spanZ - ew * 2));
-        fireOilJet(nozzles[i % nozzles.length], floorJetEnd, 0.75);
         effects?.splat?.(floorJetEnd, UP, cfg.hitSparkColors, cfg.idleSparkCount);
       }
 
@@ -250,7 +235,6 @@ export function buildFryerHazard(feature, ctx) {
       for (const zombie of [...(zombies?.zombies ?? [])]) {
         if (!zombie.isAlive || !isInside(zombie.position)) continue;
         targetVec.set(zombie.position.x, zombie.position.y + cfg.zombieTargetYOffset, zombie.position.z);
-        fireOilJet(nearestNozzle(zombie.position), targetVec, 1.0);
         effects?.splat?.(targetVec, UP, cfg.hitSparkColors, cfg.hitSparkCount);
         effects?.flash?.(targetVec, cfg.slickEdgeColor, { size: cfg.hitFlashRadius, seconds: cfg.hitFlashDuration });
         zombie.applySlip?.(cfg.slipDuration, cfg.slipDrag);
@@ -259,7 +243,12 @@ export function buildFryerHazard(feature, ctx) {
         }
       }
     },
+    onCooldown(age) {
+      floorSlick.visible = age < 1.35;
+      slickMat.opacity = .48 * Math.max(0, 1 - age / 1.35);
+    },
     onStop() {
+      slickMat.opacity = .48;
       fieldGroup.visible = false;
     },
   });

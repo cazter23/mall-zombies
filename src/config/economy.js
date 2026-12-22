@@ -157,6 +157,7 @@ export const economy = {
     fryer: 750,
     sprinklers: 600,
     paLure: 500,
+    projector: 750,
   },
 
   // FLASH SALES (game/flashSales.js): the mall PA announces a discount on one group of prices for a while. Times are

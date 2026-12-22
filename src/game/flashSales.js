@@ -30,6 +30,7 @@ const HAZARD_PRICING_ID = {
   fryerHazard: 'fryer',
   sprinklerHazard: 'sprinklers',
   paLureHazard: 'paLure',
+  projectorHazard: 'projector',
 };
 const HAZARD_KINDS = Object.keys(HAZARD_PRICING_ID);
 const NUMBER_WORDS = new Map([[1, 'one second'], [5, 'five seconds'], [10, 'ten seconds'], [15, 'fifteen seconds'], [20, 'twenty seconds']]);

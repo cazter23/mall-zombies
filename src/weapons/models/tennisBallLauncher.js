@@ -55,7 +55,7 @@ function buildGun(vm) {
   const receiver = box(0.1, 0.07, 0.13, 0, -0.008, 0.03, 'bodyColor');
   receiver.name = 'launcherReceiver';
   box(0.104, 0.014, 0.13, 0, -0.048, 0.03, 'accentColor');
-  box(0.05, 0.004, 0.05, 0, 0.03, 0.03, 'darkColor'); // the loading port
+  box(0.048, 0.004, 0.048, 0.03, 0.029, 0.03, 'darkColor'); // the offset loading port
 
   // The barrel: a fat blue tube with white trim rings and a dark bore.
   const barrel = tube(0.04, 0.3, 0, -0.004, -0.17, 'bodyColor');
@@ -64,23 +64,27 @@ function buildGun(vm) {
   tube(0.046, 0.026, 0, -0.004, -0.322, 'metalColor'); // the muzzle ring
   tube(0.034, 0.004, 0, -0.004, -0.336, 'darkColor'); // the bore
 
-  // The hopper: a clear tube standing on the receiver's port, with balls stacked inside, and a top cap.
+  // The hopper: a clear tube angled off to the right of the receiver (like a paintball marker) so ADS looks cleanly down the barrel.
   const hopper = new THREE.Group();
   hopper.name = 'launcherHopper';
-  hopper.position.set(0, 0.034, 0.03);
+  hopper.position.set(0.036, 0.024, 0.03);
+  hopper.rotation.z = -0.52;
   gun.add(hopper);
   const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.1, 12, 1, true),
     new THREE.MeshStandardMaterial({ color: vm.glassColor, transparent: true, opacity: 0.35, roughness: 0.15, side: THREE.DoubleSide }));
   glass.position.y = 0.05;
   hopper.add(glass);
-  for (const [y, x] of [[0.026, 0], [0.065, 0.006], [0.098, -0.004]]) ball(0.029, x, y, 0, hopper);
-  tube(0.036, 0.012, 0, 0.108, 0, 'metalColor', hopper).rotation.x = 0; // the cap (a flat disc)
+  ball(.029, 0, .026, 0, hopper);
+  ball(.029, .006, .065, 0, hopper);
+  const topBall = ball(.029, -.004, .098, 0, hopper);
+  const cap = tube(.036, .012, 0, .108, 0, 'metalColor', hopper);
+  cap.rotation.x = 0;
 
   // Grip and trigger: the pistol grip every gun uses, so the same hands fit.
   const grip = box(0.043, 0.12, 0.052, 0, -0.095, 0.028, 'gripColor');
   grip.rotation.x = 0.3;
   const trigger = box(0.012, 0.03, 0.014, 0, -0.06, -0.016, 'metalColor');
-  box(0.012, 0.014, 0.02, 0, 0.032, -0.2, 'sightColor'); // a bead on top of the barrel
+  box(0.012, 0.014, 0.02, 0, 0.048, -0.26, 'sightColor'); // a bead on top of the barrel, clear of the muzzle ring
 
   const muzzle = new THREE.Object3D();
   muzzle.position.set(0, -0.004, -0.338);
@@ -95,14 +99,14 @@ function buildGun(vm) {
     sticker: { position: [-0.053, -0.008, 0.03] }, // the left side of the receiver
     build: { position: [-0.039, -0.008, -0.17] }, // the Build-A-Blaster patch: the barrel's left side, ahead of the laser pointer (at the receiver it sat under your face)
   };
-  return { gun, muzzle, trigger, mounts, ball };
+  return { gun, muzzle, trigger, mounts, ball, cap, topBall };
 }
 
 export function buildTennisBallLauncherDisplay(def) { return buildGun(resolveGunColors(def)).gun; }
 
 export function buildTennisBallLauncherModel(def, skinId) {
   const vm = def.viewmodel;
-  const { gun, muzzle, trigger, mounts, ball } = buildGun(resolveGunColors(def, skinId));
+  const { gun, muzzle, trigger, mounts, ball, cap, topBall } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun, {
     leftOffset: new THREE.Vector3(-0.028, -0.027, 0),
     thumbOffset: new THREE.Vector3(0, -0.022, 0),
@@ -110,7 +114,7 @@ export function buildTennisBallLauncherModel(def, skinId) {
     fingerOffset: new THREE.Vector3(-0.018, 0.004, 0),
   });
   leftArm.name = 'launcherSupportArm';
-  const held = ball(0.029, 0, -0.01, -0.02, leftArm); // the ball in the support hand during the reload
+  const held = ball(.029, 0, -.01, -.02, leftArm); // the ball in the support hand during the reload
   held.name = 'launcherHeldBall';
   held.visible = false;
   return {
@@ -125,6 +129,14 @@ export function buildTennisBallLauncherModel(def, skinId) {
       samplePose(r.handKeys, reloadProgress, leftArm.position, leftArm.rotation);
       leftArm.position.multiplyScalar(reloadWeight);
       leftArm.rotation.set(leftArm.rotation.x * reloadWeight, leftArm.rotation.y * reloadWeight, leftArm.rotation.z * reloadWeight);
+      const open = THREE.MathUtils.smoothstep(reloadProgress, .13, .2)
+        - THREE.MathUtils.smoothstep(reloadProgress, .8, .9);
+      // Rotate about the right rim, keeping the hinge point fixed on the tube.
+      const angle = -1.85 * open * reloadWeight;
+      cap.rotation.z = angle;
+      cap.position.set(.036 * (1 - Math.cos(angle)), .108 - .036 * Math.sin(angle), 0);
+      held.position.set(-.03, -.04, -.02);
+      topBall.visible = !(reloadWeight > .5 && reloadProgress > .2 && reloadProgress < r.ballVisible[0][1]);
       held.visible = reloadWeight > 0.5 && r.ballVisible.some(([a, b]) => reloadProgress > a && reloadProgress < b);
     },
     set leftHandVisible(visible) { leftArm.visible = visible; },

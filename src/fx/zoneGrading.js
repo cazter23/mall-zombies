@@ -48,9 +48,14 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
     current.fog = from.fog;
     for (let i = 0; i < 3; i++) { current.tint[i] = from.tint[i]; current.fogColor[i] = from.fogColor[i]; }
   };
-  const targetAt = (position, mood) => {
+  const targetAt = (position, mood, overdrive) => {
     const id = gradeZoneAt(zones, position) ?? fallback;
     const target = gradeFor(id);
+    if (overdrive && id === 'cinemaScreen') {
+      target.exposure *= .91;
+      target.tint[0] *= 1.12;
+      target.tint[2] *= .83;
+    }
     // Late hours (mood.decay 0..1): the `lateHours` grade multiplied onto this area's own (vignette added), so a dark
     // back-of-house room gets darker too instead of being pulled towards an average.
     const decay = mood?.decay ?? 0;
@@ -90,8 +95,8 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
     get current() {
       return current;
     },
-    update(dt, position, enabled = true, mood = null) {
-      const target = enabled ? targetAt(position, mood) : NEUTRAL_GRADE;
+    update(dt, position, enabled = true, mood = null, overdrive = false) {
+      const target = enabled ? targetAt(position, mood, overdrive) : NEUTRAL_GRADE;
       const blend = mood?.cut?.level > 0 ? Math.min(blendSeconds, 0.08) : blendSeconds; // (a power cut is instant)
       const k = blend > 0 ? 1 - Math.exp(-Math.max(0, dt) / blend) : 1;
       current.exposure += (target.exposure - current.exposure) * k;

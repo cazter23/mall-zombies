@@ -303,6 +303,17 @@ export const feel = {
 
   // First-person weapon model (drawn on top of the world so it never clips into walls)
   viewmodel: {
+    // Lift into profile, turn the top towards the eye, then catch the weight on the way down.
+    inspectKeys: [
+      { t: 0 },
+      { t: 0.08, pos: [0.012, -0.016, 0.008], rot: [-5, -3, 4] },
+      { t: 0.29, pos: [-0.022, 0.092, 0.044], rot: [8, 47, -14] },
+      { t: 0.43, pos: [-0.029, 0.086, 0.038], rot: [5, 44, -19] },
+      { t: 0.63, pos: [-0.065, 0.058, 0.012], rot: [-4, 26, -32] },
+      { t: 0.75, pos: [-0.058, 0.063, 0.014], rot: [-2, 22, -28] },
+      { t: 0.94, pos: [0.004, -0.009, 0], rot: [-2, -1, 2] },
+      { t: 1 },
+    ],
     // (Per-gun placement, recoil and reload animation are in config/weapons.js -> viewmodel / recoil.)
     fov: 75, // the gun is drawn with its own fixed FOV so ADS zoom doesn't enlarge it
     reloadBlendOutSeconds: 0.15, // a cancelled reload (box cutter) eases back instead of snapping
@@ -344,14 +355,26 @@ export const feel = {
       damping: 0.5,
       adsMultiplier: 0.35,
     },
-    // Box cutter slash (left hand: backhand from upper left to lower right). Camera-space meters.
+    // Camera-space left arm tracks. Both cross the reticle at impact (0.30).
     melee: {
-      enterFrom: { x: -0.3, y: -0.4, z: -0.34 }, // hand comes up from the bottom left...
-      slashFrom: { x: -0.17, y: 0.05, z: -0.45 }, // ...to the top left...
-      slashTo: { x: 0.2, y: -0.15, z: -0.43 }, // ...slashes across to the bottom right...
-      exitTo: { x: 0.26, y: -0.5, z: -0.34 }, // ...and drops out of view.
-      slashStart: 0.22, // fraction of the swing when the slash begins
-      slashEnd: 0.42, // fraction when it ends (the hit lands in between)
+      across: [
+        { t: 0, pos: [-.31, -.51, -.32], rot: [-16, 12, -14] },
+        { t: .16, pos: [-.23, -.046, -.35], rot: [-6, 15, -8] },
+        { t: .21, pos: [-.19, .005, -.39], rot: [1, 11, -14] },
+        { t: .30, pos: [-.058, -.12, -.49], rot: [6, -3, -27] },
+        { t: .46, pos: [.145, -.215, -.45], rot: [2, -13, -39] },
+        { t: .60, pos: [.174, -.27, -.39], rot: [-6, -14, -44] },
+        { t: 1, pos: [-.09, -.55, -.31], rot: [-18, 4, -21] },
+      ],
+      back: [
+        { t: 0, pos: [-.08, -.53, -.31], rot: [-17, -4, -30] },
+        { t: .16, pos: [.103, -.245, -.37], rot: [-6, -14, -39] },
+        { t: .21, pos: [.117, -.205, -.415], rot: [2, -12, -34] },
+        { t: .30, pos: [-.042, -.12, -.49], rot: [8, -2, -23] },
+        { t: .47, pos: [-.253, -.044, -.43], rot: [12, 14, -9] },
+        { t: .61, pos: [-.29, -.082, -.38], rot: [4, 17, -5] },
+        { t: 1, pos: [-.23, -.54, -.31], rot: [-18, 8, -14] },
+      ],
       gunDrop: 0.14, // meters the staple gun drops out of the way
       gunTiltDegrees: 25,
     },

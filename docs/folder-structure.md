@@ -528,7 +528,8 @@ src/                    The game. Everything the browser loads starts at boot.js
       hazards.js        The shared hazard lifecycle (docs/archive/hazards-plan.md): createHazard (the switch ready -> active -> cooldown, the 'hazard' price
                         prompt, the player-inside slow through ctx.surfaces and hurt after a stand-clear grace, reset), dealHazardDamage (source 'hazard',
                         boss/Mascot maxHealthCap).
-      hazardSwitches.js buildHazardSwitch(style, ...): the switch you throw, one model per hazard ('breaker', 'valve', 'firePull', 'paging'), still parts
+      hazardArt.js      Procedural textures for hazard spills, light shafts, enamel plates and clearance tags.
+      hazardSwitches.js buildHazardSwitch(style, ...): the switch you throw, one model per hazard ('breaker', 'valve', 'firePull', 'paging', 'rheostat'), still parts
                         merged; a status lamp and strip (full ready, runs down active, refills recharging).
       horror.js         Kind 'horror': the mall decays as the rounds climb (config/look.js horror): darker every round, neon dies, tubes brown out, lamps die,
                         the lateHours grade, power cuts, a stutter on 'clearanceDetonated'. Visual only.
@@ -541,6 +542,8 @@ src/                    The game. Everything the browser loads starts at boot.js
                         "Requires <key>" (Directed) / "Needs <key>" (Classic).
       paLureHazard.js   Kind 'paLureHazard': the Service Corridor paging panel: a clearance chime that holds normal zombies in its radius (applyHold), then a
                         feedback pop (source 'hazard'). Emits 'paLureKill'.
+      projectorHazard.js Kind 'projectorHazard': Sunset Cinema Screen 1 arc-lamp rheostat: overdrives the projector beam down the center aisle and across
+                        the front screen apron (source 'hazard'), melts the cinema screen slide, and finishes with a film-burn burst. Emits 'projectorKill'.
       refundSign.js     Kind 'refundSign': a NO REFUNDS A-frame floor sign, step 1 of The Return: shootable (or cut), falls flat, pays nothing, no collision;
                         what it shows follows game/returnQuest.js's state.
       retailUnease.js   Called by the horror feature: an unseen mannequin turn, the empty-concourse TV feed, a distant upstairs silhouette

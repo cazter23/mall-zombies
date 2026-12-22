@@ -12,7 +12,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { saleTag } from './hazardArt.js';
 import { hazards } from '../../config/hazards.js';
 import { createHazard, dealHazardDamage } from './hazards.js';
 
@@ -112,13 +112,21 @@ export function buildPaLureHazard(feature, ctx) {
 
   // 4. A spinning sale tag over every shopper the lure holds.
   const tg = cfg.tags;
-  // (two tags crossed at right angles, so it never turns edge-on to the camera as it spins)
-  const tagFace = new THREE.BoxGeometry(tg.width, tg.height, tg.depth);
-  const tagCross = new THREE.BoxGeometry(tg.width, tg.height, tg.depth).rotateY(Math.PI / 2);
-  const tagGeometry = mergeGeometries([tagFace, tagCross], false);
-  tagFace.dispose();
-  tagCross.dispose();
-  const tags = new THREE.InstancedMesh(tagGeometry, new THREE.MeshBasicMaterial({ color: tg.color }), tg.max);
+  const tagGeometry = new THREE.PlaneGeometry(tg.width, tg.height);
+  const tags = new THREE.InstancedMesh(tagGeometry, saleTag(tg.color), tg.max);
+  const confetti = new THREE.InstancedMesh(tagGeometry, tags.material, 40);
+  confetti.name = 'pa_clearance_confetti';
+  confetti.visible = false;
+  confetti.userData.dynamic = true;
+  confetti.frustumCulled = false;
+  scene.add(confetti);
+  const echoes = Array.from({ length: 3 }, () => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.955, 1, 28), floorMaterial(cfg.waveColor, .5));
+    ring.rotation.x = Math.PI / 2;
+    hornBody.add(ring);
+    ring.visible = false;
+    return ring;
+  });
   tags.name = 'pa_lure_tags';
   tags.frustumCulled = false; // (instances float over held zombies; the base geometry sits at the origin)
   tags.count = 0;
@@ -135,11 +143,7 @@ export function buildPaLureHazard(feature, ctx) {
 
   const dummy = new THREE.Object3D();
   const targetVec = new THREE.Vector3();
-  const prevPt = new THREE.Vector3();
-  const nextPt = new THREE.Vector3();
-  const floorBeamEnd = new THREE.Vector3();
   let waveAge = 0;
-  let idleCursor = 0;
   let time = 0;
 
   function animateReachAndTags() {
@@ -155,7 +159,8 @@ export function buildPaLureHazard(feature, ctx) {
       if (!zombie.isAlive || zombie.hold?.source !== lureSource) continue;
       const bob = Math.sin((time * tg.bobHz + n * 0.3) * Math.PI * 2) * tg.bob;
       dummy.position.set(zombie.position.x, zombie.position.y + (zombie.type?.height ?? 1.8) + tg.above + bob, zombie.position.z);
-      dummy.rotation.set(0, time * tg.spinPerSecond + n, 0);
+      const flutter = .15 + .68 * (time / cfg.durationSeconds) ** 4;
+      dummy.rotation.set(.18 * Math.cos(time * 7 + n), time * tg.spinPerSecond + n, flutter * Math.sin(time * 15 + n));
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       tags.setMatrixAt(n, dummy.matrix);
@@ -163,27 +168,6 @@ export function buildPaLureHazard(feature, ctx) {
     }
     tags.count = n;
     tags.instanceMatrix.needsUpdate = true;
-  }
-
-  /** Fires a multi-segment acoustic beam from the ceiling speaker to `to`. */
-  function fireAcousticBeam(from, to, jitterScale = 1) {
-    if (!effects?.tracer) return;
-    const segs = cfg.beamSegments;
-    const jitter = cfg.beamJitter * jitterScale;
-    prevPt.copy(from);
-    for (let i = 1; i <= segs; i++) {
-      const t = i / segs;
-      nextPt.lerpVectors(from, to, t);
-      if (i < segs) {
-        const envelope = Math.sin(t * Math.PI);
-        nextPt.x += (Math.random() - 0.5) * 2 * jitter * envelope;
-        nextPt.y += (Math.random() - 0.5) * 1.4 * jitter * envelope;
-        nextPt.z += (Math.random() - 0.5) * 2 * jitter * envelope;
-      }
-      effects.tracer(prevPt, nextPt, cfg.ringEdgeColor);
-      effects.tracer(prevPt, nextPt, cfg.waveColor);
-      prevPt.copy(nextPt);
-    }
   }
 
   function releaseHolds() {
@@ -212,7 +196,9 @@ export function buildPaLureHazard(feature, ctx) {
     isPlayerInside: isInside,
     onActivate() {
       fieldGroup.visible = true;
+      time = 0;
       mouth.visible = true;
+      for (const ring of echoes) ring.visible = true;
       lureSource.isAlive = true;
       waveAge = 0;
       ringMat.opacity = cfg.ringOpacity;
@@ -223,6 +209,13 @@ export function buildPaLureHazard(feature, ctx) {
     },
     onTick(dt, remaining) {
       time += dt;
+      mouth.position.y = -hn.driverHeight - hn.length + .01 + .009 * Math.sin(time * 51);
+      echoes.forEach((ring, i) => {
+        const t = (time / .84 + i / echoes.length) % 1;
+        ring.position.y = -hn.driverHeight - hn.length - t * 1.8;
+        ring.scale.setScalar(.12 + .91 * t);
+        ring.material.opacity = .62 * (1 - t);
+      });
       waveAge = (waveAge + dt) % cfg.pulseInterval;
       const progress = waveAge / cfg.pulseInterval;
       const rippleR = rInner + (rOuter - rInner) * progress;
@@ -244,26 +237,29 @@ export function buildPaLureHazard(feature, ctx) {
       }
       effects?.flash?.(speakerOrigin, cfg.ringEdgeColor, { size: cfg.flashRadius, seconds: cfg.flashDuration });
 
-      // Ambient clearance-chime beams from the ceiling speaker to the corridor floor beacon.
-      for (let i = 0; i < cfg.idleBeamCount; i++) {
-        idleCursor = (idleCursor + 0.31) % 1;
-        const angle = (i / cfg.idleBeamCount + idleCursor) * Math.PI * 2;
-        const dist = rInner + 0.15 + ((i + idleCursor) % 1) * (rOuter - rInner - 0.2);
-        floorBeamEnd.set(bx + Math.cos(angle) * dist, cfg.waveY, bz + Math.sin(angle) * dist);
-        fireAcousticBeam(speakerOrigin, floorBeamEnd, 0.8);
-        effects?.splat?.(floorBeamEnd, UP, cfg.hitSparkColors, cfg.idleSparkCount);
-      }
-
       // Hold every live normal zombie in the lure radius in place (bosses ignore applyHold).
       for (const zombie of [...(zombies?.zombies ?? [])]) {
         if (!zombie.isAlive || !isInside(zombie.position)) continue;
         targetVec.set(zombie.position.x, zombie.position.y + cfg.zombieTargetYOffset, zombie.position.z);
-        fireAcousticBeam(speakerOrigin, targetVec, 1.0);
         effects?.splat?.(targetVec, UP, cfg.hitSparkColors, cfg.hitSparkCount);
         zombie.applyHold?.(lureSource, cfg.holdDuration, lureSource.position);
       }
     },
+    onCooldown(age) {
+      confetti.visible = age < 1.2;
+      if (!confetti.visible) return;
+      for (let i = 0; i < confetti.count; i++) {
+        const t = Math.min(1, age / (.82 + .38 * (i % 7) / 6));
+        dummy.position.set(bx + Math.sin(i * 13) * t, 3 - 2.96 * t * t, bz + Math.cos(i * 7) * t * 4);
+        dummy.rotation.set(i + age * 7, age * 9, i * 3);
+        dummy.scale.setScalar(.56 * Math.min(1, (1 - t) * 6));
+        dummy.updateMatrix();
+        confetti.setMatrixAt(i, dummy.matrix);
+      }
+      confetti.instanceMatrix.needsUpdate = true;
+    },
     onStop({ finished } = {}) {
+      for (const ring of echoes) ring.visible = false;
       fieldGroup.visible = false;
       mouth.visible = false;
       releaseHolds();
@@ -279,7 +275,6 @@ export function buildPaLureHazard(feature, ctx) {
       for (const zombie of [...(zombies?.zombies ?? [])]) {
         if (!zombie.isAlive || !isInside(zombie.position)) continue;
         targetVec.set(zombie.position.x, zombie.position.y + cfg.zombieTargetYOffset, zombie.position.z);
-        fireAcousticBeam(speakerOrigin, targetVec, 1.25);
         effects?.splat?.(targetVec, UP, cfg.hitSparkColors, cfg.popSparkCount);
         effects?.flash?.(targetVec, cfg.ringEdgeColor, { size: cfg.flashRadius, seconds: cfg.flashDuration });
         const result = dealHazardDamage(zombie, cfg.popDamage, cfg);

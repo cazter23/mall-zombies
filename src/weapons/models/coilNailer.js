@@ -93,9 +93,9 @@ function buildGun(vm) {
     box('coolingRib', [0.084, 0.062, 0.01], [0, 0.012, z], 'darkColor');
   }
 
-  // Top pneumatic piston dome (thumps slightly on each shot)
-  const pistonCap = tube('pistonDome', 0.046, 0.034, [0, 0.066, -0.035], 'darkColor', gun, 'y');
-  tube('exhaustRing', 0.036, 0.012, [0, 0.086, -0.035], 'metalColor', gun, 'y');
+  // Top pneumatic piston dome (low-profile so it clears the iron sightline; thumps on each shot)
+  const pistonCap = tube('pistonDome', 0.044, 0.018, [0, 0.059, -0.035], 'darkColor', gun, 'y');
+  tube('exhaustRing', 0.034, 0.008, [0, 0.012, 0], 'metalColor', pistonCap, 'y');
 
   // Side air reservoir tube & pressure bracket
   tube('airReservoir', 0.022, 0.16, [0.05, -0.006, -0.085], 'metalColor');
@@ -111,10 +111,12 @@ function buildGun(vm) {
   tube('noseTip', 0.018, 0.038, [0, 0, -0.062], 'metalColor', nose);
   box('contactTrip', [0.012, 0.032, 0.045], [0, -0.022, -0.052], 'coilColor', nose);
 
-  // Iron sights (offset clear of the piston dome)
-  box('rearSightBase', [0.038, 0.022, 0.018], [0, 0.062, -0.105], 'darkColor');
-  box('frontSightPost', [0.012, 0.044, 0.014], [0, 0.056, -0.225], 'darkColor');
-  box('frontSightTip', [0.016, 0.01, 0.014], [0, 0.081, -0.225], 'sightColor');
+  // Iron sights: open U-notch rear + raised front post clear of the piston dome
+  box('rearSightBase', [0.04, 0.012, 0.018], [0, 0.058, -0.105], 'darkColor');
+  box('rearSightLeft', [0.009, 0.022, 0.018], [-0.0155, 0.072, -0.105], 'darkColor');
+  box('rearSightRight', [0.009, 0.022, 0.018], [0.0155, 0.072, -0.105], 'darkColor');
+  box('frontSightPost', [0.012, 0.048, 0.014], [0, 0.06, -0.225], 'darkColor');
+  box('frontSightTip', [0.016, 0.01, 0.014], [0, 0.086, -0.225], 'sightColor');
 
   // Foregrip & rear handle
   box('foregripBrace', [0.068, 0.042, 0.08], [0, -0.068, -0.19], 'gripColor');
@@ -189,6 +191,7 @@ export function buildCoilNailerModel(def, skinId) {
       );
       const during = ([a, b]) => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
       drum.visible = !during(r.drumGone);
+      if (reloadWeight > 0) heldDrum.position.set(-.02, -.058, -.165);
       heldDrum.visible = during(r.oldDrumVisible) || during(r.newDrumVisible);
     },
     set leftHandVisible(visible) {

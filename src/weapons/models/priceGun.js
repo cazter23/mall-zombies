@@ -266,6 +266,10 @@ export function buildPriceGunModel(def, skinId) {
       else if (sinceFire < f.pressSeconds + f.releaseSeconds) {
         squeeze = 1 - (sinceFire - f.pressSeconds) / f.releaseSeconds;
       }
+      // Prime the feed once after fitting the roll, timed to the ready click.
+      const prime = THREE.MathUtils.smoothstep(reloadProgress, .78, .86)
+        - THREE.MathUtils.smoothstep(reloadProgress, .86, .94);
+      squeeze = Math.max(squeeze, prime * reloadWeight * .62);
       lever.rotation.x = leverRest + squeeze * f.leverDegrees * DEG_TO_RAD;
       roll.rotation.x = -squeeze * 0.42;
       roller.rotation.x = squeeze * 0.65;
@@ -279,7 +283,8 @@ export function buildPriceGunModel(def, skinId) {
       leftArm.position.y -= .32 * (1 - reloadWeight);
       leftArm.rotation.set(leftArm.rotation.x * reloadWeight, leftArm.rotation.y * reloadWeight, leftArm.rotation.z * reloadWeight);
       const mid = reloadWeight > 0.5;
-      newRoll.visible = mid && reloadProgress > r.newRollVisible[0] && reloadProgress < r.newRollVisible[1];
+      newRoll.visible = mid && ((reloadProgress > r.oldRollVisible[0] && reloadProgress < r.oldRollVisible[1])
+        || (reloadProgress > r.newRollVisible[0] && reloadProgress < r.newRollVisible[1]));
       roll.visible = !(mid && reloadProgress > r.rollGone[0] && reloadProgress < r.rollGone[1]);
     },
 

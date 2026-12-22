@@ -10,7 +10,7 @@ import { economy } from '../src/config/economy.js';
 
 test('the mall lists its wall buys, the ammo cache, the upgrade desk and the attachment counters as features, each fully described', () => {
   const { g } = headlessGame();
-  assert.deepEqual(FEATURE_KINDS, ['wallBuy', 'ammoCache', 'upgradeDesk', 'attachmentCounter', 'workshop', 'wardrobeRack', 'wardrobeMachine', 'horror', 'clawMachine', 'kiosk', 'fountainHazard', 'fryerHazard', 'sprinklerHazard', 'paLureHazard', 'nightSafe', 'escapeVan', 'returnsDesk', 'lostProperty', 'refundSign']);
+  assert.deepEqual(FEATURE_KINDS, ['wallBuy', 'ammoCache', 'upgradeDesk', 'attachmentCounter', 'workshop', 'wardrobeRack', 'wardrobeMachine', 'horror', 'clawMachine', 'kiosk', 'fountainHazard', 'fryerHazard', 'sprinklerHazard', 'paLureHazard', 'projectorHazard', 'nightSafe', 'escapeVan', 'returnsDesk', 'lostProperty', 'refundSign']);
   assert.equal(featuresOf(g.map, 'kiosk').length, 1, 'one fixed kiosk cart');
   assert.equal(featuresOf(g.map, 'clawMachine').length, 1, 'one machine (with several sites)');
   assert.equal(featuresOf(g.map, 'horror').length, 1);

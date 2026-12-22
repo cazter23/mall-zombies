@@ -226,7 +226,11 @@ export function buildNailGunModel(def, skinId) {
   // The fresh collated nail strip the left hand brings during a reload.
   const strip = buildCollatedNails(metal, brass, 0.15, 10);
   strip.name = 'heldNailStrip';
+  // Match the angled rail at the instant the loose strip becomes the loaded one.
+  const seated = vm.reload.handKeys.find(key => key.t === vm.reload.magEmpty[1]);
   strip.position.set(-0.025, -0.06, 0.02);
+  const aligned = nails.position.clone().applyEuler(nails.parent.rotation).add(nails.parent.position)
+    .sub(new THREE.Vector3(...seated.pos));
   strip.visible = false;
   leftArm.add(strip);
 
@@ -259,8 +263,15 @@ export function buildNailGunModel(def, skinId) {
       leftArm.rotation.set(leftArm.rotation.x * reloadWeight, leftArm.rotation.y * reloadWeight, leftArm.rotation.z * reloadWeight);
       const mid = reloadWeight > 0.5;
       strip.visible = mid && reloadProgress > r.stripVisible[0] && reloadProgress < r.stripVisible[1];
+      if (strip.visible) {
+        strip.position.copy(aligned);
+        strip.rotation.copy(nails.parent.rotation);
+        strip.scale.z = .115 / .15;
+      }
       nails.visible = !(mid && reloadProgress > r.magEmpty[0] && reloadProgress < r.magEmpty[1]);
-      follower.position.z = nails.visible ? 0.03 : -0.04;
+      const open = THREE.MathUtils.smoothstep(reloadProgress, .12, .2);
+      const close = THREE.MathUtils.smoothstep(reloadProgress, .78, .86);
+      follower.position.z = .03 - .07 * (open - close) * reloadWeight;
     },
 
     set leftHandVisible(visible) {

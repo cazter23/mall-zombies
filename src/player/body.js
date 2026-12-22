@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
 import { wardrobeLook, wardrobeItems } from '../config/wardrobe.js';
+import { knitTile } from './wardrobeAppearance.js';
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const KNEE_POLE = new THREE.Vector3(0, 0, -1); // knees bend forward (the body faces -Z)
@@ -164,10 +165,28 @@ export function createPlayerBody(scene, effects = null) {
   torsoGeo.rotateX(Math.PI / 2); // align taper along Y
   const upperBody = new THREE.Group();
   upperBody.name = 'playerUpperBody';
-  const torso = new THREE.Mesh(
-    torsoGeo,
-    new THREE.MeshStandardMaterial({ color: c.shirt, roughness: 0.78, flatShading: true }),
-  );
+  const shirtMat = new THREE.MeshStandardMaterial({ color: c.shirt, roughness: 0.78, flatShading: true });
+  const cardiganMat = new THREE.MeshStandardMaterial({
+    color: wardrobeLook.knit.wool,
+    map: knitTile(6, 4),
+    roughness: 0.88,
+    flatShading: true,
+  });
+  const cardiganTrimMat = new THREE.MeshStandardMaterial({
+    color: wardrobeLook.knit.cuff,
+    map: knitTile(4, 2),
+    roughness: 0.9,
+    flatShading: true,
+  });
+  const vestMat = new THREE.MeshStandardMaterial({ color: wardrobeLook.vest.cloth, roughness: 0.82, flatShading: true });
+  const vestTapeMat = new THREE.MeshStandardMaterial({
+    color: wardrobeLook.vest.tape,
+    emissive: wardrobeLook.vest.tape,
+    emissiveIntensity: 0.25,
+    roughness: 0.5,
+    flatShading: true,
+  });
+  const torso = new THREE.Mesh(torsoGeo, shirtMat);
   const belt = new THREE.Mesh(
     torsoGeo,
     new THREE.MeshStandardMaterial({ color: c.belt, roughness: 0.65, flatShading: true }),
@@ -187,27 +206,71 @@ export function createPlayerBody(scene, effects = null) {
   };
   const pack = new THREE.Group();
   pack.name = 'wardrobeFannyPack';
-  pack.position.set(-.172, -.043, -.31);
-  pack.rotation.x = -.26;
-  addDetail(pack, c.belt, [.36, .036, .028], [.172, 0, .10]);
+  pack.position.set(0, 0.025, 0);
+  const packStrap = new THREE.Mesh(
+    torsoGeo,
+    new THREE.MeshStandardMaterial({ color: 0x21464c, roughness: 0.82, flatShading: true }),
+  );
+  packStrap.scale.set(b.waistWidth + 0.022, 0.032, b.waistDepth + 0.022);
+  pack.add(packStrap);
+  const pouchGroup = new THREE.Group();
+  pouchGroup.position.set(-0.085, -0.005, -0.125);
+  pouchGroup.rotation.set(-0.10, 0.22, 0);
+  pack.add(pouchGroup);
   const pouch = new THREE.Mesh(unitSneakerGeo,
     new THREE.MeshStandardMaterial({ color: wardrobeItems.fannyPack.color, roughness: .8, flatShading: true }));
-  pouch.scale.set(.22, .123, .147);
-  pack.add(pouch);
-  addDetail(pack, 0x21464c, [.178, .013, .024], [0, .051, -.041]);
-  addDetail(pack, c.shirtStripe, [.024, .017, .01], [.059, .057, -.054]);
+  pouch.scale.set(0.18, 0.105, 0.105);
+  pouchGroup.add(pouch);
+  addDetail(pouchGroup, 0x21464c, [0.145, 0.012, 0.020], [0, 0.044, -0.028]);
+  addDetail(pouchGroup, c.shirtStripe, [0.020, 0.015, 0.010], [0.048, 0.049, -0.039]);
   pack.visible = false;
+
+  const cardiganFront = new THREE.Group();
+  cardiganFront.name = 'wardrobeCardigan';
+  const placket = new THREE.Mesh(unitBox, cardiganTrimMat);
+  placket.scale.set(0.042, 0.35, 0.016);
+  placket.position.set(0, 0.26, -0.102);
+  cardiganFront.add(placket);
+  const cardiganHem = new THREE.Mesh(torsoGeo, cardiganTrimMat);
+  cardiganHem.scale.set(b.waistWidth + 0.012, 0.036, b.waistDepth + 0.012);
+  cardiganHem.position.set(0, 0.068, 0);
+  cardiganFront.add(cardiganHem);
+  for (const y of [0.36, 0.29, 0.22, 0.15]) {
+    addDetail(cardiganFront, wardrobeLook.knit.trim, [0.018, 0.018, 0.010], [0, y, -0.111]);
+  }
+  cardiganFront.visible = false;
+
+  const vestTrim = new THREE.Group();
+  vestTrim.name = 'wardrobeHiVisVest';
+  for (const y of [0.18, 0.30]) {
+    const band = new THREE.Mesh(torsoGeo, vestTapeMat);
+    band.scale.set(0.388, 0.042, 0.208);
+    band.position.set(0, y, 0);
+    vestTrim.add(band);
+  }
+  for (const side of [-1, 1]) {
+    const strap = new THREE.Mesh(unitBox, vestTapeMat);
+    strap.scale.set(0.038, 0.16, 0.014);
+    strap.position.set(side * 0.105, 0.36, -0.102);
+    vestTrim.add(strap);
+  }
+  vestTrim.visible = false;
 
   const board = new THREE.Group();
   board.name = 'wardrobeSandwichBoard';
-  board.position.set(0, .25, -.28);
-  board.rotation.x = -.19;
-  addDetail(board, 0xb97e43, [.41, .41, .039], [0, 0, 0]);
-  addDetail(board, 0xe0b97c, [.377, .378, .01], [0, -.003, -.024]);
-  addDetail(board, 0x6c4833, [.38, .026, .013], [0, .15, -.026]);
-  for (const x of [-.128, .128]) {
-    const strap = addDetail(board, 0x8b352b, [.042, .23, .025], [x, .22, .04]);
-    strap.rotation.x = -.56;
+  const frontBoard = new THREE.Group();
+  frontBoard.position.set(0, 0.14, -0.165);
+  frontBoard.rotation.x = 0.24;
+  board.add(frontBoard);
+  addDetail(frontBoard, 0xb97e43, [0.39, 0.36, 0.026], [0, 0, 0]);
+  addDetail(frontBoard, 0xf6ecd8, [0.35, 0.32, 0.008], [0, 0, -0.014]);
+  addDetail(frontBoard, wardrobeItems.sandwichBoard.color, [0.35, 0.084, 0.010], [0, 0.108, -0.016]);
+  addDetail(frontBoard, 0x2b1d2e, [0.27, 0.022, 0.010], [0, 0.026, -0.016]);
+  addDetail(frontBoard, 0x2b1d2e, [0.22, 0.018, 0.010], [0, -0.024, -0.016]);
+  addDetail(frontBoard, 0x2b1d2e, [0.26, 0.018, 0.010], [0, -0.074, -0.016]);
+  for (const x of [-0.125, 0.125]) {
+    const strap = addDetail(board, 0x8b352b, [0.040, 0.130, 0.016], [x, 0.375, -0.102]);
+    strap.rotation.x = 0.32;
   }
   board.visible = false;
 
@@ -230,14 +293,17 @@ export function createPlayerBody(scene, effects = null) {
   const sleeves = new THREE.Group();
   sleeves.name = 'playerBodySleeves';
   upperBody.add(sleeves);
+  const sleeveMeshes = [];
   for (const side of [-1, 1]) {
     const sleeve = addDetail(sleeves, c.shirt, [.115, .18, .16], [side * .191, .338, 0]);
+    sleeve.material = shirtMat;
     sleeve.rotation.z = side * .25;
+    sleeveMeshes.push(sleeve);
     addDetail(sleeve, c.shirtStripe, [1.02, .09, 1.02], [0, -.38, 0]);
     const collar = addDetail(upperBody, c.shirtTrim, [.065, .065, .022], [side * .05, .433, -.092]);
     collar.rotation.z = side * -.43;
   }
-  addDetail(upperBody, c.shirtStripe, [.065, .036, .012], [.107, .36, -.107]);
+  const nameTag = addDetail(upperBody, c.shirtStripe, [.065, .036, .012], [.107, .36, -.107]);
   addDetail(upperBody, c.skinShade, [.095, .087, .097], [0, .462, 0]);
 
   const head = new THREE.Group();
@@ -369,7 +435,16 @@ export function createPlayerBody(scene, effects = null) {
   return {
     root,
     setClothes(slot, item) {
-      if (slot === 'torso') torsoItem = item;
+      if (slot === 'torso') {
+        torsoItem = item;
+        const mat = item === 'cardigan' ? cardiganMat : item === 'hiVisVest' ? vestMat : shirtMat;
+        torso.material = mat;
+        chest.material = mat;
+        for (const s of sleeveMeshes) s.material = mat;
+        nameTag.visible = item !== 'cardigan' && item !== 'hiVisVest';
+        showClothes(cardiganFront, item === 'cardigan');
+        showClothes(vestTrim, item === 'hiVisVest');
+      }
       if (slot === 'accessory') accessoryItem = item;
     },
     setShoes(item) {
@@ -417,7 +492,8 @@ export function createPlayerBody(scene, effects = null) {
       airAmount += ((player.grounded ? 0 : 1) - airAmount) * blend;
       // Vault: the legs swing up and over and back down along with the vault itself.
       const vp = player.vault ? player.vault.progress : null;
-      vaultAmount = vp === null ? Math.max(0, vaultAmount - blend) : Math.sin(Math.min(1, vp) * Math.PI);
+      vaultAmount = vp === null ? Math.max(0, vaultAmount - blend) : THREE.MathUtils.smoothstep(vp, 0, 0.47)
+        * (1 - THREE.MathUtils.smoothstep(vp, 0.54, 1));
       const stride = THREE.MathUtils.lerp(b.strideLength, b.run.strideLength, runAmount);
       if (walking) walkPhase = (walkPhase + ((speed * frameTime) / stride) * Math.PI * 2) % (Math.PI * 2);
 
@@ -482,7 +558,10 @@ export function createPlayerBody(scene, effects = null) {
             hipY + b.vaultFootRaise,
             -b.vaultFootForward + (leg.side === b.vaultSide ? -b.vaultFeetGap : 0),
           );
-          leg.foot.lerp(vaultFoot, vaultAmount);
+          // The outside foot leads the swing and reaches back down first.
+          const lead = leg.side === b.vaultSide ? 1 : -1;
+          const stagger = vp === null ? 0 : lead * (0.5 - vp) * vaultAmount * (1 - vaultAmount);
+          leg.foot.lerp(vaultFoot, vaultAmount + stagger);
         }
 
         solveKnee(leg.hip, leg.foot, b.thighLength, b.shinLength, leg.knee, proneAmount);

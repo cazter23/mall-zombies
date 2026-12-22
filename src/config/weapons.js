@@ -142,23 +142,31 @@ export const weapons = {
         // The whole gun: tips up and rolls toward the left hand, holds while the strip goes in, returns.
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
-          { t: 0.16, pos: [-0.015, -0.04, 0.02], rot: [10, 10, 28] },
-          { t: 0.6, pos: [-0.02, -0.045, 0.02], rot: [12, 10, 30] },
-          { t: 0.72, pos: [-0.015, -0.05, 0.02], rot: [6, 8, 24] },
-          { t: 0.9, pos: [0, 0, 0], rot: [0, 0, 0] },
+          { t: 0.14, pos: [-0.014, 0.012, 0.02], rot: [-6, 12, -17] },
+          { t: 0.24, pos: [-0.023, 0.028, 0.027], rot: [-9, 16, -34] },
+          { t: 0.49, pos: [-0.02, 0.035, 0.035], rot: [-8, 16, -42] },
+          { t: 0.63, pos: [-0.024, 0.044, 0.027], rot: [-6, 14, -38] },
+          { t: 0.7, pos: [-0.018, 0.032, 0.02], rot: [-11, 11, -32] },
+          { t: 0.84, pos: [-0.014, 0.018, 0.025], rot: [-6, 8, -16] },
+          { t: 0.94, pos: [0, 0.003, 0], rot: [2, -1, 3] },
           { t: 1, pos: [0, 0, 0], rot: [0, 0, 0] },
         ],
         // The left hand (relative to where it braces the gun): drops out of view, comes back with a strip.
         handKeys: [
           { t: 0, pos: [0, 0, 0] },
-          { t: 0.12, pos: [0, 0, 0] },
-          { t: 0.3, pos: [-0.07, -0.24, 0.12], rot: [-20, 0, 0] },
-          { t: 0.42, pos: [-0.07, -0.24, 0.12], rot: [-20, 0, 0] },
-          { t: 0.58, pos: [-0.01, -0.03, 0.01], rot: [5, 0, 0] },
-          { t: 0.64, pos: [0, 0.006, 0] },
-          { t: 0.8, pos: [0, 0, 0] },
+          { t: 0.14, pos: [0.012, -0.01, 0.084] },
+          { t: 0.2, pos: [0.012, -0.01, 0.122] },
+          { t: 0.32, pos: [-0.098, -0.25, 0.095], rot: [-26, 12, 14] },
+          { t: 0.4, pos: [-0.112, -0.24, 0.064], rot: [-18, 8, 18] },
+          { t: 0.54, pos: [-0.045, -0.082, -0.018], rot: [-8, 5, 10] },
+          { t: 0.6, pos: [0.004, -0.043, -0.027] },
+          { t: 0.63, pos: [0.004, 0.012, -0.027] },
+          { t: 0.68, pos: [-0.009, -0.007, -0.019], rot: [6, 0, 3] },
+          { t: 0.78, pos: [0.012, -0.01, 0.122] },
+          { t: 0.86, pos: [0.012, -0.01, 0.084] },
+          { t: 0.95, pos: [0, 0, 0] },
         ],
-        stripVisible: [0.36, 0.64], // the new staple strip is in the hand between these times
+        stripVisible: [0.36, 0.63], // the new staple strip is in the hand between these times
         // Sounds and bumps, in time with the animation (keep them before ~0.95).
         events: [
           { at: 0.14, sound: 'stapleReloadOut' }, // pusher rod pulled back
@@ -270,6 +278,7 @@ export const weapons = {
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 0.15, pos: [-0.015, -0.035, 0.02], rot: [14, 8, 26] },
+          { t: .47, pos: [-.012, -.056, .024], rot: [7, 4, 19] },
           { t: 0.62, pos: [-0.02, -0.04, 0.02], rot: [16, 8, 28] },
           { t: 0.72, pos: [-0.015, -0.045, 0.02], rot: [8, 6, 22] },
           { t: 0.9, pos: [0, 0, 0], rot: [0, 0, 0] },
@@ -277,15 +286,22 @@ export const weapons = {
         ],
         // The left hand: plucks the empty roll off the top, drops out of view, comes back with a fresh one.
         handKeys: [
-          { t: 0, pos: [0, 0, 0] },
-          { t: 0.12, pos: [0.01, 0.1, 0.02], rot: [10, 0, 0] }, // up to the roll on top
-          { t: 0.32, pos: [-0.07, -0.24, 0.12], rot: [-20, 0, 0] }, // away and down
-          { t: 0.44, pos: [-0.07, -0.24, 0.12], rot: [-20, 0, 0] },
-          { t: 0.58, pos: [0.01, 0.12, 0.02], rot: [10, 0, 0] }, // fresh roll up onto the deck
-          { t: 0.64, pos: [0.01, 0.105, 0.02] }, // pressed on
-          { t: 0.8, pos: [0, 0, 0] },
+          { t: 0, pos: [-0.06, -0.32, 0.06], rot: [-15, 8, 0] },
+          { t: 0.08, pos: [-0.07, 0.08, 0.03], rot: [6, 0, 9] },
+          { t: 0.13, pos: [0.01, 0.105, 0.02] },
+          { t: 0.2, pos: [-0.066, 0.149, 0.035], rot: [8, -9, 10] },
+          { t: 0.34, pos: [-0.14, -0.25, 0.11], rot: [-20, 8, 18] },
+          { t: 0.42, pos: [-0.13, -0.24, 0.1], rot: [-16, 12, 14] },
+          { t: 0.53, pos: [-0.082, 0.126, 0.03], rot: [4, -8, 14] },
+          { t: 0.575, pos: [-0.013, 0.147, 0.018], rot: [7, 5, -6] },
+          { t: 0.6, pos: [0.012, 0.132, 0.02], rot: [2, -2, 3] },
+          { t: 0.63, pos: [0.01, 0.105, 0.02] },
+          { t: 0.68, pos: [0.01, 0.105, 0.02] },
+          { t: 0.76, pos: [-0.072, 0.118, 0.04], rot: [6, -7, 11] },
+          { t: 0.94, pos: [-0.06, -0.32, 0.06], rot: [-15, 8, 0] },
         ],
-        rollGone: [0.14, 0.63], // the roll on top is off the gun between these times...
+        oldRollVisible: [0.13, 0.32],
+        rollGone: [0.13, 0.63], // the roll on top is off the gun between these times...
         newRollVisible: [0.38, 0.63], // ...and the fresh one is in the hand between these
         events: [
           { at: 0.13, sound: 'priceReloadOut' }, // empty roll popped off
@@ -397,24 +413,33 @@ export const weapons = {
         // The gun tips up and rolls so the magazine faces the left hand, holds, returns.
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
-          { t: 0.15, pos: [-0.01, -0.03, 0.02], rot: [12, 10, 30] },
-          { t: 0.64, pos: [-0.015, -0.035, 0.02], rot: [14, 10, 32] },
-          { t: 0.72, pos: [-0.01, -0.045, 0.02], rot: [8, 8, 26] },
-          { t: 0.9, pos: [0, 0, 0], rot: [0, 0, 0] },
+          { t: 0.12, pos: [-0.01, 0.007, 0.015], rot: [-4, 12, -12] },
+          { t: 0.28, pos: [-0.028, 0.026, 0.03], rot: [-8, 17, -33] },
+          { t: 0.55, pos: [-0.021, 0.046, 0.035], rot: [-7, 18, -42] },
+          { t: 0.66, pos: [-0.02, 0.041, 0.016], rot: [-8, 14, -39] },
+          { t: 0.74, pos: [-0.018, 0.029, 0.021], rot: [-11, 11, -32] },
+          { t: 0.86, pos: [-0.009, 0.012, 0.015], rot: [-4, 6, -12] },
+          { t: 0.95, pos: [0, 0.002, 0], rot: [1, 0, 2] },
           { t: 1, pos: [0, 0, 0], rot: [0, 0, 0] },
         ],
         // Left hand: drops out of view, comes back to the back of the magazine with a strip, slides it in.
         handKeys: [
           { t: 0, pos: [0, 0, 0] },
-          { t: 0.1, pos: [0, 0, 0] },
-          { t: 0.28, pos: [-0.07, -0.25, 0.12], rot: [-20, 0, 0] },
-          { t: 0.42, pos: [-0.07, -0.25, 0.12], rot: [-20, 0, 0] },
-          { t: 0.56, pos: [0.025, -0.02, 0.02], rot: [6, 0, 0] }, // strip lined up behind the magazine
-          { t: 0.67, pos: [0.025, -0.015, -0.06], rot: [6, 0, 0] }, // slid in
-          { t: 0.82, pos: [0, 0, 0] },
+          { t: 0.12, pos: [0.01, -0.028, -0.019], rot: [0, 0, 6] },
+          { t: 0.21, pos: [-0.055, -0.074, 0.025], rot: [-8, 6, 15] },
+          { t: 0.33, pos: [-0.1, -0.27, 0.12], rot: [-21, 14, 17] },
+          { t: 0.4, pos: [-0.106, -0.27, 0.12], rot: [-21, 14, 17] },
+          { t: 0.51, pos: [-0.046, -0.106, 0.065], rot: [-11, 9, 8] },
+          { t: 0.57, pos: [0.01, -0.008, 0.021] },
+          { t: 0.61, pos: [0.01, -0.012, -0.004] },
+          { t: 0.66, pos: [0.01, -0.028, -0.104] },
+          { t: 0.71, pos: [0.01, -0.028, -0.104] },
+          { t: 0.79, pos: [-0.025, -0.058, -0.05], rot: [-6, 5, 10] },
+          { t: 0.86, pos: [0.005, -0.024, -0.025] },
+          { t: 0.96, pos: [0, 0, 0] },
         ],
-        stripVisible: [0.36, 0.67], // the fresh strip is in the hand between these times
-        magEmpty: [0.2, 0.67], // the magazine shows no nails between these
+        stripVisible: [0.36, 0.66], // the fresh strip is in the hand between these times
+        magEmpty: [0.2, 0.66], // the magazine shows no nails between these
         events: [
           { at: 0.12, sound: 'nailReloadOut' }, // magazine latch flipped open
           { at: 0.66, sound: 'nailReloadIn', jolt: { up: -0.01, back: -0.008, pitchDegrees: -3, rollDegrees: 2 } }, // strip in
@@ -471,19 +496,27 @@ export const weapons = {
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 0.15, pos: [0.01, -0.035, 0.02], rot: [10, 8, 25] },
+          { t: .45, pos: [.023, -.043, .035], rot: [5, 3, 16] },
           { t: 0.65, pos: [0.01, -0.04, 0.02], rot: [12, 8, 28] },
+          { t: .69, pos: [.028, -.032, .02], rot: [10, 6, 22] },
           { t: 0.75, pos: [0, -0.04, 0.02], rot: [6, 6, 20] },
           { t: 0.9, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 1, pos: [0, 0, 0], rot: [0, 0, 0] },
         ],
         handKeys: [
           { t: 0, pos: [0, 0, 0] },
-          { t: 0.14, pos: [-0.02, 0.065, -0.045], rot: [0, 0, 0] },
-          { t: 0.32, pos: [-0.13, -0.25, 0.1], rot: [-20, 0, 0] },
-          { t: 0.43, pos: [-0.13, -0.25, 0.1], rot: [-20, 0, 0] },
-          { t: 0.6, pos: [-0.03, 0.065, -0.045], rot: [0, 0, 0] },
-          { t: 0.65, pos: [-0.02, 0.065, -0.045] },
-          { t: 0.84, pos: [0, 0, 0] },
+          { t: 0.15, pos: [-0.071, 0.065, 0.015], rot: [3, 0, 9] },
+          { t: 0.2, pos: [-0.02, 0.065, 0.015] },
+          { t: 0.255, pos: [-0.11, 0.065, 0.015] },
+          { t: 0.34, pos: [-0.17, -0.24, 0.085], rot: [-23, 7, 28] },
+          { t: 0.4, pos: [-0.16, -0.25, 0.102], rot: [-22, 12, 31] },
+          { t: 0.54, pos: [-0.14, 0.043, 0.036], rot: [14, -8, 17] },
+          { t: 0.61, pos: [-0.093, 0.065, 0.015] },
+          { t: 0.65, pos: [-0.02, 0.065, 0.015] },
+          { t: 0.7, pos: [-0.066, 0.073, 0.015], rot: [4, -4, 7] },
+          { t: 0.8, pos: [-0.044, -0.029, 0.014], rot: [-4, 4, 10] },
+          { t: 0.87, pos: [0.004, 0.006, 0], rot: [2, 0, -2] },
+          { t: 0.95, pos: [0, 0, 0] },
         ],
         drumGone: [0.2, 0.65], oldDrumVisible: [0.2, 0.32], newDrumVisible: [0.4, 0.65],
         events: [
@@ -547,10 +580,16 @@ export const weapons = {
       darkColor: 0x312438, sightColor: 0xffef8a, shellColor: 0xfff1d9,
       fire: { triggerDegrees: 28, pressSeconds: 0.03, releaseSeconds: 0.12 },
       reload: {
+        cameraDipDegrees: 0.3,
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 0.15, pos: [0.015, -0.03, 0.02], rot: [10, 10, 18] },
-          { t: 0.74, pos: [0.015, -0.03, 0.02], rot: [10, 10, 18] },
+          { t: .3, pos: [.015, -.03, .02], rot: [10, 10, 18] },
+          { t: .51, pos: [.009, -.023, .03], rot: [13, 8, 21] },
+          { t: .6, pos: [.016, -.038, .007], rot: [7, 11, 17] },
+          { t: .7, pos: [.015, -.03, .02], rot: [10, 10, 18] },
+          { t: .78, pos: [.012, -.047, .028], rot: [5, 8, 14] },
+          { t: .84, pos: [.002, .006, .003], rot: [3, 2, 3] },
           { t: 0.88, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 1, pos: [0, 0, 0], rot: [0, 0, 0] },
         ],
@@ -629,20 +668,28 @@ export const weapons = {
       reload: {
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
-          { t: 0.16, pos: [0.015, 0.015, 0.04], rot: [8, 6, 24] },
-          { t: 0.65, pos: [0.015, 0.015, 0.04], rot: [10, 6, 26] },
-          { t: 0.78, pos: [0.01, 0, 0.02], rot: [5, 3, 16] },
+          { t: 0.16, pos: [0.012, 0.03, -0.01], rot: [-5, 9, -23] },
+          { t: 0.27, pos: [0.018, 0.045, -0.014], rot: [-9, 12, -34] },
+          { t: 0.65, pos: [0.015, 0.05, -0.01], rot: [-7, 13, -37] },
+          { t: 0.7, pos: [0.013, 0.062, -0.014], rot: [-4, 12, -34] },
+          { t: 0.78, pos: [0.01, 0.018, 0.002], rot: [5, 6, -14] },
           { t: 0.94, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 1, pos: [0, 0, 0], rot: [0, 0, 0] },
         ],
         handKeys: [
           { t: 0, pos: [0, 0, 0] },
-          { t: 0.15, pos: [0.03, -0.035, 0.105], rot: [0, 0, 0] },
+          { t: 0.15, pos: [-0.023, -0.014, 0.083], rot: [-5, 0, 8] },
+          { t: 0.22, pos: [0.03, -0.035, 0.105] },
+          { t: 0.28, pos: [0.03, -0.15, 0.105] },
           { t: 0.34, pos: [-0.1, -0.3, 0.14], rot: [-15, 0, -10] },
           { t: 0.46, pos: [-0.1, -0.3, 0.14], rot: [-15, 0, -10] },
-          { t: 0.67, pos: [0.03, -0.035, 0.105], rot: [0, 0, 0] },
-          { t: 0.81, pos: [0.015, 0.08, 0.08], rot: [12, 0, 0] },
-          { t: 0.95, pos: [0, 0, 0], rot: [0, 0, 0] },
+          { t: 0.59, pos: [0.03, -0.16, 0.105] },
+          { t: 0.64, pos: [0.03, -0.107, 0.105] },
+          { t: 0.68, pos: [0.03, -0.035, 0.105] },
+          { t: 0.71, pos: [0.03, -0.035, 0.105] },
+          { t: 0.79, pos: [-0.024, 0.079, 0.065], rot: [12, -8, 5] },
+          { t: 0.83, pos: [-0.024, 0.079, 0.115], rot: [12, -8, 5] },
+          { t: 0.95, pos: [0, 0, 0] },
         ],
         magazineGone: [0.22, 0.68], oldMagazineVisible: [0.22, 0.34], newMagazineVisible: [0.46, 0.68],
         events: [
@@ -680,7 +727,7 @@ export const weapons = {
     },
     ads: {
       seconds: 0.3, fovMultiplier: 0.82, moveSpeedMultiplier: 0.72,
-      offset: { x: 0, y: -0.082, z: -0.42 },
+      offset: { x: 0, y: -0.094, z: -0.42 },
     },
     muzzleFlash: {
       seconds: 0.045, size: 0.2, coreSize: 0.08, outerOpacity: 0.82, sizeJitter: 0.22,
@@ -698,22 +745,29 @@ export const weapons = {
       darkColor: 0x22262b, metalColor: 0x9ea6b0, sightColor: 0xffd23f,
       fire: { triggerDegrees: 24, nosePunch: 0.015, capHop: 0.006, pressSeconds: 0.02, releaseSeconds: 0.065 },
       reload: {
+        cameraDipDegrees: 0.35,
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
-          { t: 0.14, pos: [0.018, -0.02, 0.03], rot: [12, 8, 28] },
-          { t: 0.66, pos: [0.02, -0.025, 0.03], rot: [14, 8, 30] },
-          { t: 0.78, pos: [0.01, -0.015, 0.015], rot: [6, 4, 16] },
+          { t: 0.14, pos: [0.018, 0.012, -0.015], rot: [-4, 8, -19] },
+          { t: 0.22, pos: [0.02, 0.037, -0.025], rot: [-7, 11, -35] },
+          { t: 0.43, pos: [0.032, 0.025, -0.03], rot: [-10, 9, -41] },
+          { t: 0.66, pos: [0.02, 0.049, -0.024], rot: [-6, 12, -40] },
+          { t: 0.78, pos: [0.01, 0.025, -0.015], rot: [4, 7, -23] },
           { t: 0.94, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 1, pos: [0, 0, 0], rot: [0, 0, 0] },
         ],
         handKeys: [
           { t: 0, pos: [0, 0, 0] },
-          { t: 0.16, pos: [0.02, -0.03, 0.06], rot: [0, 0, 0] },
+          { t: 0.2, pos: [0.02, -0.03, 0.06] },
+          { t: 0.26, pos: [0.02, -0.132, 0.06] },
           { t: 0.34, pos: [-0.11, -0.28, 0.14], rot: [-18, 0, -8] },
           { t: 0.48, pos: [-0.11, -0.28, 0.14], rot: [-18, 0, -8] },
-          { t: 0.68, pos: [0.02, -0.03, 0.06], rot: [0, 0, 0] },
-          { t: 0.82, pos: [0.01, 0.05, 0.04], rot: [10, 0, 0] },
-          { t: 0.95, pos: [0, 0, 0], rot: [0, 0, 0] },
+          { t: 0.58, pos: [-0.018, -0.151, 0.083], rot: [-8, 4, -8] },
+          { t: 0.63, pos: [0.02, -0.108, 0.06] },
+          { t: 0.68, pos: [0.02, -0.03, 0.06] },
+          { t: 0.74, pos: [0.02, -0.03, 0.06] },
+          { t: 0.84, pos: [-0.02, 0.04, 0.04], rot: [10, -4, 8] },
+          { t: 0.96, pos: [0, 0, 0] },
         ],
         drumGone: [0.2, 0.68], oldDrumVisible: [0.2, 0.34], newDrumVisible: [0.46, 0.68],
         events: [
@@ -789,19 +843,24 @@ export const weapons = {
       reload: {
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
-          { t: 0.15, pos: [-0.01, -0.03, 0.02], rot: [14, 10, 26] },
-          { t: 0.64, pos: [-0.015, -0.035, 0.02], rot: [16, 10, 28] },
-          { t: 0.76, pos: [-0.008, -0.02, 0.01], rot: [8, 6, 18] },
+          { t: 0.15, pos: [-0.01, 0.023, 0.02], rot: [-3, 10, -24] },
+          { t: 0.31, pos: [-0.013, 0.035, 0.021], rot: [-8, 13, -33] },
+          { t: 0.64, pos: [-0.015, 0.035, 0.02], rot: [-7, 13, -33] },
+          { t: 0.76, pos: [-0.008, 0.01, 0.01], rot: [8, 6, 8] },
           { t: 0.92, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 1, pos: [0, 0, 0], rot: [0, 0, 0] },
         ],
         handKeys: [
           { t: 0, pos: [0, 0, 0] },
-          { t: 0.15, pos: [0.01, -0.02, 0.02], rot: [0, 0, 0] },
-          { t: 0.32, pos: [-0.08, -0.25, 0.12], rot: [-18, 0, 0] },
-          { t: 0.45, pos: [-0.08, -0.25, 0.12], rot: [-18, 0, 0] },
-          { t: 0.65, pos: [0.01, -0.02, 0.02], rot: [0, 0, 0] },
-          { t: 0.84, pos: [0, 0, 0], rot: [0, 0, 0] },
+          { t: 0.18, pos: [0.01, -0.02, -0.06] },
+          { t: 0.245, pos: [0.01, -0.115, -0.06] },
+          { t: 0.32, pos: [-0.08, -0.25, 0.12], rot: [-18, 0, 12] },
+          { t: 0.45, pos: [-0.08, -0.25, 0.12], rot: [-18, 0, 12] },
+          { t: 0.57, pos: [0.01, -0.113, -0.06] },
+          { t: 0.615, pos: [0.01, -0.071, -0.06] },
+          { t: 0.65, pos: [0.01, -0.02, -0.06] },
+          { t: 0.72, pos: [0.01, -0.02, -0.06] },
+          { t: 0.84, pos: [0, 0, 0] },
         ],
         batteryGone: [0.18, 0.65], oldBatteryVisible: [0.18, 0.32], newBatteryVisible: [0.44, 0.65],
         events: [
@@ -848,7 +907,7 @@ export const weapons = {
       perShot: 0.1, maxBloom: 0.4, bloomRecoveryDelay: 0.15, bloomRecovery: 3,
       smoothing: 10, adsMultiplier: 0.6,
     },
-    ads: { seconds: 0.25, fovMultiplier: 0.92, offset: { x: 0, y: -0.07, z: -0.4 } },
+    ads: { seconds: 0.25, fovMultiplier: 0.92, offset: { x: 0.095, y: -0.135, z: -0.41 } },
     muzzleFlash: {
       seconds: 0.05, size: 0.16, coreSize: 0.07, outerOpacity: 0.5, sizeJitter: 0.3,
       forwardOffset: 0.05, outerColor: 0xbfe8c8, coreColor: 0xffffff,
@@ -911,7 +970,7 @@ export const weapons = {
       perShot: 0.6, maxBloom: 1.5, bloomRecoveryDelay: 0.2, bloomRecovery: 3,
       smoothing: 10, adsMultiplier: 0.25,
     },
-    ads: { seconds: 0.24, fovMultiplier: 0.86, offset: { x: 0, y: -0.075, z: -0.42 } },
+    ads: { seconds: 0.24, fovMultiplier: 0.86, offset: { x: 0, y: -0.06, z: -0.42 } },
     muzzleFlash: {
       seconds: 0.06, size: 0.22, coreSize: 0.09, outerOpacity: 0.7, sizeJitter: 0.2,
       forwardOffset: 0.06, outerColor: 0xe9f27a, coreColor: 0xffffff,
@@ -939,8 +998,10 @@ export const weapons = {
           { t: 0, pos: [0, 0, 0] },
           { t: 0.18, pos: [-0.04, -0.12, 0.08], rot: [-15, 0, 0] }, // down, to the ball bin
           { t: 0.4, pos: [-0.05, -0.12, 0.08], rot: [-15, 0, 0] }, // grabs a ball
-          { t: 0.62, pos: [0.022, 0.1, 0.02] }, // up over the loading port on top
-          { t: 0.74, pos: [0.022, 0.09, 0.02] }, // drops it in
+          { t: .52, pos: [-.1, .14, .05], rot: [8, -6, 15] },
+          { t: .62, pos: [.092, .225, .05] }, // clear the angled hopper lip
+          { t: .72, pos: [.082, .165, .05] }, // meet the top ball inside the tube
+          { t: .78, pos: [-.064, .193, .05], rot: [8, 0, 16] },
           { t: 0.9, pos: [0, 0, 0] },
         ],
         ballVisible: [[0.4, 0.72]], // the ball in the hand, from the grab to the drop
@@ -995,7 +1056,7 @@ export const weapons = {
       perShot: 0.4, maxBloom: 1, bloomRecoveryDelay: 0.3, bloomRecovery: 3,
       smoothing: 10, adsMultiplier: 0.05,
     },
-    ads: { seconds: 0.22, fovMultiplier: 0.7, offset: { x: 0, y: -0.07, z: -0.38 } },
+    ads: { seconds: 0.22, fovMultiplier: 0.7, offset: { x: 0, y: -0.126, z: -0.4 } },
     muzzleFlash: {
       seconds: 0.07, size: 0.26, coreSize: 0.1, outerOpacity: 0.85, sizeJitter: 0.15,
       forwardOffset: 0.06, outerColor: 0xff59a9, coreColor: 0xffffff,
@@ -1016,6 +1077,7 @@ export const weapons = {
       // glass chamber toward you; the support hand flips the lid open, lifts out the spent canister (Out) and tosses it, brings a fresh parcel
       // canister from below and drops it in (In), shuts the lid and thumps the RETURNED stamp (Ready).
       reload: {
+        cameraDipDegrees: 0.25,
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 0.1, pos: [-0.03, 0.02, 0.01], rot: [8, 6, 20] }, // the chamber rolled toward you
@@ -1128,6 +1190,7 @@ export const weapons = {
       // bearings sideways into the port (In), then flicks the empty clip away; the gun rolls back, the trigger hand pushes the bolt forward
       // and drops it (Ready); everything settles home.
       reload: {
+        cameraDipDegrees: 0.22,
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 0.12, pos: [-0.01, 0.015, 0.02], rot: [6, -3, 12] }, // bolt side up, toward the trigger hand
@@ -1253,6 +1316,7 @@ export const weapons = {
       // burnt-out casing and tosses it, brings a fresh rocket from below and slides it in nose first (In: its nose shows in the mouth), swings
       // the cap shut (Ready) and pats the tube.
       reload: {
+        cameraDipDegrees: 0.38,
         gunKeys: [
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 0.12, pos: [-0.06, 0.05, -0.24], rot: [-6, -65, -4] }, // turned side-on: the back end in front of you
@@ -1487,6 +1551,8 @@ export const weapons = {
         gunKeys: [ // (the pair as a whole only dips a little: the guns do the moving)
           { t: 0, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 0.1, pos: [0, -0.012, 0.012], rot: [-4, 0, 0] },
+          { t: .34, pos: [.009, -.017, .012], rot: [-4, 2, 2] },
+          { t: .74, pos: [-.009, -.017, .012], rot: [-4, -2, -2] },
           { t: 0.86, pos: [0, -0.012, 0.012], rot: [-4, 0, 0] },
           { t: 0.96, pos: [0, 0, 0], rot: [0, 0, 0] },
           { t: 1, pos: [0, 0, 0], rot: [0, 0, 0] },

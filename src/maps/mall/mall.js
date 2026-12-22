@@ -1128,6 +1128,7 @@ export function buildMall(scene, colliders) {
     { kind: 'fryerHazard', name: 'hazard_fryer', zone: hazards.fryer.zone, position: new THREE.Vector3(hazards.fryer.position.x, hazards.fryer.position.y, hazards.fryer.position.z), normal: new THREE.Vector3(hazards.fryer.normal.x, hazards.fryer.normal.y, hazards.fryer.normal.z) },
     { kind: 'sprinklerHazard', name: 'hazard_sprinklers', zone: hazards.sprinklers.zone, position: new THREE.Vector3(hazards.sprinklers.position.x, hazards.sprinklers.position.y, hazards.sprinklers.position.z), normal: new THREE.Vector3(hazards.sprinklers.normal.x, hazards.sprinklers.normal.y, hazards.sprinklers.normal.z) },
     { kind: 'paLureHazard', name: 'hazard_paLure', zone: hazards.paLure.zone, position: new THREE.Vector3(hazards.paLure.position.x, hazards.paLure.position.y, hazards.paLure.position.z), normal: new THREE.Vector3(hazards.paLure.normal.x, hazards.paLure.normal.y, hazards.paLure.normal.z) },
+    { kind: 'projectorHazard', name: 'hazard_projector', zone: hazards.projector.zone, position: new THREE.Vector3(hazards.projector.position.x, hazards.projector.position.y, hazards.projector.position.z), normal: new THREE.Vector3(hazards.projector.normal.x, hazards.projector.normal.y, hazards.projector.normal.z) },
     { kind: 'returnsDesk', name: 'returnsDesk', zone: deskZone, position: new THREE.Vector3(returnsX, returns.promptHeight, returnsWallZ - returns.promptOffset), normal: new THREE.Vector3(0, 0, -1) },
   ];
 

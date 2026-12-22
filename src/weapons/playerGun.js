@@ -434,7 +434,7 @@ export function createPlayerGun({
     // from before the kick, so this shot lands exactly where you were looking.
     kick(d, aim, d.charge ? 0.55 + 0.45 * chargeRatio : 1);
     const muzzlePosition = viewmodel.getMuzzleWorldPosition(muzzle);
-    effects.smoke?.(muzzlePosition, direction, 0xddd8d2, { size: 0.24, seconds: 0.28, opacity: 0.22 });
+    effects.smoke?.(muzzlePosition, direction, 0xddd8d2, { size: 0.17, seconds: 0.22, opacity: 0.14 });
     const targets = new Map();
     let puffs = 0;
     let marks = 0;

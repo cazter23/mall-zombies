@@ -372,6 +372,8 @@ clerk strip, windows are glass, you can walk in), a LAYOUT.stores entry moves a 
 `coplanar.test.js` no z-fighting (flicker) in the stores or the Customer Service booth: builds the real mall and checks every box face and
 sign in those rooms for another face within 4 mm that faces the same way, overlaps and looks different (hidden faces pressed against a
 solid are fine); run it after adding anything to a store (hang things on a wall 2cm+ proud, not on its plane),
+`firstPersonAnimation.test.js` covers melee, reload, vault and weapon inspection motion.
+
 `viewmodel.test.js` real player-gun/model recoil with attachments, including firing and dry-clicking immediately after fitting/removing one
 before rendering, and that only the gun in hand is in the viewmodel scene (every other model and skinned twin waits detached: the scene's object count follows the gun held and returns to its start value), `weaponModels.test.js` also checks upgrade parts (every gun has every
 mount, parts show only when fitted, the Extended Nozzle moves the muzzle + flash and back, tier sticker hidden at Standard, no part

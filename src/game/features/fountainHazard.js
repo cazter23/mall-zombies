@@ -7,6 +7,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { spillMap } from './hazardArt.js';
 import { hazards } from '../../config/hazards.js';
 import { closingTime } from '../../config/closingTime.js';
 import { createHazard, dealHazardDamage } from './hazards.js';
@@ -34,6 +35,7 @@ export function buildFountainHazard(feature, ctx) {
     side: THREE.DoubleSide,
     depthWrite: false,
   });
+  ringMat.map = spillMap(false);
   const ringGeo = new THREE.RingGeometry(r, cfg.radius, cfg.ringSegments);
   ringGeo.rotateX(-Math.PI / 2);
   const floorRing = new THREE.Mesh(ringGeo, ringMat);
@@ -112,6 +114,36 @@ export function buildFountainHazard(feature, ctx) {
     fieldGroup.add(node);
   }
 
+  // Jagged floor discharges with a wider blue halo beneath each white filament.
+  const arcs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 120);
+  arcs.frustumCulled = false;
+  fieldGroup.add(arcs);
+  const segment = new THREE.Object3D();
+  const core = new THREE.Color(cfg.arcCoreColor), halo = new THREE.Color(cfg.arcColor).multiplyScalar(.33);
+  for (let i = 0; i < arcs.count; i++) arcs.setColorAt(i, i % 2 ? core : halo);
+  function crawl(time) {
+    let index = 0;
+    for (let ray = 0; ray < 6; ray++) {
+      const a = ray * Math.PI / 3 + time * .55;
+      let x = fx + Math.cos(a) * 3, z = fz + Math.sin(a) * 3;
+      for (let i = 1; i <= 10; i++) {
+        const d = 3 + (cfg.radius - 3) * i / 10;
+        const angle = a + .055 * Math.sin(i * 41 + ray + Math.floor(time * 12));
+        const nx = fx + Math.cos(angle) * d, nz = fz + Math.sin(angle) * d;
+        segment.position.set((x + nx) / 2, .052, (z + nz) / 2);
+        segment.rotation.set(-Math.PI / 2, 0, Math.atan2(z - nz, nx - x));
+        for (let layer = 0; layer < 2; layer++) {
+          segment.scale.set(Math.hypot(nx - x, nz - z) + .014, layer ? .026 : .112, 1);
+          segment.updateMatrix();
+          arcs.setMatrixAt(index++, segment.matrix);
+        }
+        x = nx;
+        z = nz;
+      }
+    }
+    arcs.instanceMatrix.needsUpdate = true;
+  }
   scene.add(fieldGroup);
 
   const centerGround = new THREE.Vector3(fx, 0, fz);
@@ -182,12 +214,14 @@ export function buildFountainHazard(feature, ctx) {
     },
     onActivate() {
       fieldGroup.visible = true;
+      crawl(0);
       rippleAge = 0;
       ringMat.opacity = cfg.ringOpacity;
       waterMat.opacity = cfg.waterGlowOpacity;
       jetMat.opacity = cfg.jetGlowOpacity;
     },
     onTick(dt, remaining) {
+      crawl(cfg.durationSeconds - remaining);
       rippleAge = (rippleAge + dt) % cfg.pulseInterval;
       const progress = rippleAge / cfg.pulseInterval;
       const rippleR = r + (cfg.radius - r) * progress;
@@ -237,7 +271,8 @@ export function buildFountainHazard(feature, ctx) {
         }
       }
     },
-    onStop() {
+    onStop({ finished }) {
+      if (finished) for (const post of cornerPosts) effects?.splat?.(post, UP, cfg.hitSparkColors, cfg.idleSparkCount);
       fieldGroup.visible = false;
     },
   });

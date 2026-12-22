@@ -213,6 +213,7 @@ export function buildFoamDartBlasterModel(def, skinId) {
       leftArm.rotation.set(leftArm.rotation.x * reloadWeight, leftArm.rotation.y * reloadWeight, leftArm.rotation.z * reloadWeight);
       const inWindow = ([a, b]) => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
       drum.visible = !inWindow(r.drumGone);
+      if (reloadWeight > 0) heldDrum.position.set(-.045, -.04, -.09);
       heldDrum.visible = inWindow(r.oldDrumVisible) || inWindow(r.newDrumVisible);
     },
     set leftHandVisible(visible) {

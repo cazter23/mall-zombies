@@ -165,9 +165,11 @@ export function buildBarcodeScannerModel(def, skinId) {
       // Capacitor coils hum and emitter window brightens as charge builds
       windowMat.emissiveIntensity = 0.65 + chargeProgress * 1.6 + firePull * 1.2;
       coilGroup.position.z = -chargeProgress * 0.006 + firePull * (f.coilKick ?? 0.01);
+      const check = reloadWeight * (THREE.MathUtils.smoothstep(reloadProgress, .79, .84)
+        - THREE.MathUtils.smoothstep(reloadProgress, .84, .96));
       chargeLeds.forEach((led, index) => {
         const threshold = (index + 1) / (chargeLeds.length + 0.2);
-        led.material.emissiveIntensity = chargeProgress >= threshold ? 1.8 : 0.15 + chargeProgress * 0.4;
+        led.material.emissiveIntensity = chargeProgress >= threshold ? 1.8 : 0.15 + chargeProgress * 0.4 + check * 1.4;
       });
 
       const r = vm.reload;
@@ -180,6 +182,7 @@ export function buildBarcodeScannerModel(def, skinId) {
       );
       const during = ([a, b]) => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
       battery.visible = !during(r.batteryGone);
+      if (reloadWeight > 0) heldBattery.position.set(-.01, -.042, -.05);
       heldBattery.visible = during(r.oldBatteryVisible) || during(r.newBatteryVisible);
     },
     set leftHandVisible(visible) {

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { wardrobeLook } from '../config/wardrobe.js';
 
-// The wool tile is generated once per viewmodel. A wavy braid and fine ribs read as cable knit at the wrist.
-function knitTile() {
+// The wool tile is generated once per viewmodel/body. A wavy braid and fine ribs read as cable knit.
+export function knitTile(repeatX = 4, repeatY = 3) {
   const size = 32;
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -16,7 +16,7 @@ function knitTile() {
   }
   const tile = new THREE.DataTexture(pixels, size, size);
   tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
-  tile.repeat.set(4, 3);
+  tile.repeat.set(repeatX, repeatY);
   tile.magFilter = THREE.LinearFilter;
   tile.minFilter = THREE.LinearMipmapLinearFilter;
   tile.generateMipmaps = true;

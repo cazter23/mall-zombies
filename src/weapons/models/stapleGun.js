@@ -229,11 +229,12 @@ export function buildStapleGunModel(def, skinId) {
       leftArm.position.multiplyScalar(reloadWeight);
       leftArm.rotation.set(leftArm.rotation.x * reloadWeight, leftArm.rotation.y * reloadWeight, leftArm.rotation.z * reloadWeight);
       const mid = reloadWeight > 0.5;
+      if (reloadWeight > 0) strip.position.set(-.004, -.032, -.025);
       strip.visible = mid && reloadProgress > r.stripVisible[0] && reloadProgress < r.stripVisible[1];
       windowStaples.visible = !(mid && reloadProgress > 0.16 && reloadProgress < r.stripVisible[1]);
       // Rear pusher rod slides out when opening the track and snaps shut at 0.86
-      const pullOut = mid && reloadProgress > 0.12 && reloadProgress < 0.86
-        ? Math.min(1, (reloadProgress - 0.12) / 0.08) * Math.min(1, (0.86 - reloadProgress) / 0.06)
+      const pullOut = mid && reloadProgress > 0.14 && reloadProgress < 0.86
+        ? Math.min(1, (reloadProgress - 0.14) / 0.06) * Math.min(1, (0.86 - reloadProgress) / 0.08)
         : 0;
       pusherRod.position.z = pusherRestZ + pullOut * 0.038;
     },

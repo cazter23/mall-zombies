@@ -58,7 +58,8 @@ function buildGun(vm) {
 
   // The body, a white trim line along its foot, the rainbow label down the right (the left is the warranty sticker's), parcel tape over the top.
   box('returnBody', [0.1, 0.08, 0.18], [0, -0.004, 0.02], 'bodyColor');
-  box('returnTrim', [0.104, 0.012, 0.18], [0, -0.04, 0.02], 'accentColor');
+  // Carry the lip 2 mm past both ends so it never shares a face with the housing.
+  box('returnTrim', [0.104, 0.012, 0.184], [0, -0.04, 0.02], 'accentColor');
   RAINBOW.forEach((color, i) => box('returnStripe', [0.003, 0.007, 0.12], [0.0515, 0.026 - i * 0.0075, 0.02], color));
   box('returnTapeTop', [0.06, 0.003, 0.03], [0, 0.0375, 0.095], 'batteryColor');
   box('returnTapeLeft', [0.003, 0.05, 0.03], [-0.0515, 0.01, 0.095], 'batteryColor');
@@ -101,7 +102,8 @@ function buildGun(vm) {
   for (const [z, r] of [[-0.175, 0.054], [-0.215, 0.066]]) ring('returnBellBand', r, 0.004, [0, -0.004, z], 'accentColor');
   ring('returnBellRim', 0.078, 0.006, [0, -0.004, -0.265], 'accentColor');
   ring('returnEmitter', 0.058, 0.0045, [0, -0.004, -0.248], 'emitterColor');
-  box('returnSight', [0.012, 0.014, 0.02], [0, 0.072, -0.2], 'sightColor'); // a bead on top of the bell
+  box('returnSightPost', [0.014, 0.038, 0.016], [0, 0.096, -0.255], 'darkColor'); // raised post on the bell rim, clearing the glass chamber
+  box('returnSight', [0.014, 0.012, 0.018], [0, 0.118, -0.255], 'sightColor'); // glowing pink bead above the chamber sightline
 
   // The RETURNED stamp on the top front, right of the sight line: a dark pad on a stem with a grip knob (pressed by the model).
   const stamp = new THREE.Group();

@@ -100,3 +100,16 @@ test('only the gun in hand is in the viewmodel scene, whatever was held before (
   skin = null;
   assert.equal(objects(), atStart, 'the skin taken off: the scene is the start scene again');
 });
+
+test('ADS center sightline is unobstructed for bulky top-mounted weapons', () => {
+  const raycaster = new THREE.Raycaster(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1));
+  for (const id of ['coilNailer', 'leafBlower', 'tennisBallLauncher', 'returnToSender']) {
+    const def = weapons[id];
+    const { root } = buildWeaponModel(def);
+    const { x, y, z } = def.ads.offset;
+    root.position.set(x, y, z);
+    root.updateMatrixWorld(true);
+    const hits = raycaster.intersectObject(root, true);
+    assert.equal(hits.length, 0, `${id} ADS crosshair blocked by ${hits[0]?.object?.name || 'unnamed mesh'}`);
+  }
+});

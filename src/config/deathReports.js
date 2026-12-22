@@ -94,6 +94,10 @@ export const deathReports = {
       cause: 'Hot oil exposure during unauthorized fryer venting',
       tip: 'Associate Tip: Vented fryer oil does not check badges; stay off the counter apron until the spill clears.',
     },
+    projector: {
+      cause: 'Overexposure to an unauthorized 35mm carbon-arc lamp surge',
+      tip: 'Associate Tip: Step into the side aisles once the film starts melting; the center lane is strictly for the feature.',
+    },
   },
   // Your own rocket (the Bottle Rocket Bazooka: killedBy { type: 'ownBlast' }).
   ownBlast: {

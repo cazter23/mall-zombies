@@ -261,7 +261,7 @@ const zoneGrading = createZoneGrading({ zones: map.gradeZones, ...look.grading }
 // The haze (config/look.js grading fog): built once (so no shader recompiles later), its colour and density follow the grade.
 scene.fog = new THREE.FogExp2(0xffffff, 0);
 const gradeAt = (frameTime) => {
-  const grade = zoneGrading.update(frameTime, camera.position, look.runtime.zoneGrading, map.horror?.state);
+  const grade = zoneGrading.update(frameTime, camera.position, look.runtime.zoneGrading, map.horror?.state, map.cinema?.presentation?.screen.userData.overdrive);
   scene.fog.density = grade.fog;
   scene.fog.color.setRGB(grade.fogColor[0], grade.fogColor[1], grade.fogColor[2], THREE.SRGBColorSpace);
   setRimDaylight(grade.exposure); // (zombie edges: dark in bright areas, a light rim in dim ones: zombies/zombieRim.js)
@@ -762,6 +762,8 @@ function render(alpha, frameTime) {
     switchLower: gun.switchLower,
     aimAmount,
     meleeProgress: melee.progress,
+    meleeReverse: melee.reverseSwing,
+    meleeContact: !!melee.lastStrike,
     throwBusy: g.equipment.isBusy,
     player,
     inspectProgress: gun.inspectProgress,
