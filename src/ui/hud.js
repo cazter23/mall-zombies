@@ -416,7 +416,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   // FPS counter (Settings > Graphics), top right.
   const fpsCounter = el('div', 'fps');
   const fpsValue = el('span', 'fps-value');
-  const fpsUnit = el('span', 'fps-unit', 'FPS');
+  const fpsUnit = el('span', 'fps-unit');
+  fpsUnit.textContent = 'FPS';
   fpsCounter.append(fpsValue, fpsUnit);
   hud.append(fpsCounter);
   let lastFps = -1;
