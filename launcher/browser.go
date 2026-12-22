@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -78,7 +79,8 @@ func browserArgs(browserPath, url string, autoDetected bool) []string {
 	if autoDetected {
 		return []string{"--app=" + url}
 	}
-	name := strings.TrimSuffix(strings.ToLower(filepath.Base(browserPath)), ".exe")
+	// Normalize Windows separators so cross-OS paths parse the same in tests and on Linux runners.
+	name := strings.TrimSuffix(strings.ToLower(path.Base(strings.ReplaceAll(browserPath, "\\", "/"))), ".exe")
 	if chromiumBasenames[name] {
 		return []string{"--app=" + url}
 	}
