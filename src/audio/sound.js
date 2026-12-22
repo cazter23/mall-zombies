@@ -816,12 +816,13 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     if (score.wanted && !score.voice) playScore(score.trackId ?? closingMusic.track.id); // (wanted before the audio could start it, or before it was rendered)
     if (title.wanted && !title.voice) startTitleMusic();
     const now = ctx.currentTime, cfg = atmosphere.ambience;
+    const hasMusic = mix.some((v) => v.kind === 'music');
     if (score.radioReturnAt > 0 && now >= score.radioReturnAt) {
       score.radioReturnAt = 0;
       score.duck = 1;
       score.duckFade = closingMusic.radioReturnFadeSeconds;
       score.duckUntil = now + closingMusic.radioReturnFadeSeconds;
-      if (score.chimePending) { score.chimePending = false; playStationChime(); }
+      if (score.chimePending) { score.chimePending = false; if (hasMusic) playStationChime(); }
     }
     // Every speaker shares one track and timeline; changing rooms only moves its pan/gain.
     const entries = mix.slice(0, cfg.maxVoices).map(v => v.kind === 'music' ? { ...v, id: 'mall_music' } : v);
@@ -1182,7 +1183,11 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
       return;
     }
     if (score.wanted && score.trackId === trackId && (score.voice || score.loading)) return;
-    if (score.voice && score.trackId !== trackId) stopScoreVoice(0.5);
+    if (score.trackId !== trackId) {
+      if (score.voice) stopScoreVoice(0.5);
+      score.loading = false;
+      score.gen++;
+    }
     score.wanted = true;
     score.trackId = trackId;
     score.duck = closingMusic.radioDuck;
@@ -1191,8 +1196,8 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     score.duckFade = closingMusic.radioDuckOutSeconds;
     score.duckUntil = (ctx?.currentTime ?? 0) + closingMusic.radioDuckOutSeconds;
     if (!ctx) return;
-    if (studio && studioBuffers.has(trackId)) { startScore(recall(studioBuffers, trackId)); return; }
-    if (!studio && score.synthBuffer) { startScore(score.synthBuffer); return; }
+    if (studio && studioBuffers.has(trackId)) { score.loading = false; score.gen++; startScore(recall(studioBuffers, trackId)); return; }
+    if (!studio && score.synthBuffer) { score.loading = false; score.gen++; startScore(score.synthBuffer); return; }
     if (score.loading) return;
     const gen = ++score.gen;
     score.loading = true;
@@ -1284,6 +1289,9 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     resetMusic() {
       if (station.next) { station.current = station.next; station.next = null; }
       station.cursor = 0;
+      score.chimePending = false;
+      score.radioReturnAt = 0;
+      if (!score.wanted) score.duck = 1;
     },
     /** The song on the radio now: { id, title } or null. */
     get nowPlaying() { return station.current && { id: station.current.track.id, title: station.current.track.title }; },
@@ -1302,8 +1310,8 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     // The idle saver (core/idleSaver.js): the whole audio graph stops while nobody is there, and carries on from the same spot.
     setSleeping(sleeping) {
       if (!ctx) return;
-      if (sleeping) ctx.suspend();
-      else if (ctx.state === 'suspended') ctx.resume();
+      if (sleeping) ctx.suspend?.()?.catch?.(() => {});
+      else if (ctx.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
     },
     setMusicVolume(volume) {
       audio.musicVolume = volume;
