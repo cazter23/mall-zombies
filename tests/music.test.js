@@ -424,3 +424,53 @@ test('PA voice fetches, routes through ceiling-speaker FX, honors delay and Mini
     audio.paVoice = prevPa;
   }
 });
+
+test('Pass C: Classic synth boss no-op leaves scorePlaying false; PA ducks boss scores; CC0 SFX bypass recipe.volume & drive', async () => {
+  const f = fakeAudio();
+  const prevAC = window.AudioContext, prevFetch = globalThis.fetch, prevMode = audio.soundtrack, prevPa = audio.paVoice;
+  window.AudioContext = class extends f.AudioContext {
+    createWaveShaper() { return { curve: null, connect() {}, disconnect() {} }; }
+    async decodeAudioData() {
+      return { duration: 10, numberOfChannels: 2, getChannelData: () => new Float32Array(16) };
+    }
+  };
+  globalThis.fetch = async () => ({ ok: true, async arrayBuffer() { return new ArrayBuffer(8); } });
+  const fakeTracks = { bossJanitor: 'mock://bossJanitor.mp3' };
+  const fakePa = { 'Boss phase.': 'mock://pa_phase.mp3' };
+  const fakeSfx = { bottleRocketBurst: { urls: ['mock://burst.mp3'], gain: 0.9 } };
+  try {
+    // 1. Classic synth no-op on mid-run boss never leaves score.wanted / scorePlaying true.
+    audio.soundtrack = 'synth';
+    const sound = createSound({ studioTracks: fakeTracks, paClips: fakePa, sfxClips: fakeSfx, renderMusic: () => pcm(20) });
+    sound.unlock();
+    sound.playScore('bossJanitor');
+    assert.equal(sound.scorePlaying, false, 'Classic synth boss no-op does not set scorePlaying');
+
+    // 2. Switching to Studio starts the boss score and PA ducks it.
+    audio.paVoice = 'full';
+    sound.setSoundtrack('studio');
+    await settle();
+    assert.equal(sound.scorePlaying, true);
+    const bossSource = f.sources.at(-1);
+    const bossGain = f.nodes[f.nodes.indexOf(bossSource) - 1];
+    const unducked = bossGain.gain.value;
+    sound.playPA('Boss phase.', { important: true });
+    await settle();
+    assert.ok(Math.abs(bossGain.gain.value - unducked * audio.pa.scoreDuck) < 1e-6, 'PA ducks boss score');
+    sound.stopPA();
+    assert.ok(Math.abs(bossGain.gain.value - unducked) < 1e-6, 'stopping PA restores boss score');
+
+    // 3. CC0 Studio sample bypasses synth recipe.volume & driveMakeup (explicit gain only).
+    const beforeNodes = f.nodes.length;
+    sound.play('bottleRocketBurst');
+    const newGains = f.nodes.slice(beforeNodes).filter((n) => n.kind === 'gain');
+    assert.equal(newGains[0].gain.value, 1, 'voice output stays unity for sample-only play');
+    assert.equal(newGains[1].gain.value, 0.9, 'sample plays at explicit sfxClips gain');
+    assert.equal(f.nodes.slice(beforeNodes).filter((n) => n.kind === 'source').length, 1, 'no synth layers stacked');
+  } finally {
+    window.AudioContext = prevAC;
+    globalThis.fetch = prevFetch;
+    audio.soundtrack = prevMode;
+    audio.paVoice = prevPa;
+  }
+});

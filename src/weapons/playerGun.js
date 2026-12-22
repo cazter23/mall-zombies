@@ -49,6 +49,7 @@ export function createPlayerGun({
   viewmodel,
   hud,
   sound = null, // optional (audio/sound.js)
+  soundStage = null, // optional (game/soundStage.js): 3D spatialization for world bounces & blasts
   onShot = null,
   onHit = null, // ({ target, killed, headshot, melee }) after any hit on a shootable (points)
   onReload = null, // ({ weaponId }) a reload just began
@@ -291,7 +292,9 @@ export function createPlayerGun({
         }
       },
       onBounce({ point, normal, target, ball }) {
-        if (sound) sound.play(projectile.bounceSound, { step: Math.max(0, (ball?.bounces ?? 1) - 1) }); // (climbs in pitch along the chain)
+        const step = Math.max(0, (ball?.bounces ?? 1) - 1);
+        if (soundStage) soundStage.play(projectile.bounceSound, { position: point, def: { profile: 'body', maxDistance: 24 }, step });
+        else if (sound) sound.play(projectile.bounceSound, { step }); // (climbs in pitch along the chain)
         if (!target) effects.puff(point, normal);
       },
     });
@@ -362,7 +365,8 @@ export function createPlayerGun({
     }
     effects.confetti(centre, new THREE.Vector3(0, 1, 0), d.blast.look);
     effects.flash(centre, d.blast.flash.color, { size: d.blast.flash.size, seconds: d.blast.flash.seconds });
-    if (sound) sound.play(d.sounds.burst);
+    if (soundStage) soundStage.play(d.sounds.burst, { position: centre, def: { profile: 'cue', maxDistance: 45 } });
+    else if (sound) sound.play(d.sounds.burst);
     if (hits.length) {
       onProjectileHit?.();
       hud.showHitMarker({ headshot: false, killed: anyKilled });

@@ -54,7 +54,7 @@ function buildPatchGroup(config, dustGeometry, crystalGeometry) {
 const makeWalker = () => ({ hasPos: false, lastX: 0, lastZ: 0, stepAccum: 0, wasInside: false });
 
 /** Pooled floor salt patches with underfoot & bare-headed Twisty crunch audio (no damage, no slow). */
-export function createSaltTrail({ scene, zombies = null, player, colliders, sound, surfaces = null, config = mascotVariants.twisty.saltPatch }) {
+export function createSaltTrail({ scene, zombies = null, player, colliders, sound, soundStage = null, surfaces = null, config = mascotVariants.twisty.saltPatch }) {
   const dustGeometry = new THREE.CircleGeometry(1, config.dustSegments).rotateX(-Math.PI / 2);
   const crystalGeometry = new THREE.BoxGeometry(1, 1, 1);
 
@@ -195,10 +195,14 @@ export function createSaltTrail({ scene, zombies = null, player, colliders, soun
         let walker = zombieWalkers.get(zombie);
         if (!walker) zombieWalkers.set(zombie, (walker = makeWalker()));
         stepThroughSalt(walker, zombie.position, true, dt, config.zombieStepMeters, config.zombieEntryStepMeters, () => {
-          // Match Zombie.playSound / distanceTo (src/zombies/zombie.js:822-826, 1019-1021).
-          const distToPlayer = Math.hypot(player.position.x - zombie.position.x, player.position.z - zombie.position.z);
-          const volume = 1 - distToPlayer / config.maxDistance;
-          if (volume > 0) sound?.play(config.sound, { volume });
+          if (soundStage) {
+            soundStage.play(config.sound, { emitter: zombie, def: { profile: 'step', maxDistance: config.maxDistance } });
+          } else {
+            // Fallback for headless unit tests without a soundStage.
+            const distToPlayer = Math.hypot(player.position.x - zombie.position.x, player.position.z - zombie.position.z);
+            const volume = 1 - distToPlayer / config.maxDistance;
+            if (volume > 0) sound?.play(config.sound, { volume });
+          }
         });
       }
     },

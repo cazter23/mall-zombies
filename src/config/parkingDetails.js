@@ -10,7 +10,7 @@ export const parkingDetails = {
     pylon: { x: 61.95, z: -16.5, postSpacing: 2.4, post: .26, height: 9.2, cabinet: { bottom: 6.2, top: 8.3, width: 4.6, depth: .5 },
       text: 'SUNSET GALLERIA', textHeight: .42, sunY: 8.9, sunSize: 1.5 },
     facadeNeon: { z: -18.6, y: 4.95, text: 'SUNSET GALLERIA', height: .42 }, // (south of the MEGA MART band sign, at its height)
-    gloss: { y: .053, color: 0x15141c, roughness: .06 }, // over the painted puddles (wear.puddles)
+    gloss: { y: .008, color: 0x15141c, roughness: .06 }, // over the painted puddles (wear.puddles at .006, sheen at .007)
     cones: [[41.6, -22.6, 0], [42.5, -23.3, 1], [58.3, -22.3, 0], [59.1, -23.1, 1]], // [x, z, knocked over]
     truck: { x0: 43.6, x1: 50.2, z0: -23.65, z1: -21.25, cabLength: 1.9, bodyHeight: 2.75, cabHeight: 2.25,
       body: 0xd9d2c4, cab: 0x7a2f45, logo: 'SUNSET GALLERIA · DELIVERIES' },

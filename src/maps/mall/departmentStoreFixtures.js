@@ -54,7 +54,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
   const rand = seededRandom(1987);
   const deco = { collide: false };
   const tall = S.tallMinHeight;
-  const mirrorMat = mat(0xc9dce6, { metalness: 0.9, roughness: 0.08, emissive: 0x7aaabd, emissiveIntensity: 0.35 });
+  const mirrorMat = mat(0xb8cbd6, { metalness: 0.85, roughness: 0.12 });
   const brassMat = mat(GOLD, { metalness: 0.6, roughness: 0.35 });
   const vitrineGlassGeos = [];
   const addVitrinePane = (x0, y0, z0, x1, y1, z1) => {

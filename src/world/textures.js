@@ -113,7 +113,7 @@ function buildTileTexture({ base, grout, variation, seed }) {
 export function detectSignStyle(text, background = '') {
   const upper = String(text).toUpperCase();
   if (upper.includes('BYTE ME') || upper.includes('LOADING') || upper.includes('NO SIGNAL')) return 'tech';
-  if (upper.includes('GOOD SPORTS') || /^\b\d{1,3}\b$/.test(upper.trim())) return 'varsity';
+  if (upper.includes('GOOD SPORTS')) return 'varsity';
   if (upper.includes('PLAY TIME')) return 'toy';
   if (upper.includes('NUTS & BOLTS') || upper.includes('MEASURE TWICE') || upper.includes('CURSE ONCE')) return 'industrial';
   if (upper.includes('BURGER BARN')) return 'diner';
@@ -148,14 +148,15 @@ export function makeSignTexture(text, { background, color, aspect = 6, tenant = 
   const ctx = canvas.getContext('2d');
   if (scale < 1) ctx.scale(scale, scale);
 
-  const detectedStyle = style || detectSignStyle(text, background);
+  const transparentDecal = !tenant && background === 'transparent' && (!style || style === 'standard');
+  const detectedStyle = transparentDecal ? 'standard' : (style || detectSignStyle(text, background));
   // each style paints its own layout, ornaments, material and wear (world/signStyles.js, helpers in world/signKit.js)
   const paint = signStyles[detectedStyle] || signStyles.standard;
   if (tenant) paintTenantSign(ctx, width, height, text);
   else paint({ ctx, text, subtext, width, height, cx: width / 2, cy: height / 2, background, color, accent: accentColor, font, seed: `${detectedStyle}:${text}` });
 
   const texture = finish(canvas);
-  if (!tenant && TRANSPARENT_SIGN_STYLES.has(detectedStyle)) texture.userData.transparent = true;
+  if (!tenant && (TRANSPARENT_SIGN_STYLES.has(detectedStyle) || transparentDecal)) texture.userData.transparent = true;
   return texture;
 }
 

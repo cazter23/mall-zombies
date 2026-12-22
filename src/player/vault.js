@@ -61,7 +61,8 @@ export function createVault({ player, colliders, getBodies = () => [] }) {
   let magnetBox = null; // the obstacle a held jump press is waiting for (ahead() sets it at the press)
 
   function clearAt(position) {
-    if (overlapsSolid(position, feel.player.radius, feel.player.height, colliders, 0, 0)) return false;
+    // A resolved contact can round a few ulps inside the face.
+    if (overlapsSolid(position, feel.player.radius, feel.player.height, colliders, 0, 1e-8)) return false;
     for (const body of getBodies()) {
       if (!blocksVault(body)) continue;
       for (const hitbox of body.hitboxes) {
@@ -320,24 +321,25 @@ export function createVault({ player, colliders, getBodies = () => [] }) {
     return { plan };
   }
 
-  // Your travel direction, if it's fast enough and roughly where you're looking. { dx, dz, speed } or { reason }.
-  // Standing still against a balcony rail and pushing into it counts too, for rails only (feel.vault.ledge.pushSpeed).
-  function travel() {
+  // Collision removes velocity into the face. At contact use the held direction,
+  // but only for that obstacle, and never bank the assisted speed on landing.
+  function travel(floorY) {
     const speed = Math.hypot(player.velocity.x, player.velocity.z);
-    let dx, dz, ledgeOnly = false, moving = speed;
-    if (speed >= cfg.minSpeed) {
-      dx = player.velocity.x / speed;
-      dz = player.velocity.z / speed;
-    } else {
-      const wish = player.moveWish;
-      const length = wish ? Math.hypot(wish.x, wish.z) : 0;
-      if (length < 0.5) return { reason: 'moving too slowly' };
-      dx = wish.x / length;
-      dz = wish.z / length;
-      ledgeOnly = true;
-      moving = cfg.ledge.pushSpeed;
+    const wish = player.moveWish;
+    const pushing = wish && Math.hypot(wish.x, wish.z) > 0.5;
+    if (player.moveStrength != null && player.moveStrength < 0.2) return { reason: 'no movement input' };
+    if (pushing && !facing(wish.x, wish.z)) return { reason: 'not moving forward' };
+    if (speed >= cfg.minSpeed && (!pushing || facing(player.velocity.x / speed, player.velocity.z / speed)
+      && (wish.x * player.velocity.x + wish.z * player.velocity.z) >= speed * 0.95)) {
+      return { dx: player.velocity.x / speed, dz: player.velocity.z / speed, speed };
     }
-    return { dx, dz, speed: moving, ledgeOnly };
+    if (!pushing || !player.grounded) return { reason: 'moving too slowly' };
+    const dx = wish.x, dz = wish.z;
+    const contact = findObstacle(player.position, floorY, dx, dz, 0);
+    if (contact.box && !contact.box.ledge) {
+      return { dx, dz, speed: cfg.pushSpeed, exitSpeed: Math.min(speed, cfg.pushSpeed), contact: contact.box };
+    }
+    return { dx, dz, speed: cfg.ledge.pushSpeed, ledgeOnly: true };
   }
 
   // Intent: a vault only goes roughly where you are LOOKING (feel.vault.maxLookDegrees between your view and the direction
@@ -347,14 +349,15 @@ export function createVault({ player, colliders, getBodies = () => [] }) {
   // A second check (findObstacle, per obstacle): your view must also be near straight over the obstacle itself
   // (feel.vault.maxFaceDegrees), or looking along a counter while drifting into it diagonally (W+D) vaulted it.
   // A balcony rail (always climbed straight over, so its vault direction IS straight over) has one limit: ledge.maxLookDegrees.
-  const facing = (dx, dz, degrees = cfg.maxLookDegrees) => -Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz >= Math.cos(degrees * DEG_TO_RAD);
+  const facing = (dx, dz, degrees = cfg.maxLookDegrees) => -Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz >= Math.cos(degrees * DEG_TO_RAD) - 1e-9;
 
   // Try straight ahead, then a few slightly angled paths (a blocked landing can often be dodged).
   // The turned paths only dodge a blocked LANDING of the obstacle straight ahead: never another obstacle (they used to pick up
   // the next counter along, 1 m away in HOFFMAN'S), and never a straight vault refused for anything else (too steep, too far,
   // wrong height, or not where you look: turning the path toward your view to rescue that was a sideways vault).
   function searchPlan(start, floorY, t, only = null) {
-    const ahead = findObstacle(start, floorY, t.dx, t.dz, cfg.reach, t.ledgeOnly, only);
+    if (t.contact && only && only !== t.contact) return { reason: 'different obstacle' };
+    const ahead = findObstacle(start, floorY, t.dx, t.dz, cfg.reach, t.ledgeOnly, only ?? t.contact);
     if (!ahead.box) return { reason: ahead.reason };
     let firstReason = null;
     for (const degrees of cfg.directionSearchDegrees) {
@@ -387,6 +390,24 @@ export function createVault({ player, colliders, getBodies = () => [] }) {
 
   const projected = new THREE.Vector3();
 
+  // Both the HUD and jump buffering use the same target, time budget and clearance checks.
+  function forecast(only = null) {
+    const ready = readiness();
+    if (ready.reason || !player.grounded) return null;
+    const t = travel(ready.floorY);
+    if (t.reason) return null;
+    const found = findObstacle(player.position, ready.floorY, t.dx, t.dz, cfg.magnetRange, t.ledgeOnly, only ?? t.contact);
+    if (!found.box) return null;
+    if (found.near <= cfg.reach) return searchPlan(player.position, ready.floorY, t, found.box).plan;
+    const closing = found.box.ledge ? Math.max(cfg.ledge.minClosing, t.dx * found.dx + t.dz * found.dz) : 1;
+    const step = t.speed / feel.simulation.tickRate;
+    const advance = Math.ceil((found.near - cfg.reach) / (closing * step)) * step;
+    if (advance > t.speed * cfg.magnetSeconds) return null;
+    projected.set(player.position.x + t.dx * advance, player.position.y, player.position.z + t.dz * advance);
+    if (!clearAt(projected)) return null;
+    return searchPlan(projected, ready.floorY, t, found.box).plan;
+  }
+
   return {
     get active() { return state !== null; },
     get progress() { return state ? state.time / state.duration : null; },
@@ -396,34 +417,14 @@ export function createVault({ player, colliders, getBodies = () => [] }) {
     // The press (magnet false) remembers WHICH obstacle; while the press is held ({ magnet: true }, here and in tryStart) only
     // that one counts, so running past the counter you pressed at never vaults the next one along instead.
     ahead({ magnet = false } = {}) {
-      if (!magnet) magnetBox = null;
-      const ready = readiness();
-      if (ready.reason) return false;
-      const t = travel();
-      if (t.reason) return false;
       if (magnet && !magnetBox) return false;
-      const found = findObstacle(player.position, ready.floorY, t.dx, t.dz, cfg.magnetRange, t.ledgeOnly, magnet ? magnetBox : null);
-      // (only worth holding the jump for if the vault would go where you look: a rail's is straight over it)
-      const worth = !!found.box && (found.box.ledge ? facing(found.dx, found.dz, cfg.ledge.maxLookDegrees) : facing(t.dx, t.dz));
-      if (!magnet && worth) magnetBox = found.box;
-      return worth;
+      const plan = forecast(magnet ? magnetBox : null);
+      if (!magnet) magnetBox = plan?.box ?? null;
+      return !!plan;
     },
 
-    // Would a jump press now end in a vault (now, or once the magnet brings you into reach)?
     preview() {
-      const ready = readiness();
-      if (ready.reason || !player.grounded) return false;
-      const t = travel();
-      if (t.reason) return false;
-      const found = findObstacle(player.position, ready.floorY, t.dx, t.dz, cfg.magnetRange, t.ledgeOnly);
-      if (!found.box) return false;
-      // Where you'll be when it comes into reach (keep going straight until then). A rail's gap is measured straight at it,
-      // so an angled run covers more ground to close it.
-      const closing = found.box.ledge ? Math.max(cfg.ledge.minClosing, t.dx * found.dx + t.dz * found.dz) : 1;
-      const advance = Math.max(0, found.near - cfg.reach * cfg.approachFraction) / closing;
-      projected.set(player.position.x + t.dx * advance, player.position.y, player.position.z + t.dz * advance);
-      if (advance > 0 && !clearAt(projected)) return false;
-      return !!searchPlan(projected, ready.floorY, t, found.box).plan; // (the same obstacle the magnet would wait for)
+      return !!forecast(player.vaultHold > 0 ? magnetBox : null);
     },
 
     // { magnet: true }: a held jump press (controller.vaultHold), which only vaults the obstacle it was pressed at (ahead()).
@@ -437,7 +438,7 @@ export function createVault({ player, colliders, getBodies = () => [] }) {
         this.lastResult = ready.reason;
         return false;
       }
-      const t = travel();
+      const t = travel(ready.floorY);
       if (t.reason) {
         this.lastResult = t.reason;
         return false;
@@ -449,6 +450,7 @@ export function createVault({ player, colliders, getBodies = () => [] }) {
       }
       this.lastResult = 'vaulted';
       const plan = result.plan;
+      plan.exitSpeed = t.exitSpeed ?? plan.speed;
       state = plan;
       previous.copy(player.position);
       player.grounded = false;
@@ -488,7 +490,7 @@ export function createVault({ player, colliders, getBodies = () => [] }) {
         state = null;
       } else if (plan.time >= plan.duration) {
         const keep = Math.max(0, Math.min(1, player.stats.vaultMomentumRetention));
-        player.velocity.set(plan.dx * plan.speed * keep, 0, plan.dz * plan.speed * keep);
+        player.velocity.set(plan.dx * plan.exitSpeed * keep, 0, plan.dz * plan.exitSpeed * keep);
         player.grounded = true;
         player.timeSinceGrounded = 0;
         state = null;

@@ -9,8 +9,10 @@ export function createJanitorBehavior({ zombie, scene, colliders, player, powerU
   group.name = 'janitorWetFloor';
   const fill = new THREE.CircleGeometry(cfg.radius, cfg.segments);
   const rim = new THREE.RingGeometry(cfg.radius - cfg.rimWidth, cfg.radius, cfg.segments);
-  const material = new THREE.MeshBasicMaterial({ color: cfg.color, opacity: cfg.opacity, transparent: true, depthWrite: false });
-  const edge = new THREE.MeshBasicMaterial({ color: cfg.rim, opacity: cfg.rimOpacity, transparent: true, depthWrite: false });
+  const material = new THREE.MeshBasicMaterial({ color: cfg.color, opacity: cfg.opacity, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const edge = new THREE.MeshBasicMaterial({ color: cfg.rim, opacity: cfg.rimOpacity, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   scene.add(group);
 
   const patches = [];

@@ -27,7 +27,7 @@ const between = ([a, b]) => a + Math.random() * (b - a);
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function createKioskSpectacle({ scene, events, camera, kiosk = null, equipment = null, effects = null, sound = null }) {
+export function createKioskSpectacle({ scene, events, camera, kiosk = null, equipment = null, effects = null, sound = null, soundStage = null }) {
   const group = new THREE.Group();
   group.name = 'kiosk_spectacle';
   scene.add(group);
@@ -179,15 +179,20 @@ export function createKioskSpectacle({ scene, events, camera, kiosk = null, equi
     }
     effects?.flash(at, s.flash, { size: 0.6, seconds: 0.18 });
     word(S.words.sentry, position.clone().setY(position.y + 1.5), S.words.size * 0.8);
-    sound?.play('sentryBreak');
+    if (soundStage) soundStage.play('sentryBreak', { position: at, def: { profile: 'body', maxDistance: 26 } });
+    else sound?.play('sentryBreak');
   });
 
   listen('kioskHawk', ({ siteId, kind, line }) => {
     const site = kiosk?.sites.find((s) => s.id === siteId);
     if (!site) return;
     site.cart.say(line);
-    const near = camera.position.distanceTo(site.cart.stand) <= cfg.hawk.radius * 1.5;
-    if (near) sound?.play(kind === 'duck' ? 'kevinYelp' : 'kevinShout');
+    const cue = kind === 'duck' ? 'kevinYelp' : 'kevinShout';
+    if (soundStage) {
+      soundStage.play(cue, { position: site.cart.stand, def: { profile: 'voice', maxDistance: cfg.hawk.radius * 2 } });
+    } else if (camera.position.distanceTo(site.cart.stand) <= cfg.hawk.radius * 1.5) {
+      sound?.play(cue);
+    }
   });
 
   const clear = () => {

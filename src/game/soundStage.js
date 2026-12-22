@@ -141,25 +141,34 @@ export function createSoundStage({ map, player, sound, zombies = () => [], cfg =
     return out;
   }
 
-  function play(name, { emitter = null, def = null, volume = 1 } = {}) {
-    if (!emitter?.position) return sound.play(name, { volume });
+  function play(name, { emitter = null, position = null, def = null, volume = 1, pitch = 1, step = 0, exact = false } = {}) {
+    if (!position && !emitter?.position) return sound.play(name, { volume, pitch, step });
     readListener();
     const profileId = cfg.profiles[def?.profile] ? def.profile : 'body';
     const profile = profileFor(def);
-    const point = sourcePoint(emitter, profileId, {});
+    const fixedPoint = position ? { x: position.x, y: position.y, z: position.z } : null;
+    const resolvePoint = (out) => {
+      if (fixedPoint) { out.x = fixedPoint.x; out.y = fixedPoint.y; out.z = fixedPoint.z; return out; }
+      if (exact) {
+        out.x = emitter.position.x; out.y = emitter.position.y; out.z = emitter.position.z;
+        return out;
+      }
+      return sourcePoint(emitter, profileId, out);
+    };
+    const point = resolvePoint({});
     if (Math.hypot(point.x - listener.x, point.y - listener.y, point.z - listener.z) >= profile.max) return null;
-    let recipe = name, pitch = 1, surface = null;
-    if (STEP_PROFILES.has(profileId)) {
+    let recipe = name, resolvedPitch = pitch, surface = null;
+    if (!fixedPoint && !exact && STEP_PROFILES.has(profileId)) {
       surface = surfaceAt(zoneAt(point));
       if (audio.sounds[`${name}@${surface}`]) recipe = `${name}@${surface}`;
-      pitch = cfg.surfaces[surface]?.pitch ?? 1;
+      resolvedPitch = pitch * (cfg.surfaces[surface]?.pitch ?? 1);
     }
     const opts = { volume, surface };
     const spatial = {
       priority: profile.priority,
-      place: (out) => { readListener(); return place(sourcePoint(emitter, profileId, point), profile, out, opts); },
+      place: (out) => { readListener(); return place(resolvePoint(point), profile, out, opts); },
     };
-    return sound.play(recipe, { pitch, spatial });
+    return sound.play(recipe, { pitch: resolvedPitch, step, spatial });
   }
 
   // ---- The crowd bed: the whole horde as one murmur, where the horde is ----------------------------------------

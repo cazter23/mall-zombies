@@ -49,7 +49,7 @@ export function createHazard({
   onStop,
   note = null, // optional () => text | null: one more term on the switch's own prompt (the fountain's closing-duty count)
 }) {
-  const { scene, map, events, pricing, interactions, player, health, state, sound, effects, surfaces } = ctx;
+  const { scene, map, events, pricing, interactions, player, health, state, sound, soundStage, effects, surfaces } = ctx;
   const { rig, show } = buildHazardSwitch(cfg.switchStyle ?? 'breaker', {
     position: feature.position,
     normal: feature.normal,
@@ -102,7 +102,10 @@ export function createHazard({
     graceLeft = cfg.playerGraceSeconds ?? 0;
     show(phase, progress(), 0);
     const s = hazards.switchStatus;
-    if (cfg.triggerSound) sound?.play(cfg.triggerSound);
+    if (cfg.triggerSound) {
+      if (soundStage) soundStage.play(cfg.triggerSound, { position: rig.position, def: { profile: 'cue', maxDistance: 32 } });
+      else sound?.play(cfg.triggerSound);
+    }
     effects?.splat?.(rig.position, UP, s.sparkColors, s.sparkCount);
     effects?.flash?.(rig.position, s.activeColor, { size: s.flashSize, seconds: s.flashSeconds });
     onActivate?.();

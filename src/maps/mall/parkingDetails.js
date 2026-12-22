@@ -35,6 +35,7 @@ export function buildParkingDetails({ kit, looks }) {
   fade.addColorStop(0, 'rgba(255,255,255,0)'); fade.addColorStop(.5, 'rgba(255,255,255,.8)');
   fade.addColorStop(1, 'rgba(255,255,255,0)'); hc.fillStyle = fade; hc.fillRect(0, 0, 4, 128);
   const hazeTexture = new THREE.CanvasTexture(hazeCanvas);
+  hazeTexture.colorSpace = THREE.SRGBColorSpace;
   for (const spec of D.atmosphere.haze) {
     const material = new THREE.MeshBasicMaterial({ map: hazeTexture, color: 0xcba997,
       transparent: true, opacity: spec.opacity, depthWrite: false, side: THREE.DoubleSide });
@@ -81,7 +82,7 @@ export function buildParkingDetails({ kit, looks }) {
     for (const [x, z, w, h] of D.wear.puddles) {
       const mesh = new THREE.Mesh(new THREE.CircleGeometry(.5, 20).rotateX(-Math.PI / 2), wet);
       mesh.scale.set(w * .9, 1, h * .9);
-      mesh.position.set(x, .008, z);
+      mesh.position.set(x, L.gloss.y, z);
       mesh.name = 'parking_detail_puddle_gloss';
       kit.group.add(mesh);
     }
@@ -213,8 +214,8 @@ export function buildParkingDetails({ kit, looks }) {
       plane('puddle_sheen', x, .007, z, w * .55, h * .12, sheenMat);
     }
     for (const [x, z] of D.wear.drains) {
-      box('drain_frame', x, .022, z, .72, .025, .46, dark);
-      for (let j = 0; j < 8; j++) box('drain_bar', x - .3 + j * .085, .042, z, .035, .02, .4, metal);
+      box('drain_frame', x, .004, z, .72, .008, .46, dark);
+      for (let j = 0; j < 8; j++) box('drain_bar', x - .3 + j * .085, .009, z, .035, .01, .4, metal);
     }
     for (const [x, z] of D.wear.weeds) {
       for (let i = 0; i < 5; i++) {
@@ -409,7 +410,7 @@ export function buildParkingDetails({ kit, looks }) {
     // Row letters and campaign banners on the light poles.
     const campaignCanvas = canvasOf(256, 512);
     paintCampaign(campaignCanvas.getContext('2d'), 256, 512, concourse.campaign);
-    const bannerMaterial = new THREE.MeshBasicMaterial({ map: textureOf(campaignCanvas), toneMapped: false });
+    const bannerMaterial = new THREE.MeshStandardMaterial({ map: textureOf(campaignCanvas), roughness: 0.65 });
     const B = Rz.poleBanner;
     P.lamps.forEach((l, i) => {
       for (const facing of ['x+', 'x-']) {

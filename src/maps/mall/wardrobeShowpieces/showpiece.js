@@ -19,6 +19,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { makeSignTexture } from '../../../world/textures.js';
+import { printedMaterial, signPixels } from '../../../world/mapKit.js';
 import { showpieces as cfg, wardrobeItems } from '../../../config/wardrobe.js';
 
 export function createShowpiece({ kit, name, color, position, yaw }) {
@@ -75,8 +76,8 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
   }
   // A flat sign facing +Z (of its parent). Dims with the showpiece when sold.
   function sign(text, width, height, at, { background = '#2b1a12', textColor = '#ffedca', parent = live, style } = {}) {
-    const texture = makeSignTexture(text, { background, color: textColor, aspect: width / height, style });
-    const mesh = place(new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture })), at);
+    const texture = makeSignTexture(text, { background, color: textColor, aspect: width / height, style, pixelsWide: signPixels(width) });
+    const mesh = place(new THREE.Mesh(new THREE.PlaneGeometry(width, height), printedMaterial(texture)), at);
     parent.add(mesh);
     signs.push(mesh.material);
     return mesh;
@@ -124,7 +125,13 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
   function applyDim(next) {
     dimmed = next;
     const shade = dimmed ? cfg.soldSign : 1;
-    for (const material of signs) material.color.setScalar(shade);
+    for (const material of signs) {
+      material.color.setScalar(shade);
+      if (material.emissiveIntensity > 0 || material.userData?.baseEmissive != null) {
+        material.userData.baseEmissive ??= material.emissiveIntensity;
+        material.emissiveIntensity = material.userData.baseEmissive * shade;
+      }
+    }
     for (const t of tints) t.material.color.copy(t.base).multiplyScalar(dimmed ? cfg.soldTint : 1);
     for (const mesh of cards.open) mesh.visible = !soldOut;
     for (const mesh of cards.sold) mesh.visible = soldOut;
@@ -177,7 +184,7 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
     },
   };
 
-  return { root, still, live, handle, solid, glow, moving, sign, card, banner, neonFrame, place, animate: (fn) => anims.push(fn) };
+  return { root, still, live, handle, solid, glow, moving, sign, card, banner, neonFrame, place, signs, animate: (fn) => anims.push(fn) };
 }
 
 export function createFloorShowpiece(kit, spot, floorY) {

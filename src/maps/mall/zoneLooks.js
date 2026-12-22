@@ -471,11 +471,11 @@ export function buildDepartmentStoreLook({ looks, kit, layout, keepClear = [] })
   facade('hoffman_bust_shirt', display - .042, 1.61, .259, display + .042, 1.95, .273, plaster);
   plaque('EVENINGWEAR', display, .94, hallNorth - .246, .60, .19, -1);
 
-  // An inset-looking runner guides the approach from the gate without changing the floor collision.
+  // An inset-looking runner guides the approach from the gate without changing the floor collision (below contact shadows 0.007).
   const runner = (name, x0, x1, z0, z1, top, material) =>
-    kit.box(x0, top - .008, z0, x1, top, z1, material, { collide: false, name });
-  runner('hoffman_runner_border', gateX - 1.18, gateX + 1.18, r.minZ + .16, r.minZ + 3.5, .022, brass);
-  runner('hoffman_runner', gateX - 1.115, gateX + 1.115, r.minZ + .222, r.minZ + 3.438, .029, velvet);
+    kit.box(x0, top - .003, z0, x1, top, z1, material, { collide: false, name });
+  runner('hoffman_runner_border', gateX - 1.18, gateX + 1.18, r.minZ + .16, r.minZ + 3.5, .004, brass);
+  runner('hoffman_runner', gateX - 1.115, gateX + 1.115, r.minZ + .222, r.minZ + 3.438, .006, velvet);
 
   // Warm display spill on each side of the entrance.
   const P = look.hallway.pools;

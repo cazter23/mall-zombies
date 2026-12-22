@@ -155,7 +155,7 @@ export function buildDepartmentStoreDetails({ kit, layout: S }) {
     box('booth_mirror_frame', mx0 - 0.04, my0 - 0.04, backZ - 0.056, mx1 + 0.04, my0, backZ - 0.022, P.brass);
     box('booth_mirror_frame', mx0 - 0.04, my0, backZ - 0.056, mx0, my1, backZ - 0.022, P.brass);
     box('booth_mirror_frame', mx1, my0, backZ - 0.056, mx1 + 0.04, my1, backZ - 0.022, P.brass);
-    box('booth_mirror', mx0, my0, backZ - 0.042, mx1, my1, backZ - 0.028, 0xc9dce6, { metalness: 0.9, roughness: 0.08, emissive: 0x7aaabd, emissiveIntensity: 0.35 });
+    box('booth_mirror', mx0, my0, backZ - 0.042, mx1, my1, backZ - 0.028, 0xb8cbd6, { metalness: 0.85, roughness: 0.12 });
     // Real 3D bench with upholstered cushion, wood apron & 4 legs along the west side wall
     const bx0 = o.x0 + 0.04, bx1 = o.x0 + 0.44, bz0 = front + 0.46, bz1 = front + 1.32;
     box('booth_bench', bx0, 0.41, bz0, bx1, 0.48, bz1, P.burgundy);
@@ -228,7 +228,7 @@ export function buildDepartmentStoreDetails({ kit, layout: S }) {
     box('wall_mirror_bezel', x + 0.056, m.y0, m.z0, x + 0.118, m.y0 + 0.02, m.z1, P.brass);
     box('wall_mirror_bezel', x + 0.056, m.y0 + 0.02, m.z0, x + 0.118, m.y1 - 0.02, m.z0 + 0.02, P.brass);
     box('wall_mirror_bezel', x + 0.056, m.y0 + 0.02, m.z1 - 0.02, x + 0.118, m.y1 - 0.02, m.z1, P.brass);
-    box('wall_mirror', x + 0.044, m.y0 + 0.02, m.z0 + 0.02, x + 0.054, m.y1 - 0.02, m.z1 - 0.02, 0xc9dce6, { metalness: 0.9, roughness: 0.08, emissive: 0x7aaabd, emissiveIntensity: 0.35 });
+    box('wall_mirror', x + 0.044, m.y0 + 0.02, m.z0 + 0.02, x + 0.054, m.y1 - 0.02, m.z1 - 0.02, 0xb8cbd6, { metalness: 0.85, roughness: 0.12 });
     // Mirror header plaque + twin warm sconce bulbs
     box('wall_mirror_header', x + 0.01, m.y1 + 0.12, (m.z0 + m.z1) / 2 - 0.78, x + 0.06, m.y1 + 0.36, (m.z0 + m.z1) / 2 + 0.78, P.plum);
     for (const sz of [m.z0 + 0.25, m.z1 - 0.25]) {

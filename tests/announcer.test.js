@@ -58,6 +58,23 @@ test("Build-A-Blaster's collect line comes before its certificate; a Flash Sale 
   assert.deepEqual(announcements(t, h2).map((a) => a.text), ['Sale over']);
 });
 
+test('archiveOnly PA lines never call sound.playPA or chime', () => {
+  const events = createEvents();
+  const shown = [], sounds = [], spoken = [];
+  const announcer = createAnnouncer({
+    events,
+    hud: { showAnnouncement: (a) => { shown.push(a); return true; } },
+    sound: { play: (s) => sounds.push(s), playPA: (t) => spoken.push(t) },
+    state: {},
+  });
+  announcer.runAndFeatures();
+  events.emit('ritualStage', { pa: pa('Working on your order.') });
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].archiveOnly, true);
+  assert.deepEqual(sounds, []);
+  assert.deepEqual(spoken, []);
+});
+
 test('features.instanceOf finds a built feature by kind; instancesOf lists them all', () => {
   const t = headlessGame();
   const { features } = t.g;
@@ -350,4 +367,36 @@ test('encoreBanner & warranty claimPa pools: counts, voice, uniqueness, and inje
       Math.random = savedRandom;
     }
   }
+});
+
+test('immediate gameplay SFX play right away behind queued PA, and preempting stops prior PA voice', () => {
+  const events = createEvents();
+  const played = [], spoken = [], stopped = [];
+  const callbacks = [];
+  const hud = {
+    supportsAnnouncementHooks: true,
+    showAnnouncement: (a, hooks) => {
+      if (a.priority > 1 || callbacks.length === 0) hooks?.onStart?.();
+      callbacks.push({ a, hooks });
+      return true;
+    },
+  };
+  const sound = {
+    play: (id) => played.push(id),
+    playPA: (text, opts) => { spoken.push({ text, opts }); return false; },
+    stopPA: () => stopped.push('stop'),
+  };
+  const announcer = createAnnouncer({ events, hud, sound, state: {} });
+  announcer.runAndFeatures();
+  announcer.bossesAndIncentives();
+  // First banner is up and speaking.
+  events.emit('kioskStock', { pa: pa('Kevin is open') });
+  assert.deepEqual(played, ['paChime']);
+  // Power-up collected while another banner is active: its SFX fires immediately instead of waiting in queue.
+  events.emit('powerUpCollect', { pa: pa('Double points'), sound: 'incentiveRestock' });
+  assert.deepEqual(played, ['paChime', 'incentiveRestock']);
+  // Higher-priority preemption calls stopPA even when the new banner has no voice clip.
+  const stopsBefore = stopped.length;
+  events.emit('bossSpawn', { zombie: { type: bossTypes.janitor }, round: 5, encore: false });
+  assert.ok(stopped.length > stopsBefore, 'preempting banner stops prior PA voice');
 });

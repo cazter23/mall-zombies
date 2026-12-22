@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { returnQuest as cfg } from '../../config/returnQuest.js';
 import { makeSignTexture } from '../../world/textures.js';
+import { signPixels } from '../../world/mapKit.js';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const plane = new THREE.PlaneGeometry(1, 1);
@@ -24,7 +25,7 @@ export function buildRefundSign(feature, { scene, shootables, sound, returnQuest
   group.add(hinge);
   const boardMaterial = new THREE.MeshStandardMaterial({ color: board.color, roughness: 0.6, flatShading: true });
   const printMaterial = new THREE.MeshBasicMaterial({
-    map: makeSignTexture(cfg.sign.text, { background: print.background, color: print.color, aspect: print.aspect, subtext: cfg.sign.subtext }),
+    map: makeSignTexture(cfg.sign.text, { background: print.background, color: print.color, aspect: print.aspect, subtext: cfg.sign.subtext, pixelsWide: signPixels(print.width) }),
   });
   for (const side of [1, -1]) {
     const leaf = new THREE.Group();

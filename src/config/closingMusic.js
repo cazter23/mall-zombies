@@ -67,7 +67,8 @@ const lastCall = {
 
 export const closingMusic = {
   track: lastCall,
-  volume: 0.9, // x the music volume setting
+  volume: 0.38, // x the music volume setting (Classic synth: ~1.9x Galleria FM instead of 4.5x)
+  studioVolume: 0.8, // Studio MP3 scores balance against Studio Galleria FM (radio.studioGain = 2.4)
   fadeInSeconds: 1.2,
   fadeOutSeconds: 1.5, // when the run ends or resets with her still there
   radioDuck: 0, // Galleria FM fades completely out during boss/finale scores (no key clash)

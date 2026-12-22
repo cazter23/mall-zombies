@@ -1,6 +1,6 @@
 // =============================================================================
 // SET PIECES (visual overhaul step 6): one signature scene per area, built from 3D sculpted silhouettes and canvas textures.
-//   hallway     a bank of stepped 1986 arcade cabinets at the west end of the south wall, one still running its attract mode
+//   hallway     a bank of 4 distinct 1986 arcade cabinets on the north wall (Pac-Shopper, Galaxy Raiders live, Street Mall II 2P, broken Mall Drift racer)
 //   startRoom   a wall of recessed-bezel CRT TVs on the back wall: static, rabbit ears, and two looping the store's last SALE ad
 //   megaMart    a collapsed PYRAMID OF SAVINGS on a 3D cardboard plinth: metallic-rimmed cans spilled across the east corner
 //   level2      a mannequin display in the Promenade's south-east corner: rounded heads, shoes, stepped circular plinths
@@ -18,7 +18,7 @@ import { drawType } from '../../world/typeKit.js';
 
 // Where they go (data, so moving one is one line). Footprints are x0, z0, x1, z1.
 export const SET_PIECES = {
-  arcade: { x0: -19.7, x1: -16.6, wallZ: -2, facing: 1, depth: 0.85, height: 1.9 }, // the hallway's south wall, west end (under a banner)
+  arcade: { x0: -14.33, x1: -11.53, wallZ: 6, facing: -1, depth: 0.85, height: 1.9 }, // the hallway's north wall, east of HOFFMAN'S vitrine and west of the Sunny poster
   tvWall: { x0: -1.9, x1: 1.9, wallZ: 16, depth: 0.7 }, // the start room's back wall, under EVERYTHING MUST GO
   pyramid: { x0: 33.05, x1: 33.95, z0: -22.6, z1: -19.9 }, // the Mega Mart's back walkway, east corner
   mannequins: { x0: 17.5, x1: 19.6, z0: -1.95, z1: -0.85 }, // level 2's south-east corner
@@ -72,10 +72,39 @@ function makeAdTexture(frame) {
   return t;
 }
 
-// Pixel-art attract-mode canvas screens (shared across arcade cabinets, nearest-filtered for crisp 1986 pixels).
+// Pixel-art attract-mode & glass canvas screens (nearest-filtered for crisp 1986 pixels).
 function makeArcadeAttractTexture(kind) {
   const c = canvas(128, 96);
   const g = c.getContext('2d');
+  if (kind === 'cracked') {
+    // Dark dead CRT glass with faint reflection and diagonal spiderweb cracks
+    const grad = g.createLinearGradient(0, 0, 128, 96);
+    grad.addColorStop(0, '#14171c');
+    grad.addColorStop(0.5, '#0b0d11');
+    grad.addColorStop(1, '#12151a');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 96);
+    g.fillStyle = 'rgba(255,255,255,0.06)';
+    g.beginPath();
+    g.moveTo(10, 0); g.lineTo(48, 0); g.lineTo(18, 96); g.lineTo(0, 96); g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(210,225,240,0.42)';
+    g.lineWidth = 1.5;
+    const rays = [[0, 6], [128, 30], [108, 96], [24, 96], [0, 64], [78, 0]];
+    for (const [rx, ry] of rays) {
+      g.beginPath(); g.moveTo(46, 36); g.lineTo(rx, ry); g.stroke();
+    }
+    g.strokeStyle = 'rgba(255,255,255,0.22)';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(64, 24); g.lineTo(86, 46); g.lineTo(74, 70); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    for (let y = 0; y < 96; y += 3) g.fillRect(0, y, 128, 1);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.NearestFilter;
+    return t;
+  }
+
   g.fillStyle = '#070916';
   g.fillRect(0, 0, 128, 96);
   if (kind === 'space') {
@@ -109,6 +138,48 @@ function makeArcadeAttractTexture(kind) {
     g.fillRect(58, 72, 12, 4);
     g.fillRect(55, 76, 18, 3);
     drawType(g, 'INSERT COIN', 64, 89, { role: 'led', size: 14, fill: '#ffd23f', maxWidth: 116 });
+  } else if (kind === 'fighter') {
+    // Dusk dojo backdrop
+    const sky = g.createLinearGradient(0, 16, 0, 62);
+    sky.addColorStop(0, '#2a1638');
+    sky.addColorStop(0.6, '#7a2540');
+    sky.addColorStop(1, '#d96b27');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 128, 62);
+    // Mall skyline silhouette
+    g.fillStyle = '#181024';
+    g.fillRect(0, 44, 24, 18); g.fillRect(28, 36, 18, 26); g.fillRect(52, 46, 24, 16); g.fillRect(84, 34, 22, 28); g.fillRect(108, 42, 20, 20);
+    // Checkered arcade floor
+    g.fillStyle = '#3f2e3a';
+    g.fillRect(0, 62, 128, 34);
+    g.fillStyle = '#5a4352';
+    for (let x = 0; x < 128; x += 16) g.fillRect(x, 62, 8, 12);
+    // Health bars + timer
+    g.fillStyle = '#140c18';
+    g.fillRect(8, 8, 44, 8); g.fillRect(76, 8, 44, 8);
+    g.fillStyle = '#ffd23f';
+    g.fillRect(9, 9, 36, 6); g.fillRect(94, 9, 25, 6);
+    g.fillStyle = '#e0352b';
+    g.fillRect(45, 9, 6, 6); g.fillRect(77, 9, 17, 6);
+    drawType(g, '88', 64, 13, { role: 'led', size: 12, fill: '#ffffff', maxWidth: 20 });
+    // P1 fighter (white gi, red headband)
+    g.fillStyle = '#f2f2f2';
+    g.fillRect(30, 42, 12, 16); g.fillRect(28, 58, 6, 14); g.fillRect(38, 58, 6, 14);
+    g.fillStyle = '#f0c49a';
+    g.fillRect(32, 32, 8, 10); g.fillRect(42, 44, 10, 5);
+    g.fillStyle = '#e0352b';
+    g.fillRect(31, 32, 10, 3); g.fillRect(22, 33, 9, 2);
+    // P2 fighter (crimson gi)
+    g.fillStyle = '#d9364f';
+    g.fillRect(86, 42, 12, 16); g.fillRect(84, 58, 6, 14); g.fillRect(94, 58, 6, 14);
+    g.fillStyle = '#e3b088';
+    g.fillRect(88, 32, 8, 10); g.fillRect(76, 46, 10, 5);
+    g.fillStyle = '#22e8ff';
+    g.fillRect(62, 42, 12, 8); // clash spark
+    g.fillStyle = '#ffffff';
+    g.fillRect(65, 44, 6, 4);
+    drawType(g, 'ROUND 1', 64, 26, { role: 'arcade', size: 11, fill: '#ffd23f', maxWidth: 96 });
+    drawType(g, 'FIGHT!', 64, 86, { role: 'led', size: 14, fill: '#ff7a1f', maxWidth: 116 });
   } else {
     // Classic pixel maze attract screen
     drawType(g, 'HIGH 99500', 64, 9, { role: 'led', size: 14, fill: '#ffd23f', maxWidth: 120 });
@@ -142,6 +213,142 @@ function makeArcadeAttractTexture(kind) {
   return t;
 }
 
+// Per-cabinet retro graphic marquee textures (stripes, borders, stars, checkered corners).
+function makeArcadeMarqueeTexture(kind, title) {
+  const c = canvas(256, 84);
+  const g = c.getContext('2d');
+  if (kind === 'pac') {
+    const bg = g.createLinearGradient(0, 0, 0, 84);
+    bg.addColorStop(0, '#ffd23f');
+    bg.addColorStop(1, '#ff981a');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 84);
+    g.strokeStyle = '#1b3d8f';
+    g.lineWidth = 6;
+    g.strokeRect(5, 5, 246, 74);
+    // Retro corner pellets
+    g.fillStyle = '#fff5cc';
+    for (const [px, py] of [[22, 22], [22, 62], [234, 22], [234, 62]]) {
+      g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill();
+    }
+    drawType(g, title, 128, 46, { role: 'arcade', size: 30, fill: '#d92121', stroke: '#1b3d8f', strokeWidth: 5, maxWidth: 204 });
+  } else if (kind === 'galaxy') {
+    const bg = g.createLinearGradient(0, 0, 0, 84);
+    bg.addColorStop(0, '#0a0e2c');
+    bg.addColorStop(1, '#26104a');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 84);
+    g.fillStyle = '#ff4fa3'; g.fillRect(0, 62, 256, 5);
+    g.fillStyle = '#22e8ff'; g.fillRect(0, 70, 256, 5);
+    const rand = seededRandom(901);
+    for (let s = 0; s < 28; s++) {
+      g.fillStyle = s % 3 ? '#ffffff' : '#63e6ff';
+      g.fillRect(Math.floor(rand() * 252), Math.floor(rand() * 56), 2, 2);
+    }
+    g.strokeStyle = '#22e8ff';
+    g.lineWidth = 3;
+    g.strokeRect(4, 4, 248, 76);
+    drawType(g, title, 128, 38, { role: 'arcade', size: 28, fill: '#22e8ff', stroke: '#ff4fa3', strokeWidth: 4, maxWidth: 224 });
+  } else if (kind === 'fighter') {
+    const bg = g.createLinearGradient(0, 0, 256, 84);
+    bg.addColorStop(0, '#3a0b1d');
+    bg.addColorStop(0.5, '#b82534');
+    bg.addColorStop(1, '#ff7a1f');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 84);
+    // Diagonal slash accent
+    g.fillStyle = 'rgba(255,210,63,0.28)';
+    g.beginPath(); g.moveTo(18, 84); g.lineTo(74, 0); g.lineTo(104, 0); g.lineTo(48, 84); g.closePath(); g.fill();
+    g.strokeStyle = '#ffd23f';
+    g.lineWidth = 5;
+    g.strokeRect(4, 4, 248, 76);
+    drawType(g, title, 128, 44, { role: 'arcade', size: 30, fill: '#fff4c2', stroke: '#290710', strokeWidth: 6, maxWidth: 228 });
+  } else {
+    // Unlit faded racer marquee with checkered flag edges
+    g.fillStyle = '#1f2930';
+    g.fillRect(0, 0, 256, 84);
+    g.fillStyle = '#b83d78'; g.fillRect(0, 56, 256, 10);
+    g.fillStyle = '#3c8ea6'; g.fillRect(0, 68, 256, 6);
+    for (let cx = 0; cx < 2; cx++) {
+      for (let r = 0; r < 6; r++) {
+        for (let col = 0; col < 2; col++) {
+          g.fillStyle = (r + col) % 2 ? '#cfd4d8' : '#161a1e';
+          g.fillRect(cx ? 232 + col * 10 : 4 + col * 10, 8 + r * 11, 10, 11);
+        }
+      }
+    }
+    drawType(g, title, 128, 34, { role: 'arcade', size: 28, fill: '#a9b3ba', stroke: '#101418', strokeWidth: 4, maxWidth: 196 });
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Diagonal black-and-yellow hazard tape for the broken arcade cabinet.
+function makeCautionTapeTexture() {
+  const c = canvas(128, 24);
+  const g = c.getContext('2d');
+  g.fillStyle = '#f2c230';
+  g.fillRect(0, 0, 128, 24);
+  g.fillStyle = '#1a1b1f';
+  for (let x = -24; x < 152; x += 24) {
+    g.beginPath();
+    g.moveTo(x, 24); g.lineTo(x + 12, 0); g.lineTo(x + 22, 0); g.lineTo(x + 10, 24);
+    g.closePath();
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Masking-taped paper note slapped on the dead CRT glass.
+function makeOutOfOrderNoteTexture() {
+  const c = canvas(128, 84);
+  const g = c.getContext('2d');
+  g.fillStyle = '#efe8d5';
+  g.fillRect(4, 6, 120, 72);
+  g.strokeStyle = '#c4baa0';
+  g.lineWidth = 2;
+  g.strokeRect(4, 6, 120, 72);
+  // Masking tape strips
+  g.fillStyle = 'rgba(222,202,148,0.88)';
+  g.fillRect(42, 0, 44, 14);
+  drawType(g, 'OUT OF', 64, 34, { role: 'clearance', size: 24, fill: '#b81d24', maxWidth: 108 });
+  drawType(g, 'ORDER', 64, 60, { role: 'clearance', size: 24, fill: '#1a1b1f', maxWidth: 108 });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Bold retro stripes for the two outer end cheeks visible down the hallway.
+function makeArcadeSideArtTexture(baseHex, stripeA, stripeB, checkered = false) {
+  const c = canvas(128, 160);
+  const g = c.getContext('2d');
+  g.fillStyle = baseHex;
+  g.fillRect(0, 0, 128, 160);
+  g.fillStyle = stripeA;
+  g.beginPath(); g.moveTo(0, 118); g.lineTo(128, 38); g.lineTo(128, 66); g.lineTo(0, 146); g.closePath(); g.fill();
+  g.fillStyle = stripeB;
+  g.beginPath(); g.moveTo(0, 142); g.lineTo(128, 62); g.lineTo(128, 80); g.lineTo(0, 160); g.closePath(); g.fill();
+  if (checkered) {
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = i % 2 ? '#e4e8ec' : '#161a1e';
+      g.fillRect(10 + i * 16, 18, 16, 14);
+      g.fillStyle = i % 2 ? '#161a1e' : '#e4e8ec';
+      g.fillRect(10 + i * 16, 32, 16, 14);
+    }
+  } else {
+    g.fillStyle = '#fff5cc';
+    g.beginPath(); g.arc(42, 42, 16, 0.35, Math.PI * 2 - 0.35); g.lineTo(42, 42); g.closePath(); g.fill();
+    g.fillRect(72, 38, 9, 9);
+    g.fillRect(94, 38, 9, 9);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function buildSetPieces({ kit, layout, floorY }) {
   const { box, mat, sign, addCollider } = kit;
   const animated = new THREE.Group();
@@ -166,10 +373,10 @@ export function buildSetPieces({ kit, layout, floorY }) {
     return m;
   };
 
-  // --- Hallway: stepped 1986 arcade cabinets -------------------------------------------------------------------------------
+  // --- Hallway: 4 distinct 1986 arcade cabinets (varied silhouettes, widths, controls, CRTs, marquees & end art) ---------
   {
     const A = SET_PIECES.arcade;
-    const f = A.facing; // +1: the wall is at wallZ and the cabinets face +z (into the hallway)
+    const f = A.facing; // -1: north wall at wallZ, cabinets face -z (into the hallway)
     const at = (a) => A.wallZ + f * a; // a point `a` metres out from the wall
     const span = (a0, a1) => [Math.min(at(a0), at(a1)), Math.max(at(a0), at(a1))];
     const zBox = (x0, y0, a0, x1, y1, a1, material, opts = {}) => {
@@ -180,47 +387,101 @@ export function buildSetPieces({ kit, layout, floorY }) {
     addCollider(A.x0, 0, c0, A.x1, A.height, c1).name = 'setpiece_arcade';
     addCollider(A.x0, A.height, c0, A.x1, A.height + perchCap, c1).ignoreShots = true; // the topper: nothing to stand on (a hop from the prop beside it)
     const games = [
-      { name: 'PAC-SHOPPER', body: 0x2b2f8f, trim: 0xffd23f, art: '#ffd23f', ball: 0xffd23f, screen: 'maze' },
-      { name: 'GALAXY RAIDERS', body: 0x1f1f24, trim: 0x22e8ff, art: '#22e8ff', ball: 0x22e8ff, screen: 'space', live: true },
-      { name: 'STREET MALL II', body: 0x8f1f3a, trim: 0xff7a1f, art: '#ff7a1f', ball: 0xff4fa3, screen: 'maze' },
-      { name: 'OUT OF ORDER', body: 0x3a3a40, trim: 0xff2fa8, art: '#ff2fa8', ball: 0xe0352b, screen: 'dead' },
+      {
+        name: 'PAC-SHOPPER', kind: 'pac', width: 0.60, height: 1.76, depth: 0.78, pedA: 0.64,
+        crtBotA: 0.54, crtTopA: 0.50, mqA: 0.72, mqBotY: 1.52,
+        body: 0xc99c2a, trim: 0x244c9e, bezelAccent: 0xffd23f, ball: 0xe0352b,
+        screen: 'maze', controls: 'maze', marqueeGlow: 0.42, litCoin: true,
+        sideArt: { face: 'west', base: '#c99c2a', a: '#244c9e', b: '#d92121', checkered: false },
+      },
+      {
+        name: 'GALAXY RAIDERS', kind: 'galaxy', width: 0.70, height: 1.90, depth: 0.85, pedA: 0.68,
+        crtBotA: 0.58, crtTopA: 0.54, mqA: 0.82, mqBotY: 1.62,
+        body: 0x1c1f2b, trim: 0x22e8ff, bezelAccent: 0x22e8ff, ball: 0x22e8ff,
+        screen: 'space', controls: 'shooter', marqueeGlow: 0.82, litCoin: true, live: true,
+      },
+      {
+        name: 'STREET MALL II', kind: 'fighter', width: 0.84, height: 1.84, depth: 0.85, pedA: 0.68,
+        crtBotA: 0.59, crtTopA: 0.56, mqA: 0.78, mqBotY: 1.57,
+        body: 0x8f1f3a, trim: 0xff7a1f, bezelAccent: 0xff7a1f, ball: 0xff4fa3,
+        screen: 'fighter', controls: 'fighter', marqueeGlow: 0.45, litCoin: true,
+      },
+      {
+        name: 'MALL DRIFT', kind: 'racer', width: 0.66, height: 1.80, depth: 0.82, pedA: 0.66,
+        crtBotA: 0.56, crtTopA: 0.54, mqA: 0.74, mqBotY: 1.56,
+        body: 0x35434c, trim: 0xd43b8c, bezelAccent: null, ball: 0x555961,
+        screen: 'cracked', controls: 'racer', marqueeGlow: 0.04, litCoin: false, broken: true,
+        sideArt: { face: 'east', base: '#35434c', a: '#d43b8c', b: '#3ca8bf', checkered: true },
+      },
     ];
-    const w = (A.x1 - A.x0) / games.length;
-    const d = A.depth; // 0.85
     const dark = mat(0x0c0d10, { roughness: 0.2 });
     const panel = mat(0x23242b);
     const chrome = mat(0xc4c9ce, atmosphere.surfaces.metal);
     const coinDoorMat = mat(0x1b1c22, atmosphere.surfaces.metal);
     const rejectGlow = mat(0xff6b1a, { emissive: 0xff6b1a, emissiveIntensity: 0.9 });
+    const rejectDead = mat(0x523026, { roughness: 0.8 });
     const btnColors = [mat(0xe0352b), mat(0xffd23f), mat(0x3a86ff)];
     const btnWhite = mat(0xf4f1e8);
-    // Two shared pixel-art attract-mode textures reused across cabinets (NOT one unique canvas per cabinet)
+    const btnRed = mat(0xe0352b);
+    const wheelRubber = mat(0x16171a, { roughness: 0.7 });
     const attractSpaceTex = makeArcadeAttractTexture('space');
     const attractMazeTex = makeArcadeAttractTexture('maze');
-    const dimMazeMat = new THREE.MeshBasicMaterial({ map: attractMazeTex, color: 0x7b8899 });
+    const attractFighterTex = makeArcadeAttractTexture('fighter');
+    const crackedTex = makeArcadeAttractTexture('cracked');
+    const cautionTex = makeCautionTapeTexture();
+    const noteTex = makeOutOfOrderNoteTexture();
+    const dimMazeMat = new THREE.MeshBasicMaterial({ map: attractMazeTex, color: 0xb89c6c });
+    const dimFighterMat = new THREE.MeshBasicMaterial({ map: attractFighterTex, color: 0x9aa4b4 });
+    const crackedMat = new THREE.MeshStandardMaterial({ map: crackedTex, roughness: 0.25, metalness: 0.15 });
+    const cautionMat = new THREE.MeshStandardMaterial({ map: cautionTex, roughness: 0.55 });
+    const noteMat = new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.9 });
 
-    // Classic stepped 1986 side-cheek profile (extruded in X, spanning local a = 0.02..0.85, y = 0..1.90)
-    const sideProfile = new THREE.Shape();
-    sideProfile.moveTo(0.02, 0);
-    sideProfile.lineTo(0.68, 0);
-    sideProfile.lineTo(0.68, 0.86);
-    sideProfile.lineTo(d, 0.89); // protruding control deck front
-    sideProfile.lineTo(d, 1.00);
-    sideProfile.lineTo(0.60, 1.05); // deeply recessed CRT bay (~0.18 m back from marquee)
-    sideProfile.lineTo(0.56, 1.56);
-    sideProfile.lineTo(0.80, 1.62); // overhanging backlit marquee box
-    sideProfile.lineTo(0.80, A.height);
-    sideProfile.lineTo(0.02, A.height);
-    sideProfile.closePath();
+    const addJoystick = (x, y, z, ballColor) => {
+      const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.008, 8), dark);
+      washer.position.set(x, y, z);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.068, 6), chrome);
+      shaft.position.set(x, y + 0.036, z);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.021, 8, 6), mat(ballColor));
+      ball.position.set(x, y + 0.074, z);
+      kit.group.add(washer, shaft, ball);
+    };
+    const addButton = (x, y, z, material, r = 0.016) => {
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.002, 0.015, 8), material);
+      btn.position.set(x, y, z);
+      kit.group.add(btn);
+    };
 
-    games.forEach((game, i) => {
-      const x0 = A.x0 + i * w + 0.025;
-      const x1 = x0 + w - 0.05;
+    let cursorX = A.x0;
+    games.forEach((game) => {
+      const x0 = cursorX + 0.02;
+      const x1 = cursorX + game.width - 0.02;
+      cursorX += game.width;
       const cx = (x0 + x1) / 2;
       const cw = x1 - x0;
       const cheekT = 0.036;
       const bodyMat = mat(game.body);
       const trimMat = mat(game.trim);
+      const deckW = cw - cheekT * 2;
+      const d = game.depth;
+      const topY = game.height;
+      const mqBotY = game.mqBotY;
+      const deckBotY = 0.86;
+      const deckTopY = game.controls === 'racer' ? 1.02 : 1.00;
+      const crtTopY = mqBotY - 0.06;
+
+      // Per-cabinet side-cheek silhouette (extruded in X, spanning local a = 0.02..d, y = 0..topY)
+      const sideProfile = new THREE.Shape();
+      sideProfile.moveTo(0.02, 0);
+      sideProfile.lineTo(game.pedA, 0);
+      sideProfile.lineTo(game.pedA, deckBotY);
+      sideProfile.lineTo(d, deckBotY + 0.03);
+      sideProfile.lineTo(d, deckTopY);
+      sideProfile.lineTo(game.crtBotA, deckTopY + 0.04);
+      sideProfile.lineTo(game.crtTopA, crtTopY);
+      sideProfile.lineTo(game.mqA, mqBotY);
+      sideProfile.lineTo(game.mqA, topY);
+      sideProfile.lineTo(0.02, topY);
+      sideProfile.closePath();
 
       // Left & right stepped side cheeks + contrasting T-molding edge strips
       for (const sx of [x0, x1 - cheekT]) {
@@ -229,66 +490,120 @@ export function buildSetPieces({ kit, layout, floorY }) {
         cheek.position.set(f > 0 ? sx + cheekT : sx, 0, A.wallZ);
         cheek.name = 'arcade_cabinet';
         kit.group.add(cheek);
-        // Bright T-molding edge segments along pedestal front, control deck edge & marquee cheek
-        zBox(sx + 0.006, 0.06, 0.675, sx + cheekT - 0.006, 0.86, 0.692, trimMat);
-        zBox(sx + 0.006, 0.88, d - 0.01, sx + cheekT - 0.006, 1.005, d + 0.006, trimMat);
-        zBox(sx + 0.006, 1.615, 0.795, sx + cheekT - 0.006, A.height, 0.812, trimMat);
+        zBox(sx + 0.006, 0.06, game.pedA - 0.005, sx + cheekT - 0.006, deckBotY, game.pedA + 0.012, trimMat);
+        zBox(sx + 0.006, deckBotY + 0.02, d - 0.01, sx + cheekT - 0.006, deckTopY + 0.005, d + 0.006, trimMat);
+        zBox(sx + 0.006, mqBotY - 0.005, game.mqA - 0.005, sx + cheekT - 0.006, topY, game.mqA + 0.012, trimMat);
       }
-      // Lower pedestal core (with recessed dark toe-kick) & upper rear cabinet carcass
-      zBox(x0 + cheekT, 0, 0.02, x1 - cheekT, 0.08, 0.60, dark); // recessed toe-kick
-      zBox(x0 + cheekT, 0.08, 0.02, x1 - cheekT, 0.88, 0.66, bodyMat); // lower pedestal
-      zBox(x0 + cheekT, 0.88, 0.02, x1 - cheekT, 1.62, 0.48, bodyMat); // rear cabinet behind CRT recess
-      // Recessed coin door with twin glowing orange 25¢ coin-reject buttons & lower coin return cup
-      const cdW = 0.28;
-      zBox(cx - cdW / 2, 0.34, 0.655, cx + cdW / 2, 0.72, 0.682, coinDoorMat, { name: 'arcade_coin_door' }); // outer frame
-      zBox(cx - cdW / 2 + 0.025, 0.365, 0.665, cx + cdW / 2 - 0.025, 0.695, 0.674, dark); // recessed inner door
-      for (const dx of [-0.055, 0.055]) {
-        zBox(cx + dx - 0.022, 0.56, 0.674, cx + dx + 0.022, 0.62, 0.692, rejectGlow); // glowing orange 25c reject button
-        zBox(cx + dx - 0.020, 0.42, 0.674, cx + dx + 0.020, 0.48, 0.684, coinDoorMat); // coin return pocket
-      }
-      zBox(cx - 0.01, 0.51, 0.674, cx + 0.01, 0.535, 0.692, chrome); // keyhole lock
 
-      // Protruding angled control deck + cylindrical ball-top joystick + round buttons
-      const deckW = cw - cheekT * 2;
-      zBox(x0 + cheekT, 0.86, 0.58, x1 - cheekT, 0.94, d - 0.01, panel, { name: 'arcade_controls' });
-      const deckTop = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.036, 0.28), panel);
-      deckTop.position.set(cx, 0.96, at(0.71));
+      // Outer end-cheek retro side art decals (only on the two faces visible down the hallway)
+      if (game.sideArt) {
+        const artTex = makeArcadeSideArtTexture(game.sideArt.base, game.sideArt.a, game.sideArt.b, game.sideArt.checkered);
+        const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.68), new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.72 }));
+        const isWest = game.sideArt.face === 'west';
+        artMesh.position.set(isWest ? x0 - 0.008 : x1 + 0.008, 0.48, at(0.35));
+        artMesh.rotation.y = isWest ? -Math.PI / 2 : Math.PI / 2;
+        kit.group.add(artMesh);
+      }
+
+      // Lower pedestal core (with recessed dark toe-kick) & upper rear cabinet carcass
+      zBox(x0 + cheekT, 0, 0.02, x1 - cheekT, 0.08, game.pedA - 0.08, dark);
+      zBox(x0 + cheekT, 0.08, 0.02, x1 - cheekT, deckBotY + 0.02, game.pedA - 0.02, bodyMat);
+      zBox(x0 + cheekT, deckBotY + 0.02, 0.02, x1 - cheekT, mqBotY, game.crtTopA - 0.08, bodyMat);
+
+      // Recessed coin door (wider spacing on 2P fighter; dead slots & slightly askew door on broken racer)
+      const cdW = game.controls === 'fighter' ? 0.34 : 0.28;
+      const rejectMat = game.litCoin ? rejectGlow : rejectDead;
+      const coinTilt = game.broken ? 0.04 : 0;
+      const doorFrame = zBox(cx - cdW / 2, 0.34, game.pedA - 0.025, cx + cdW / 2, 0.72, game.pedA + 0.004, coinDoorMat, { name: 'arcade_coin_door' });
+      if (coinTilt) doorFrame.rotation.z = coinTilt;
+      zBox(cx - cdW / 2 + 0.025, 0.365, game.pedA - 0.015, cx + cdW / 2 - 0.025, 0.695, game.pedA - 0.005, dark);
+      const slotSpan = game.controls === 'fighter' ? 0.08 : 0.055;
+      for (const dx of [-slotSpan, slotSpan]) {
+        zBox(cx + dx - 0.022, 0.56, game.pedA - 0.006, cx + dx + 0.022, 0.62, game.pedA + 0.014, rejectMat);
+        zBox(cx + dx - 0.020, 0.42, game.pedA - 0.006, cx + dx + 0.020, 0.48, game.pedA + 0.006, coinDoorMat);
+      }
+      zBox(cx - 0.01, 0.51, game.pedA - 0.006, cx + 0.01, 0.535, game.pedA + 0.014, chrome);
+
+      // Protruding angled control deck + per-game controls
+      zBox(x0 + cheekT + 0.005, deckBotY, game.crtBotA - 0.02, x1 - cheekT - 0.005, 0.94, d - 0.01, panel, { name: 'arcade_controls' });
+      const deckTop = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.036, d - game.crtBotA + 0.02), panel);
+      deckTop.position.set(cx, 0.96, at((d + game.crtBotA) / 2 - 0.01));
       deckTop.rotation.x = f * 0.16;
       kit.group.add(deckTop);
-      // Ball-top joystick (left side of control deck)
-      const jx = cx - 0.13, jz = at(0.73), jy = 0.975;
-      const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 8), dark);
-      washer.position.set(jx, jy, jz);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.068, 6), chrome);
-      shaft.position.set(jx, jy + 0.036, jz);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), mat(game.ball));
-      ball.position.set(jx, jy + 0.075, jz);
-      kit.group.add(washer, shaft, ball);
-      // Round arcade action buttons (3) + 1P/2P start buttons
-      for (let b = 0; b < 3; b++) {
-        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.019, 0.016, 8), btnColors[b]);
-        btn.position.set(cx + 0.03 + b * 0.055, jy + 0.004 + (b % 2) * 0.004, at(0.74 - (b % 2) * 0.03));
-        kit.group.add(btn);
-      }
-      for (let s = 0; s < 2; s++) {
-        const sb = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.014, 8), btnWhite);
-        sb.position.set(cx - 0.03 + s * 0.045, jy + 0.015, at(0.65));
-        kit.group.add(sb);
+
+      const jy = 0.975;
+      const sxSign = -f; // facing -Z, player's left is +X
+      if (game.controls === 'maze') {
+        // Authentic classic maze cab: single centered joystick + 1P/2P start buttons
+        addJoystick(cx, jy, at(0.69), game.ball);
+        addButton(cx + sxSign * 0.12, jy + 0.01, at(0.65), btnWhite, 0.012);
+        addButton(cx + sxSign * 0.17, jy + 0.01, at(0.65), btnWhite, 0.012);
+      } else if (game.controls === 'shooter') {
+        // Space shooter: joystick left, twin wide fire buttons right, 1P/2P start
+        addJoystick(cx + sxSign * 0.13, jy, at(0.73), game.ball);
+        addButton(cx - sxSign * 0.06, jy + 0.004, at(0.74), btnRed, 0.021);
+        addButton(cx - sxSign * 0.13, jy + 0.008, at(0.71), btnWhite, 0.019);
+        addButton(cx + sxSign * 0.02, jy + 0.015, at(0.65), btnWhite, 0.012);
+        addButton(cx + sxSign * 0.07, jy + 0.015, at(0.65), btnWhite, 0.012);
+      } else if (game.controls === 'fighter') {
+        // Wide 2P fighter: dual joysticks + two 2x3 button clusters
+        for (const [playerOffset, ballCol] of [[0.27, 0xe0352b], [-0.09, 0x3a86ff]]) {
+          addJoystick(cx + sxSign * playerOffset, jy, at(0.73), ballCol);
+          for (let col = 0; col < 3; col++) {
+            const bx = cx + sxSign * (playerOffset - 0.10 - col * 0.042);
+            const arch = col === 1 ? -0.01 : 0;
+            addButton(bx, jy + 0.004, at(0.76 + arch), btnColors[col], 0.013);
+            addButton(bx, jy + 0.011, at(0.715 + arch), btnColors[col], 0.013);
+          }
+        }
+        addButton(cx + sxSign * 0.04, jy + 0.016, at(0.65), btnWhite, 0.011);
+        addButton(cx - sxSign * 0.01, jy + 0.016, at(0.65), btnWhite, 0.011);
+      } else {
+        // Broken racer: crooked steering wheel + side stick shifter
+        const wheelGroup = new THREE.Group();
+        wheelGroup.position.set(cx + sxSign * 0.06, jy + 0.075, at(0.74));
+        wheelGroup.rotation.set(f * -0.58, 0, 0.24); // tilted toward player and slightly crooked
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.014, 8, 16), wheelRubber);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 8), dark);
+        hub.rotation.x = Math.PI / 2;
+        const spokeA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.016, 0.012), chrome);
+        const spokeB = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.085, 0.012), chrome);
+        spokeB.position.set(0, -0.045, 0);
+        wheelGroup.add(rim, hub, spokeA, spokeB);
+        kit.group.add(wheelGroup);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.09, 8), dark);
+        col.position.set(cx + sxSign * 0.06, jy + 0.025, at(0.71));
+        col.rotation.x = f * 0.5;
+        kit.group.add(col);
+        // Side stick shifter (pushed crookedly into gear)
+        const shBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.022, 8), dark);
+        shBoot.position.set(cx - sxSign * 0.16, jy + 0.008, at(0.72));
+        const shShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.085, 6), chrome);
+        shShaft.position.set(cx - sxSign * 0.16, jy + 0.048, at(0.72));
+        shShaft.rotation.x = -0.22;
+        const shKnob = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), btnRed);
+        shKnob.position.set(cx - sxSign * 0.16, jy + 0.086, at(0.72) - 0.018);
+        kit.group.add(shBoot, shShaft, shKnob);
       }
 
-      // Deeply recessed tilted CRT bezel (~0.18 m recessed behind marquee overhang) + pixel-art screen
+      // Deeply recessed tilted CRT bezel + per-game screen texture
+      const scrH = Math.min(0.42, crtTopY - 1.11);
       const scrW = deckW - 0.09;
-      const scrH = 0.40;
-      const scrY = 1.30;
-      const scrA = 0.54;
+      const scrY = (1.11 + (1.11 + scrH)) / 2;
+      const scrA = (game.crtBotA + game.crtTopA) / 2 - 0.03;
       const scrTilt = -f * 0.22; // tilted slightly upward toward standing player
-      // 4-sided dark beveled CRT surround framing the recessed screen
-      zBox(x0 + cheekT, 1.03, 0.48, x1 - cheekT, 1.11, 0.60, dark); // lower bezel
-      zBox(x0 + cheekT, 1.50, 0.48, x1 - cheekT, 1.62, 0.58, dark); // upper bezel
-      zBox(x0 + cheekT, 1.11, 0.48, x0 + cheekT + 0.045, 1.50, 0.58, dark); // left bezel
-      zBox(x1 - cheekT - 0.045, 1.11, 0.48, x1 - cheekT, 1.50, 0.58, dark); // right bezel
+      zBox(x0 + cheekT, deckTopY + 0.03, game.crtTopA - 0.08, x1 - cheekT, 1.11, game.crtBotA, dark);
+      zBox(x0 + cheekT, 1.11 + scrH, game.crtTopA - 0.08, x1 - cheekT, mqBotY, game.crtTopA + 0.02, dark);
+      zBox(x0 + cheekT, 1.11, game.crtTopA - 0.08, x0 + cheekT + 0.045, 1.11 + scrH, game.crtTopA + 0.02, dark);
+      zBox(x1 - cheekT - 0.045, 1.11, game.crtTopA - 0.08, x1 - cheekT, 1.11 + scrH, game.crtTopA + 0.02, dark);
+      if (game.bezelAccent) {
+        const accentMat = mat(game.bezelAccent);
+        zBox(x0 + cheekT + 0.012, 1.13, game.crtTopA + 0.02, x0 + cheekT + 0.026, 1.11 + scrH - 0.02, game.crtTopA + 0.028, accentMat);
+        zBox(x1 - cheekT - 0.026, 1.13, game.crtTopA + 0.02, x1 - cheekT - 0.012, 1.11 + scrH - 0.02, game.crtTopA + 0.028, accentMat);
+      }
+
       if (game.live) {
-        // GALAXY RAIDERS still runs its pixel-art attract mode (animated in `animated` group so static batcher leaves it alone).
+        // GALAXY RAIDERS runs its live pixel-art attract mode inside `animated` so static batching leaves it alone.
         const screenMat = liveMat({ map: attractSpaceTex, color: 0xffffff, toneMapped: false });
         const scrMesh = new THREE.Mesh(new THREE.PlaneGeometry(scrW, scrH), screenMat);
         scrMesh.position.set(cx, scrY, at(scrA));
@@ -302,31 +617,50 @@ export function buildSetPieces({ kit, layout, floorY }) {
           screenMat.color.setHSL((0.52 + t * 0.09) % 1, 0.42, 0.76 + pulse);
         });
         resets.push(() => { t = 0; screenMat.color.setHex(0xffffff); });
-      } else if (game.screen === 'maze') {
-        const scrMesh = new THREE.Mesh(new THREE.PlaneGeometry(scrW, scrH), dimMazeMat);
+      } else if (game.screen === 'maze' || game.screen === 'fighter') {
+        const scrMesh = new THREE.Mesh(new THREE.PlaneGeometry(scrW, scrH), game.screen === 'fighter' ? dimFighterMat : dimMazeMat);
         scrMesh.position.set(cx, scrY, at(scrA));
         scrMesh.rotation.set(scrTilt, f < 0 ? Math.PI : 0, 0);
         scrMesh.name = 'arcade_dead_screen';
         kit.group.add(scrMesh);
       } else {
-        const scrMesh = new THREE.Mesh(new THREE.BoxGeometry(scrW, scrH, 0.02), dark);
-        scrMesh.position.set(cx, scrY, at(scrA - 0.01));
-        scrMesh.rotation.x = scrTilt;
+        const scrMesh = new THREE.Mesh(new THREE.PlaneGeometry(scrW, scrH), crackedMat);
+        scrMesh.position.set(cx, scrY, at(scrA));
+        scrMesh.rotation.set(scrTilt, f < 0 ? Math.PI : 0, 0);
         scrMesh.name = 'arcade_dead_screen';
+        const note = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), noteMat);
+        note.position.set(0, 0.09, 0.010);
+        note.rotation.z = -0.08;
+        scrMesh.add(note);
+        // Diagonal caution tape pinned flush inside the recessed CRT bay from cheek to cheek
+        const tapeLen = deckW + 0.01;
+        const tapeA = new THREE.Mesh(new THREE.BoxGeometry(tapeLen, 0.046, 0.008), cautionMat);
+        tapeA.position.set(0, -0.06, 0.024);
+        tapeA.rotation.z = 0.26;
+        const tapeB = new THREE.Mesh(new THREE.BoxGeometry(tapeLen, 0.046, 0.008), cautionMat);
+        tapeB.position.set(0, -0.06, 0.034);
+        tapeB.rotation.z = -0.26;
+        scrMesh.add(tapeA, tapeB);
         kit.group.add(scrMesh);
       }
 
-      // Overhanging backlit marquee box with retainer rails + marquee art
-      zBox(x0 + cheekT, 1.62, 0.02, x1 - cheekT, A.height, 0.79, bodyMat);
-      zBox(x0 + cheekT, 1.615, 0.79, x1 - cheekT, 1.64, 0.815, dark); // bottom marquee retainer
-      zBox(x0 + cheekT, A.height - 0.025, 0.79, x1 - cheekT, A.height, 0.815, dark); // top marquee retainer
-      sign(game.name, { x: cx, y: 1.76, z: at(0.802), width: deckW - 0.02, height: 0.21, facing: f, background: '#0c0d10', color: game.art, font: 'arcade' });
-
-      if (game.name === 'OUT OF ORDER') { // yellow caution tape crossed across the recessed bay
-        const tape = mat(0xf2c230);
-        zBox(x0 + 0.02, 1.28, 0.70, x1 - 0.02, 1.34, 0.715, tape).rotation.z = 0.26;
-        zBox(x0 + 0.02, 1.28, 0.72, x1 - 0.02, 1.34, 0.735, tape).rotation.z = -0.26;
-      }
+      // Overhanging graphic marquee box with retainer rails & per-game glow
+      zBox(x0 + cheekT, mqBotY, 0.02, x1 - cheekT, topY, game.mqA - 0.01, bodyMat);
+      zBox(x0 + cheekT, mqBotY - 0.005, game.mqA - 0.01, x1 - cheekT, mqBotY + 0.02, game.mqA + 0.015, dark);
+      zBox(x0 + cheekT, topY - 0.025, game.mqA - 0.01, x1 - cheekT, topY, game.mqA + 0.015, dark);
+      const marqueeTex = makeArcadeMarqueeTexture(game.kind, game.name);
+      const mqH = topY - mqBotY - 0.04;
+      const mqMat = new THREE.MeshStandardMaterial({
+        map: marqueeTex,
+        emissive: 0xffffff,
+        emissiveMap: marqueeTex,
+        emissiveIntensity: game.marqueeGlow,
+        roughness: game.broken ? 0.85 : 0.35,
+      });
+      const mqMesh = new THREE.Mesh(new THREE.PlaneGeometry(deckW - 0.01, mqH), mqMat);
+      mqMesh.position.set(cx, (mqBotY + topY) / 2, at(game.mqA + 0.006));
+      mqMesh.rotation.y = f < 0 ? Math.PI : 0;
+      kit.group.add(mqMesh);
     });
     parts.arcade = { collider: [A.x0, c0, A.x1, c1] };
   }

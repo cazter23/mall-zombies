@@ -15,7 +15,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export function buildFountainHazard(feature, ctx) {
   const cfg = hazards.fountain;
-  const { scene, zombies, effects, sound, events } = ctx;
+  const { scene, zombies, effects, sound, soundStage, events } = ctx;
   const fx = cfg.center.x;
   const fz = cfg.center.z;
   const r = cfg.innerRadius;
@@ -204,7 +204,10 @@ export function buildFountainHazard(feature, ctx) {
     onPulse(isOpening) {
       rippleAge = 0;
       effects?.flash?.(spoutOrigin, cfg.arcColor, { size: cfg.flashRadius, seconds: cfg.flashDuration });
-      if (cfg.pulseSound) sound?.play(cfg.pulseSound);
+      if (cfg.pulseSound) {
+        if (soundStage) soundStage.play(cfg.pulseSound, { position: spoutOrigin, def: { profile: 'body', maxDistance: 28 } });
+        else sound?.play(cfg.pulseSound);
+      }
 
       // Ambient crackling bolts from the spout & corner brass posts to the wet floor ring.
       const idleCount = cfg.idleArcCount;

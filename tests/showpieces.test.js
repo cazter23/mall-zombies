@@ -298,7 +298,7 @@ test('unsold showpieces move; bought ones strike a pose, announce it, then go st
   };
   const glows = (root) => {
     const list = [];
-    root.traverse((o) => { if (o.isMesh && o.material.emissive && o.material.emissive.getHex() !== 0) list.push(o.material); });
+    root.traverse((o) => { if (o.isMesh && !o.material.map && o.material.emissive && o.material.emissive.getHex() !== 0) list.push(o.material); });
     return list;
   };
   const cards = (root) => {

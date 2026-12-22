@@ -14,7 +14,7 @@ import { confusionDamage } from './equipmentDamage.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function openGlitterBomb({ product, point, targets, round, effects, sound }) {
+export function openGlitterBomb({ product, point, targets, round, effects, sound, soundStage = null }) {
   const { confuse } = product;
   const damage = confusionDamage(confuse, round);
   const confused = [];
@@ -23,6 +23,7 @@ export function openGlitterBomb({ product, point, targets, round, effects, sound
     if (target.applyConfusion(confuse.seconds, damage, null, 'equipment')) confused.push(target);
   }
   effects?.confetti(point, UP, product.look.burst);
-  sound?.play(product.sounds.open);
+  if (soundStage) soundStage.play(product.sounds.open, { position: point, def: { profile: 'cue', maxDistance: 32 } });
+  else sound?.play(product.sounds.open);
   return confused;
 }

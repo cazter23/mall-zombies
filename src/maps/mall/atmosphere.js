@@ -139,7 +139,7 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
   box('access_panel_recess', cx + 0.5, scY - 0.015, -7.3, 0.8, 0.016, 0.8, dark);
   box('loose_access_panel', cx + 0.5, scY - 0.16, -7.05, 0.77, 0.03, 0.5, trim, [0.45, 0, 0]);
   box('maintenance_tag', cx + 0.5, scY - 0.27, -7.35, 0.04, 0.34, 0.04, red);
-  sign('MAINTENANCE: BACK IN 5 MINUTES', { x: -23.25, y: 2.65, z: -7.2, width: 1.8, height: 0.24, facing: 'x+' });
+  sign('MAINTENANCE: BACK IN 5 MINUTES', { x: -23.25, y: 2.65, z: -7.2, width: 1.8, height: 0.24, facing: 'x+', font: 'typewriter' });
 
   // Glowing red emergency exit beacons above sealed exit doors and dark back-of-house corners.
   box('exit_beacon_hall', 13, 3.35, 5.93, 0.52, 0.2, 0.07, exitGlow);

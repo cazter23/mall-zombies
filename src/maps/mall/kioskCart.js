@@ -1,29 +1,28 @@
 // =============================================================================
 // KIOSK KEVIN'S CARTS (one per site in config/kiosk.js `sites`; game/features/kiosk.js keeps ONE live).
-// A cart is a low counter under a canopy (one collider, solid to the roof) with three product slots along its front, the KIOSK KEVIN sign,
-// a notice strip above the counter (Kevin's Pick, "KEVIN IS HIDING", "BACK IN 5 MIN"...) and Kevin in it (mall/kioskKevin.js).
-// On the counter, each slot shows what it sells (world/kioskProducts.js). While he's away (or before he opens) a slatted lid
-// covers the counter with a notice on it; when he arrives it flips open behind him and he springs up.
+// Six products sit in three paired trays behind a rolling shutter. Kevin pops up as it clears the counter.
 // Built in the cart's own frame: u runs across the front (to the right of a shopper facing it), v from the middle towards
 // the front; `faces` turns that frame to the world (axis-aligned, so the collider stays a Box3).
-// Moving parts (the notice, the product labels and models, the lid, Kevin, his speech bubble and the beacon over an open cart)
+// Moving parts (the notice, the product labels and models, the shutter, Kevin, his speech bubble and the beacon over an open cart)
 // are in a `userData.dynamic` rig; the rest is static and gets batched.
 //
-// buildKioskCart(kit, site) -> { position, stand, normal, slots: [{ position }], show(state, stock), say(line), animate(dt, time, viewer) }
+// buildKioskCart(kit, site) -> { position, stand, normal, slots: [{ position }], show(state, stock, prices), say(line), animate(dt, time, viewer) }
 //   position  the middle slot (where the prompt is);  stand  Kevin's spot behind the counter (the duck radius is measured from it)
-//   show(state, stock)  state: 'closed' (before round two), 'away' (Kevin is at another site), 'hiding', or a product id (Kevin's
-//                       Pick); stock: the three product ids on the labels and the counter (a slot's product changes with the
-//                       round), or leave as is. Called by game/features/kiosk.js every tick (DOM-free: it only sets targets)
+//   show(state, stock, prices)  state: 'closed' (before round two), 'away' (Kevin is at another site), 'hiding', or a product id (Kevin's
+//                       Pick). Stock and prices are aligned by slot. Repaint when the state, stock or live prices change.
 //   say(line)           Kevin shouts: the line in a speech bubble over him ('kioskHawk', fx/kioskSpectacle.js)
-//   animate(dt, time, viewer)   every rendered frame (fx/kioskSpectacle.js; never in the headless game): the lid, Kevin's
+//   animate(dt, time, viewer)   every rendered frame (fx/kioskSpectacle.js; never in the headless game): the shutter, Kevin's
 //                       ducking, waving and turning to `viewer` (a world point: the camera), the bubble, the demo Sentry's spinner
 // =============================================================================
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { cartArtwork, cartPrint, paintShutter, paintShutterSlats } from './kioskArt.js';
 import { kiosk, productOf } from '../../config/kiosk.js';
+import { economy } from '../../config/economy.js';
 import { look } from '../../config/look.js';
 import { createBeacon } from '../../fx/beacon.js';
 import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.js';
 import { buildProductDisplay } from '../../world/kioskProducts.js';
 import { buildKevin, buildSpeechBubble } from './kioskKevin.js';
 
@@ -35,106 +34,136 @@ const FRAMES = {
   '-x': { map: (x, z, u, v) => [x - v, z + u], normal: [-1, 0], sign: 'x-', yaw: -Math.PI / 2 },
 };
 
+const railHeight = .17;
+const star = (ctx, x, y, radius) => {
+  ctx.fillStyle = '#e65368';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI / 5;
+    const r = i % 2 ? radius * .45 : radius;
+    ctx.lineTo(x + r * Math.sin(angle), y - r * Math.cos(angle));
+  }
+  ctx.fill();
+};
+
 const nameOf = (id) => productOf(id)?.name ?? kiosk.bubbleWrap.name;
 
-const glow = (kit, color) => kit.mat(color, { emissive: color, emissiveIntensity: 0.9, roughness: 0.3, flatShading: false });
-
-/**
- * The cart's looks, all static decoration (none of it collides: the cart's one collider covers it), in the cart's frame (u across, v out to the front):
- * a harlequin front panel over a dark plinth, a gold shelf lip for the products, a striped canopy on four posts with a scalloped
- * valance, a pegboard behind Kevin, a bulb-lit KIOSK KEVIN marquee on the roof, and a hanging board behind the notice strip.
- * `box(u0, y0, v0, u1, y1, v1, material, options)` and `signAt(text, u, y, v, w, h, background, color)` are the cart's own helpers.
- */
-function dressCart({ kit, box, signAt, half, front, back, height, signWidth, slotSpacing, productY }) {
-  const own = { collide: false };
-  const purple = kit.mat(0x45246e), plum = kit.mat(0x2d1750), gold = kit.mat(0xf1cc70);
-  const teal = kit.mat(0x34a9a1), pink = kit.mat(0xd23f8e);
-  const chrome = kit.mat(0xc9ced4);
-
-  // Front: a plinth, a harlequin panel (teal and pink diamonds in squares), and a gold rail under the product labels.
-  box(-half, 0, front + .005, half, .12, front + .03, plum, own);
-  const cols = 8, cw = (half * 2 - .2) / cols, rows = [.14, .327, .513];
-  for (let i = 0; i < cols; i++) {
-    rows.forEach((y, j) => box(-half + .1 + i * cw, y, front + .005, -half + .1 + (i + 1) * cw - .012, y + .18, front + .02, (i + j) % 2 ? pink : teal, own));
+function dressCart({ kit, box, point, yaw, half, front, back, height, slotSpacing }) {
+  const { roofY, width, depth } = kiosk.cart;
+  const cream = kit.mat(0xf2e4c8), teal = kit.mat(0x146b70), coral = kit.mat(0xe65368);
+  const chrome = kit.mat(0xb9bcbc, { metalness: .35 }), dark = kit.mat(0x382832);
+  const art = cartArtwork();
+  const add = (geometry, material, u, y, v, angle = 0) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(point(u, y, v));
+    mesh.rotation.y = yaw + angle;
+    kit.group.add(mesh);
+    return mesh;
+  };
+  const block = (x0, y0, z0, x1, y1, z1, mat) => box(x0, y0, z0, x1, y1, z1, mat, { collide: false });
+  // Three builds the rounded shell from a unit cube. Keep its reported dimensions
+  // in sync with the final vertices for tools that inspect flat faces.
+  function shell(width, height, depth, radius) {
+    const geometry = new RoundedBoxGeometry(width, height, depth, 1, radius);
+    Object.assign(geometry.parameters, { width, height, depth });
+    return geometry;
   }
-  box(-half + .04, .7, front + .005, half - .04, .735, front + .03, gold, own);
+  const rounded = (w, h, d, r, mat, y) => add(shell(w, h, d, r), mat, 0, y, 0);
+  const decal = (map, w, h, u, y, v, angle = 0) =>
+    add(new THREE.PlaneGeometry(w, h), printedMaterial(map, { alphaTest: .5 }), u, y, v, angle);
 
-  // 3D gold frame & divider mullions around the product label slots (`kevin_labels` sits at v = front + 0.025).
-  const nSlots = kiosk.slots.length;
-  const labelsHalf = (nSlots * slotSpacing - .04) / 2;
-  const ly0 = productY - .075, ly1 = productY + .075;
-  box(-labelsHalf - .025, ly1, front + .005, labelsHalf + .025, ly1 + .022, front + .044, gold, own); // top bar
-  box(-labelsHalf - .025, ly0 - .02, front + .005, labelsHalf + .025, ly0, front + .044, gold, own); // bottom bar
-  box(-labelsHalf - .025, ly0, front + .005, -labelsHalf, ly1, front + .044, gold, own); // left jamb
-  box(labelsHalf, ly0, front + .005, labelsHalf + .025, ly1, front + .044, gold, own); // right jamb
-  for (let i = 1; i < nSlots; i++) {
-    const divU = (i - nSlots / 2) * slotSpacing;
-    box(divU - .012, ly0, front + .005, divU + .012, ly1, front + .044, gold, own); // inner slot divider
+  // Laminate cabinet, continuous wraparound stripes, kick plate and inset casters.
+  rounded(width, height - .19, depth, .055, cream, (height + .11) / 2).name = 'kevin_cart';
+  rounded(width - .12, .09, depth - .1, .025, dark, .125);
+  rounded(width + .012, .115, depth + .012, .048, teal, .39);
+  rounded(width + .016, .045, depth + .016, .02, coral, .49);
+  rounded(width + .04, .056, depth + .04, .023, chrome, height - .036);
+  rounded(width + .06, .048, depth + .06, .02, cream, height + .006).name = 'kevin_countertop';
+  for (const side of [-1, 1]) {
+    const x = side * (half - .085);
+    for (const v of [-.22, .22]) {
+      const wheel = new THREE.CylinderGeometry(.065, .065, .07, 12);
+      add(wheel.rotateZ(Math.PI / 2), dark, x * .92, .065, v);
+      block(x * .92 - .046, .058, v - .035, x * .92 + .046, .13, v + .035, chrome);
+    }
+    block(x - .073, height + .03, back, x + .073, roofY, back + .154, teal);
+    block(x - .04, height + .03, back + .154, x + .04, roofY, back + .168, chrome);
+    decal(art.badge, .59, .59, side * (half + .015), .582, 0, side * Math.PI / 2);
+    for (let i = 0; i < 4; i++) {
+      const y = .65 + i * .048;
+      block(x * .84 - .11, y, back - .009, x * .84 + .11, y + .02, back, dark);
+    }
   }
+  decal(art.badge, .36, .36, 0, .446, front + .016);
+  decal(art.badge, .55, .55, 0, .5, back - .016, Math.PI);
 
-  // Product shelf: a gold lip past the counter edge where the three products sit.
-  box(-.95, height + .02, front + .015, .95, height + .06, front + .2, gold, own);
+  // Low lightbox canopy. The rear gets the same wordmark for approaches from the other aisle.
+  rounded(width + .14, .13, depth + .13, .06, teal, roofY + .025);
+  rounded(width + .15, .036, depth + .14, .015, coral, roofY + .04);
+  const head = add(shell(width + .12, .49, .19, .085), teal, 0, roofY + .31, front - .028);
+  head.name = 'kevin_lightbox';
+  const logo = decal(art.header, 2.13, .394, 0, roofY + .31, front + .074);
+  add(logo.geometry, logo.material, 0, roofY + .31, front - .13, Math.PI);
 
-  // Canopy: four posts, a purple roof with gold stripes, a striped valance with a scalloped edge.
-  const { roofY } = kiosk.cart, pw = .07; // (the cart's collider reaches the roof's top: buildKioskCart)
-  for (const u of [-half + .06, half - .06 - pw]) {
-    box(u, height, front + .02, u + pw, roofY, front + .02 + pw, gold, own);
-    box(u, height, back, u + pw, roofY, back + pw, gold, own);
+  // Framed stock board. Keep the space behind his head clear.
+  block(-.94, height + .03, back, .94, roofY - .04, back + .047, cream);
+  block(-.94, 1.235, back + .047, .94, 2.19, back + .06, kit.mat(0xd0bb97));
+  for (const x of [-.76, -.51, .5, .75]) {
+    for (const y of [1.53, 1.88]) {
+      if (x < 0 && y > 1.6) continue;
+      block(x - .09, y, -.31, x + .09, y + .24, -.285, cream);
+      block(x - .09, y + .18, -.285, x + .09, y + .24, -.272, y > 1.6 ? coral : teal);
+      block(x - .056, y + .025, -.285, x + .056, y + .15, -.225, Math.abs(x) > .6 ? coral : teal);
+      block(x - .009, y + .203, -.318, x + .009, y + .223, -.25, chrome);
+    }
   }
-  box(-half - .1, roofY, back, half + .1, roofY + .07, front + .2, purple, own);
-  for (let u = -half - .1 + .12, k = 0; u < half + .1 - .24; u += .48, k++) box(u, roofY + .07, back, u + .24, roofY + .09, front + .2, gold, own);
-  const stripes = 10, sw = (half * 2 + .2) / stripes;
-  for (let i = 0; i < stripes; i++) {
-    const u0 = -half - .1 + i * sw;
-    box(u0, 2.12, front + .2, u0 + sw, roofY, front + .22, i % 2 ? gold : purple, own);
-    if (i % 2 === 0) box(u0 + .02, 2.05, front + .2, u0 + sw - .02, 2.12, front + .22, purple, own); // scallop
-  }
-  // The roof's underside lights the counter: a warm strip with a few bulbs along it.
-  box(-half + .2, roofY - .02, front - .1, half - .2, roofY, front + .1, glow(kit, 0xffe9b0), own);
+  block(-.814, 1.803, -.31, -.45, 2.225, -.27, dark);
+  decal(art.award, .334, .39, -.632, 2.014, -.263);
 
-  // The notice strip (the dynamic plane at height + .09, v = front + .05) gets a dark backing board + slim gold bezel.
-  const nh = signWidth / 2 + .05;
-  box(-nh - .01, height + .01, front + .01, nh + .01, height + .17, front + .035, kit.mat(0x1d1626), own);
-  box(-nh - .02, height + .156, front + .035, nh + .02, height + .178, front + .062, gold, own); // top bezel
-  box(-nh - .02, height + .024, front + .035, -nh, height + .156, front + .062, gold, own); // left bezel
-  box(nh, height + .024, front + .035, nh + .02, height + .156, front + .062, gold, own); // right bezel
-  box(-nh - .02, height + .004, front + .035, nh + .02, height + .018, front + .062, gold, own); // bottom bezel
-
-  // Rear pegboard behind Kevin: framed board, metal peg hooks, and varied-depth hung stock items.
-  const pbU0 = -half + .2, pbU1 = half - .2, pbY0 = height + .02, pbY1 = 2.1;
-  box(pbU0, pbY0, back + .01, pbU1, pbY1, back + .05, kit.mat(0x3a2160), own);
-  box(pbU0 - .02, pbY1, back + .01, pbU1 + .02, pbY1 + .025, back + .058, gold, own); // pegboard top trim
-  box(pbU0 - .02, pbY0, back + .01, pbU0, pbY1, back + .058, gold, own); // left trim
-  box(pbU1, pbY0, back + .01, pbU1 + .02, pbY1, back + .058, gold, own); // right trim
-  const hung = [0xd23f8e, 0xffe14d, 0xfff3d6, 0xff7a3d, 0x8b5cf6];
-  const cardMat = kit.mat(0xf4ecd8);
-  for (let i = 0; i < 9; i++) {
-    const itemW = .13 + (i % 3) * .02;
-    const itemH = .12 + ((i + 1) % 3) * .024;
-    const itemD = .028 + (i % 4) * .018;
-    const u = pbU0 + .06 + i * ((pbU1 - pbU0 - .28) / 8), y = 1.32 + (i % 3) * .23;
-    // Small metal peg hook projecting from the board above the card
-    const hu = u + itemW / 2;
-    box(hu - .008, y + itemH + .022, back + .05, hu + .008, y + itemH + .036, back + .13, chrome, own); // hook stem
-    box(hu - .008, y + itemH + .036, back + .118, hu + .008, y + itemH + .056, back + .13, chrome, own); // upturned tip
-    // Backing blister card + varied-depth 3D product pack on the hook
-    box(u, y, back + .05, u + itemW, y + itemH + .016, back + .066, cardMat, own);
-    box(u + .018, y + .014, back + .066, u + itemW - .018, y + itemH - .015, back + .066 + itemD, kit.mat(hung[i % hung.length]), own);
+  // A chunky register with receipt roll, keypad and a crooked policy sticker.
+  block(.53, height + .03, -.29, .91, 1.19, -.018, dark);
+  block(.55, 1.19, -.28, .89, 1.34, -.046, cream);
+  block(.58, 1.237, -.046, .86, 1.311, -.035, dark);
+  for (let i = 0; i < 4; i++) {
+    const x = .58 + i * .048;
+    block(x, 1.34, -.14, x + .035, 1.355, -.09, i === 3 ? coral : dark);
   }
-
-  // The marquee on the roof: a purple board with a gold frame, bulbs round the edge, KIOSK KEVIN in the middle.
-  const my = roofY + .09, mh = .62, mv = front - .3;
-  box(-1.02, my, mv - .02, 1.02, my + mh, mv + .03, gold, own);
-  box(-.98, my + .04, mv + .03, .98, my + mh - .04, mv + .05, plum, own);
-  const bulbA = glow(kit, 0xffe14d), bulbB = glow(kit, 0xff6fb5);
-  for (let u = -.94, k = 0; u <= .94; u += .17, k++) {
-    box(u, my + mh - .035, mv + .05, u + .05, my + mh - .005, mv + .07, k % 2 ? bulbA : bulbB, own);
-    box(u, my + .005, mv + .05, u + .05, my + .035, mv + .07, k % 2 ? bulbB : bulbA, own);
+  add(new THREE.CylinderGeometry(.05, .05, .115, 12).rotateZ(Math.PI / 2), cream, .68, 1.374, -.21);
+  const sticker = cartPrint(256, 62, (c, w, h) => {
+    c.fillStyle = '#fffaf1';
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#b82b36';
+    c.lineWidth = 4;
+    c.strokeRect(4, 4, w - 8, h - 8);
+    drawType(c, 'NO REFUNDS', w / 2, h / 2, { role: 'wayfinding', size: 43, fill: '#b82b36', maxWidth: w - 22 });
+  });
+  decal(sticker, .26, .064, .715, 1.271, -.026).rotation.z = -.07;
+  // Empty business card holder and pocket calculator.
+  block(-.88, 1.08, -.205, -.65, 1.155, -.19, chrome);
+  block(-.88, 1.08, -.19, -.65, 1.109, -.125, teal);
+  block(-.6, 1.08, -.19, -.46, 1.104, -.025, dark);
+  block(-.59, 1.104, -.183, -.47, 1.11, -.15, chrome);
+  for (let i = 0; i < 3; i++) {
+    const z = -.14 + i * .037;
+    block(-.588, 1.104, z, -.472, 1.112, z + .024, cream);
   }
-  signAt('KIOSK KEVIN', 0, my + mh / 2 + .0, mv + .06, 1.82, .42, '#1d1626', '#ffe14d');
-  // Feet for the marquee so it doesn't float: two small gold blocks onto the roof.
-  box(-.8, roofY + .07, mv - .02, -.7, my, mv + .03, purple, own);
-  box(.7, roofY + .07, mv - .02, .8, my, mv + .03, purple, own);
+  // Three trays with a pair of products apiece.
+  const lights = new THREE.MeshBasicMaterial();
+  for (const u of [-2 * slotSpacing, 0, 2 * slotSpacing]) {
+    const r = slotSpacing - .012;
+    block(u - r, height + .03, .008, u + r, height + .097, front, teal);
+    block(u - r + .015, height + .097, .024, u + r - .015, height + .104, front - .016, dark);
+    block(u - r, roofY - .064, .056, u + r, roofY - .04, .19, lights);
+  }
+  const railY = kiosk.cart.productY;
+  const edge = kiosk.slots.length * slotSpacing / 2;
+  block(-edge - .012, railY - .104, front, edge + .012, railY + .104, front + .017, chrome);
+  for (const side of [-1, 1]) {
+    const y = railY + side * (railHeight / 2 + .009);
+    block(-edge, y - .009, front + .017, edge, y + .009, front + .033, chrome);
+  }
+  block(-1.035, height + .03, front + .031, 1.035, height + .123, front + .04, teal);
+  return { lights, logo: logo.material };
 }
 
 export function buildKioskCart(kit, site) {
@@ -154,20 +183,13 @@ export function buildKioskCart(kit, site) {
   const back = -depth / 2;
   const half = width / 2;
 
-  // The counter is drawn; the cart's ONE collider is invisible and solid from the floor to the canopy roof's top over the
-  // footprint, so nothing walks or shoots through the posts, pegboard or canopy (and it can't be vaulted: no headroom).
-  box(-half, 0, back, half, height, front, kit.mat(0x45246e), { collide: false, name: 'kevin_cart' });
+  // The full footprint remains solid to the roof, including the open counter.
   {
     const [ax, az] = at(-half, back), [bx, bz] = at(half, front);
     kit.addCollider(Math.min(ax, bx), fy, Math.min(az, bz), Math.max(ax, bx), fy + kiosk.cart.roofY + kiosk.cart.roofThickness, Math.max(az, bz))
       .kioskCart = site.id; // (tagged: tests/showpieces.test.js knowingly lets a cart hide a display, see there)
   }
-  box(-half + .02, height - .04, back + .02, half - .02, height + .02, front + .015,
-    kit.mat(0xf1cc70), { collide: false, name: 'kevin_countertop' });
-  dressCart({ kit, box, signAt: (text, u, y, v, w, h, background, color) => {
-    const [x, z] = at(u, v);
-    return kit.sign(text, { x, y: fy + y, z, width: w, height: h, facing: frame.sign, background, color, font: 'kevin' });
-  }, half, front, back, height, signWidth, slotSpacing, productY });
+  const trim = dressCart({ kit, box, point, yaw: frame.yaw, half, front, back, height, slotSpacing });
   const slotU = (index) => (index - (kiosk.slots.length - 1) / 2) * slotSpacing;
   const slots = kiosk.slots.map((_, index) => ({ position: point(slotU(index), height + .1, front + .09) }));
 
@@ -178,7 +200,7 @@ export function buildKioskCart(kit, site) {
   const productIds = kiosk.slots.flat();
   const notices = Object.fromEntries([
     ['closed', 'OPENS ROUND TWO'],
-    ['hiding', 'KEVIN IS HIDING'],
+    ['hiding', 'TEMPORARILY TERRIFIED'],
     ...productIds.map((id) => [id, `KEVIN'S PICK · ${nameOf(id)}`]),
   ]);
   let awayCount = 0; // each time this cart is left, its notice is the next of kiosk.lid.notices
@@ -187,39 +209,47 @@ export function buildKioskCart(kit, site) {
   const strip = (name, w, h, pixels, y) => {
     const canvas = document.createElement('canvas');
     canvas.width = pixels;
-    canvas.height = 50;
+    canvas.height = name === 'kevin_labels' ? 96 : 50;
     const ctx = canvas.getContext('2d');
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), printedMaterial(texture));
     mesh.name = name;
     mesh.position.copy(point(0, y, front + (name === "kevin_notice" ? .05 : .025)));
     mesh.rotation.y = frame.yaw;
     rig.add(mesh);
-    return { canvas, ctx, texture };
+    return { canvas, ctx, texture, mesh };
   };
-  const notice = strip('kevin_notice', signWidth + .1, .13, 768, height + .09);
-  const labelsWidth = kiosk.slots.length * slotSpacing - .04; // (as wide as the three old signs: .04 gaps between cells)
-  const labels = strip('kevin_labels', labelsWidth, .15, Math.round(labelsWidth / .15 * 50), productY);
-  function drawLabels(stock) {
+  const notice = strip('kevin_notice', signWidth + .1, .092, 768, height + .078);
+  const labelsWidth = kiosk.slots.length * slotSpacing;
+  const labels = strip('kevin_labels', labelsWidth, railHeight, kiosk.slots.length * 198, productY);
+  function drawLabels(stock, prices, state) {
     const { canvas, ctx, texture } = labels;
-    const cell = (slotSpacing - .04) / labelsWidth * canvas.width;
-    const step = slotSpacing / labelsWidth * canvas.width;
-    ctx.fillStyle = '#45246e'; // (the cart's body shows between the cells)
+    const cell = canvas.width / kiosk.slots.length;
+    ctx.fillStyle = '#fff4dd';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     stock.forEach((id, index) => {
-      ctx.fillStyle = '#1d1626';
-      ctx.fillRect(index * step, 0, cell, canvas.height);
-      drawType(ctx, nameOf(id), index * step + cell / 2, canvas.height / 2, { role: 'priceTag', size: 36, fill: '#fff3d6', maxWidth: cell - 12 });
+      const x = (index + .5) * cell;
+      if (index) {
+        ctx.fillStyle = '#999994';
+        ctx.fillRect(index * cell - 2, 0, 4, canvas.height);
+      }
+      drawType(ctx, nameOf(id), x, 23, { role: 'cinemaBody', tracking: .015, size: 30, fill: '#382832', maxWidth: cell - 16 });
+      const fill = prices[index] < economy.kiosk[id] ? '#b32532' : '#382832';
+      drawType(ctx, prices[index] ?? '', x, 64, { role: 'wayfinding', tracking: .02, size: 48, fill, maxWidth: cell - 60 });
+      if (id === state) {
+        star(ctx, x - cell / 2 + 23, 64, 13);
+        ctx.fillRect(x - cell / 2 + 6, canvas.height - 6, cell - 12, 6);
+      }
     });
     texture.needsUpdate = true;
   }
 
-  // The products on the counter: one model per product a slot can sell, the round's one shown (and only while the lid is up).
+  // The products on the counter: one model per product a slot can sell, the round's one shown (and only while the shutter is up).
   const displayScale = kiosk.slots.length > 3 ? 0.78 : 1;
   const displays = kiosk.slots.map((choices, index) => Object.fromEntries(choices.map((id) => {
     const model = buildProductDisplay(id, kit.mat);
-    model.position.copy(point(slotU(index), height + .02, .12));
+    model.position.copy(point(slotU(index), height + .104, .17));
     model.scale.setScalar(displayScale);
     model.rotation.y = frame.yaw;
     model.visible = false;
@@ -227,60 +257,46 @@ export function buildKioskCart(kit, site) {
     return [id, model];
   })));
 
-  // The lid: a slatted roll-top hinged along the back edge. Shut, it lies over the counter (its notice on top); open, it has
-  // swung up and over and hangs down the back. The hinge is 3 cm behind the back, level with the lid's top.
-  const lidLength = depth + .025; // (stops 2 cm short of the notice strip on the front)
-  const lidCanvas = document.createElement('canvas');
-  lidCanvas.width = 512;
-  lidCanvas.height = Math.round(512 * lidLength / (width + .06));
-  const lidTexture = new THREE.CanvasTexture(lidCanvas);
-  lidTexture.colorSpace = THREE.SRGBColorSpace;
-  const slat = kit.mat(kiosk.lid.slatDark);
-  const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(width + .06, .06, lidLength),
-    [slat, slat, new THREE.MeshStandardMaterial({ map: lidTexture, roughness: .55, metalness: .25 }), slat, slat, slat]);
-  lidMesh.name = 'kevin_lid';
-  lidMesh.position.set(0, -.03, lidLength / 2);
-  const lid = new THREE.Group();
-  lid.position.copy(point(0, height + .085, back - .03));
-  lid.rotation.order = 'YXZ'; // (turned to the cart's facing first, then swung about its own hinge)
-  lid.rotation.y = frame.yaw;
-  lid.add(lidMesh);
-  // Physical raised horizontal slat ribs across the roll-top lid (framing the central notice text) + chrome pull handle.
-  // Merged into 2 static-within-lid geometries so the dynamic lid costs only 2 extra draw calls instead of 11.
-  const ribMat = kit.mat(kiosk.lid.slatDark, { metalness: .35, roughness: .45 });
-  const handleMat = kit.mat(0xd5dae0, { metalness: .75, roughness: .22 });
-  const lidW = width + .06;
-  const ribParts = [];
-  for (const frac of [.06, .16, .26, .74, .84, .94]) {
-    ribParts.push(new THREE.BoxGeometry(lidW - .04, .012, .02).translate(0, .006, lidLength * frac));
+  // Crop the shutter texture at the top as it rolls into the canopy, keeping the slats the same size.
+  const shutterHeight = kiosk.cart.roofY - .04 - height - .125;
+  const shutterFront = front + .042;
+  const sideBack = back + .154;
+  const sideSpan = shutterFront - sideBack;
+  const sideCenterV = (sideBack + shutterFront) / 2;
+  const shutterMap = cartPrint(1024, 512, () => {});
+  const sideShutterMap = cartPrint(256, 512, paintShutterSlats);
+  const shutter = new THREE.Mesh(new THREE.PlaneGeometry(width, shutterHeight),
+    new THREE.MeshStandardMaterial({ map: shutterMap, roughness: .52, metalness: .35, side: THREE.DoubleSide }));
+  shutter.name = 'kevin_lid';
+  shutter.rotation.y = frame.yaw;
+  rig.add(shutter);
+  const sideShutters = [-1, 1].map((side) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sideSpan, shutterHeight),
+      new THREE.MeshStandardMaterial({ map: sideShutterMap, roughness: .52, metalness: .35, side: THREE.DoubleSide }));
+    mesh.name = 'kevin_lid_side';
+    mesh.rotation.y = frame.yaw + side * Math.PI / 2;
+    rig.add(mesh);
+    return { side, mesh };
+  });
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(.34, .036, .045), kit.mat(0xb9bcbc));
+  handle.rotation.y = frame.yaw;
+  rig.add(handle);
+  function rollShutter(open) {
+    const remaining = 1 - open;
+    shutter.visible = remaining > 0;
+    handle.visible = remaining > .07;
+    shutter.scale.y = shutterMap.repeat.y = sideShutterMap.repeat.y = remaining;
+    const top = kiosk.cart.roofY - .04;
+    const midY = top - shutterHeight * remaining / 2;
+    shutter.position.copy(point(0, midY, shutterFront));
+    handle.position.copy(point(0, top - shutterHeight * remaining + .04, front + .064));
+    for (const { side, mesh } of sideShutters) {
+      mesh.visible = remaining > 0;
+      mesh.scale.y = remaining;
+      mesh.position.copy(point(side * half, midY, sideCenterV));
+    }
   }
-  for (const side of [-1, 1]) {
-    ribParts.push(new THREE.BoxGeometry(.02, .014, lidLength - .02).translate(side * (lidW / 2 - .01), .007, lidLength / 2));
-  }
-  const ribsMesh = new THREE.Mesh(mergeGeometries(ribParts, false), ribMat);
-  ribsMesh.name = 'kevin_lid_rib';
-  lid.add(ribsMesh);
-  const handleZ = lidLength - .045;
-  const handleParts = [
-    new THREE.BoxGeometry(.018, .036, .018).translate(-.14, .018, handleZ),
-    new THREE.BoxGeometry(.018, .036, .018).translate(.14, .018, handleZ),
-    new THREE.BoxGeometry(.31, .018, .02).translate(0, .045, handleZ),
-  ];
-  const handleMesh = new THREE.Mesh(mergeGeometries(handleParts, false), handleMat);
-  handleMesh.name = 'kevin_lid_handle';
-  lid.add(handleMesh);
-  rig.add(lid);
-  const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
-  function drawLid(text) {
-    const ctx = lidCanvas.getContext('2d');
-    const { width: w, height: h } = lidCanvas;
-    ctx.fillStyle = hex(kiosk.lid.slats);
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = hex(kiosk.lid.slatDark);
-    for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 3);
-    drawType(ctx, text, w / 2, h / 2, { role: 'marker', size: 46, fill: kiosk.lid.ink, maxWidth: w - 40 });
-    lidTexture.needsUpdate = true;
-  }
+  rollShutter(0);
 
   // Kevin himself (mall/kioskKevin.js) on his stand point, facing out of the front, and the bubble over his head.
   const stand = point(0, 0, back + .23);
@@ -289,7 +305,7 @@ export function buildKioskCart(kit, site) {
   kevin.group.rotation.y = frame.yaw;
   rig.add(kevin.group);
   const bubble = buildSpeechBubble();
-  bubble.sprite.position.copy(stand).setY(fy + 2.25);
+  bubble.sprite.position.copy(point(0, 2.18, front + .115));
   rig.add(bubble.sprite);
   // While Kevin is at this cart, a light column rises over it (fx/beacon.js), so the open cart reads across a room.
   const beacon = createBeacon({ color: look.beacons.kevin, ring: false, base: 1.95 });
@@ -300,7 +316,7 @@ export function buildKioskCart(kit, site) {
   let shown;
   let shownStock = '';
   let products = kiosk.slots.map((choices) => choices[0]);
-  let lidOpen = 0; // 0 = shut over the counter, 1 = hanging down the back (animate eases it)
+  let shutterOpen = 0; // 0 = shut over the counter, 1 = rolled into the canopy (animate eases it)
   const here = () => shown !== undefined && shown !== 'closed' && shown !== 'away';
   const facing = new THREE.Vector3(frame.normal[0], 0, frame.normal[1]);
   const toViewer = new THREE.Vector3();
@@ -309,23 +325,33 @@ export function buildKioskCart(kit, site) {
     stand,
     normal: facing.clone(),
     slots,
-    show(state, stock = null) {
-      if (stock && stock.join() !== shownStock) {
-        shownStock = stock.join();
+    show(state, stock = null, prices = []) {
+      const key = stock ? stock.join() + '/' + prices.join() : shownStock;
+      if (state === shown && key === shownStock) return;
+      if (stock) {
+        shownStock = key;
         products = [...stock];
-        drawLabels(stock);
+        drawLabels(stock, prices, state);
       }
-      if (state === shown) return;
       if (state === 'away' && here()) awayCount++; // (he's just left: the next notice)
       shown = state;
       const text = noticeFor(state);
       const { canvas, ctx, texture } = notice;
-      ctx.fillStyle = '#1d1626';
+      const scared = state === 'hiding';
+      trim.lights.color.set(scared ? 0xffae28 : here() ? 0xffefbf : 0x807973);
+      trim.logo.color.set(here() ? 0xffffff : 0xb5ada5);
+      trim.logo.emissiveIntensity = here() ? look.print.glow : 0.08;
+      labels.mesh.visible = here();
+      ctx.fillStyle = scared ? '#ffae28' : '#10585c';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      drawType(ctx, text, canvas.width / 2, canvas.height / 2, { role: 'marker', size: 32, fill: '#ffe14d', maxWidth: canvas.width - 24 });
+      drawType(ctx, here() ? text : 'KIOSK KEVIN   ·   EST. 1986', canvas.width / 2, canvas.height / 2,
+        { role: 'wayfinding', size: 40, tracking: here() ? .065 : .13,
+          fill: scared ? '#382832' : '#fff3d9', maxWidth: canvas.width - 110 });
+      if (here() && !scared) star(ctx, 31, 25, 18);
       texture.needsUpdate = true;
       if (!here()) {
-        drawLid(text);
+        paintShutter(shutterMap.image.getContext('2d'), 1024, 512, text);
+        shutterMap.needsUpdate = true;
         bubble.hide();
       }
       beacon.root.visible = here();
@@ -334,25 +360,32 @@ export function buildKioskCart(kit, site) {
       if (here()) bubble.say(line);
     },
     animate(dt, time, viewer = null) {
-      // The lid swings open once he's here (he springs up as it clears the counter) and shuts once he's gone.
-      const was = lidOpen;
-      lidOpen = THREE.MathUtils.clamp(lidOpen + (here() ? dt : -dt) / kiosk.lid.seconds, 0, 1);
-      if (was < .5 && lidOpen >= .5) kevin.popUp();
-      lid.rotation.x = -lidOpen * lidOpen * (3 - 2 * lidOpen) * Math.PI * 1.5; // (smoothstep: up, over the back, down)
-      const goods = lidOpen > .35;
+      // The shutter rolls up once he's here (he springs up as it clears the counter) and shuts once he's gone.
+      const was = shutterOpen;
+      shutterOpen = THREE.MathUtils.clamp(shutterOpen + (here() ? dt : -dt) / kiosk.lid.seconds, 0, 1);
+      if (was < .5 && shutterOpen >= .5) kevin.popUp();
+      if (was !== shutterOpen) {
+        rollShutter(shutterOpen * shutterOpen * (3 - 2 * shutterOpen));
+        if (here()) {
+          const lit = shutterOpen >= .25;
+          trim.logo.color.set(lit ? 0xffffff : 0xb5ada5);
+          trim.logo.emissiveIntensity = lit ? look.print.glow : 0.08;
+        }
+      }
+      const goods = shutterOpen > .35;
       displays.forEach((models, index) => {
         for (const [id, model] of Object.entries(models)) model.visible = goods && products[index] === id;
       });
       const demo = displays.find((models) => models.sentry)?.sentry;
       if (demo?.visible) demo.userData.spinner.rotation.y += dt * 9; // (the demo unit spins on the counter)
-      // Kevin: gone until the lid is half open, ducked while hiding, otherwise turned to the viewer.
+      // Kevin: gone until the shutter is half open, ducked while hiding, otherwise turned to the viewer.
       let look = null;
       if (viewer) {
         toViewer.set(viewer.x - stand.x, 0, viewer.z - stand.z);
         // (the angle from his front to the viewer, positive to his left: a turn about +y)
         if (toViewer.lengthSq() > 1e-4) look = Math.atan2(facing.z * toViewer.x - facing.x * toViewer.z, facing.dot(toViewer));
       }
-      kevin.animate(dt, time, { mode: lidOpen < .5 ? 'gone' : shown === 'hiding' ? 'hiding' : 'open', talking: bubble.talking, look });
+      kevin.animate(dt, time, { mode: shutterOpen < .5 ? 'gone' : shown === 'hiding' ? 'hiding' : 'open', talking: bubble.talking, look });
       bubble.animate(dt);
     },
   };

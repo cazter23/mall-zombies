@@ -17,10 +17,11 @@ export function createAnnouncements({ show, hide, schedule = setTimeout, cancel 
   let current = null;
   let timer = null;
   let queue = [];
-  function start(message) {
-    current = message;
-    const seconds = announcementSeconds(message);
-    show(message, seconds);
+  function start(entry) {
+    current = entry;
+    const seconds = announcementSeconds(entry.message);
+    show(entry.message, seconds);
+    entry.onStart?.();
     timer = schedule(() => {
       timer = null;
       current = null;
@@ -28,21 +29,22 @@ export function createAnnouncements({ show, hide, schedule = setTimeout, cancel 
     }, seconds * 1000);
   }
   return {
-    push(message) {
+    push(message, hooks = null) {
       const next = { priority: 0, ...message };
-      if (!current) { start(next); return true; }
+      const entry = { message: next, onStart: hooks?.onStart ?? null };
+      if (!current) { start(entry); return true; }
       if (next.ifQuiet) return false;
-      if (next.text === current.text || queue.some((m) => m.text === next.text)) return true;
-      if (next.priority > current.priority) {
+      if (next.text === current.message.text || queue.some((item) => item.message.text === next.text)) return true;
+      if (next.priority > current.message.priority) {
         cancel(timer);
-        if (current.keep) queue.unshift(current); // cut off mid-read: it is shown again afterwards
-        start(next);
+        if (current.message.keep) queue.unshift(current); // cut off mid-read: it is shown again afterwards
+        start(entry);
         return true;
       }
-      queue.push(next);
-      queue.sort((a, b) => b.priority - a.priority);
+      queue.push(entry);
+      queue.sort((a, b) => b.message.priority - a.message.priority);
       let room = ui.announcementQueueSize; // (for the messages that are not kept)
-      queue = queue.filter((message) => message.keep || room-- > 0);
+      queue = queue.filter((item) => item.message.keep || room-- > 0);
       return true;
     },
     clear() {

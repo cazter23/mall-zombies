@@ -2,6 +2,7 @@
 // existing coplanar checks meaningful; no collision is added by these helpers.
 import * as THREE from 'three';
 import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.js';
 
 export function cinemaDecorKit(kit, palette, floorY = 0) {
   const y = h => floorY + h;
@@ -16,7 +17,7 @@ export function cinemaDecorKit(kit, palette, floorY = 0) {
   }
   function panel(name, canvas, x, h, z, w, height, facing = 1) {
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, height), new THREE.MeshBasicMaterial({ map: texture }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, height), printedMaterial(texture));
     m.position.set(x, y(h), z);
     m.rotation.y = facing === -1 ? Math.PI : facing === 'x+' ? Math.PI / 2 : facing === 'x-' ? -Math.PI / 2 : 0;
     if (facing === 'floor') m.rotation.x = -Math.PI / 2;

@@ -174,7 +174,7 @@ const prizeName = (capsule) => (!capsule ? 'Empty' : capsule.plush ? cfg.plush.n
 
 const pick = (list) => (Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list);
 
-export function buildClawMachine(feature, { scene, map, events, pricing, interactions, gun, wallet, state, sound, player,
+export function buildClawMachine(feature, { scene, map, events, pricing, interactions, gun, wallet, state, sound, soundStage = null, player,
   zombies = null, shootables = [], effects = null }) {
   const sites = feature.sites;
   let site = sites[0];
@@ -192,8 +192,12 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
   let attract = 0; // seconds on the idle screen (its lines take turns)
   const show = cfg.show;
 
-  // The machine's own sounds, quieter with distance (a sweep you walked away from shouldn't tick in your ear).
+  // The machine's own sounds, placed in 3D at the active cabinet via soundStage (with flat distance fallback for unit tests).
   function play(name) {
+    if (soundStage) {
+      soundStage.play(name, { position: cabinet().position, def: { profile: 'body', maxDistance: show.soundRange } });
+      return;
+    }
     if (!sound) return;
     const d = player ? player.position.distanceTo(cabinet().position) : 0;
     const volume = Math.max(0, 1 - d / show.soundRange);
@@ -231,6 +235,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     model.scale.setScalar(cfg.cabinet.prizeScale);
     holder.add(model);
     scene.add(holder);
+    scene.userData.applyMetalSheen?.(holder);
     display = holder;
   }
 
@@ -351,7 +356,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     const options = sites.filter((s) => s !== site && s !== walkingTo && zoneOpen(s));
     if (options.length) nextSite = options[Math.floor(Math.random() * options.length)];
   }
-  const sunny = createClawSunny({ scene, nav: zombies?.nav ?? null, shootables, effects, wallet, state, sound, events });
+  const sunny = createClawSunny({ scene, nav: zombies?.nav ?? null, shootables, effects, wallet, state, sound, soundStage, events });
 
   // The lift, for show: down with the prongs open, grip, up with the capsule swinging, over to the chute, let go.
   function updateLift(dt) {

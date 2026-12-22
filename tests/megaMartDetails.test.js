@@ -49,6 +49,13 @@ test('Mega Mart details leave aisles, crossings, entrances, spawns and checkout 
   assert.equal(kit.colliders.length, 1, 'only the parked trolley adds collision');
   for (const space of spaces) assert.ok(!space.intersectsBox(kit.colliders[0]), 'trolley stays outside combat routes');
   kit.group.updateMatrixWorld(true);
+  const packaging = details.children.filter(m => m.material?.name === 'mart_packaging');
+  assert.equal(packaging.length, 1, 'printed stock and shelf tickets share a single batch');
+  const { uv, position } = packaging[0].geometry.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    assert.ok(uv.getX(i) > 0 && uv.getX(i) < 1 && uv.getY(i) > 0 && uv.getY(i) < 1);
+    if (position.getZ(i) < -8) assert.ok(position.getY(i) < 1.96, 'printed stock clears shelf cap');
+  }
   const triangle = new THREE.Triangle();
   details.traverse((mesh) => {
     if (!mesh.isMesh) return;
@@ -70,8 +77,12 @@ test('every dressed checkout still vaults and the Foam Dart wall buy still charg
   t.tick(); g.zombies.clear(); g.rounds.update = () => {};
   for (const d of g.map.doors) d.open(); t.tick(100);
   for (const z of MART_FIXTURES.checkoutZs) {
-    t.standAt(25.3, z + 1.1, 0); g.player.velocity.set(0, 0, -5);
-    assert.equal(g.player.vault.tryStart(), true, `lane at ${z}: vault starts`);
+    t.standAt(25.3, z + 1.1, 0);
+    t.input.held.add('KeyW');
+    t.tick(5);
+    t.press('Space');
+    t.input.held.delete('KeyW');
+    assert.equal(g.player.vault.active, true, `lane at ${z}: vault starts`);
     let ticks = 0;
     while (g.player.vault.active && ticks++ < 90) t.tick();
     assert.ok(ticks < 90 && g.player.position.z < z - 0.4, 'landed beyond counter');

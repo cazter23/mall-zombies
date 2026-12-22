@@ -42,12 +42,15 @@ export function sentryTarget({ muzzle, turret, shootables, colliders }) {
   return null;
 }
 
-export function fireSentry({ muzzle, turret, target, shootables, colliders, round, effects, sound, fireSound, look }) {
+export function fireSentry({ muzzle, turret, target, shootables, colliders, round, effects, sound, soundStage = null, fireSound, look }) {
   const direction = bodyCentre(target, centre).sub(muzzle).normalize();
   const zombiesOnly = shootables.filter(canTarget);
   const shot = castShot(muzzle, direction, turret.range, colliders, zombiesOnly);
   effects?.tracer(muzzle, shot.target ? shot.point : shot.end, look.tracer);
-  if (fireSound) sound?.play(fireSound, { volume: 0.55 });
+  if (fireSound) {
+    if (soundStage) soundStage.play(fireSound, { position: muzzle, def: { profile: 'body', maxDistance: 28 }, volume: 0.55 });
+    else sound?.play(fireSound, { volume: 0.55 });
+  }
   if (!shot.target) return null;
   const damage = turret.damage * equipmentPower(round);
   const { killed } = shot.target.takeHit({

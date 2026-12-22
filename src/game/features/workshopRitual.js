@@ -108,6 +108,7 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
     riding = 0;
     pointAlong(path, 0, display.position);
     scene.add(display);
+    scene.userData.applyMetalSheen?.(display);
   }
 
   function hideGun() {

@@ -3,6 +3,7 @@
 import { cinemaDecorKit } from './cinemaDecorKit.js';
 import * as THREE from 'three';
 import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.js';
 
 const atlases = new WeakMap();
 
@@ -13,7 +14,7 @@ export function cinemaPrint(kit, palette, floorY = 0) {
     if (!atlases.has(kit)) {
       const sheet = h.canvas(2048, 2048), texture = new THREE.CanvasTexture(sheet);
       texture.colorSpace = THREE.SRGBColorSpace;
-      atlases.set(kit, { sheet, texture, material: new THREE.MeshBasicMaterial({ map: texture }), next: 0 });
+      atlases.set(kit, { sheet, texture, material: printedMaterial(texture), next: 0 });
     }
     const a = atlases.get(kit), slot = a.next++;
     if (slot >= 32) throw new Error('Cinema print sheet is full');

@@ -87,8 +87,20 @@ export function createWallBuyDisplay({ position, normal, name, gunModel, cfg }) 
   }
   const gun = mergeByMaterial(gunModel); // (built at the origin, so merging bakes only its own parts' places)
   gun.rotation.y = Math.PI / 2; // muzzle points along the wall (to the left), left side faces out
-  gun.scale.setScalar(cfg.gunScale);
-  gun.position.set(0, 0.1, cfg.standOff);
+  // Fit and center inside the chalk frame (keeping clear of the weapon label along the bottom edge).
+  const rawBounds = new THREE.Box3().setFromObject(gun);
+  const rawSize = rawBounds.getSize(new THREE.Vector3());
+  const fitScale = Math.min(
+    cfg.gunScale,
+    (cfg.width * 0.80) / Math.max(rawSize.x, 1e-3),
+    (cfg.height * 0.62) / Math.max(rawSize.y, 1e-3),
+  );
+  gun.scale.setScalar(fitScale);
+  gun.updateMatrixWorld(true);
+  const fittedBounds = new THREE.Box3().setFromObject(gun);
+  const fittedCenter = fittedBounds.getCenter(new THREE.Vector3());
+  const zOffset = Math.max(cfg.standOff - fittedCenter.z, 0.015 - fittedBounds.min.z);
+  gun.position.set(-fittedCenter.x, 0.06 - fittedCenter.y, zOffset);
   group.add(gun);
 
   return group;

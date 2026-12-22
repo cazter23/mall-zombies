@@ -22,7 +22,7 @@ function floorMaterial(color, opacity) {
 
 export function buildFryerHazard(feature, ctx) {
   const cfg = hazards.fryer;
-  const { scene, zombies, effects, sound, events } = ctx;
+  const { scene, zombies, effects, sound, soundStage, events } = ctx;
   const { minX, maxX, minZ, maxZ } = cfg.bounds;
   const spanX = maxX - minX;
   const spanZ = maxZ - minZ;
@@ -221,7 +221,10 @@ export function buildFryerHazard(feature, ctx) {
       for (const nozzle of nozzles) {
         effects?.flash?.(nozzle, cfg.slickEdgeColor, { size: cfg.flashRadius, seconds: cfg.flashDuration });
       }
-      if (cfg.pulseSound) sound?.play(cfg.pulseSound);
+      if (cfg.pulseSound) {
+        if (soundStage) soundStage.play(cfg.pulseSound, { position: { x: (minX + maxX) / 2, y: cfg.waveY + 0.8, z: (minZ + maxZ) / 2 }, def: { profile: 'body', maxDistance: 26 } });
+        else sound?.play(cfg.pulseSound);
+      }
 
       // Steam off the vats and off the slick.
       for (const vat of cfg.vatCenters) {

@@ -306,7 +306,13 @@ test('dispose frees saltTrail resources, unsubscribes costume bus listeners, and
 
 test('bare-headed Twisty crunches positionally while walking through salt, not with helmet on, outside, still, or past maxDistance', (t) => {
   const played = [];
-  const sound = { play: (name, opts) => played.push({ name, volume: opts?.volume }), unlock: () => {} };
+  const sound = {
+    play: (name, opts) => {
+      const placed = opts?.spatial ? opts.spatial.place({}) : null;
+      played.push({ name, volume: placed ? placed.gain : opts?.volume, placed });
+    },
+    unlock: () => {},
+  };
   const { g, tick, standAt, trail } = fixture(t, { sound });
   const crunches = () => played.filter((s) => s.name === 'saltCrunch');
 
@@ -349,7 +355,7 @@ test('bare-headed Twisty crunches positionally while walking through salt, not w
   walkZombie(tick, twister, { fromX: 2.5, fromZ: 9, speed: 3.6, seconds: 0.5 });
   assert.equal(crunches().length, 0, 'walking outside salt: silent');
 
-  // Walking 1.8 m across (0, 0, 9) at 3.6 m/s (0.5 s) throttles to 3 crunches (entry + 2 x 0.72 m).
+  // Walking 1.8 m across (0, 0, 9) at 3.6 m/s (0.5 s) throttles to 3 crunches (entry + 2 x 0.72 m), placed in 3D via soundStage.
   standAt(0, 12);
   twister.position.set(-0.9, 0, 9);
   tick(1);
@@ -357,18 +363,18 @@ test('bare-headed Twisty crunches positionally while walking through salt, not w
   walkZombie(tick, twister, { fromX: -0.9, fromZ: 9, speed: 3.6, seconds: 0.5 });
   const near = crunches();
   assert.equal(near.length, 3, `expected 3 step-throttled crunches over 1.8 m, got ${near.length}`);
-  assert.ok(Math.abs(near[0].volume - (1 - Math.hypot(-0.78, 3) / 18)) < 0.03, `near volume ${near[0].volume}`);
+  assert.ok(near[0].placed && near[0].volume > 0.15 && near[0].volume <= 1, `near 3D volume ${near[0].volume}`);
 
   // Refresh patch and test positional distance falloff (quieter at 6 m than 3 m, silent past maxDistance 18 m).
   trail.dropAt(0, 0, 9);
-  standAt(0, 15); // 6 m from z = 9 -> volume = 1 - 6/18 = 2/3
+  standAt(0, 15);
   twister.position.set(-0.5, 0, 9);
   tick(1);
   played.length = 0;
   walkZombie(tick, twister, { fromX: -0.5, fromZ: 9, speed: 3.6, seconds: 0.3 });
   const mid = crunches();
   assert.ok(mid.length >= 1, 'audible at 6 m');
-  assert.ok(mid[0].volume < near[0].volume && mid[0].volume > 0.6 && mid[0].volume < 0.72, `mid volume ${mid[0].volume}`);
+  assert.ok(mid[0].volume > 0 && mid[0].volume < near[0].volume, `mid volume ${mid[0].volume} < near ${near[0].volume}`);
 
   standAt(0, 27.5); // 18.5 m > maxDistance (18 m)
   twister.position.set(-0.5, 0, 9);
@@ -380,11 +386,17 @@ test('bare-headed Twisty crunches positionally while walking through salt, not w
 
 test('a second bare-headed Twisty crunches independently from the first', (t) => {
   const played = [];
-  const sound = { play: (name, opts) => played.push({ name, volume: opts?.volume }), unlock: () => {} };
+  const sound = {
+    play: (name, opts) => {
+      const placed = opts?.spatial ? opts.spatial.place({}) : null;
+      played.push({ name, volume: placed ? placed.gain : opts?.volume, placed });
+    },
+    unlock: () => {},
+  };
   const { g, tick, standAt } = fixture(t, { sound });
   const crunches = () => played.filter((s) => s.name === 'saltCrunch');
 
-  // Stand at (-2, 0, 12): patch A at (-2, 0, 9) is 3 m away (vol ~0.833), patch B at (3, 0, 9) is ~5.83 m away (vol ~0.676).
+  // Stand at (-2, 0, 12): patch A at (-2, 0, 9) is closer than patch B at (3, 0, 9).
   standAt(-2, 12);
   const a = spawnTwisty(g, -2, 9);
   const b = spawnTwisty(g, 3, 9);
@@ -402,7 +414,7 @@ test('a second bare-headed Twisty crunches independently from the first', (t) =>
   walkZombie(tick, b, { fromX: 2.4, fromZ: 9, speed: 3.6, seconds: 0.35 });
   const onlyB = crunches();
   assert.ok(onlyB.length >= 2, 'Twisty B crunches while A stands still');
-  assert.ok(onlyB.every((s) => s.volume < 0.72), 'no crunches came from close Twisty A');
+  assert.ok(onlyB.every((s) => s.placed && s.placed.x > 3), 'crunches came from Twisty B on the right');
 
   // Step both outside patches first so each enters cleanly from outside, then walk both concurrently.
   a.position.set(-3.1, 0, 9);
@@ -415,8 +427,8 @@ test('a second bare-headed Twisty crunches independently from the first', (t) =>
     b.position.set(1.9 + 3.6 * i * dt, 0, 9);
   }
   const both = crunches();
-  const fromA = both.filter((s) => s.volume > 0.78);
-  const fromB = both.filter((s) => s.volume <= 0.75);
+  const fromA = both.filter((s) => s.placed.x < 1);
+  const fromB = both.filter((s) => s.placed.x >= 1);
   assert.equal(both.length, 6);
   assert.equal(fromA.length, 3, `Twisty A crunched 3 times (${fromA.length})`);
   assert.equal(fromB.length, 3, `Twisty B crunched 3 times independently (${fromB.length})`);

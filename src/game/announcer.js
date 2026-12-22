@@ -4,8 +4,8 @@
 // [event, line(payload) -> announcement or null (null = stay silent), sound?]; the sound is 'paChime' unless the
 // entry names another (null = none, or a function of the payload).
 //
-// createAnnouncer({ events, hud, sound, state }) -> { runAndFeatures(), bossesAndIncentives(), sales(), welcomeBack() }
-// Each method registers one table. createGame calls them at four separate points on purpose: listeners of the same
+// createAnnouncer({ events, hud, sound, state }) -> { runAndFeatures(), bossDefeated(), bossesAndIncentives(), sales(), welcomeBack() }
+// Each method registers one table. createGame calls them at five separate points on purpose: listeners of the same
 // event run in the order they were added, and the HUD queues announcements of equal priority in the order they come,
 // so each table is registered exactly where its listeners always were (e.g. a boss's defeat banner before Closing
 // Time's key-drop line). Moving a table to another point can reorder what the player hears.
@@ -13,7 +13,8 @@
 
 import { economy } from '../config/economy.js';
 import { bossTiming } from '../config/bosses.js';
-import { mascotTypes, zombieTypes } from '../config/zombies.js';
+import { feel } from '../config/feel.js';
+import { mascotGold, mascotTypes, zombieTypes } from '../config/zombies.js';
 import { save as saveConfig } from '../config/save.js';
 import { shutters } from '../config/shutters.js';
 import { audio } from '../config/audio.js';
@@ -33,8 +34,12 @@ const PLAIN_PA_EVENTS = ['ritualStart', 'ritualQuality', 'ritualReady', 'ritualW
 // Closing Time's lines: Directed mode only (Classic has no PA text; its own sounds play in both modes, see createGame).
 const CLOSING_PA_EVENTS = ['closingBriefing', 'closingKeyDrop', 'closingKey', 'closingLine', 'closingValidated'];
 
-// Events still voiced when Audio -> PA voice is set to 'minimal' (alongside runIntro and key events in createGame.js).
-const MINIMAL_PA_EVENTS = new Set(['typeIntro', 'mascotVariantIntro', 'bossSpawn', 'bossPhase', ...CLOSING_PA_EVENTS]);
+// Events still voiced when Audio -> PA voice is set to 'minimal' (alongside runIntro).
+// Note: closingKeyDrop and closingKey remain here via CLOSING_PA_EVENTS so any recorded clips play in Minimal.
+const MINIMAL_PA_EVENTS = new Set([
+  'typeIntro', 'mascotVariantIntro', 'bossSpawn', 'bossPhase', 'bossDefeated',
+  'secondChance', 'mascotGold', ...CLOSING_PA_EVENTS,
+]);
 
 // Which line of a pool the PA reads is cosmetic, so it never draws from Math.random: a seeded test or bot (and the game's
 // own draws, like which Flash Sale comes next) sees the same numbers whatever the PA says. (Kevin's shouts take turns
@@ -58,17 +63,46 @@ function pickPa(pa, random) {
   return out;
 }
 
-export function createAnnouncer({ events, hud, sound, state, random = paRandom }) {
+/** Show a PA banner and fire its chime + voice only when it actually starts playing (never for archiveOnly/dropped). */
+export function emitPaAnnouncement({ hud, sound, announcement, chime = 'paChime', immediateSound = null, important = false }) {
+  if (!announcement) return false;
+  let startedNow = false;
+  const playAudio = () => {
+    if (announcement.archiveOnly) return;
+    sound.stopPA?.();
+    if (chime) sound.play(chime);
+    const lead = (chime || (startedNow && immediateSound)) ? audio.pa.chimeLeadSeconds : 0;
+    sound.playPA?.(announcement.text, { delay: lead, important });
+  };
+  if (immediateSound && !announcement.archiveOnly) sound.play(immediateSound);
+  if (hud.supportsAnnouncementHooks === true) {
+    startedNow = true;
+    const shown = hud.showAnnouncement(announcement, { onStart: playAudio }) !== false;
+    startedNow = false;
+    return shown;
+  }
+  if (hud.showAnnouncement(announcement) === false) return false;
+  startedNow = true;
+  playAudio();
+  return true;
+}
+
+export function createAnnouncer({ events, hud, sound, state, random = paRandom, runFrozen = () => state.over || state.winPending }) {
   function register(table) {
-    for (const [name, line, chime = 'paChime'] of table) {
+    for (const [name, line, chime = 'paChime', options = null] of table) {
       events.on(name, (payload) => {
         const announcement = line(payload);
         if (!announcement) return;
-        // (false = the HUD dropped an `ifQuiet` line because another one is up: no chime either)
-        if (hud.showAnnouncement(announcement) === false) return;
         const id = typeof chime === 'function' ? chime(payload) : chime;
-        if (id) sound.play(id);
-        sound.playPA?.(announcement.text, { delay: id ? audio.pa.chimeLeadSeconds : 0, important: MINIMAL_PA_EVENTS.has(name) });
+        const immediate = Boolean(options?.immediate && id && id !== 'paChime');
+        emitPaAnnouncement({
+          hud,
+          sound,
+          announcement,
+          chime: immediate ? null : id,
+          immediateSound: immediate ? id : null,
+          important: MINIMAL_PA_EVENTS.has(name),
+        });
       });
     }
   }
@@ -79,6 +113,15 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom }
     // Rounds, zombie introductions and every system's own lines. Registered before the boss director and Closing Time.
     runAndFeatures() {
       register([
+        ['secondChance', ({ status }) => (status === 'used' ? { ...feel.health.secondChance.pa } : null)],
+        ['mascotHeadPop', ({ zombie, headshot, source, again }) => {
+          const earned = source === 'melee' || (source === 'gun' && headshot);
+          if (runFrozen() || again || zombie.noRewards || !earned) return null;
+          return { ...zombie.type.mascot.helmetPopLine, priority: 0 };
+        }, null],
+        ['mascotReclaim', ({ zombie }) => ({ ...zombie.type.mascot.reclaim.line, priority: 1 })],
+        ['mascotGold', () => ({ ...mascotGold.spawnLine, priority: 1 })],
+        ['stragglers', ({ firstTime }) => (firstTime ? { ...feel.stragglers.pa } : null)],
         ['waveEnding', () => pickPa(economy.rounds.lastShoppers.pa, random)],
         // A zombie type's first appearance this run (Mall Walkers, round 4). A Mascot announces the costume it came in
         // (Sir Waffles in round 10); each later costume's first appearance gets its own.
@@ -92,7 +135,7 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom }
           if (state.over || state.winPending) return null; // (the run is over: one that gets away now says nothing over the receipt)
           const pa = zombie.type.pa;
           return { kicker: pa.kicker, text: pickPaLine(pa[kind], random).replace('{points}', points.toLocaleString('en-US')), priority: 1 };
-        }, ({ zombie }) => zombie.type.theftSounds?.[kind] ?? 'paChime']),
+        }, ({ zombie }) => zombie.type.theftSounds?.[kind] ?? 'paChime', { immediate: kind !== 'escaped' }]),
         ...PLAIN_PA_EVENTS.map((name) => [name, paLine(1)]),
         ...CLOSING_PA_EVENTS.map((name) => [name, directedOnly]),
         // A return label issued by a ticked duty is announced like the duty itself: Directed only (Classic finds the
@@ -102,6 +145,13 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom }
         // An area's first opening this run (game/doorOpenings.js): a welcome, only if no other PA line is up (ifQuiet).
         ['areaOpened', paLine(shutters.opening.welcome.priority)],
         ['ritualStage', ({ pa }) => ({ ...pa, priority: 0, archiveOnly: true }), null], // (narration: quality and ready lines beat it)
+      ]);
+    },
+
+    // A boss's defeat banner (registered before Closing Time so the key-drop PA queues behind it).
+    bossDefeated() {
+      register([
+        ['bossDefeated', ({ zombie }) => (zombie.type.defeatBanner ? { ...zombie.type.defeatBanner, priority: bossTiming.introPriority } : null), null],
       ]);
     },
 
@@ -118,8 +168,8 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom }
           const pa = zombie.type.phases?.[phase];
           return pa ? { ...pa, priority: bossTiming.introPriority } : null;
         }],
-        ['powerUpCollect', paAlways(1), ({ sound: name }) => name],
-        ['incentiveComplete', ({ text }) => ({ kicker: 'Employee incentive complete', text, priority: 1 }), 'incentiveRestock'],
+        ['powerUpCollect', paAlways(1), ({ sound: name }) => name, { immediate: true }],
+        ['incentiveComplete', ({ text }) => ({ kicker: 'Employee incentive complete', text, priority: 1 }), 'incentiveRestock', { immediate: true }],
       ]);
     },
 

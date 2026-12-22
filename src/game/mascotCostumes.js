@@ -19,12 +19,12 @@ import { createSaltTrail } from './saltTrail.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function createMascotCostumes({ events, scene, zombies, player, colliders, effects, surfaces, state, sound }) {
+export function createMascotCostumes({ events, scene, zombies, player, colliders, effects, surfaces, state, sound, soundStage = null }) {
   const head = new THREE.Vector3();
   const target = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const melt = createMeltTrail({ scene, zombies, player, colliders, surfaces });
-  const salt = createSaltTrail({ scene, zombies, player, colliders, sound, surfaces });
+  const salt = createSaltTrail({ scene, zombies, player, colliders, sound, soundStage, surfaces });
 
   // Nothing solid between the popping head and a body (the blast doesn't go through walls).
   function clearLine(from, to) {

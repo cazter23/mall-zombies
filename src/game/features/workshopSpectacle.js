@@ -13,7 +13,7 @@ import { workshopRitual as cfg } from '../../config/workshop.js';
 
 const color = new THREE.Color();
 
-export function createWorkshopSpectacle({ bench, ritual, events, zombies, player, sound }) {
+export function createWorkshopSpectacle({ bench, ritual, events, zombies, player, sound, soundStage = null }) {
   const { stations } = bench;
   const { tank, belt, arm, flap, leverHandle, bulbs, lamps = [] } = stations;
   const show = cfg.spectacle;
@@ -22,6 +22,10 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
   bulbs.getColorAt(0, idleBulb);
   const homeLampColors = lamps.map((lamp) => lamp.color.clone());
   const { up: leverUp, down: leverDown } = stations.leverAngles;
+  const playAt = (name, pos, def = { profile: 'body', maxDistance: 26 }, volume = 1) => {
+    if (soundStage && pos) soundStage.play(name, { position: pos, def, volume });
+    else sound?.play(name, { volume });
+  };
 
   let party = false;
   let kills = 0, shownFill = 0;
@@ -79,13 +83,13 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
   events.on('ritualKill', ({ zombie, kills: count }) => {
     kills = count;
     zombies.playTankDeath(zombie, tank.mouth);
-    sound?.play('tankGulp');
+    playAt('tankGulp', tank.mouth);
   });
   events.on('ritualReady', ({ reason }) => {
     setParty(false);
     // (Nobody pulls it any more: it drops by itself with a clunk when the order is done.)
     leverTarget = leverDown;
-    sound?.play('leverClunk');
+    playAt('leverClunk', stations.lever ?? leverHandle.position ?? tank.mouth);
     void reason;
   });
   events.on('ritualCollect', () => {
@@ -94,7 +98,7 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
   });
   events.on('chuteDrop', () => {
     flapAngle = show.flapOpenAngle * 1.4; // knocked open as it falls through
-    sound?.play('chuteThunk');
+    playAt('chuteThunk', stations.chuteMouth ?? flap?.position ?? tank.mouth);
   });
 
   return {
@@ -129,8 +133,12 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
       jingleTimer -= dt;
       if (jingleTimer <= 0) {
         jingleTimer = show.jingleSeconds;
-        const volume = Math.max(0, 1 - player.position.distanceTo(tank.mouth) / show.jingleRange);
-        if (volume > 0) sound?.play('ritualJingle', { volume });
+        if (soundStage) {
+          soundStage.play('ritualJingle', { position: tank.mouth, def: { profile: 'alert', maxDistance: show.jingleRange } });
+        } else {
+          const volume = Math.max(0, 1 - player.position.distanceTo(tank.mouth) / show.jingleRange);
+          if (volume > 0) sound?.play('ritualJingle', { volume });
+        }
       }
     },
 

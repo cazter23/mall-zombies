@@ -450,9 +450,16 @@ function ammo(p) {
   scuffs(ctx, w, h, { seed: p.seed, count: 20, alpha: 0.28 });
 }
 
-/** The fallback shop sign: a backlit acrylic panel with a metal bezel, corner screws and a soft shadowed name. */
+/** The fallback shop sign: a backlit acrylic panel with a metal bezel, corner screws and a soft shadowed name.
+ * When `background === 'transparent'`, renders bare decal lettering with no plate, border or rivets. */
 function standard(p) {
   const { ctx, width: w, height: h, cx, cy } = p;
+  if (p.background === 'transparent') {
+    ctx.clearRect(0, 0, w, h);
+    drawType(ctx, p.text, cx, cy, { role: role(p, 'standard'), size: Math.round(h * 0.68), maxWidth: w * 0.94, fill: p.color || '#fff',
+      shadow: { color: 'rgba(0,0,0,0.45)', dx: 0.04, dy: 0.05 } });
+    return;
+  }
   const base = p.background || '#222';
   ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
   const g = ctx.createLinearGradient(0, 0, 0, h);

@@ -1593,7 +1593,8 @@ export function createMallProps(kit) {
     place(u0 + 0.1, 0, u1 - 1.3, 0.8, d(0.1), d(0.6), mat(COLORS.woodDark), o); // back desk (ends where the cabinets start)
     place(center - 1.35, 0.8, center - 0.75, 0.84, d(0.15), d(0.5), mat(COLORS.register), o); // keyboard-ish
     place(center - 1.25, 0.84, center - 0.85, 1.12, d(0.3), d(0.34), mat(COLORS.register), o); // monitor
-    place(center - 1.22, 0.87, center - 0.88, 1.09, d(0.34), d(0.35), new THREE.MeshBasicMaterial({ color: COLORS.registerScreen }), o);
+    place(center - 1.22, 0.87, center - 0.88, 1.09, d(0.34), d(0.35),
+      mat(COLORS.registerScreen, { emissive: COLORS.registerScreen, emissiveIntensity: 0.65 }), o);
     place(center - 0.58, 0.8, center - 0.3, 0.84, d(0.2), d(0.46), mat(COLORS.metal), o); // paper inbox tray
     place(center - 0.55, 0.84, center - 0.33, 0.87, d(0.23), d(0.43), mat(0xf1faee), o); // stacked forms
     place(center - 0.2, 0.8, center - 0.11, 0.91, d(0.32), d(0.41), mat(0xd62839), o); // coffee mug
@@ -1617,7 +1618,7 @@ export function createMallProps(kit) {
     const rightward = along === 'x' ? facing : -facing; // +1 if "along the wall" runs left to right for a customer
     tierColors.forEach((color, i) => {
       const u = center + rightward * (i - (n - 1) / 2) * 0.32; // Standard on the left ... Platinum on the right
-      place(u - 0.12, 0.62, u + 0.12, 0.86, d(depth + 0.01), d(depth + 0.025), new THREE.MeshBasicMaterial({ color }), o);
+      place(u - 0.12, 0.62, u + 0.12, 0.86, d(depth + 0.01), d(depth + 0.025), mat(color, { roughness: 0.45, metalness: 0.1 }), o);
     });
     // Where the player buys: the middle of the counter front, at counter height.
     const front = d(depth + ledge + 0.1);

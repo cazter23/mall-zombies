@@ -144,6 +144,9 @@ export function createGame({
   });
   // Systems announce what happened here; payouts, stats, HUD and sound listen (see the wiring below).
   const events = createEvents();
+  // Where every world-space and zombie sound comes from: placed in 3D, muffled by walls and floors, the horde as a crowd bed (game/soundStage.js).
+  let zombies;
+  const soundStage = createSoundStage({ map, player, sound, zombies: () => zombies?.zombies ?? [] });
   // Every price the player pays goes through here (base price from config/economy.js + any discount).
   const pricing = createPricing();
   // Points. Every gain/spend shows a "+60" / "-500" pop-up by the counter.
@@ -176,6 +179,7 @@ export function createGame({
     viewmodel,
     hud,
     sound,
+    soundStage,
     balls,
     onProjectileHit: () => { if (!runFrozen()) runStats.shotsHit += 1; }, // a thrown ball's first hit makes its shot a hit
     onShot: (shot) => events.emit('shot', shot),
@@ -199,7 +203,7 @@ export function createGame({
   // Buying a door is a moment (game/doorOpenings.js announces it: the area, each barrier going up and clunking home;
   // the PA welcome, sounds, dust, glow and rumble listen). Its sounds follow the real barrier (game/shutterSounds.js).
   const doorOpenings = createDoorOpenings({ events, doors: map.doors, zones: map.zones, player });
-  const shutterSounds = createShutterSounds({ events, sound });
+  const shutterSounds = createShutterSounds({ events, sound, soundStage });
   for (const door of map.doors) {
     interactions.add({
       get label() {
@@ -392,14 +396,12 @@ export function createGame({
   // instance that bounces off zombies without hurting them (they only hurt where they burst); main.js draws them.
   const throwables = createBalls({ colliders, shootables, zombies: 'bounce' });
   const equipment = createEquipment({
-    input, player, gun, melee, health, state, shootables, colliders, effects, sound, events, throwables, getRound,
+    input, player, gun, melee, health, state, shootables, colliders, effects, sound, soundStage, events, throwables, getRound,
   });
   // Shopping bags: a bag-carrying zombie sometimes drops one with something from Kevin's cart in it (game/bagDrops.js).
   const bagDrops = createBagDrops({ events, equipment, health, player, scene, getRound, state, sound });
 
-  // Where each zombie sound comes from: placed at the zombie, muffled by walls and floors, the horde as a crowd bed (game/soundStage.js).
-  const soundStage = createSoundStage({ map, player, sound, zombies: () => zombies.zombies });
-  const zombies = createZombieManager({
+  zombies = createZombieManager({
     scene,
     colliders,
     player,
@@ -454,14 +456,10 @@ export function createGame({
   });
 
   // SECOND CHANCE (game/secondChance.js): bought at Customer Service, spent by onPlayerDeath. The HUD tag shows while it is
-  // held; the PA confirms the revive.
+  // held; the PA confirmation runs through game/announcer.js.
   secondChance = createSecondChance({ health, zombies, player, events });
   events.on('secondChance', ({ status }) => {
     hud.setSecondChance?.(status === 'held');
-    if (status !== 'used') return;
-    hud.showAnnouncement({ kicker: 'Customer Service', text: 'Second Chance redeemed. Please return to your shift.', priority: 4 });
-    sound.play('paChime');
-    sound.playPA?.('Second Chance redeemed. Please return to your shift.', { delay: audio.pa.chimeLeadSeconds, important: true });
   });
 
   rounds = createRounds({
@@ -505,13 +503,11 @@ export function createGame({
   });
   // Knocking a Mascot's helmet off with a gun headshot or the box cutter pays a bonus: stuffings and hazards don't aim. (Melee
   // never reports a head hit, COD-style, so the knife counts however it lands: getting that close is the risk.) Every costume
-  // has its own PA line. A helmet Captain Coupon put back on pays nothing the second time (no farming him).
+  // has its own PA line (game/announcer.js). A helmet Captain Coupon put back on pays nothing the second time (no farming him).
   events.on('mascotHeadPop', ({ zombie, headshot, source, again }) => {
     const earned = source === 'melee' || (source === 'gun' && headshot);
     if (runFrozen() || again || zombie.noRewards || !earned) return;
     wallet.award(economy.payouts.helmetPopBonus);
-    hud.showAnnouncement({ ...zombie.type.mascot.helmetPopLine, priority: 0 });
-    sound.playPA?.(zombie.type.mascot.helmetPopLine.text);
   });
   // A hard landing (feel.fall): the same hurt as a zombie's swing, without a zombie.
   player.onFall = ({ drop, damage }) => {
@@ -528,19 +524,8 @@ export function createGame({
     const jolt = weapons[weaponId]?.blast?.self?.joltDegrees ?? 0;
     if (jolt && !health.isReviveProtected) player.addViewKick(-jolt * DEG_TO_RAD);
   });
-  events.on('mascotReclaim', ({ zombie }) => {
-    hud.showAnnouncement({ ...zombie.type.mascot.reclaim.line, priority: 1 });
-    sound.play('paChime');
-    sound.playPA?.(zombie.type.mascot.reclaim.line.text, { delay: audio.pa.chimeLeadSeconds });
-  });
-  // An Employee of the Month on the floor (its guaranteed drop: game/powerUps.js).
-  events.on('mascotGold', () => {
-    hud.showAnnouncement({ ...mascotGold.spawnLine, priority: 1 });
-    sound.play('paChime');
-    sound.playPA?.(mascotGold.spawnLine.text, { delay: audio.pa.chimeLeadSeconds, important: true });
-  });
   // The costume twists that reach past the zombie (Poppy Corn's blast...): game/mascotCostumes.js.
-  const mascotCostumes = createMascotCostumes({ events, scene, zombies, player, colliders, effects, surfaces, state, sound });
+  const mascotCostumes = createMascotCostumes({ events, scene, zombies, player, colliders, effects, surfaces, state, sound, soundStage });
   events.on('playerHit', ({ damage, zombie, knockback }) => {
     if (runFrozen()) return;
     const isBoss = Boolean(zombie?.type?.boss);
@@ -571,10 +556,10 @@ export function createGame({
   // (Before the PA tables: the sound plays before the chime.)
   events.on('closingKey', () => sound.play('closingKey'));
   events.on('closingLine', () => sound.play('closingDuty'));
-  // THE MALL PA (game/announcer.js): which event says what. Its four tables are registered at four points in this
+  // THE MALL PA (game/announcer.js): which event says what. Its five tables are registered at five points in this
   // function, each where its listeners always were, because the order listeners are added is the order lines queue.
   // (A pooled line is picked with the PA's own cosmetic random, announcer.js paRandom: never Math.random.)
-  const announcer = createAnnouncer({ events, hud, sound, state });
+  const announcer = createAnnouncer({ events, hud, sound, state, runFrozen });
   announcer.runAndFeatures();
   events.on('ritualCollect', ({ certificate }) => hud.showCertificate(certificate)); // (after its PA line)
 
@@ -598,14 +583,11 @@ export function createGame({
   events.on('bossSpawn', ({ zombie }) => updateBossBar(zombie));
   // A boss walking in: the shop door's chime, from where it is (config/zombies.js zombieSoundCues; the PA's sting is the announcer's).
   events.on('bossSpawn', ({ zombie }) => soundStage.play(zombieSoundCues.bossEntrance.name, { emitter: zombie, def: zombieSoundCues.bossEntrance }));
-  events.on('bossDefeated', ({ zombie }) => {
+  events.on('bossDefeated', () => {
     runStats.bossesDefeated += 1;
     updateBossBar(null);
-    if (zombie.type.defeatBanner) {
-      hud.showAnnouncement({ ...zombie.type.defeatBanner, priority: bossTiming.introPriority });
-      sound.playPA?.(zombie.type.defeatBanner.text, { important: true });
-    }
   });
+  announcer.bossDefeated(); // registered before Closing Time so the defeat banner queues before the key-drop PA
   // Register after the defeat banner so the key-drop PA queues behind it.
   const closing = createClosingTime({
     events, player, colliders, state, view: createClosingKeyView(scene), rounds, bosses, stats,
@@ -619,7 +601,7 @@ export function createGame({
   events.on('incentiveBurst', ({ position }) => {
     const visual = incentiveConfig.types.inventoryLiquidation;
     effects.splat(position, new Vector3(0, 1, 0), visual.splatColors, visual.splatCount);
-    sound.play('incentiveSecurity');
+    soundStage.play('incentiveSecurity', { position, def: { profile: 'body', maxDistance: 28 } });
   });
   events.on('clearanceDetonated', ({ positions }) => {
     const visual = incentiveConfig.types.storeWideClearance;
@@ -647,7 +629,7 @@ export function createGame({
   });
   const features = buildFeatures(map, {
     scene, map, events, pricing, interactions, gun, player, stats, wallet, health, zombies, rounds, state, warranty, wardrobe,
-    colliders, effects, sound, input, shootables, aimAssist, secondChance, equipment, closing, skins, lostFound, returnQuest, surfaces,
+    colliders, effects, sound, soundStage, input, shootables, aimAssist, secondChance, equipment, closing, skins, lostFound, returnQuest, surfaces,
   });
 
   // The outfit rail's brain: which worn item's tag pulses when (game/outfitRail.js; the HUD draws it).

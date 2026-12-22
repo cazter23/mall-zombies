@@ -161,6 +161,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
     c.fillStyle = i % 3 ? '#6a5d5019' : '#fff4df22'; c.fillRect(-8, -1, 8 + wear() * 18, 1 + wear() * 2); c.restore();
   }
   const floorTexture = new THREE.CanvasTexture(canvas); floorTexture.colorSpace = THREE.SRGBColorSpace;
+  floorTexture.anisotropy = 8;
   mesh('atrium_floor_mosaic', new THREE.PlaneGeometry(A.maxX - A.minX, A.maxZ - A.minZ),
     new THREE.MeshStandardMaterial({ map: floorTexture, transparent: true, depthWrite: false, roughness: .46 }),
     [cx, cfg.floor.lift, cz], root, [-Math.PI / 2, 0, 0]);

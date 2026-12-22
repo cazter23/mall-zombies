@@ -72,7 +72,7 @@ import { closingTime } from './config/closingTime.js';
 import { arenas as arenaConfig, arenaById } from './config/arenas.js';
 import { createLightPool, collectPointLights } from './fx/lightPool.js';
 import { batchStatic, freezeStatic, movedWhileFrozen } from './world/staticBatch.js';
-import { sheenEnvironment, applyMetalSheenTracked, scaleMetalSheen } from './fx/metalSheen.js';
+import { sheenEnvironment, applyMetalSheen, applyMetalSheenTracked, scaleMetalSheen } from './fx/metalSheen.js';
 import { createAutoGraphics } from './game/autoGraphics.js';
 import { wireRunIntro } from './game/runIntro.js';
 import { atmosphere } from './config/environment.js';
@@ -184,6 +184,7 @@ const g = createGame({
   // Free the mouse as soon as you die, so it's usable by the time the results screen appears
   // (browsers refuse to re-lock the pointer for about a second after it's released).
   onPlayerDeath: () => {
+    sound.stopPA?.();
     if (document.pointerLockElement) document.exitPointerLock();
   },
 });
@@ -208,14 +209,11 @@ const haptics = createHaptics({ gamepad, input, state: game, health, events: g.e
 const saleTags = createSaleTagView(scene, g);
 
 // Last-zombie ("straggler") browser view: listens on the event bus so headless logic stays DOM/Three-free.
+// (Its PA announcement is routed through game/announcer.js so the bundled pa_af3723a9.mp3 clip plays.)
 let activeStragglerZombies = [];
-g.events.on('stragglers', ({ zombies: targets, firstTime }) => {
+g.events.on('stragglers', ({ zombies: targets }) => {
   activeStragglerZombies = targets;
   syncStragglerHighlights(targets.map((z) => z.model.root));
-  if (firstTime) {
-    hud.showAnnouncement(feel.stragglers.pa);
-    sound.play('paChime');
-  }
 });
 g.events.on('stragglersCleared', () => {
   activeStragglerZombies = [];
@@ -371,7 +369,14 @@ const detailCulling = createDetailCulling(map.group);
 // Metal sheen (fx/metalSheen.js): a tiny baked gradient for metal materials only, after batching so the merged ones get it.
 const metalSheen = sheenEnvironment(renderer, look.metalSheen);
 const worldMetals = [];
-for (const root of [map.group, g.arena?.group].filter(Boolean)) worldMetals.push(...applyMetalSheenTracked(root, metalSheen, look.metalSheen));
+const sheenRoots = [
+  map.group,
+  g.arena?.group,
+  ...scene.children.filter((c) => c.name === 'wallBuyDisplay' || c.name.startsWith('hazard_switch_')),
+].filter(Boolean);
+for (const root of sheenRoots) worldMetals.push(...applyMetalSheenTracked(root, metalSheen, look.metalSheen));
+// Transient runtime displays (Build-A-Blaster conveyor gun, GRAB-A-GUN chute prize) receive sheen without pinning disposed materials.
+scene.userData.applyMetalSheen = (root) => applyMetalSheen(root, metalSheen, look.metalSheen);
 viewmodel.setEnvironment(metalSheen, look.metalSheen);
 effects.prepare(renderer, camera); // shared impact graphics warmed before the first shot
 const ballView = createBallView(scene, g.balls); // the Tennis Ball Launcher's balls in the air
@@ -380,10 +385,11 @@ const scanLine = createScanLine(scene, weapons.barcodeScanner); // its red scan 
 const lootView = createLootView(scene, g.zombies); // the gold coin over a Shoplifter running off with your points (game/shoplifting.js)
 const rocketView = createRocketView(scene, g.rockets, g.effects); // the Bottle Rocket Bazooka's rockets in the air, with their spark trails
 const throwableView = createThrowableView(scene, g.equipment); // Kiosk Kevin's thrown equipment (a Soda Bomb on its fuse)
+throwableView.setEnvironment(metalSheen, look.metalSheen);
 // A bought door going up: dust at its floor line and housing, light from the new area spilling through (game/doorOpenings.js).
 const doorOpenView = createDoorOpenView({ scene, events: g.events, effects, player });
 // Kiosk Kevin's show: Kevin's animation and shouts, the cola geyser, the glitter, the air-horn rings, bubble-wrap pops, the Sentry's flash and break-up.
-const kioskSpectacle = createKioskSpectacle({ scene, events: g.events, camera, kiosk: g.features.instanceOf('kiosk'), equipment: g.equipment, effects, sound });
+const kioskSpectacle = createKioskSpectacle({ scene, events: g.events, camera, kiosk: g.features.instanceOf('kiosk'), equipment: g.equipment, effects, sound, soundStage: g.soundStage });
 const vanLights = createVanLights({ scene, sound }); // Skylar's van: hazards once the run can be won, the drive-off to the receipt
 // Shader warm-up (fx/shaderWarmup.js): every shader is compiled in the background behind the title and kept for the session, and
 // every object is drawn once into one pixel (a few per frame) so nothing compiles or uploads a texture mid-fight. It starts
@@ -446,6 +452,7 @@ function showWin(summary, clockedOut = false) {
   screens.show('results', { ...g.receiptFor(summary), shiftComplete: true, clockedOut }); // (Classic: no checklist line)
 }
 g.events.on('runWon', ({ summary }) => {
+  sound.stopPA?.();
   haptics.stop();
   game.padPlaying = false;
   hud.setDimmed(true);
@@ -481,6 +488,7 @@ function runSoFar() {
 }
 function pauseRun() {
   haptics.stop();
+  sound.stopPA?.();
   game.padPlaying = false;
   if (document.pointerLockElement) document.exitPointerLock();
   screens.show('pause', runSoFar());

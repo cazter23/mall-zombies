@@ -50,7 +50,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const emptyPocket = () => ({ id: null, count: 0 });
 
 export function createEquipment({
-  input, player, gun, melee, health, state, shootables, colliders, effects, sound, events, throwables, getRound,
+  input, player, gun, melee, health, state, shootables, colliders, effects, sound, soundStage = null, events, throwables, getRound,
 }) {
   const pockets = Object.fromEntries(kiosk.pockets.map((p) => [p, emptyPocket()]));
   const live = [];
@@ -98,7 +98,10 @@ export function createEquipment({
       direction: aim,
       projectile: product.projectile,
       onBounce: ({ ball, normal, target }) => {
-        if (ball.velocity.length() > 3) sound?.play(product.sounds.bounce, { volume: 0.6 });
+        if (ball.velocity.length() > 3) {
+          if (soundStage) soundStage.play(product.sounds.bounce, { position: ball.position, def: { profile: 'body', maxDistance: 24 }, volume: 0.6 });
+          else sound?.play(product.sounds.bounce, { volume: 0.6 });
+        }
         // It lands: on anything ('touch'), or on a floor ('floor': a surface facing up, not a wall or a zombie).
         if (product.opens === 'touch' || (product.opens === 'floor' && !target && normal.y > 0.5)) item.landed = true;
       },
@@ -141,7 +144,7 @@ export function createEquipment({
     if (product.confuse) {
       const { radius, floorTolerance } = product.confuse;
       const confused = openGlitterBomb({ product, point: item.position, targets: targetsNear(item.position, radius, floorTolerance),
-        round: getRound(), effects, sound });
+        round: getRound(), effects, sound, soundStage });
       remove(item);
       events.emit('equipmentBurst', { id: item.id, position: item.position.clone(), radius,
         hit: confused.map((target) => ({ target, damage: 0, killed: false })) });
@@ -149,7 +152,8 @@ export function createEquipment({
       item.spraying = true;
       item.sprayLeft = product.spray.seconds;
       item.pulseTimer = 0; // (the first pulse is right away)
-      sound?.play(product.sounds.spray);
+      if (soundStage) soundStage.play(product.sounds.spray, { position: item.position, def: { profile: 'body', maxDistance: 26 } });
+      else sound?.play(product.sounds.spray);
     } else if (product.turret) {
       const floorY = item.position.y - (product.projectile?.radius ?? 0);
       item.deployed = true;
@@ -159,7 +163,8 @@ export function createEquipment({
       item.position.y = floorY; // (it stands on the floor)
       item.previous.copy(item.position);
       item.yaw = 0;
-      sound?.play(product.sounds.deploy);
+      if (soundStage) soundStage.play(product.sounds.deploy, { position: item.position, def: { profile: 'body', maxDistance: 24 } });
+      else sound?.play(product.sounds.deploy);
       events.emit('sentryDeployed', { position: item.position.clone() });
     }
   }
@@ -176,7 +181,7 @@ export function createEquipment({
       const target = sentryTarget({ muzzle: item.muzzle, turret, shootables, colliders });
       if (target) {
         item.yaw = Math.atan2(target.position.x - item.muzzle.x, target.position.z - item.muzzle.z);
-        item.lastShot = fireSentry({ muzzle: item.muzzle, turret, target, shootables, colliders, round: getRound(), effects, sound,
+        item.lastShot = fireSentry({ muzzle: item.muzzle, turret, target, shootables, colliders, round: getRound(), effects, sound, soundStage,
           fireSound: item.product.sounds.fire, look: item.product.look });
         item.fireTimer += turret.fireSeconds;
       } else {
@@ -273,7 +278,8 @@ export function createEquipment({
       effects.splat(target.position.clone().setY(centre.y + 0.6), away, target.splatColors, 8, { flesh: true, direction: away });
     }
     effects.splat(centre, UP, product.look.splat, product.look.splatCount, { speedScale: 1.5 });
-    sound?.play(product.sounds.burst);
+    if (soundStage) soundStage.play(product.sounds.burst, { position: centre, def: { profile: 'cue', maxDistance: 40 } });
+    else sound?.play(product.sounds.burst);
     events.emit('equipmentBurst', { id: item.id, position: centre.clone(), radius: blast.radius, hit });
   }
 

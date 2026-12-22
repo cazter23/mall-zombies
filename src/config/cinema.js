@@ -5,8 +5,8 @@ export const cinema = {
   lobby: { minX: -42, maxX: -20.3, minZ: -10.5, maxZ: 5.5 },
   auditorium: { minX: -42, maxX: -24, minZ: 5.8, maxZ: 27.8 },
   passage: { minX: -23.7, maxX: -20.3, minZ: 5.8, maxZ: 27.8 },
-  // Coil Nailer: beyond the lobby, above the service-wall dado and clear of equipment.
-  wallBuy: { z: 20, height: 2, wallOffset: .06 },
+  // Coil Nailer: beyond the lobby, at standard eye level flush against the tiled service wall (dado cap breaks around it).
+  wallBuy: { z: 20, height: 1.5, wallOffset: .02 },
   restockMachine: { x: -25.7, wallInset: .2 }, // lobby north wall, beside the projection-passage entrance
   auditoriumEntry: { from: -40.8, to: -37.4, top: 2.8 },
   passageEntry: { from: -23.5, to: -20.5, top: 2.8 },

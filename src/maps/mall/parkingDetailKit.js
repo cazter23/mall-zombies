@@ -27,7 +27,7 @@ export function createParkingDetailKit(kit, prefix = 'parking_detail') {
     mesh.name = `${prefix}_${name}`; kit.group.add(mesh); return mesh;
   }
   function labelMaterial(canvas, options = {}) {
-    const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
+    const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
     return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: .95, ...options });
   }
   return { box, rod, sign, plane, labelMaterial, mat: kit.mat, group: kit.group };

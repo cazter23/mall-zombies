@@ -27,11 +27,11 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
   buildParkingSurroundings(kit);
   buildParkingStreetDetails(kit);
   solid('asphalt', mallWallX, -.22, R.minZ, R.maxX, 0, R.maxZ, asphalt);
-  // A flush walkway keeps the player and navigation on one continuous floor.
-  detail('sidewalk', R.minX + P.sidewalkWidth / 2, .008, (R.minZ + R.maxZ) / 2,
-    P.sidewalkWidth, .016, R.maxZ - R.minZ, concrete);
+  // A flush walkway keeps the player and navigation on one continuous floor (below contact shadows at 0.007).
+  detail('sidewalk', R.minX + P.sidewalkWidth / 2, .002, (R.minZ + R.maxZ) / 2,
+    P.sidewalkWidth, .004, R.maxZ - R.minZ, concrete);
   for (let z = R.minZ + 2; z < R.maxZ; z += 2) {
-    detail('sidewalk_joint', R.minX + P.sidewalkWidth / 2, .02, z, P.sidewalkWidth, .006, .025, metal);
+    detail('sidewalk_joint', R.minX + P.sidewalkWidth / 2, .0045, z, P.sidewalkWidth, .001, .025, metal);
   }
   // The shared mall wall has the opening; this thin exterior finish clears its outer face.
   const wallX = R.minX + .13;
@@ -264,6 +264,7 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
       ctx.fillRect(random() * 128, random() * 128, 1, 1);
     }
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.repeat.set(12, 12);
     return new THREE.MeshStandardMaterial({ map: texture, roughness: .98 });
   }

@@ -1,8 +1,9 @@
 # 3D zombie sound
 
-Every zombie sound comes from the zombie: behind you, to the side, upstairs, through a wall. Nothing is a sound file: the same
-synthesised recipes (config/audio.js) go through a Web Audio PannerNode per voice. The player's own sounds (guns, hits, buying,
-the PA, the radio) are not positional and did not change. Built 15 November 2026 (branch `claude/spatial-audio`).
+Every zombie sound comes from the zombie: behind you, to the side, upstairs, through a wall. Since Pass C (21 December 2026), world-space
+non-zombie emitters also route through `soundStage.play(name, { position, def, volume, pitch, step })` (hazards, shutters, deployed equipment,
+explosions/bounces, Twisty's salt steps, Build-A-Blaster spectacle, GRAB-A-GUN/Sunny, Kevin's shouts, Lost & Found pings, and Wardrobe hums).
+The player's own sounds (guns, hits, buying, the PA, the radio) remain non-positional. Built 15 November 2026 (branch `claude/spatial-audio`).
 
 To listen: `npm run audition` (or `npm run dev`, then /tools/audition.html), **with headphones**. The top card, *3D zombie sound*,
 is a mini map: you are the arrow, drag the zombie round you.

@@ -5,22 +5,27 @@ import { shutters } from '../config/shutters.js';
 // death/reset cancels it, debug open-all is not a purchase and never starts nine motors, and a load replays nothing.
 //   bought barrier:    unlock + motor at once, a roll tick while it rises, the heavy end clunk when it is fully up
 //   free connection:   only its end clunk, quieter (opening.lightVolume)
-export function createShutterSounds({ events, sound }) {
+export function createShutterSounds({ events, sound, soundStage = null }) {
   const { profiles, lightVolume } = shutters.opening;
-  const pending = new Map(); // doorId -> { barrier, elapsed, profile }
+  const SHUTTER_DEF = { profile: 'cue', maxDistance: 40 };
+  const playAt = (name, door, volume = 1) => {
+    if (soundStage && door?.position) soundStage.play(name, { position: door.position, def: SHUTTER_DEF, volume });
+    else sound.play(name, { volume });
+  };
+  const pending = new Map(); // doorId -> { door, barrier, elapsed, profile }
   events.on('barrierOpening', ({ door, doorId, bought, profile: name }) => {
     if (!bought) return;
     const profile = profiles[name];
-    if (profile.unlock) sound.play(profile.unlock);
-    if (profile.motor) sound.play(profile.motor);
-    if (profile.roll && door.barrier.state === 'opening') pending.set(doorId, { barrier: door.barrier, elapsed: 0, profile });
+    if (profile.unlock) playAt(profile.unlock, door);
+    if (profile.motor) playAt(profile.motor, door);
+    if (profile.roll && door.barrier.state === 'opening') pending.set(doorId, { door, barrier: door.barrier, elapsed: 0, profile });
   });
-  events.on('barrierOpened', ({ doorId, bought, profile: name }) => {
+  events.on('barrierOpened', ({ door, doorId, bought, profile: name }) => {
     pending.delete(doorId);
     const stop = profiles[name].stop;
     if (!stop) return;
-    if (bought) sound.play(stop);
-    else sound.play(stop, { volume: lightVolume });
+    if (bought) playAt(stop, door);
+    else playAt(stop, door, lightVolume);
   });
   const clear = () => pending.clear();
   events.on('runReset', clear);
@@ -32,7 +37,7 @@ export function createShutterSounds({ events, sound }) {
         p.elapsed += dt;
         if (p.elapsed >= p.profile.rollInterval) {
           p.elapsed %= p.profile.rollInterval;
-          sound.play(p.profile.roll);
+          playAt(p.profile.roll, p.door);
         }
       }
     },

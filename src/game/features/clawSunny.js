@@ -27,7 +27,7 @@ const cfg = clawMachine.sunny;
 const UP = new THREE.Vector3(0, 1, 0);
 const stuffing = Object.assign([...cfg.stuffing], { foam: true }); // (a palette flagged foam: never turned into blood)
 
-export function createClawSunny({ scene, nav, shootables, effects, wallet = null, state = null, sound, events }) {
+export function createClawSunny({ scene, nav, shootables, effects, wallet = null, state = null, sound, soundStage = null, events }) {
   let active = null;
   const shakes = []; // { group, timer, along: Vector3 }
   const scratch = new THREE.Vector3();
@@ -82,7 +82,8 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
     const { to, onArrive } = active;
     remove();
     shake(to);
-    sound?.play('chuteThunk');
+    if (soundStage) soundStage.play('chuteThunk', { position: to.cabinet.position, def: { profile: 'body', maxDistance: 26 } });
+    else sound?.play('chuteThunk');
     events?.emit('sunnyArrived', { siteId: to.id });
     onArrive?.(to);
   }
@@ -92,7 +93,8 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
     const at = scratch.copy(target.position).addScaledVector(UP, cfg.size * 0.55);
     effects?.confetti(at, UP, cfg.pop);
     effects?.splat(at, UP, stuffing, 24);
-    sound?.play('sunnyPop');
+    if (soundStage) soundStage.play('sunnyPop', { position: at, def: { profile: 'body', maxDistance: 26 } });
+    else sound?.play('sunnyPop');
     remove();
     if (!state?.over && cfg.popPoints > 0) wallet?.earn(cfg.popPoints);
     events?.emit('sunnyPopped', { siteId: to.id, points: cfg.popPoints ?? 0 });

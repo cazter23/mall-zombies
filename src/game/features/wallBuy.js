@@ -25,8 +25,10 @@ export function buildWallBuy(wb, { scene, map, gun, pricing, interactions }) {
     gunModel: buildWeaponDisplay(def),
     cfg: feel.world.wallBuyDisplay,
   });
+  display.name = 'wallBuyDisplay';
   display.userData.roomProp = true; // (it never leaves its room: room culling may skip it with the room, fx/roomCulling.js tagProps)
   scene.add(display);
+  scene.userData.applyMetalSheen?.(display);
   const owned = () => gun.owns(def.id);
   interactions.add({
     get label() {

@@ -31,6 +31,7 @@
 import * as THREE from 'three';
 import { clawMachine } from '../../config/clawMachine.js';
 import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.js';
 
 const CLAW_CABINET = {
   colors: {
@@ -215,10 +216,10 @@ function cabinetArt() {
   art = {
     marquee: new THREE.MeshBasicMaterial({ map: texture(marquee) }),
     backdrop: new THREE.MeshBasicMaterial({ map: texture(backdrop) }),
-    sunny: new THREE.MeshBasicMaterial({ map: texture(sunny), alphaTest: 0.5 }),
-    sunnyFace: new THREE.MeshBasicMaterial({ map: texture(sunnyFace), alphaTest: 0.5 }),
+    sunny: printedMaterial(texture(sunny), { alphaTest: 0.5 }),
+    sunnyFace: printedMaterial(texture(sunnyFace), { alphaTest: 0.5 }),
     cloth: new THREE.MeshStandardMaterial({ map: texture(cloth), roughness: 1 }),
-    note: new THREE.MeshBasicMaterial({ map: texture(note) }),
+    note: printedMaterial(texture(note)),
   };
   return art;
 }

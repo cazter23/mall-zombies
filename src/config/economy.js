@@ -286,7 +286,7 @@ export const economy = {
       {
         id: 'apparel', label: 'Apparel', categories: ['wardrobe', 'wearOMatic'], weight: 1, // (the racks, and the arenas' WEAR-O-MATIC)
         start: { kicker: 'Flash sale', text: 'Apparel is {pct}% off! Try before you die.' },
-        end: { kicker: 'Sale over', text: 'The apparel sale has ended. Style remains optional.' },
+        end: { kicker: 'Sale over', text: 'The apparel sale has ended. Style remains optional.' }, // (unvoiced replacement for retired fitting-rooms line pa_68ee70c3)
       },
       {
         // GRAB-A-GUN (game/features/clawMachine.js). No eligibility rule: a sale while the machine is closed is simply wasted.

@@ -35,7 +35,11 @@ export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y 
     for (const [a, b] of runs) {
       tileWall(u, 'passage_tile', wall - side * .012, (a + b) / 2, b - a, facing);
       u.box('rubber_skirt', wall - side * .035, .015, (a + b) / 2, .065, .085, b - a, C.ink);
-      u.box('dado_cap', wall - side * .035, 1.60, (a + b) / 2, .065, .045, b - a, C.metal, metal);
+      // Break the projecting dado cap around the Coil Nailer wall buy (z = 20) so it mounts flush on the tile.
+      const capRuns = side > 0 ? [[a, c.wallBuy.z - .7], [c.wallBuy.z + .7, b]] : [[a, b]];
+      for (const [ca, cb] of capRuns) {
+        u.box('dado_cap', wall - side * .035, 1.60, (ca + cb) / 2, .065, .045, cb - ca, C.metal, metal);
+      }
     }
     u.box('continuous_conduit', wall - side * .08, 3.16, 16.8, .045, .045, 21.4, C.metal, metal);
     for (const z of D.junctionZ) {
@@ -118,8 +122,8 @@ export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y 
   for (const x of D.returnBays) {
     g.box('return_wall_batten', x, .29, H.maxZ - .04, .07, 2.45, .06, C.metal);
     for (const z of [7.37, 9.83]) {
-      g.box('return_floor_border', x, .019, z, 2.8, .009, .07, C.ink);
-      for (const dx of [-1.2, 1.2]) g.box('floor_border_dash', x + dx, .029, z, .10, .008, .07, C.gold);
+      g.box('return_floor_border', x, .001, z, 2.8, .004, .07, C.ink);
+      for (const dx of [-1.2, 1.2]) g.box('floor_border_dash', x + dx, .002, z, .10, .004, .07, C.gold);
     }
   }
   const meter = D.meter;

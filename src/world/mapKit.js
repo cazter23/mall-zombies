@@ -272,7 +272,7 @@ export function createMapKit(group, colliders) {
     for (const g of geometries) g.dispose();
     const textures = new Set();
     for (const m of mats) {
-      for (const value of Object.values(m)) if (value?.isTexture) textures.add(value);
+      for (const value of Object.values(m)) if (value?.isTexture && !value.userData?.sharedEnvMap) textures.add(value);
       m.dispose();
     }
     for (const texture of textures) texture.dispose();
@@ -293,9 +293,10 @@ export function signPixels(metres) {
   return Math.min(max, Math.max(min, Math.round(metres * pixelsPerMetre)));
 }
 
-export function printedMaterial(texture, { glow = look.print.glow, transparent = false } = {}) {
+export function printedMaterial(texture, { glow = look.print.glow, transparent = false, alphaTest = transparent ? 0.08 : 0 } = {}) {
   return new THREE.MeshLambertMaterial({
     map: texture, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: glow,
-    ...(transparent ? { transparent: true, alphaTest: 0.08 } : {}),
+    ...(transparent ? { transparent: true } : {}),
+    ...(alphaTest > 0 ? { alphaTest } : {}),
   });
 }

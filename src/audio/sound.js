@@ -110,10 +110,12 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     studioLoading.set(id, promise);
     return promise;
   }
-  function playStationChime() {
+  function playStationChime(gainScale = 1) {
     if (!ctx || ctx.state !== 'running' || !world || audio.musicVolume <= 0) return;
+    const duck = effectiveRadioDuck();
+    if (duck <= 0.001 || gainScale <= 0.001) return;
     const bus = ctx.createGain();
-    bus.gain.value = 0.18 * audio.musicVolume;
+    bus.gain.value = 0.18 * audio.musicVolume * duck * gainScale;
     bus.connect(world);
     const now = ctx.currentTime;
     let remaining = radio.chime.notes.length;
@@ -583,13 +585,37 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     if (recipe.sidePan && side) pan += (side === 'left' ? -1 : 1) * recipe.sidePan;
     const nodes = [];
     const voice = { key, nodes, sources: [], out: null, stolen: false, remaining: 0, ended: null };
+    const sampleEntry = useSfxSamples() ? sfxClips[key] : null;
+    const readySamples = sampleEntry?.urls?.length ? sampleEntry.urls.filter((u) => sfxBuffers.has(u)) : [];
+    const hasSample = readySamples.length > 0;
+    const synthParts = hasSample
+      ? (sampleEntry.layerParts?.length
+        ? recipe.parts.filter((part) => sampleEntry.layerParts.includes(part.name))
+        : (sampleEntry.layer ? recipe.parts : []))
+      : recipe.parts;
+
+    // CC0 Studio samples are normalized to -1.5 dBFS and carry their own explicit linear gain:
+    // bypass synth recipe.volume, driveMakeup and WaveShaper distortion.
     const out = ctx.createGain(); nodes.push(out);
     voice.out = out;
-    out.gain.value = recipe.volume * volume * (recipe.drive > 0 && ctx.createWaveShaper ? shaperMakeup(recipe.drive) : 1);
-    // Whole-sound drive sits before the volume, so a distant (quieter) shot crunches the same as a close one.
-    const shaper = makeShaper(recipe.drive, nodes);
-    const input = shaper ?? out;
-    if (shaper) shaper.connect(out);
+    out.gain.value = hasSample
+      ? volume
+      : recipe.volume * volume * (recipe.drive > 0 && ctx.createWaveShaper ? shaperMakeup(recipe.drive) : 1);
+    let synthInput = null;
+    if (synthParts.length) {
+      if (hasSample) {
+        const synthOut = ctx.createGain(); nodes.push(synthOut);
+        synthOut.gain.value = recipe.volume * (recipe.drive > 0 && ctx.createWaveShaper ? shaperMakeup(recipe.drive) : 1);
+        synthOut.connect(out);
+        const shaper = makeShaper(recipe.drive, nodes);
+        synthInput = shaper ?? synthOut;
+        if (shaper) shaper.connect(synthOut);
+      } else {
+        const shaper = makeShaper(recipe.drive, nodes);
+        synthInput = shaper ?? out;
+        if (shaper) shaper.connect(out);
+      }
+    }
     let tail = out;
     let sendFrom = out;
     let entry = null;
@@ -623,43 +649,35 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     }
     if (entry) applyPlacement(entry, place, start, true);
 
-    let samplePlayed = false;
-    const sampleEntry = useSfxSamples() ? sfxClips[key] : null;
-    if (sampleEntry?.urls?.length) {
-      const ready = sampleEntry.urls.filter((u) => sfxBuffers.has(u));
-      if (ready.length) {
-        let pick = 0;
-        if (ready.length > 1) {
-          const prev = sfxLastPick.get(key);
-          pick = Math.floor(Math.random() * ready.length);
-          if (pick === prev) pick = (pick + 1 + Math.floor(Math.random() * (ready.length - 1))) % ready.length;
-        }
-        sfxLastPick.set(key, pick);
-        const source = ctx.createBufferSource(); nodes.push(source);
-        source.buffer = sfxBuffers.get(ready[pick]);
-        if (source.playbackRate) source.playbackRate.value = pitch;
-        const sampleGain = ctx.createGain(); nodes.push(sampleGain);
-        sampleGain.gain.value = sampleEntry.gain ?? 1;
-        source.connect(sampleGain);
-        sampleGain.connect(input);
-        voice.sources.push(source);
-        source.onended = () => voice.ended();
-        source.start(start);
-        samplePlayed = true;
+    if (hasSample) {
+      let pick = 0;
+      if (readySamples.length > 1) {
+        const prev = sfxLastPick.get(key);
+        pick = Math.floor(Math.random() * readySamples.length);
+        if (pick === prev) pick = (pick + 1 + Math.floor(Math.random() * (readySamples.length - 1))) % readySamples.length;
       }
+      sfxLastPick.set(key, pick);
+      const source = ctx.createBufferSource(); nodes.push(source);
+      source.buffer = sfxBuffers.get(readySamples[pick]);
+      if (source.playbackRate) source.playbackRate.value = pitch;
+      const sampleGain = ctx.createGain(); nodes.push(sampleGain);
+      sampleGain.gain.value = sampleEntry.gain ?? 1;
+      source.connect(sampleGain);
+      sampleGain.connect(out);
+      voice.sources.push(source);
+      source.onended = () => voice.ended();
+      source.start(start);
     }
-    if (!samplePlayed || sampleEntry?.layer) {
-      for (const part of recipe.parts) {
-        let dest = input;
-        if (part.gain !== 1 || part.drive > 0) {
-          const partGain = ctx.createGain(); nodes.push(partGain);
-          const partShaper = makeShaper(part.drive, nodes);
-          partGain.gain.value = part.gain * (partShaper ? shaperMakeup(part.drive) : 1);
-          if (partShaper) { partShaper.connect(partGain); dest = partShaper; } else dest = partGain;
-          partGain.connect(input);
-        }
-        for (const layer of part.layers) startLayer(layer, start, pitch, dest, voice, recipe.vary);
+    for (const part of synthParts) {
+      let dest = synthInput;
+      if (part.gain !== 1 || part.drive > 0) {
+        const partGain = ctx.createGain(); nodes.push(partGain);
+        const partShaper = makeShaper(part.drive, nodes);
+        partGain.gain.value = part.gain * (partShaper ? shaperMakeup(part.drive) : 1);
+        if (partShaper) { partShaper.connect(partGain); dest = partShaper; } else dest = partGain;
+        partGain.connect(synthInput);
       }
+      for (const layer of part.layers) startLayer(layer, start, pitch, dest, voice, recipe.vary);
     }
     voice.remaining = voice.sources.length;
     voice.ended = () => {
@@ -802,6 +820,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
         fadeOut(voice, now, radio.crossfadeSeconds);
         ambientVoices.delete(item.id);
         station.current = station.next; station.next = null; station.cursor = 0;
+        if (useStudio(station.current.track.id)) playStationChime(item.gain ?? 1);
         voice = null; fadeIn = radio.crossfadeSeconds;
       }
       if (isMusic && !station.next) prepareMusic();
@@ -884,7 +903,8 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
 
   // ---- Title Theme (studioTracks.titleTheme): plays on the main menu flyover once audio is unlocked.
   const title = { wanted: false, voice: null, loading: false };
-  const titleTargetGain = () => closingMusic.volume * 0.85 * audio.musicVolume;
+  const scoreVolumeOf = (trackId) => (trackId && useStudio(trackId) ? (closingMusic.studioVolume ?? closingMusic.volume) : closingMusic.volume);
+  const titleTargetGain = () => scoreVolumeOf('titleTheme') * 0.85 * audio.musicVolume;
   function stopTitleVoice(seconds = 0.8) {
     const voice = title.voice;
     title.voice = null;
@@ -937,7 +957,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   // In Studio mode, each boss has its own MP3; in Classic synth mode only Last Call plays.
   // While a score plays, the radio is ducked (score.duck, read by setAmbience).
   const score = { trackId: null, synthBuffer: null, loading: false, wanted: false, voice: null, duck: 1, gen: 0, radioReturnAt: 0, duckFade: 0, duckUntil: 0, chimePending: false };
-  const pa = { source: null, nodes: null, raw: new Map(), buffers: new Map(), loading: new Map(), gen: 0, duck: 1, important: false };
+  const pa = { source: null, nodes: null, raw: new Map(), buffers: new Map(), loading: new Map(), gen: 0, duck: 1, scoreDuck: 1, important: false };
   const paVoiceMode = (v) => (v === true ? 'full' : v === false ? 'off' : (v || 'off'));
   const paAllows = (mode, important) => mode === 'full' || (mode === 'minimal' && important);
   const effectiveRadioDuck = () => Math.min(score.duck, pa.duck);
@@ -946,6 +966,9 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     const now = ctx.currentTime;
     for (const voice of ambientVoices.values()) if (voice.kind === 'music') {
       voice.gain.gain.setTargetAtTime(voice.spatialGain * musicGainOf(voice.def) * audio.musicVolume * effectiveRadioDuck(), now, fade / 3);
+    }
+    if (score.voice) {
+      score.voice.gain.gain.setTargetAtTime(scoreVolumeOf(score.trackId) * audio.musicVolume * pa.scoreDuck, now, fade / 3);
     }
   }
   function prefetchPaClip(text) {
@@ -984,8 +1007,9 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
       try { src.disconnect(); } catch (_) {}
       for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
     }
-    if (pa.duck !== 1) {
+    if (pa.duck !== 1 || pa.scoreDuck !== 1) {
       pa.duck = 1;
+      pa.scoreDuck = 1;
       applyRadioDuck(0.6);
     }
   }
@@ -1012,14 +1036,14 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     highshelf.gain.value = cfg.highshelfDb;
 
     const dryGain = ctx.createGain();
-    dryGain.gain.value = 1.65;
+    dryGain.gain.value = cfg.dryGain;
 
     const delayNode = ctx.createDelay(0.5);
     delayNode.delayTime.value = cfg.slapbackDelay;
 
     const echoFilter = ctx.createBiquadFilter();
     echoFilter.type = 'lowpass';
-    echoFilter.frequency.value = 2200;
+    echoFilter.frequency.value = cfg.echoLowpassHz;
 
     const feedback = ctx.createGain();
     feedback.gain.value = cfg.slapbackFeedback;
@@ -1027,12 +1051,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     const wetGain = ctx.createGain();
     wetGain.gain.value = cfg.slapbackWet;
 
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -16;
-    compressor.knee.value = 12;
-    compressor.ratio.value = 4;
-    compressor.attack.value = 0.005;
-    compressor.release.value = 0.12;
+    const compressor = makeCompressor(cfg.compressor);
 
     const outGain = ctx.createGain();
     outGain.gain.value = cfg.volume;
@@ -1056,6 +1075,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     pa.source = src;
     pa.nodes = nodes;
     pa.duck = cfg.radioDuck;
+    pa.scoreDuck = cfg.scoreDuck ?? cfg.radioDuck;
     applyRadioDuck(0.25);
 
     src.onended = () => {
@@ -1066,6 +1086,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
       try { src.disconnect(); } catch (_) {}
       for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
       pa.duck = 1;
+      pa.scoreDuck = 1;
       applyRadioDuck(0.6);
     };
     src.start(startAt);
@@ -1108,7 +1129,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     const now = ctx.currentTime;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.gain.setTargetAtTime(closingMusic.volume * audio.musicVolume, now, closingMusic.fadeInSeconds / 3);
+    gain.gain.setTargetAtTime(scoreVolumeOf(score.trackId) * audio.musicVolume * pa.scoreDuck, now, closingMusic.fadeInSeconds / 3);
     gain.connect(world);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -1118,18 +1139,24 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     score.voice = { source, gain };
   }
   function playScore(trackId = closingMusic.track.id) {
-    if (score.wanted && score.trackId === trackId && (score.voice || score.loading)) return;
-    if (score.voice && score.trackId !== trackId) stopScoreVoice(0.5);
-    score.wanted = true;
-    score.trackId = trackId;
     const studio = useStudio(trackId);
+    // Clean no-op in Classic synth mode for mid-run boss tracks (only Last Call has a synth score):
+    // remember trackId so switching live back to Studio resumes it, without leaving score.wanted true.
     if (!studio && trackId !== closingMusic.track.id) {
+      if (score.voice) stopScoreVoice(0.5);
+      score.wanted = false;
+      score.trackId = trackId;
       score.duck = 1;
       score.radioReturnAt = 0;
       score.chimePending = false;
       score.loading = false;
+      score.gen++;
       return;
     }
+    if (score.wanted && score.trackId === trackId && (score.voice || score.loading)) return;
+    if (score.voice && score.trackId !== trackId) stopScoreVoice(0.5);
+    score.wanted = true;
+    score.trackId = trackId;
     score.duck = closingMusic.radioDuck;
     score.radioReturnAt = 0;
     score.chimePending = false;
@@ -1162,6 +1189,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   }
   /** Ends the score: faded out, or (resolve) cut short under a resolving chord on the same bus. */
   function stopScore({ resolve = false } = {}) {
+    const prevTrackId = score.trackId;
     score.wanted = false;
     score.trackId = null;
     score.loading = false;
@@ -1181,7 +1209,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     if (hadVoice && resolve && ctx.state === 'running') {
       const now = ctx.currentTime;
       const chord = ctx.createGain();
-      chord.gain.value = closingMusic.volume * audio.musicVolume;
+      chord.gain.value = scoreVolumeOf(prevTrackId) * audio.musicVolume * pa.scoreDuck;
       chord.connect(world);
       let remaining = closingMusic.resolve.length;
       for (const layer of closingMusic.resolve) {
@@ -1203,7 +1231,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     }
     if (title.wanted && useStudio('titleTheme')) startTitleMusic();
     else stopTitleVoice(0.35);
-    if (score.wanted) {
+    if (score.wanted || score.trackId) {
       const id = score.trackId ?? closingMusic.track.id;
       stopScoreVoice(0.35);
       score.trackId = null; score.loading = false; score.gen++;
@@ -1255,7 +1283,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
       for (const voice of ambientVoices.values()) if (voice.kind === 'music') {
         voice.gain.gain.setTargetAtTime(voice.spatialGain * musicGainOf(voice.def) * volume * effectiveRadioDuck(), ctx.currentTime, atmosphere.ambience.fadeSeconds);
       }
-      if (score.voice) score.voice.gain.gain.setTargetAtTime(closingMusic.volume * volume, ctx.currentTime, 0.05);
+      if (score.voice) score.voice.gain.gain.setTargetAtTime(scoreVolumeOf(score.trackId) * volume * pa.scoreDuck, ctx.currentTime, 0.05);
       if (title.voice) title.voice.gain.gain.setTargetAtTime(titleTargetGain(), ctx.currentTime, 0.05);
     },
     /** A positional world sound (game/ambience.js): panned, at the ambience volume, no pitch wobble. */

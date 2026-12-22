@@ -190,7 +190,9 @@ test('the arm lifts the gun off the belt and carries it over the lane to the boo
 test('the jingle plays over the ritual, quieter from further off, and stops when it ends', () => {
   const t = fixture(), { g, tick } = t;
   const plays = [];
-  g.features.context.sound.play = (name, options) => { if (name === 'ritualJingle') plays.push(options.volume); };
+  g.features.context.sound.play = (name, options) => {
+    if (name === 'ritualJingle') plays.push(options.spatial ? options.spatial.place({}).gain : options.volume);
+  };
   t.order();
   t.stand(2, 14, 0);
   tick(Math.ceil(cfg.spectacle.jingleSeconds * 60) * 2 + 4);

@@ -261,7 +261,7 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   const panel = box('qc_panel', qc.x0 + .08, .76, qc.z0 + .15, qc.x1 - .2, .96, qc.z1 - .15, c.ink);
   panel.rotation.z = .35;
   instanced('qc_button', new THREE.BoxGeometry(.05, .03, .05), c.lamp, [0, 1, 2, 3].map((i) => ({ x: qc.x0 + .2, h: .93, z: qc.z0 + .3 + i * .16 })),
-    { emissive: c.lamp, emissiveIntensity: 1.6 });
+    { emissive: c.lamp, emissiveIntensity: .9 });
   box('clipboard', qc.x1 - .2, .765, (qc.z0 + qc.z1) / 2 - .12, qc.x1 - .04, .775, (qc.z0 + qc.z1) / 2 + .12, c.wood);
   box('clipboard_sheet', qc.x1 - .19, .775, (qc.z0 + qc.z1) / 2 - .1, qc.x1 - .05, .78, (qc.z0 + qc.z1) / 2 + .1, c.paper);
   box('qc_stool_seat', qc.x1 + .02, .55, (qc.z0 + qc.z1) / 2 - .17, qc.x1 + .34, .6, (qc.z0 + qc.z1) / 2 + .17, c.red);

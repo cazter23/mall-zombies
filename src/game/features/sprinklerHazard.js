@@ -23,7 +23,7 @@ function floorMaterial(color, opacity) {
 
 export function buildSprinklerHazard(feature, ctx) {
   const cfg = hazards.sprinklers;
-  const { scene, zombies, effects, sound, events } = ctx;
+  const { scene, zombies, effects, sound, soundStage, events } = ctx;
   const { minX, maxX, minZ, maxZ } = cfg.bounds;
   const spanX = maxX - minX;
   const spanZ = maxZ - minZ;
@@ -215,7 +215,10 @@ export function buildSprinklerHazard(feature, ctx) {
     },
     onPulse() {
       waveAge = 0;
-      if (cfg.pulseSound) sound?.play(cfg.pulseSound);
+      if (cfg.pulseSound) {
+        if (soundStage) soundStage.play(cfg.pulseSound, { position: { x: (minX + maxX) / 2, y: cfg.waveY + 2.4, z: (minZ + maxZ) / 2 }, def: { profile: 'body', maxDistance: 30 } });
+        else sound?.play(cfg.pulseSound);
+      }
 
       // Overhead water-drop streaks from the ceiling nozzles to the drenched concourse floor.
       for (let i = 0; i < cfg.idleStreakCount; i++) {

@@ -1,8 +1,7 @@
 // =============================================================================
 // KIOSK KEVIN'S CART (map feature kind 'kiosk'; numbers in config/kiosk.js; the plan: docs/archive/kiosk-kevin-plan.md).
-// Kevin sells three products a block (g.pricing 'kiosk') from the opening round, while his site's zone is open: a Lethal slot
-// (Soda Bomb / Sparkler Cake / Sentry), Bubble Wrap, and a Tactical slot (Air Horn / Glitter Bomb); each slot advances once per
-// `stockEveryRounds` block (config/kiosk.js slots, stockFor). Kevin's Pick (one extra charge or layer) is the product on sale that
+// Kevin sells six products from the opening round while his site's zone is open. Tickets and interactions use the
+// same live prices. Kevin's Pick (one extra charge or layer) is the product on sale that
 // has waited longest for it across blocks, never the Sentry, and stays the same for the whole block (pickFor).
 //
 // WHERE KEVIN IS: every site's cart is in the map all the time (maps/mall/kioskCart.js) and only one is live; the others
@@ -38,11 +37,12 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
   const shout = {};
 
   const cart = () => site.cart;
+  const priceOf = (id) => pricing.priceOf('kiosk', id);
   const zoneOpen = (s) => map.zones[s.zone].open;
   const open = () => rounds.round >= kiosk.openingRound && zoneOpen(site);
   const hiding = () => open() && zombies.zombies.some((zombie) => zombie.isAlive
     && zombie.position.distanceToSquared(cart().stand) <= kiosk.duckRadius ** 2);
-  const stock = () => stockFor(rounds.round); // (this block's three: advances every stockEveryRounds rounds)
+  const stock = () => stockFor(rounds.round); // (this block's stock: advances every stockEveryRounds rounds)
   const pick = () => pickFor(rounds.round);
   // A buy on his cart is being held right now (the hold has started and not finished).
   const midPurchase = () => {
@@ -62,7 +62,7 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
       get label() { return nameOf(idNow()); },
       get position() { return cart().slots[index].position; }, // (the live cart's slot)
       available: () => !state.over && open() && !hiding(),
-      get cost() { return pricing.priceOf('kiosk', idNow()); },
+      get cost() { return priceOf(idNow()); },
       get title() { return pick() === idNow() ? `Kevin's Pick · ${nameOf(idNow())}` : nameOf(idNow()); },
       get detail() {
         const id = idNow(), product = productNow(), pocket = held();
@@ -215,7 +215,7 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
       const selling = open();
       const selected = pick();
       const products = stock();
-      cart().show(!selling ? 'closed' : hiding() ? 'hiding' : selected, products);
+      cart().show(!selling ? 'closed' : hiding() ? 'hiding' : selected, products, selling ? products.map(priceOf) : []);
       hawk(dt);
       if (!selling || state.over || lastSite === site) return;
       const moveIndex = Math.max(0, Math.floor(Math.max(0, rounds.round - kiosk.openingRound) / moveEvery()) - 1);

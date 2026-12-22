@@ -53,6 +53,10 @@ test('the TV wall plays static and the SALE ad, the arcade attract mode cycles, 
   });
   assert.equal(screens.length, 12);
   assert.ok(attract);
+  attract.updateMatrixWorld(true);
+  const screenNormal = new THREE.Vector3(0, 0, 1).transformDirection(attract.matrixWorld);
+  assert.ok(screenNormal.y > 0.15 && screenNormal.z < -0.9, `arcade CRT tilts upward into hallway, got ${screenNormal.toArray()}`);
+  assert.ok(SET_PIECES.arcade.x0 > -14.41, 'arcade stays east of HOFFMAN\'S EVENINGWEAR vitrine');
   const live = screens.filter((s) => s.material.map);
   assert.equal(live.length, 11, 'one set has died for good');
   const snapshot = () => [live.map((s) => [s.material.map.uuid, s.material.map.offset.x]), attract.material.color.getHex()];

@@ -123,6 +123,33 @@ function approach(world, { box, side, u = 0 }, { theta, look = 0, gap = 0.4, spr
 
 const where = (name, c) => `${name} theta ${c.theta} look ${c.look ?? 0} gap ${c.gap ?? 0.4} ${c.sprint === false ? 'walk' : 'sprint'}${c.u ? ` u ${c.u}` : ''}`;
 
+test('a real run into a counter still offers and starts a vault after collision stops you', () => {
+  const { t, g, counters } = mall();
+  const p = g.player;
+  for (const [name, { box }] of Object.entries(counters)) {
+    for (const delay of [0, 1, 12]) {
+      const x = (box.min.x + box.max.x) / 2;
+      p.teleport({ position: new THREE.Vector3(x, box.min.y, box.min.z - R - 1.6), yaw: Math.PI });
+      p.grounded = true;
+      t.input.clear();
+      t.input.held.add('KeyW');
+      t.input.held.add('ShiftLeft');
+      for (let i = 0; i < 40 && p.position.z < box.min.z - R - 1e-6; i++) p.update(dt);
+      for (let i = 0; i < delay; i++) p.update(dt);
+      assert.ok(Math.abs(p.position.z - box.min.z + R) < 1e-6);
+      assert.ok(Math.abs(p.velocity.z) < 1e-6);
+      assert.ok(p.vault.preview(), name);
+      t.input.pressed.add('Space');
+      p.update(dt);
+      assert.ok(p.vault.active, name);
+      for (let i = 0; i < 90 && p.vault.active; i++) p.update(dt);
+      assert.ok(p.grounded && p.position.z > box.max.z + R, name);
+      assert.ok(Math.abs(p.position.x - x) < 1e-6, name);
+    }
+  }
+  g.map.dispose();
+});
+
 test('FORGIVING: a counter run at roughly head-on (up to 35 degrees off), early, late or off centre, vaults along your heading', () => {
   const world = mall();
   const searchTurn = Math.max(...feel.vault.directionSearchDegrees.map(Math.abs));

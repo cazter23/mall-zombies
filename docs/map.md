@@ -34,7 +34,7 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
   west of the Fryer apron), Grand Atrium (south arcade west of the Hallway gate, x 8.04..10.24, z 6.64..7.39, facing
   +Z), Sunset Promenade (east lounge, x 11.9..14.1, z −1.875..−1.125, y 6.3, facing the Atrium link) and Customer
   Parking (against the family van's east side, straddling the bay 0 / bay 1 line at x 43.0, x 42.555..43.305, z −12.15..−9.95, facing +X).
-  The pay-to-trigger Fire Sprinklers pull station `sprinklerHazard` sits on the same south wall at (-6.6, 1.25, -1.95) facing +Z, between Kevin's Hallway cart (x -9.6..-7.4) and the planter (x -5.9..-4.5), under the notice poster (600 via `g.pricing`, drenching `x: -12..12, z: -2..6`). Out of reach from the Food Court gate (x -3.5..3.5), so the gate keeps its own prompt; the small red fire pull decal at x -3.9 by the gate is decoration.
+  The pay-to-trigger Fire Sprinklers pull station `sprinklerHazard` sits on the same south wall at (-6.6, 1.25, -1.95) facing +Z, between Kevin's Hallway cart (x -9.6..-7.4) and the planter (x -5.9..-4.5), under the notice poster (600 via `g.pricing`, drenching `x: -12..12, z: -2..6`). Out of reach from the Food Court gate (x -3.5..3.5), so the gate keeps its own prompt. (The nearby decorative fire pull was removed in Pass B so only the real hazard switch draws attention there.)
   Escalator (SEALED until Hallway and Promenade are owned): west half, z 1..3, bottom end at x -4 facing the hub, rising west at 30 deg through a hole in
   the ceiling (x ~-16.5..-11.95) to level 2 (y 6.3, the top of the ceiling slab; see Level 2 below). Rope barriers + OUT OF ORDER boards at both ends disappear automatically when Hallway and Promenade are owned, including access via Atrium or Cinema; every collider you could
   reach from the floor is taller than a jump. Its low end (x -4..-10.4) is solid to the floor; under its high end
@@ -265,8 +265,8 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
 - Wall-buy spots: start room east wall (4.98, 1.5, 10) = Price Gun; hallway south wall (11, 1.5, -1.98) = Nail Gun;
   Mega Mart north wall (31.5, 1.5, 5.98) = Foam Dart Blaster, Service Corridor west wall near the dead end
   (-23.28, 1.5, -12.2) = Confetti Cannon; Grand Atrium west arcade wall (8.02, 1.5, 21.5) = Rivet Rifle;
-  Cinema projection-passage east wall (-20.36, 8.3, 20) = Heavy Coil Nailer (zone 'cinema', weapon 2500 / ammo 650),
-  above the tile dado between the rewind/reel equipment and rear crossover; either Cinema entrance grants access.
+  Cinema projection-passage east wall (-20.32, 7.8, 20) = Heavy Coil Nailer (zone 'cinema', weapon 2500 / ammo 650),
+  flush on the tiled service wall at standard eye level (y 1.5 above the upper floor, dado cap notched around it); either Cinema entrance grants access.
   Its cheapest doors-plus-weapon route costs 5250 through Hallway -> Service Corridor -> Cinema. Seven unique buys remain;
   duplicate stations in the Promenade and Parking are deferred.
   HOFFMAN'S east wall between its side door and shoe wall (-5.33, 1.5, 15.3) = Barcode Scanner (zone 'departmentStore').

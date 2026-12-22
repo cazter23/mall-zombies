@@ -35,9 +35,10 @@ export function buildCinemaStoryDetails({ kit, layout: c, floorY: Y }) {
   fade.addColorStop(0, 'rgba(213,192,171,.10)'); fade.addColorStop(1, 'rgba(213,192,171,0)');
   ctx.fillStyle = fade; ctx.fillRect(0, 0, 256, 128);
   const texture = new THREE.CanvasTexture(cv); texture.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
+  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   for (const [x, z, w, depth] of [[-39.1, 5.2, 2.3, 2], [-22, 5.2, 2.2, 2], [-21.2, -2.9, 2, 2.4]]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, depth), material); m.position.set(x, Y + .024, z); m.rotation.x = -Math.PI / 2;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, depth), material); m.position.set(x, Y + .004, z); m.rotation.x = -Math.PI / 2;
     m.name = 'cinema_carpet_wear'; root.add(m);
   }
   let time = 0;

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../../world/textures.js';
 import { megaMartLighting, atmosphere } from '../../config/environment.js';
+import { martPrint, wrapPrint } from './martPrint.js';
 import { buildMartProduct, MART_PRODUCTS } from './martProducts.js';
 
 export const MART_FIXTURES = {
@@ -56,62 +57,81 @@ export function buildMegaMartDetails(kit, room) {
     const mesh = kit.sign(text, { x, y, z, width, height, facing, background, color, font });
     mesh.name = name; details.add(mesh); return mesh;
   }
-  // All stock stays INSIDE the existing 1m-wide gondola footprints. Shapes, palette and sparse
-  // stretches vary by department; fixed per-shelf seeds keep it stable without repeating rows.
+  const print = martPrint();
+  const printedCard = (id, x, y, z, w, h, side) =>
+    shape(id, wrapPrint(new THREE.PlaneGeometry(w, h), id), print, x, y, z, [0, side * Math.PI / 2, 0]);
+
+  const tickets = {
+    can: 'priceD', noodleCup: 'priceD', crisps: 'priceA', tissues: 'priceA', candyCane: 'priceA',
+    biscuits: 'priceA', dishSoap: 'priceA', sodaPack: 'priceB', batteries: 'priceB', cereal: 'priceB',
+    sprayBottle: 'priceB', jar: 'priceB', pumpkin: 'priceB', halloweenBucket: 'priceB', candy: 'priceB',
+    cooler: 'priceE', stackedCoolers: 'priceE', lantern: 'priceE', foldingChair: 'priceE', pan: 'priceE',
+  };
+  const bayWidth = 11 / 8;
   for (const fixture of MART_FIXTURES.gondolas) {
     for (const [face, department] of fixture.faces.entries()) {
       const side = face === 0 ? -1 : 1;
+      const rail = fixture.x + side * .516;
       for (const [level, y0] of [0.12, 0.62, 1.12, 1.62].entries()) {
         const random = seededRandom(fixture.seed * 1009 + face * 7919 + level * 104729);
-        const products = MART_PRODUCTS[department];
-        let cursor = -19.25;
-        while (cursor < -8.25) {
-          // Unequal runs tell small stories: untouched stock, a disturbed patch, or a stripped
-          // section. Neither their boundaries nor their contents line up with the shelf above.
-          const end = Math.min(-8.25, cursor + 0.8 + random() * 2.5);
-          const condition = random();
-          const bare = condition < 0.28, disturbed = condition > 0.64;
-          const groupId = products[Math.floor(random() * products.length)];
-          const frontEdge = 0.40 + random() * 0.08;
-          if (bare) cursor += (end - cursor) * (0.55 + random() * 0.4);
-          while (cursor < end - 0.08) {
-            const id = random() < (disturbed ? 0.30 : 0.07)
-              ? products[Math.floor(random() * products.length)] : groupId;
-            const product = buildMartProduct(id, mat);
-            product.rotation.y = (random() - 0.5) * (disturbed ? 0.75 : 0.10);
-            if (random() < (disturbed ? 0.32 : 0.025)) product.rotation.z = Math.PI / 2;
-            let bounds = new THREE.Box3().setFromObject(product);
+        box('shelf_price_rail', fixture.x + side * .506, y0 - .015, -13.75, .014, .032, 11.46, white);
+        for (let bay = 0; bay < 8; bay++) {
+          const start = -19.25 + bay * bayWidth;
+          const end = start + bayWidth;
+          const reversed = face === 0 && department === 'snacks';
+          const id = MART_PRODUCTS[department][level][reversed ? 7 - bay : bay];
+          if (id === 'paper' && level > 0) {
+            if (bay === 2 && level === 2) {
+              const note = printedCard('limit', rail + .004, y0 - .102, end, .44, .255, side);
+              note.rotateZ(-.055);
+              box('tape', rail + .009, y0 + .02, end, .002, .042, .115, cardboard);
+            }
+            continue;
+          }
+          printedCard(tickets[id] ?? 'priceC', rail, y0 - .026, start + .18, .132, .057, side);
+          if (department === 'holidays' && bay === 6 && level === 2 && side === 1) {
+            printedCard('scary', rail + .003, y0 + .18, start + .65, .46, .46, side);
+            box('standee_back', rail - .01, y0 + .18, start + .65, .022, .46, .46, cardboard);
+          }
+          const condition = id === 'can' ? 0 : random();
+          const disturbed = condition >= .9, depleted = condition >= .7 && !disturbed;
+          const tray = !disturbed && ['can','jar','noodleCup','batteries'].includes(id);
+          const centre = (start + end) / 2;
+          if (tray) {
+            box('tray', fixture.x + side * .27, y0 + .006, centre, .42, .012, bayWidth - .02, cardboard);
+            box('tray_lip', fixture.x + side * .48, y0 + .031, centre, .01, .05, bayWidth - .02, cardboard);
+          }
+          let cursor = start + .022 + (depleted ? .3 + random() * .46 : 0);
+          while (cursor < end - .07) {
+            const product = buildMartProduct(id, mat, print);
+            product.rotation.y = (side > 0 ? Math.PI : 0) + (random() - .5) * (disturbed ? .74 : .035);
+            if (disturbed && random() < .35) product.rotation.z = Math.PI / 2;
+            const bounds = new THREE.Box3().setFromObject(product);
             const size = bounds.getSize(new THREE.Vector3());
-            product.scale.setScalar(Math.min(1, 0.34 / size.x, 0.40 / size.y, 0.38 / size.z));
-            bounds = new THREE.Box3().setFromObject(product);
-            bounds.getSize(size);
-            // Advance by actual width along the shelf: clusters can be packed or scattered,
-            // but even toppled products never intersect their neighbours or cross a run's end.
-            if (cursor + size.z > end) {
-              product.traverse((mesh) => { if (mesh.isMesh) mesh.geometry.dispose(); });
+            const scale = Math.min(1, .34 / size.x, (level === 3 ? .316 : .435) / size.y, .38 / size.z);
+            product.scale.setScalar(scale);
+            size.multiplyScalar(scale);
+            if (cursor + size.z > end - .006) {
+              product.traverse(mesh => { if (mesh.isMesh) mesh.geometry.dispose(); });
               break;
             }
-            const centre = bounds.getCenter(new THREE.Vector3());
-            const depth = disturbed || bare
-              ? 0.05 + size.x / 2 + random() * (0.43 - size.x)
-              : frontEdge - size.x / 2;
-            product.position.set(fixture.x + side * depth - centre.x,
-              y0 + 0.004 - bounds.min.y, cursor + size.z / 2 - centre.z);
+            const offset = bounds.getCenter(new THREE.Vector3()).multiplyScalar(scale);
+            const front = tray ? .461 : .475;
+            const recess = disturbed || depleted ? random() * (.40 - size.x) : 0;
+            product.position.set(fixture.x + side * (front - recess - size.x / 2) - offset.x,
+              y0 + (tray ? .013 : .002) - bounds.min.y * scale, cursor + size.z / 2 - offset.z);
+            // A second row behind small packs. addStock bakes transforms into
+            // geometry, so each copy needs its own vertices.
+            if (!disturbed && !depleted && size.x < .185 && id !== 'batteries') {
+              const back = product.clone();
+              back.traverse(m => { if (m.isMesh) m.geometry = m.geometry.clone(); });
+              back.position.x -= side * (size.x + .015);
+              addStock(back);
+            }
             addStock(product);
-            cursor += size.z + (disturbed ? 0.10 + random() * 0.50 : 0.035 + random() * 0.12);
-            if (bare) break;
+            cursor += size.z + (disturbed ? .14 + random() * .36 : .012 + random() * .012);
           }
-          cursor = end + 0.06 + random() * 0.25;
         }
-      }
-      // Continuous thin shelf-edge price-rail strips along all four shelf tiers.
-      for (const y0 of [0.12, 0.62, 1.12, 1.62]) {
-        box('shelf_price_rail', fixture.x + side * 0.506, y0 - 0.015, -13.75, 0.014, 0.032, 11.46, white);
-      }
-      for (const [i, z] of [-17.5, -12.6, -9.0].entries()) {
-        const ticket = sign('mart_shelf_ticket', ['99c', '2 FOR 1', 'LAST FEW'][i], fixture.x + side * 0.516, 0.58, z,
-          0.44, 0.10, side < 0 ? 'x-' : 'x+', '#e8d9ab', '#3a423d', 'priceTag');
-        ticket.rotation.x = i === 1 ? -0.06 : 0;
       }
     }
     // Narrow endcap wire dump-bin beneath the north SALE! sign (z = -8.0..-7.64, clear of the crossing aisle).
@@ -124,20 +144,18 @@ export function buildMegaMartDetails(kit, room) {
     }
     for (const ry of [0.32, 0.54, 0.74]) box('endcap_bin_front_rail', ex, ry, ez1 - 0.015, eW, 0.02, 0.02, metal);
     for (let u = -0.32; u <= 0.33; u += 0.16) box('endcap_bin_bar', ex + u, 0.42, ez1 - 0.015, 0.014, 0.62, 0.014, metal);
-    // Clearance stock tucked inside the wire dump-bin.
-    const binRand = seededRandom(fixture.seed * 313);
-    const binMats = [red, yellow, blue, green, orange];
-    for (let b = 0; b < 5; b++) {
-      const bx = ex - 0.30 + b * 0.15 + (binRand() - 0.5) * 0.04;
-      const bh = 0.24 + binRand() * 0.18;
-      if (b % 2 === 0) {
-        box('endcap_bin_item', bx, 0.52 + bh * 0.35, ezc + (binRand() - 0.5) * 0.08,
-          0.14, bh, 0.18, binMats[b % binMats.length], [(binRand() - 0.5) * 0.3, (binRand() - 0.5) * 0.6, (binRand() - 0.5) * 0.35]);
-      } else {
-        cylinder('endcap_bin_can', bx, 0.52 + bh * 0.35, ezc + (binRand() - 0.5) * 0.08,
-          0.065, bh, binMats[b % binMats.length], [(binRand() - 0.5) * 0.35, 0, (binRand() - 0.5) * 0.35]);
-      }
+    // Shipping cases under the clearance stock, including the 49-cent workout tapes.
+    box('clearance_case', ex, .337, ezc, .79, .407, .27, cardboard);
+    box('case_tape', ex, .338, ezc + .136, .07, .40, .002, cream);
+    const deal = ex === 24 ? 'batteries' : ex === 31 ? 'vhs' : 'crisps';
+    const count = deal === 'vhs' ? 6 : deal === 'crisps' ? 3 : 4;
+    for (let i = 0; i < count; i++) {
+      const item = buildMartProduct(deal, mat, print);
+      item.position.set(ex + (i - (count - 1) / 2) * .78 / count, .541, ezc);
+      item.rotation.y = -Math.PI / 2;
+      addStock(item);
     }
+    if (deal === 'vhs') printedCard('priceD', ex + .19, .54, ez1, .21, .105, 0);
   }
 
   // Groceries and bags stay at the register ends (x>26.6). The belt's left 1.8m stays clear.
@@ -228,7 +246,7 @@ export function buildMegaMartDetails(kit, room) {
     if (i === 2) {
       box('cart_basket_floor', cx + .06, .52, cz, .51, .022, .38, metal);
       for (const [id, dx] of [['halloweenBucket', -.073], ['cereal', .17]]) {
-        const stock = buildMartProduct(id, mat);
+        const stock = buildMartProduct(id, mat, print);
         stock.position.set(cx + dx, .531, cz);
         stock.rotation.y = -Math.PI / 2;
         stock.scale.setScalar(.92);
@@ -259,6 +277,12 @@ export function buildMegaMartDetails(kit, room) {
     for (const dz of [-0.38, 0.38]) box('trolley_wire', tx, y, tz + dz, 0.44, 0.025, 0.025, metal);
   }
   box('trolley_handle', tx, 0.98, tz + 0.39, 0.46, 0.035, 0.04, red);
+  box('trolley_deck', tx, .55, tz, .39, .022, .72, metal);
+  for (const z of [tz - .17, tz + .17]) {
+    box('restock_case', tx, .725, z, .369, .325, .329, cardboard);
+    box('restock_tape', tx, .889, z, .366, .003, .054, cream);
+    printedCard('staff', tx - .186, .727, z, .26, .15, -1);
+  }
   kit.addCollider(tx - 0.24, 0, tz - 0.40, tx + 0.24, 1, tz + 0.42);
 
   // Slim housings around existing strips; missing/broken diffusers only on the dead fittings.

@@ -39,7 +39,8 @@ function sharedParts() {
 function materialsFor(color) {
   const parts = sharedParts();
   if (!parts.materials.has(color)) {
-    const common = { color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
+    const common = { color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
     parts.materials.set(color, {
       column: new THREE.MeshBasicMaterial({ ...common, map: parts.ramp, side: THREE.DoubleSide, opacity: look.beacons.opacity }),
       ring: new THREE.MeshBasicMaterial({ ...common, opacity: look.beacons.ringOpacity }),

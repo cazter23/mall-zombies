@@ -4,7 +4,7 @@
 import { wardrobeItems, showpieces, wardrobeMachine } from '../../config/wardrobe.js';
 import { createFittingRoomPicker } from './fittingRoomPicker.js';
 
-export function buildWardrobeRack(spot, { map, pricing, interactions, wardrobe, events, sound, player }) {
+export function buildWardrobeRack(spot, { map, pricing, interactions, wardrobe, events, sound, soundStage = null, player }) {
   const { item: id, zone, position, showpiece } = spot;
   const { slot, name, pa, motif } = wardrobeItems[id];
   interactions.add({
@@ -48,7 +48,8 @@ export function buildWardrobeRack(spot, { map, pricing, interactions, wardrobe, 
       const away = Math.hypot(player.position.x - position.x, player.position.z - position.z);
       if (away > showpieces.motifRange) return;
       motifIn = showpieces.motifSeconds;
-      sound.play(motif, { volume: showpieces.motifVolume * (1 - away / (showpieces.motifRange * 1.5)) });
+      if (soundStage) soundStage.play(motif, { position, def: { profile: 'alert', maxDistance: showpieces.motifRange * 1.5 }, volume: showpieces.motifVolume });
+      else sound.play(motif, { volume: showpieces.motifVolume * (1 - away / (showpieces.motifRange * 1.5)) });
     },
     reset() {
       motifIn = 0;

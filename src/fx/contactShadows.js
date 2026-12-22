@@ -15,9 +15,9 @@ export function createContactShadows(scene, colliders) {
   const geometry = new THREE.PlaneGeometry(1, 1); geometry.rotateX(-Math.PI / 2);
   const map = makeSoftFootprint();
   const material = new THREE.MeshBasicMaterial({ map, color: 0x161c20, transparent: true,
-    opacity: cfg.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    opacity: cfg.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const mesh = new THREE.InstancedMesh(geometry, material, cfg.maxZombies);
-  mesh.name = 'zombie_contact_shadows'; mesh.count = 0; mesh.frustumCulled = false;
+  mesh.name = 'zombie_contact_shadows'; mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 1;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(mesh);
   const transform = new THREE.Object3D(), position = new THREE.Vector3();
   const nearby = new WeakMap(); // zombie -> { x, z, signature, boxes }: the colliders around where it last looked

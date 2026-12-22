@@ -38,7 +38,7 @@ export const bossVouchers = {
 export const bossTypes = {
   influencer: {
     ...shopper, id: 'influencer', boss: true, name: 'Skylar Sparkle', title: 'Content Creator',
-    barNotice: 'LIVE · Followers', barSymbol: '●', firstRounds: [15, 17], healthMultiplier: 8, slowStrength: 0.5,
+    barNotice: 'LIVE · Followers', barSymbol: '●', firstRounds: [15, 17], healthMultiplier: 12, slowStrength: 0.5,
     speed: 3.2, speedVariation: 0, gaits: null, gaitsByRound: null, bagChance: 0,
     shirtColors: [influencerLook.colors.top], pantsColors: [influencerLook.colors.trousers], shoeColor: influencerLook.colors.shoe,
     skinColors: [influencerLook.colors.skin], hairColors: [influencerLook.colors.blonde],
@@ -71,7 +71,7 @@ export const bossTypes = {
   },
   guard: {
     ...shopper, id: 'guard', boss: true, name: 'Officer Doug Kettle', title: 'Loss Prevention',
-    barNotice: 'Headshots void this lockdown', barSymbol: '★', firstRounds: [9, 11], healthMultiplier: 10,
+    barNotice: 'Headshots void this lockdown', barSymbol: '★', firstRounds: [9, 11], healthMultiplier: 12,
     slowStrength: 0.5, speed: 3, speedVariation: 0, gaits: null, gaitsByRound: null, bagChance: 0,
     shirtColors: [0x496782], pantsColors: [0x24334b], shoeColor: 0x1b1c26,
     modelScale: { width: 1.3, height: 1.06 },
@@ -121,7 +121,7 @@ export const bossTypes = {
   },
   manager: {
     ...shopper, id: 'manager', boss: true, name: 'Dennis Fairweather', title: 'General Manager',
-    barNotice: 'Mandatory all-staff attendance', barSymbol: '✓', firstRounds: [12, 13, 14], healthMultiplier: 10,
+    barNotice: 'Mandatory all-staff attendance', barSymbol: '✓', firstRounds: [12, 13, 14], healthMultiplier: 13,
     slowStrength: 0.5, speed: 2.4, speedVariation: 0, gaits: null, gaitsByRound: null, bagChance: 0,
     shirtColors: [0x45425d], pantsColors: [0x292638], shoeColor: 0x171821,
     modelScale: { width: 1.16, height: 1.1 },
@@ -179,7 +179,7 @@ export const bossTypes = {
     title: 'Night Janitor',
     barNotice: 'Cleaning in progress',
     firstRounds: [5, 7],
-    healthMultiplier: 6,
+    healthMultiplier: 7,
     slowStrength: 0.5,
     speed: 2.9,
     speedVariation: 0,
@@ -240,7 +240,7 @@ export const bossTypes = {
   lastCustomer: {
     ...shopper, id: 'lastCustomer', boss: true, name: 'Lorraine Pruitt', title: 'The Last Customer',
     barNotice: 'Returns accepted with receipt', barSymbol: '↩', encore: false,
-    healthMultiplier: 13, slowStrength: 0.5, speed: 2.6, speedVariation: 0,
+    healthMultiplier: 17, slowStrength: 0.5, speed: 2.6, speedVariation: 0,
     gaits: null, gaitsByRound: null, bagChance: 0,
     // Her look (twinset, perm, glasses, the trolley of returns): config/lastCustomerLook.js, zombies/bosses/lastCustomerModel.js.
     // The trolley and its pose are visual only: the charge reach is the Cart Pusher's, and no cart hitbox is added.

@@ -112,6 +112,8 @@ export class PlayerController {
     this.position.copy(position);
     this.prevPosition.copy(this.position);
     this.velocity.set(0, 0, 0);
+    this.moveWish.x = this.moveWish.z = 0;
+    this.moveStrength = null; // no movement sample yet
     this.yaw = yaw;
     this.pitch = 0;
     this.kickSpring.reset();
@@ -304,7 +306,8 @@ export class PlayerController {
       wishX /= wishLength;
       wishZ /= wishLength;
     }
-    this.moveWish.x = wishX; // (the vault reads it: pushing into a balcony rail from a standstill climbs it)
+    this.moveStrength = moveStrength;
+    this.moveWish.x = wishX;
     this.moveWish.z = wishZ;
 
     // --- Sprint meter (only while standing and not aiming: crouch, slide or ADS cancels a sprint) ---

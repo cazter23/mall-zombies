@@ -52,14 +52,18 @@ export const audio = {
   paVoice: 'full', // 'full' | 'minimal' | 'off' (Settings > Audio > PA voice)
   pa: {
     volume: 0.9,
+    dryGain: 1.65,
     bandpassHz: 1200,
     bandpassQ: 0.85,
     highshelfHz: 3200,
     highshelfDb: -6,
+    echoLowpassHz: 2200,
     slapbackDelay: 0.115,
     slapbackFeedback: 0.24,
     slapbackWet: 0.35,
+    compressor: { thresholdDb: -16, kneeDb: 12, ratio: 4, attack: 0.005, release: 0.12 },
     radioDuck: 0.45,
+    scoreDuck: 0.45,
     chimeLeadSeconds: 0.52,
   },
   pitchVariation: 0.05, // each play is randomly up to this fraction higher/lower, so repeats don't sound robotic
@@ -408,11 +412,15 @@ export const audio = {
     ] },
 
     // Kiosk Kevin's Soda Bomb bursting (config/kiosk.js): a deep pop, a fizzing spray, a hiss that trails off.
-    sodaBurst: { volume: .9, layers: [
-      { type: 'tone', wave: 'sine', freq: 140, freqEnd: 40, gain: 1, attack: .001, decay: .22 },
-      { type: 'noise', filter: 'lowpass', freq: 1100, q: .7, gain: .85, attack: .001, decay: .16 },
-      { type: 'noise', filter: 'highpass', freq: 4200, q: .7, gain: .45, attack: .01, decay: .6 },
-    ] },
+    sodaBurst: { volume: .9, parts: {
+      burst: [
+        { type: 'tone', wave: 'sine', freq: 140, freqEnd: 40, gain: 1, attack: .001, decay: .22 },
+        { type: 'noise', filter: 'lowpass', freq: 1100, q: .7, gain: .85, attack: .001, decay: .16 },
+      ],
+      tail: [
+        { type: 'noise', filter: 'highpass', freq: 4200, q: .7, gain: .45, attack: .01, decay: .6 },
+      ],
+    } },
     stadiumAirHorn: { volume: .72, layers: [
       { type: 'tone', wave: 'sawtooth', freq: 415, freqEnd: 392, gain: .5, attack: .012, decay: .34 },
       { type: 'tone', wave: 'sawtooth', freq: 508, freqEnd: 480, gain: .35, attack: .016, decay: .33 },
@@ -428,6 +436,12 @@ export const audio = {
     kevinYelp: { volume: .4, layers: [
       { type: 'tone', wave: 'square', freq: 520, freqEnd: 880, gain: .3, attack: .005, decay: .14 },
       { type: 'noise', filter: 'bandpass', freq: 2200, q: 2.5, gain: .2, attack: .005, decay: .12 },
+    ] },
+    sentryDeploy: { volume: .58, layers: [
+      { type: 'tone', wave: 'sine', freq: 120, freqEnd: 58, gain: .55, attack: .002, decay: .1 }, // stand feet thumping onto the tile
+      { type: 'noise', filter: 'bandpass', freq: 1800, q: 1.6, gain: .45, attack: .002, decay: .06, delay: .04 }, // folding brace click
+      { type: 'tone', wave: 'triangle', freq: 420, freqEnd: 940, gain: .22, attack: .03, decay: .18, delay: .09 }, // servo waking up
+      { type: 'tone', wave: 'sine', freq: 1320, gain: .18, attack: .004, decay: .07, delay: .24 }, // ready chirp
     ] },
     sentryBreak: { volume: .6, layers: [
       { type: 'tone', wave: 'square', freq: 640, freqEnd: 140, gain: .35, attack: .005, decay: .55 },
@@ -500,19 +514,23 @@ export const audio = {
     // ...the WARNING before a charge: the wire basket rattling hard and a long rising wheel squeal...
     cartRattle: {
       volume: 0.7,
-      layers: [
-        { type: 'noise', filter: 'bandpass', freq: 3200, q: 2.5, gain: 0.4, attack: 0.005, decay: 0.05 },
-        { type: 'noise', filter: 'bandpass', freq: 2800, q: 2.5, gain: 0.4, attack: 0.005, decay: 0.05, delay: 0.09 },
-        { type: 'noise', filter: 'bandpass', freq: 3400, q: 2.5, gain: 0.4, attack: 0.005, decay: 0.05, delay: 0.18 },
-        { type: 'noise', filter: 'bandpass', freq: 3000, q: 2.5, gain: 0.4, attack: 0.005, decay: 0.05, delay: 0.27 },
-        { type: 'noise', filter: 'bandpass', freq: 3300, q: 2.5, gain: 0.45, attack: 0.005, decay: 0.05, delay: 0.36 },
-        { type: 'noise', filter: 'bandpass', freq: 2900, q: 2.5, gain: 0.45, attack: 0.005, decay: 0.05, delay: 0.45 },
-        { type: 'tone', wave: 'sawtooth', freq: 1500, freqEnd: 2900, gain: 0.16, attack: 0.15, decay: 0.75 },
-        // BEEP. BEEP. BEEP. (a forklift backing up: the store's own warning that something is coming down the aisle)
-        { type: 'tone', wave: 'square', freq: 1040, gain: 0.13, attack: 0.004, decay: 0.13, delay: 0.02 },
-        { type: 'tone', wave: 'square', freq: 1040, gain: 0.13, attack: 0.004, decay: 0.13, delay: 0.32 },
-        { type: 'tone', wave: 'square', freq: 1040, gain: 0.13, attack: 0.004, decay: 0.13, delay: 0.62 },
-      ],
+      parts: {
+        body: [
+          { type: 'noise', filter: 'bandpass', freq: 3200, q: 2.5, gain: 0.4, attack: 0.005, decay: 0.05 },
+          { type: 'noise', filter: 'bandpass', freq: 2800, q: 2.5, gain: 0.4, attack: 0.005, decay: 0.05, delay: 0.09 },
+          { type: 'noise', filter: 'bandpass', freq: 3400, q: 2.5, gain: 0.4, attack: 0.005, decay: 0.05, delay: 0.18 },
+          { type: 'noise', filter: 'bandpass', freq: 3000, q: 2.5, gain: 0.4, attack: 0.005, decay: 0.05, delay: 0.27 },
+          { type: 'noise', filter: 'bandpass', freq: 3300, q: 2.5, gain: 0.45, attack: 0.005, decay: 0.05, delay: 0.36 },
+          { type: 'noise', filter: 'bandpass', freq: 2900, q: 2.5, gain: 0.45, attack: 0.005, decay: 0.05, delay: 0.45 },
+          { type: 'tone', wave: 'sawtooth', freq: 1500, freqEnd: 2900, gain: 0.16, attack: 0.15, decay: 0.75 },
+        ],
+        mech: [
+          // BEEP. BEEP. BEEP. (a forklift backing up: the store's own warning that something is coming down the aisle)
+          { type: 'tone', wave: 'square', freq: 1040, gain: 0.13, attack: 0.004, decay: 0.13, delay: 0.02 },
+          { type: 'tone', wave: 'square', freq: 1040, gain: 0.13, attack: 0.004, decay: 0.13, delay: 0.32 },
+          { type: 'tone', wave: 'square', freq: 1040, gain: 0.13, attack: 0.004, decay: 0.13, delay: 0.62 },
+        ],
+      },
     },
     // ...and a metal CRASH when it misses and hits something.
     cartCrash: {

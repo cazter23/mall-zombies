@@ -25,7 +25,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
   // North wall: the start room's storefront, the Customer Service booth, the elevator, the atrium gate.
   looks.bands({
     along: 'x', from: H.minX, to: H.maxX, wallAt: H.maxZ, facing: -1, colors, heights, name: 'hallway_wainscot',
-    gaps: [[layout.departmentStore.gate.from, layout.departmentStore.gate.to], [layout.startRoom.minX, layout.startRoom.maxX],
+    gaps: [[layout.departmentStore.gate.from, layout.departmentStore.gate.to], [-14.38, -11.48], [layout.startRoom.minX, layout.startRoom.maxX],
       [desk.center - 1.9, desk.center + 1.9], [elevatorX - 1.45, elevatorX + 1.45], [gate.from, gate.to]],
   });
   // South wall: the Restrooms alcove (-19.8..-17.7), the two recessed vitrines, the Food Court gate, and the Nail Gun wall buy (x 11).

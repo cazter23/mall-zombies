@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails as cfg } from '../../config/atrium.js';
 import { makeSignTexture } from '../../world/textures.js';
 import { developing, skincare } from './windowPrints.js';
-import { printedMaterial } from '../../world/mapKit.js';
+import { printedMaterial, signPixels } from '../../world/mapKit.js';
 
 export function atriumShopOpenings(layout, wall, upper = false) {
   const origin = wall === 'north' ? layout.rect.minX : layout.rect.minZ;
@@ -59,7 +59,7 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     const artwork = typeof text === 'function';
     const key = JSON.stringify([artwork ? name : text, w / h, bg, color, font, style]);
     if (!prints.has(key)) {
-      const source = artwork ? null : makeSignTexture(text, { tenant: name === 'shop_name' && style !== 'vacant', aspect: w / h, background: bg, color, font, style });
+      const source = artwork ? null : makeSignTexture(text, { tenant: name === 'shop_name' && style !== 'vacant', aspect: w / h, background: bg, color, font, style, pixelsWide: signPixels(w) });
       const height = Math.ceil(504 * h / w);
       if (cursor + height + 8 > sheet.height) { column++; cursor = 0; }
       if ((column + 1) * 512 > sheet.width) throw new Error('Atrium shop lettering exceeds its atlas');

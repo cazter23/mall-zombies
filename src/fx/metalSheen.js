@@ -32,6 +32,7 @@ export function sheenEnvironment(renderer, { ceiling, horizon, floor, size }) {
   gradient.needsUpdate = true;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromEquirectangular(gradient).texture;
+  env.userData.sharedEnvMap = true;
   pmrem.dispose();
   gradient.dispose();
   return env;

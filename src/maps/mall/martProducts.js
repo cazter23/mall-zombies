@@ -1,15 +1,37 @@
 // Small low-poly stock models, built at the origin with their feet on y=0. The stock arranger
 // fits each whole product to its shelf cell before batching it; none of these add collision.
 import * as THREE from 'three';
+import { wrapPrint } from './martPrint.js';
 
+// Eight bays per shelf. Number from the back of the store towards the checkouts.
+// Keep key displays together across tiers and use a fixed stock plan for each department.
 export const MART_PRODUCTS = {
-  outdoor: ['charcoal', 'cooler', 'sleepingMat', 'lantern', 'thermos', 'foldingChair', 'tackleBox', 'stackedCoolers'],
-  snacks: ['cereal', 'can', 'crisps', 'biscuits', 'sodaPack', 'jar', 'noodleCup'],
-  holidays: ['pumpkin', 'gift', 'egg', 'wreath', 'candyCane', 'halloweenBucket', 'giftWrap', 'chocolateBunny'],
-  housewares: ['detergent', 'paperTowels', 'buckets', 'sprayBottle', 'dishSoap', 'tissues', 'towels', 'pan'],
+  snacks: [
+    ['sodaPack','sodaPack','jar','can','noodleCup','biscuits','sodaPack','crisps'],
+    ['jar','can','can','can','noodleCup','biscuits','crisps','sodaPack'],
+    ['crisps','biscuits','jar','noodleCup','cereal','cereal','crisps','cereal'],
+    ['sodaPack','biscuits','crisps','noodleCup','cereal','crisps','cereal','cereal'],
+  ],
+  holidays: [
+    ['gift','gift','giftWrap','wreath','halloweenBucket','pumpkin','pumpkin','halloweenBucket'],
+    ['candyCane','giftWrap','wreath','gift','pumpkin','halloweenBucket','candy','candy'],
+    ['wreath','gift','candyCane','giftWrap','candy','pumpkin','pumpkin','halloweenBucket'],
+    ['giftWrap','candyCane','gift','wreath','pumpkin','candy','halloweenBucket','candy'],
+  ],
+  outdoor: [
+    ['charcoal','charcoal','cooler','stackedCoolers','tackleBox','cooler','sleepingMat','foldingChair'],
+    ['charcoal','lantern','thermos','tackleBox','batteries','lantern','sleepingMat','foldingChair'],
+    ['lantern','thermos','batteries','tackleBox','lantern','thermos','foldingChair','sleepingMat'],
+    ['cooler','sleepingMat','tackleBox','batteries','thermos','cooler','sleepingMat','lantern'],
+  ],
+  housewares: [
+    ['buckets','pan','paper','paper','towels','detergent','detergent','buckets'],
+    ['towels','pan','paper','paper','tissues','sprayBottle','dishSoap','detergent'],
+    ['towels','tissues','paper','paper','tissues','dishSoap','detergent','detergent'],
+    ['buckets','towels','tissues','tissues','sprayBottle','detergent','dishSoap','sprayBottle'],
+  ],
 };
-
-export function buildMartProduct(id, mat) {
+export function buildMartProduct(id, mat, print) {
   const root = new THREE.Group(); root.name = id;
   const cream = mat(0xeee5ca), steel = mat(0x78868b), dark = mat(0x354044);
   const red = mat(0xc95045), blue = mat(0x4479a6), green = mat(0x638363);
@@ -27,10 +49,27 @@ export function buildMartProduct(id, mat) {
   const ball = (x, y, z, r, m) => add(new THREE.IcosahedronGeometry(r, 1), m, x, y, z);
   const ring = (x, y, z, r, tube, m, rotation, arc = Math.PI * 2) =>
     add(new THREE.TorusGeometry(r, tube, 4, 12, arc), m, x, y, z, rotation);
-  // Front labels on both faces, so a product reads from either aisle direction.
-  const label = (y, w = 0.15, h = 0.13, depth = 0.122) => {
-    for (const side of [-1, 1]) box(side * depth, y, 0, 0.008, h, w, cream);
-  };
+  const carton = (depth, height, width, base = 0) =>
+    add(wrapPrint(new THREE.BoxGeometry(depth, height, width), id), print, 0, base + height / 2, 0);
+  function sleeve(y, r, h, top = r) {
+    for (const start of [0, Math.PI]) {
+      const half = new THREE.CylinderGeometry(top, r, h, 6, 1, true, start, Math.PI);
+      add(wrapPrint(half, id), print, 0, y, 0);
+    }
+  }
+  // The tapered ends of the bag pinch down into the heat seals.
+  function bag() {
+    const g = new THREE.BoxGeometry(.135, .285, .205, 1, 4, 1);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const t = Math.abs(pos.getY(i)) / .1425;
+      pos.setX(i, pos.getX(i) * (1 - .91 * t ** 3));
+      pos.setZ(i, pos.getZ(i) * (1 - .1 * t));
+    }
+    g.computeVertexNormals();
+    add(wrapPrint(g, id), print, 0, .15, 0);
+    for (const y of [.007, .293]) box(0, y, 0, .017, .014, .19, red);
+  }
   const cooler = (base, color) => {
     box(0, base + 0.075, 0, 0.24, 0.15, 0.31, color);
     box(0, base + 0.165, 0, 0.27, 0.03, 0.34, cream);
@@ -43,14 +82,12 @@ export function buildMartProduct(id, mat) {
   };
 
   switch (id) {
-    case 'charcoal':
-      box(0, 0.16, 0, 0.24, 0.32, 0.28, dark); label(0.16);
-      box(0, 0.326, 0, 0.24, 0.012, 0.04, brown); break;
+    case 'charcoal': carton(.18, .34, .26); break;
+    case 'batteries': carton(.055, .15, .16); break;
+    case 'vhs': carton(.04, .205, .115); break;
     case 'cooler': cooler(0, blue); break;
     case 'stackedCoolers': cooler(0, blue); cooler(0.18, red); break;
-    case 'sleepingMat':
-      cyl(0, 0.1, 0, 0.1, 0.27, green, 0.1, [0, 0, Math.PI / 2]);
-      for (const x of [-0.08, 0.08]) cyl(x, 0.1, 0, 0.104, 0.025, dark, 0.104, [0, 0, Math.PI / 2]); break;
+    case 'sleepingMat': carton(.16, .31, .29); break;
     case 'lantern':
       box(0, 0.03, 0, 0.21, 0.06, 0.21, dark); box(0, 0.15, 0, 0.15, 0.18, 0.15, yellow);
       for (const x of [-0.09, 0.09]) for (const z of [-0.09, 0.09]) box(x, 0.15, z, 0.025, 0.22, 0.025, steel);
@@ -59,40 +96,45 @@ export function buildMartProduct(id, mat) {
     case 'thermos':
       cyl(0, 0.15, 0, 0.075, 0.30, steel); cyl(0, 0.16, 0, 0.078, 0.13, green);
       cyl(0, 0.32, 0, 0.08, 0.04, dark); break;
-    case 'foldingChair':
-      for (const z of [-0.075, 0.075]) {
-        box(-0.055, 0.19, z, 0.025, 0.38, 0.025, steel, [0, 0, -0.18]);
-        box(0.055, 0.19, z, 0.025, 0.38, 0.025, steel, [0, 0, 0.18]);
-      }
-      box(0, 0.27, 0, 0.035, 0.20, 0.18, green); box(0, 0.12, 0, 0.14, 0.03, 0.18, green); break;
+    case 'foldingChair': carton(.11, .39, .24); break;
     case 'tackleBox':
       box(0, 0.07, 0, 0.25, 0.14, 0.32, green); box(0, 0.15, 0, 0.26, 0.025, 0.33, dark);
       for (const z of [-0.055, 0.055]) box(0, 0.185, z, 0.025, 0.055, 0.025, steel);
       box(0, 0.21, 0, 0.025, 0.02, 0.13, steel); break;
-    case 'cereal': box(0, 0.18, 0, 0.23, 0.36, 0.28, red); label(0.19); break;
-    case 'can': cyl(0, 0.115, 0, 0.1, 0.23, yellow); cyl(0, 0.235, 0, 0.1, 0.012, steel); break;
-    case 'crisps':
-      add(new THREE.CylinderGeometry(0.085, 0.12, 0.28, 4), yellow, 0, 0.14, 0, [0, Math.PI / 4, 0]);
-      box(0, 0.286, 0, 0.16, 0.018, 0.025, red); label(0.14, 0.10, 0.09, 0.09); break;
-    case 'biscuits':
-      for (const y of [0.045, 0.135]) {
-        box(0, y, 0, 0.22, 0.085, 0.32, brown);
-        box(0, y + 0.044, 0, 0.22, 0.008, 0.09, cream);
+    case 'cereal': carton(.082, .33, .235); break;
+    case 'can':
+      for (const base of [0, .161]) {
+        sleeve(base + .08, .066, .14);
+        for (const y of [.006, .154]) cyl(0, base + y, 0, .069, .012, steel);
       } break;
+    case 'crisps': bag(); break;
+    case 'biscuits': carton(.155, .105, .24); carton(.155, .105, .24, .106); break;
     case 'sodaPack':
-      for (const x of [-0.052, 0.052]) for (const z of [-0.105, 0, 0.105]) cyl(x, 0.09, z, 0.047, 0.18, steel);
-      box(0, 0.085, 0, 0.205, 0.12, 0.32, blue); label(0.085, 0.16, 0.07, 0.106); break;
+      carton(.16, .118, .24);
+      for (const x of [-.039,.039]) for (const z of [-.078,0,.078])
+        cyl(x, .125, z, .036, .014, steel);
+      break;
     case 'jar':
-      cyl(0, 0.11, 0, 0.09, 0.22, green); cyl(0, 0.24, 0, 0.095, 0.04, cream);
-      label(0.11, 0.13, 0.10, 0.09); break;
+      cyl(0, .107, 0, .075, .214, green);
+      sleeve(.109, .082, .137);
+      cyl(0, .226, 0, .079, .026, cream); break;
     case 'noodleCup':
-      cyl(0, 0.09, 0, 0.075, 0.18, red, 0.105); cyl(0, 0.187, 0, 0.11, 0.015, cream);
-      label(0.1, 0.10, 0.07, 0.09); break;
-    case 'pumpkin':
-      add(new THREE.SphereGeometry(0.13, 8, 5), orange, 0, 0.13, 0);
-      box(0, 0.27, 0, 0.035, 0.07, 0.035, green); break;
+      sleeve(.082, .058, .164, .088);
+      cyl(0, .169, 0, .092, .012, cream); break;
+    case 'candy': carton(.105, .265, .205); break;
+    case 'pumpkin': {
+      const squash = new THREE.SphereGeometry(.13, 16, 6);
+      const v = squash.attributes.position;
+      for (let i = 0; i < v.count; i++) {
+        const r = i % 17 % 2 ? 1.09 : .94;
+        v.setXYZ(i, v.getX(i)*r, v.getY(i)*.85, v.getZ(i)*r);
+      }
+      squash.computeVertexNormals();
+      add(squash, orange, 0, .111, 0);
+      box(0, .241, 0, .038, .07, .038, green, [0,0,.24]); break;
+    }
     case 'gift':
-      box(0, 0.13, 0, 0.24, 0.26, 0.28, red); label(0.13, 0.035, 0.26);
+      box(0, 0.13, 0, 0.24, 0.26, 0.28, red); box(0, .13, 0, .244, .26, .035, cream);
       box(0, 0.266, 0, 0.24, 0.012, 0.035, cream); break;
     case 'egg': { const egg = ball(0, 0.143, 0, 0.11, pink); egg.scale.y = 1.3; break; }
     case 'wreath':
@@ -104,8 +146,8 @@ export function buildMartProduct(id, mat) {
       for (const y of [0.055, 0.13, 0.205]) cyl(0, y, -0.07, 0.024, 0.035, red); break;
     case 'halloweenBucket':
       bucket(0, 0.115, orange);
-      for (const z of [-0.04, 0.04]) box(-0.115, 0.1, z, 0.012, 0.035, 0.025, dark);
-      box(-0.115, 0.055, 0, 0.012, 0.025, 0.085, dark);
+      for (const z of [-0.04, 0.04]) box(-0.092, 0.1, z, 0.025, 0.035, 0.025, dark);
+      box(-0.087, 0.055, 0, 0.025, 0.025, 0.085, dark);
       ring(0, 0.17, 0, 0.10, 0.012, dark, [0, Math.PI / 2, 0], Math.PI); break;
     case 'giftWrap':
       for (const [i, color] of [red, green, pink].entries()) {
@@ -117,17 +159,28 @@ export function buildMartProduct(id, mat) {
       for (const z of [-0.035, 0.035]) box(0, 0.33, z, 0.045, 0.12, 0.035, brown, [z * 3, 0, 0]);
       box(-0.08, 0.16, 0, 0.02, 0.03, 0.13, red); break;
     case 'detergent':
-      box(0, 0.15, 0, 0.23, 0.30, 0.24, blue); box(0, 0.33, 0, 0.09, 0.06, 0.09, yellow); label(0.15); break;
-    case 'paperTowels': cyl(0, 0.16, 0, 0.11, 0.32, cream); cyl(0, 0.326, 0, 0.028, 0.012, brown); break;
+      carton(.139, .175, .218);
+      box(0, .21, -.031, .138, .07, .155, cream);
+      box(0, .261, -.04, .11, .035, .12, cream);
+      cyl(0, .305, -.051, .05, .055, orange);
+      box(0, .231, .099, .045, .124, .022, cream);
+      box(0, .281, .059, .045, .023, .097, cream);
+      break;
+    case 'paper':
+      carton(.245, .199, .249);
+      for (const x of [-.06, .06]) for (const z of [-.06,.06]) {
+        cyl(x, .21, z, .059, .023, cream);
+        cyl(x, .222, z, .017, .003, brown);
+      } break;
     case 'buckets': bucket(0, 0.10, green); bucket(0.065, 0.11, blue); bucket(0.13, 0.12, green); break;
     case 'sprayBottle':
-      cyl(0, 0.11, 0, 0.08, 0.22, blue, 0.055); cyl(0, 0.25, 0, 0.035, 0.06, cream);
+      cyl(0, 0.11, 0, 0.08, 0.22, blue, 0.055); sleeve(.103, .081, .112, .068); cyl(0, 0.25, 0, 0.035, 0.06, cream);
       box(0, 0.30, -0.025, 0.06, 0.045, 0.15, red); box(0, 0.255, -0.07, 0.022, 0.07, 0.025, red); break;
     case 'dishSoap':
       cyl(0, 0.125, 0, 0.085, 0.25, green, 0.045); cyl(0, 0.28, 0, 0.035, 0.06, red);
-      label(0.12, 0.09, 0.09, 0.073); break;
+      sleeve(.115, .085, .115, .066); break;
     case 'tissues':
-      box(0, 0.06, 0, 0.24, 0.12, 0.31, pink); box(0, 0.124, 0, 0.025, 0.008, 0.15, dark);
+      carton(.17, .12, .255); box(0, 0.124, 0, 0.025, 0.008, 0.15, dark);
       box(0, 0.165, 0, 0.01, 0.08, 0.11, cream, [0.1, 0, 0.14]); break;
     case 'towels':
       for (const [i, color] of [cream, blue, cream].entries()) {

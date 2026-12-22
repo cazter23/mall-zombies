@@ -400,7 +400,7 @@ test('a boss\'s backup counts as that type\'s first sighting: the intro carries 
 // Tops a chain of jumps reached (each replayed with real key presses during the hunt), where no zombie could hit you: feet on top.
 const PERCHES = [
   ['the start room\'s TV wall (from the crates)', [0.5, 1.95, 15.65]],
-  ['the hallway arcade cabinets (from the prop beside them)', [-17.0, 1.9, -1.5]],
+  ['the hallway arcade cabinets (from the prop beside them)', [-13.5, 1.9, 5.5]],
   ['a Mega Mart gondola (a sprint-jump off the checkout)', [27.5, 2.0, -12]],
   ['the sealed escalator\'s first side wall (from the planter)', [-4.7, 1.62, 1.15]],
   ['the escalator side wall two steps up (the hub perch)', [-6.9, 2.77, 1.15]],

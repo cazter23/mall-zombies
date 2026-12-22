@@ -73,7 +73,6 @@ import pa_d9cdd6fb from '././pa/pa_d9cdd6fb.mp3?url';
 import pa_0f97696a from '././pa/pa_0f97696a.mp3?url';
 import pa_b578321b from '././pa/pa_b578321b.mp3?url';
 import pa_3a6cf48e from '././pa/pa_3a6cf48e.mp3?url';
-import pa_68ee70c3 from '././pa/pa_68ee70c3.mp3?url';
 import pa_d4251b08 from '././pa/pa_d4251b08.mp3?url';
 import pa_09100aa5 from '././pa/pa_09100aa5.mp3?url';
 import pa_27e56080 from '././pa/pa_27e56080.mp3?url';
@@ -260,7 +259,6 @@ export const paClips = {
   "The ammo sale has ended. We regret nothing.": pa_0f97696a,
   "The warranty sale has ended. Your gun is now only a little bit covered.": pa_b578321b,
   "The attachment sale has ended. Please remove your shopping from the zombies.": pa_3a6cf48e,
-  "The apparel sale has ended. Fitting rooms are still free.": pa_68ee70c3,
   "The GRAB-A-GUN sale has ended. The claw is back to its usual grip.": pa_d4251b08,
   "Kevin's cart is back to regular prices. Kevin was consulted.": pa_09100aa5,
   "The hazard switch sale has ended. Management assumes no liability.": pa_27e56080,

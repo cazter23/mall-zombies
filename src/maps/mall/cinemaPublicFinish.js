@@ -11,18 +11,18 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
   const r = D.lobby.carpet;
   for (const side of [-1, 1]) {
     for (const inset of [0, .13]) {
-      box('carpet_border_long', r.x + side * (r.w / 2 - inset), .022, r.z, .035, .008, r.d - 2 * inset, C.gold);
-      box('carpet_border_end', r.x, .022, r.z + side * (r.d / 2 - inset), r.w - 2 * inset, .008, .035, C.gold);
+      box('carpet_border_long', r.x + side * (r.w / 2 - inset), .002, r.z, .035, .003, r.d - 2 * inset, C.gold);
+      box('carpet_border_end', r.x, .002, r.z + side * (r.d / 2 - inset), r.w - 2 * inset, .003, .035, C.gold);
     }
     for (const z of [-8.8, -5.5, 1.8, 3.8]) {
-      const diamond = box('carpet_corner_motif', r.x + side * (r.w / 2 - .36), .032, z, .14, .008, .14, C.rose);
+      const diamond = box('carpet_corner_motif', r.x + side * (r.w / 2 - .36), .003, z, .14, .003, .14, C.rose);
       diamond.rotation.y = Math.PI / 4;
     }
   }
   // Thick entrance crowns and paired jambs give the north wall readable depth.
   for (const p of D.lobby.portals) {
     for (const side of [-1, 1]) {
-      box('portal_jamb', p.x + side * (p.w / 2 + .10), .1, 5.38, .13, 2.67, .17, C.plum);
+      box('portal_jamb', p.x + side * (p.w / 2 + .10), 0, 5.38, .13, 2.77, .17, C.plum);
       box('portal_jamb_inlay', p.x + side * (p.w / 2 + .10), .23, 5.28, .028, 2.38, .025, C.gold, brass);
     }
     box('portal_crown', p.x, 2.83, 5.32, p.w + .45, .50, .24, C.plum);

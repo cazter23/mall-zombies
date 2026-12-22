@@ -31,6 +31,7 @@ function checkerboard({ light, dark, grout, tileSize }, width, depth) {
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(width / (2 * tileSize), depth / (2 * tileSize));
   return map;
@@ -64,10 +65,11 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   const solid = { collide: true };
   const addFloor = (name, x0, z0, x1, z1) => {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0),
-      new THREE.MeshStandardMaterial({ map: checkerboard(shop.floor, x1 - x0, z1 - z0), roughness: .74 }));
+      new THREE.MeshStandardMaterial({ map: checkerboard(shop.floor, x1 - x0, z1 - z0), roughness: .74,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     floor.name = name;
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set((x0 + x1) / 2, floorY + .012, (z0 + z1) / 2);
+    floor.position.set((x0 + x1) / 2, floorY + .004, (z0 + z1) / 2);
     kit.group.add(floor);
   };
 
@@ -210,7 +212,7 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
     box('bin', cubbyFace - .36, B0.sill, z - B0.width / 2, cubbyFace - .02, B0.top, z + B0.width / 2, stuffing.color);
     kit.sign(stuffing.name.toUpperCase(), { x: cubbyFace + .004, y: floorY + (B0.sill + B0.top) / 2, z, width: B0.width - .03, height: .11, facing: 'x+', background: '#fff0cb', color: '#253c87', font: 'toyBody' });
     const lamp = box('bin_lamp', cubbyFace - .12, B0.top + .012, z - B0.width / 2 + .02, cubbyFace - .03, B0.top + .04, z + B0.width / 2 - .02, stuffing.color,
-      { emissive: stuffing.color, emissiveIntensity: 2.2 });
+      { emissive: stuffing.color, emissiveIntensity: .9 });
     binLamps.add(lamp);
     lamp.visible = false;
     return { id, position: new THREE.Vector3(cubbyFace + .1, floorY + B0.promptHeight, z), lamp };
@@ -586,7 +588,7 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   // Dim red warning lamp inside the tunnel ceiling, revealed when the flap swings open
   box('chute_lamp_base', C.x - .12, C.top - .10, H.maxZ + .82, C.x + .12, C.top - .065, H.maxZ + 1.02, c.metal);
   box('chute_lamp_lens', C.x - .08, C.top - .145, H.maxZ + .86, C.x + .08, C.top - .10, H.maxZ + .98, 0xff4b3e,
-    { emissive: 0xff4b3e, emissiveIntensity: 1.6 });
+    { emissive: 0xff4b3e, emissiveIntensity: .9 });
   // Exterior steel surround frame, slide, signs, and animated swinging red flap
   for (const [x0, x1] of [[chuteLeft - .12, chuteLeft], [chuteRight, chuteRight + .12]]) box('chute_frame', x0, C.sill - .12, H.maxZ - .14, x1, C.top + .12, H.maxZ, c.metal);
   box('chute_frame', chuteLeft, C.top, H.maxZ - .14, chuteRight, C.top + .12, H.maxZ, c.metal);

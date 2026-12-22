@@ -16,6 +16,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { makeSignTexture } from '../../../world/textures.js';
+import { printedMaterial, signPixels } from '../../../world/mapKit.js';
 import { wardrobeItems } from '../../../config/wardrobe.js';
 import { createShowpiece } from './showpiece.js';
 
@@ -189,9 +190,10 @@ function buildFoamFinger(kit, spot, floorY) {
   s.moving(drum(0.1, 0.5, 10), light, [-0.4, 0.3, 0.2], [0, 0, 1.2], { parent: pivot });
   s.moving(new THREE.CylinderGeometry(0.13, 0.19, 2.0, 12), item.color, [indexX, 1.6, 0], undefined, { parent: pivot });
   s.moving(new THREE.SphereGeometry(0.13, 12, 8), item.color, [indexX, 2.6, 0], undefined, { parent: pivot });
-  const fist = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: makeSignTexture('#1', { background: '#2f6bff', color: '#ffffff', aspect: 1 }) }));
+  const fist = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), printedMaterial(makeSignTexture('#1', { background: '#2f6bff', color: '#ffffff', aspect: 1, pixelsWide: signPixels(0.3) })));
   fist.position.set(indexX, 0.3, 0.205);
   pivot.add(fist);
+  s.signs.push(fist.material);
   // A neon ring sliding up and down the finger.
   const ring = s.glow(new THREE.TorusGeometry(0.26, 0.025, 8, 24).rotateX(Math.PI / 2), item.color, [indexX, 1.5, 0], undefined, { parent: pivot, intensity: 1.3 });
   s.card('FOAM FINGER', 'SOLD OUT · IN YOUR SIZE', 0.62, 0.14, [0, 0.14, 0.022], { background: '#402641' });

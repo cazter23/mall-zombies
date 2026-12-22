@@ -43,7 +43,8 @@ function merged(geometries, material, name) {
   return mesh;
 }
 
-const lambert = (color) => new THREE.MeshLambertMaterial({ color });
+const pbr = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0.12, flatShading: true, ...opts });
+const pbrMetal = (color) => pbr(color, { roughness: 0.34, metalness: 0.62 });
 const basic = (color) => new THREE.MeshBasicMaterial({ color });
 
 /**
@@ -92,7 +93,7 @@ function buildBreaker(rig, { position, postBottomY }) {
     const postH = position.y - h / 2 - postBottomY;
     cabinet.push(box(c.postWidth, postH, c.postWidth, 0, -h / 2 - postH / 2, -d / 2)); // down to the rim it stands on
   }
-  rig.add(merged(cabinet, lambert(c.cabinetColor), 'hazard_breaker_cabinet'));
+  rig.add(merged(cabinet, pbr(c.cabinetColor), 'hazard_breaker_cabinet'));
 
   const bars = [];
   const ticks = [];
@@ -101,9 +102,9 @@ function buildBreaker(rig, { position, postBottomY }) {
     bars.push(box(w - 0.04, 0.05, 0.02, 0, barY, 0.025));
     for (let i = -2; i <= 2; i += 2) ticks.push(box(0.04, 0.052, 0.015, i * 0.055, barY, 0.045));
   }
-  rig.add(merged(bars, lambert(c.trimColor), 'hazard_breaker_trim'));
-  rig.add(merged(ticks, lambert(c.stripeDarkColor), 'hazard_breaker_stripes'));
-  const metalMat = lambert(c.metalColor);
+  rig.add(merged(bars, pbr(c.trimColor), 'hazard_breaker_trim'));
+  rig.add(merged(ticks, pbr(c.stripeDarkColor), 'hazard_breaker_stripes'));
+  const metalMat = pbrMetal(c.metalColor);
   rig.add(merged([box(0.11, 0.03, 0.11, 0, h / 2 + 0.015, -d / 2)], metalMat, 'hazard_breaker_beacon_base'));
   rig.add(merged([box(0.12, 0.09, 0.02, -0.085, 0.075, 0.025)], basic(c.meterBgColor), 'hazard_breaker_meter'));
 
@@ -115,7 +116,7 @@ function buildBreaker(rig, { position, postBottomY }) {
   const handlePivot = new THREE.Group();
   handlePivot.position.set(0.075, 0.01, 0.03);
   handlePivot.add(merged([box(0.018, 0.16, 0.025, -0.035, 0.06, 0.02), box(0.018, 0.16, 0.025, 0.035, 0.06, 0.02)], metalMat, 'hazard_breaker_blades'));
-  handlePivot.add(merged([box(0.11, 0.042, 0.045, 0, 0.13, 0.035)], lambert(c.handleColor), 'hazard_breaker_handle'));
+  handlePivot.add(merged([box(0.11, 0.042, 0.045, 0, 0.13, 0.035)], pbr(c.handleColor), 'hazard_breaker_handle'));
   rig.add(handlePivot);
 
   // Lamp: the beacon dome on top + the indicator on the front.
@@ -131,19 +132,19 @@ function buildBreaker(rig, { position, postBottomY }) {
 function buildFirePull(rig) {
   const c = hazards.firePull;
   const { width: w, height: h, depth: d } = c;
-  rig.add(merged([box(w, h, d, 0, 0, -d / 2)], lambert(c.bodyColor), 'hazard_firepull_body'));
+  rig.add(merged([box(w, h, d, 0, 0, -d / 2)], pbr(c.bodyColor, { roughness: 0.42 }), 'hazard_firepull_body'));
   // The darker bezel round the front, the white band where "FIRE" would be printed, and the horn's grille slots.
   const bezel = [box(w + 0.016, 0.012, 0.012, 0, h / 2 - 0.004, 0.002), box(w + 0.016, 0.012, 0.012, 0, -h / 2 + 0.004, 0.002),
     box(0.012, h, 0.012, w / 2 + 0.002, 0, 0.002), box(0.012, h, 0.012, -w / 2 - 0.002, 0, 0.002)];
   for (let i = -1; i <= 1; i++) bezel.push(box(c.strobe.width - 0.03, 0.008, 0.006, 0, c.strobe.y - 0.024 + i * 0.012 - 0.004, 0.004));
-  rig.add(merged(bezel, lambert(c.bezelColor), 'hazard_firepull_bezel'));
+  rig.add(merged(bezel, pbrMetal(c.bezelColor), 'hazard_firepull_bezel'));
   rig.add(merged([box(w - 0.03, 0.035, 0.008, 0, h / 2 - 0.05, 0.004)], basic(c.bandColor), 'hazard_firepull_band'));
-  rig.add(merged([box(c.strobe.width, c.strobe.height, c.strobe.depth, 0, c.strobe.y, -c.strobe.depth / 2)], lambert(c.strobe.housingColor), 'hazard_firepull_horn'));
+  rig.add(merged([box(c.strobe.width, c.strobe.height, c.strobe.depth, 0, c.strobe.y, -c.strobe.depth / 2)], pbr(c.strobe.housingColor, { roughness: 0.42 }), 'hazard_firepull_horn'));
 
   // The handle: a T-bar on a stem, hinged at its top; thrown, it swings down and out and stays there.
   const handlePivot = new THREE.Group();
   handlePivot.position.set(0, 0.035, 0.0);
-  handlePivot.add(merged([box(0.03, 0.05, 0.02, 0, -0.025, 0.012), box(0.11, 0.032, 0.03, 0, -0.055, 0.02)], lambert(c.handleColor), 'hazard_firepull_handle'));
+  handlePivot.add(merged([box(0.03, 0.05, 0.02, 0, -0.025, 0.012), box(0.11, 0.032, 0.03, 0, -0.055, 0.02)], pbr(c.handleColor, { roughness: 0.38 }), 'hazard_firepull_handle'));
   rig.add(handlePivot);
 
   // Lamp: the strobe lens on the horn's front.
@@ -167,15 +168,15 @@ function buildValve(rig, { position, postBottomY = 0 }) {
     cylinder(c.flangeRadius, c.flangeRadius, 0.03, 12, 0, pipeBottom + 0.015, bodyZ),
     cylinder(0.015, 0.015, 0.08, 8, 0, b.height / 2 + 0.04, bodyZ), // the gauge's stalk
     box(c.strip.width + 0.03, c.strip.height + 0.03, -bodyZ, 0, c.strip.y, bodyZ / 2), // the clamp plate the strip sits on
-  ], lambert(c.pipeColor), 'hazard_valve_pipe'));
+  ], pbrMetal(c.pipeColor), 'hazard_valve_pipe'));
   // A yellow/black safety collar half-way up the riser.
   const collarY = pipeBottom + pipeH * 0.45;
-  rig.add(merged([0, 2].map((i) => cylinder(c.pipeRadius + 0.006, c.pipeRadius + 0.006, 0.04, 12, 0, collarY + i * 0.04, bodyZ)), lambert(c.collarColor), 'hazard_valve_collar'));
-  rig.add(merged([cylinder(c.pipeRadius + 0.006, c.pipeRadius + 0.006, 0.04, 12, 0, collarY + 0.04, bodyZ)], lambert(c.collarDarkColor), 'hazard_valve_collar_dark'));
+  rig.add(merged([0, 2].map((i) => cylinder(c.pipeRadius + 0.006, c.pipeRadius + 0.006, 0.04, 12, 0, collarY + i * 0.04, bodyZ)), pbr(c.collarColor), 'hazard_valve_collar'));
+  rig.add(merged([cylinder(c.pipeRadius + 0.006, c.pipeRadius + 0.006, 0.04, 12, 0, collarY + 0.04, bodyZ)], pbr(c.collarDarkColor), 'hazard_valve_collar_dark'));
   rig.add(merged([
     box(b.width, b.height, b.depth, 0, 0, bodyZ),
     cylinder(0.03, 0.03, c.wheel.z, 10, 0, 0, c.wheel.z / 2, 'z'), // the bonnet out to the wheel
-  ], lambert(b.color), 'hazard_valve_body'));
+  ], pbrMetal(b.color), 'hazard_valve_body'));
 
   // The handwheel: rim, three spokes, hub.
   const wheel = new THREE.Group();
@@ -187,12 +188,12 @@ function buildValve(rig, { position, postBottomY = 0 }) {
     spoke.rotateZ((i * Math.PI * 2) / 3);
     parts.push(spoke);
   }
-  wheel.add(merged(parts, lambert(c.wheel.color), 'hazard_valve_wheel'));
+  wheel.add(merged(parts, pbr(c.wheel.color, { roughness: 0.4 }), 'hazard_valve_wheel'));
   rig.add(wheel);
 
   // The oil-temperature gauge on its stalk, facing out; its needle swings into the red while it vents.
   const g = c.gauge;
-  rig.add(merged([cylinder(g.radius, g.radius, g.depth, 18, 0, g.y, bodyZ, 'z')], lambert(g.rimColor), 'hazard_valve_gauge'));
+  rig.add(merged([cylinder(g.radius, g.radius, g.depth, 18, 0, g.y, bodyZ, 'z')], pbrMetal(g.rimColor), 'hazard_valve_gauge'));
   rig.add(merged([cylinder(g.radius - 0.01, g.radius - 0.01, 0.006, 18, 0, g.y, bodyZ + g.depth / 2 + 0.003, 'z')], basic(g.faceColor), 'hazard_valve_gauge_face'));
   const needlePivot = new THREE.Group();
   needlePivot.position.set(0, g.y, bodyZ + g.depth / 2 + 0.009);
@@ -212,20 +213,20 @@ function buildPaging(rig) {
   const c = hazards.paging;
   const { width: w, height: h, depth: d } = c;
   // Housing + the mic's base on top.
-  rig.add(merged([box(w, h, d, 0, 0, -d / 2), box(0.05, 0.03, 0.05, w / 2 - 0.06, h / 2 + 0.015, -0.03)], lambert(c.housingColor), 'hazard_paging_housing'));
+  rig.add(merged([box(w, h, d, 0, 0, -d / 2), box(0.05, 0.03, 0.05, w / 2 - 0.06, h / 2 + 0.015, -0.03)], pbr(c.housingColor), 'hazard_paging_housing'));
   // Speaker grille slots (top right) and the gooseneck mic.
   const dark = [];
   for (let i = 0; i < 5; i++) dark.push(box(0.11, 0.012, 0.006, 0.07, 0.165 - i * 0.026, 0.003));
-  rig.add(merged(dark, lambert(c.grilleColor), 'hazard_paging_grille'));
+  rig.add(merged(dark, pbr(c.grilleColor), 'hazard_paging_grille'));
   const neck = cylinder(0.008, 0.008, 0.15, 6, 0, 0.075, 0);
   const head = cylinder(0.022, 0.022, 0.06, 10, 0, 0.17, 0);
-  const mic = merged([neck, head], lambert(c.micColor), 'hazard_paging_mic');
+  const mic = merged([neck, head], pbrMetal(c.micColor), 'hazard_paging_mic');
   mic.position.set(w / 2 - 0.06, h / 2 + 0.03, -0.03);
   mic.rotation.x = c.micLean;
   rig.add(mic);
   // ALL CALL label plate and the big red button (pressed in while it broadcasts).
-  rig.add(merged([box(0.16, 0.03, 0.006, 0, 0.03, 0.003)], lambert(c.plateColor), 'hazard_paging_plate'));
-  const button = merged([cylinder(0.045, 0.045, 0.03, 18, 0, 0, 0, 'z')], lambert(c.buttonColor), 'hazard_paging_button');
+  rig.add(merged([box(0.16, 0.03, 0.006, 0, 0.03, 0.003)], pbr(c.plateColor), 'hazard_paging_plate'));
+  const button = merged([cylinder(0.045, 0.045, 0.03, 18, 0, 0, 0, 'z')], pbr(c.buttonColor, { roughness: 0.35 }), 'hazard_paging_button');
   button.position.set(0, -0.05, 0.015);
   rig.add(button);
 

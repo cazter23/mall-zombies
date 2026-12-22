@@ -1,8 +1,10 @@
 // Plain DOM, driven by the main loop so the title idle saver also stops the preview.
 import * as THREE from 'three';
 import { skins, gunSkin, challengeText, locker as cfg } from '../config/skins.js';
+import { look } from '../config/look.js';
 import { weapons } from '../config/weapons.js';
 import { buildWeaponDisplay } from '../weapons/models/index.js';
+import { sheenEnvironment, applyMetalSheen } from '../fx/metalSheen.js';
 import { padBook } from './menuFocus.js';
 import { hintHtml } from './glyphs.js';
 import { sunny } from './sunny.js';
@@ -14,7 +16,7 @@ function release(root) {
     if (node.geometry) owned.add(node.geometry);
     for (const material of [].concat(node.material ?? [])) {
       owned.add(material);
-      for (const value of Object.values(material)) if (value?.isTexture && !value.userData?.sharedSkinPattern) owned.add(value); // (a skin's print is shared)
+      for (const value of Object.values(material)) if (value?.isTexture && !value.userData?.sharedSkinPattern && !value.userData?.sharedEnvMap) owned.add(value); // (shared skin prints and PMREM envMaps outlive individual models)
     }
   });
   root.removeFromParent();
@@ -37,6 +39,7 @@ export function createLockerPreview(host, { makeRenderer = options => new THREE.
   scene.add(pivot);
   renderer.domElement.setAttribute('aria-label', cfg.previewLabel);
   host.append(renderer.domElement);
+  const envMap = renderer.isWebGLRenderer ? sheenEnvironment(renderer, look.metalSheen) : null;
   let model = null;
   let width = 0, height = 0;
   let time = 0; // (a feat skin's glow runs on it)
@@ -44,6 +47,7 @@ export function createLockerPreview(host, { makeRenderer = options => new THREE.
     show(gunId, skinId) {
       release(model);
       model = buildWeaponDisplay(weapons[gunId], skinId);
+      if (envMap) applyMetalSheen(model, envMap, look.metalSheen);
       const bounds = new THREE.Box3().setFromObject(model);
       const size = bounds.getSize(new THREE.Vector3());
       model.position.sub(bounds.getCenter(new THREE.Vector3()));
@@ -69,6 +73,7 @@ export function createLockerPreview(host, { makeRenderer = options => new THREE.
     dispose() {
       release(model);
       model = null;
+      envMap?.dispose();
       scene.clear();
       renderer.dispose();
       renderer.forceContextLoss?.();

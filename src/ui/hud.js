@@ -647,8 +647,9 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
     // A PA-style announcement: { kicker, text, priority?, ifQuiet? }. Queue/preempt rather than overwrite.
     // Returns false when an `ifQuiet` line was dropped because another one is up (it is not archived either).
-    showAnnouncement(message) {
-      if (!message.archiveOnly && announcements.push(message) === false) return false;
+    supportsAnnouncementHooks: true,
+    showAnnouncement(message, hooks = null) {
+      if (!message.archiveOnly && announcements.push(message, hooks) === false) return false;
       history.addMessage(message);
       return true;
     },

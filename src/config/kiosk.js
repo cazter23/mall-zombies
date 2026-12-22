@@ -29,7 +29,7 @@ export const kiosk = {
     // Beside the family van, in the empty bay east of it: Kevin's "overflow stock".
     { id: 'parkingLot', zone: 'parkingLot', where: 'Customer Parking', x: 42.93, z: -11.05, faces: '+x', floorY: 0 },
   ],
-  // A cart (maps/mall/kioskCart.js): a low counter under a canopy, with three slots along its front.
+  // A cart (maps/mall/kioskCart.js): a low counter under a canopy, with three paired trays along its front.
   // roofY = the canopy's underside (its roof and trim add 0.09 on top). The cart is ONE solid collider from the floor to the
   // roof's top over its footprint: with a canopy 1.35 m above the counter it can't be stood on, so it is not vaultable.
   cart: { width: 2.2, depth: 0.75, height: 1.05, roofY: 2.4, roofThickness: 0.09, slotSpacing: 0.35, signWidth: 1.9, productY: 0.83 },
@@ -174,7 +174,7 @@ export const kiosk = {
       ],
     },
   },
-  // Kevin's look (maps/mall/kioskCart.js): his clothes, the lanyard and the lid that covers the cart while he's away.
+  // Kevin's look (maps/mall/kioskCart.js): his clothes, the lanyard and the shutter that covers the cart while he's away.
   //   duckSeconds  how fast he drops (and springs back up);  peekSeconds  how often he peeks over the counter while hiding
   vendor: {
     skin: 0xd5a16e, hair: 0x4a2c1a, shirt: 0x34a9a1, collar: 0x2b8a83, trousers: 0x5a4f6e, lanyard: 0xd8323a, badge: 0xf4f1e8,
@@ -182,11 +182,10 @@ export const kiosk = {
     badgeText: ['KEVIN', 'ASK ME A QUESTION'],
     duckSeconds: 0.16, peekSeconds: 2.4, turnSpeed: 4, maxTurn: 1.0, // (turnSpeed: how fast he turns to you; maxTurn: radians either way)
   },
-  // The lid: a slatted roll-top over the counter while he's away (or before he opens). Its notice takes turns each time a
-  // cart is left; flipped open behind him (lidSeconds) when he arrives.
+  // The shutter rolls down while he's away (or before he opens). Its notice takes turns each time a
+  // cart is left; rolled up into the canopy when he arrives.
   lid: {
     seconds: 0.55,
-    slats: 0x8d8a96, slatDark: 0x6c6976, ink: '#1d1626',
     notices: ['BACK IN 5 MIN', 'GONE TO GET CHANGE', 'ON BREAK · DO NOT TOUCH', 'BACK SOON · PROBABLY', 'CLOSED · ALL SALES FINAL'],
   },
   // THE SHOW (fx/kioskSpectacle.js, browser side; looks only). Every burst also draws a ring out to the reach it really has,
@@ -387,7 +386,7 @@ export const kiosk = {
         speed: 11, gravity: 12, restitution: 0.15, maxBounces: 6, radius: 0.16, minSpeed: 1.2,
         lifeSeconds: 6, rehitSeconds: 0.25, seekRange: 0,
       },
-      sounds: { throw: 'meleeSwing', bounce: 'tennisBounce', deploy: 'dryClick', fire: 'sentryShot' },
+      sounds: { throw: 'meleeSwing', bounce: 'tennisBounce', deploy: 'sentryDeploy', fire: 'sentryShot' },
       look: {
         model: 'sentry', stand: 0xd8d2c4, base: 0x45246e, gun: 0x3a3f4a, sign: 0xffe14d, tape: 0xb8b2a6, // the stand (world/kioskProducts.js)
         tracer: 0xe8eef5, // a silver staple streak

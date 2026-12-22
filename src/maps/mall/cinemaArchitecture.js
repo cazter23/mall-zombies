@@ -76,7 +76,7 @@ export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }) {
   for (const s of c.futureScreens) {
     const mid = (s.from + s.to) / 2;
     for (const x of [s.from - .10, s.to + .10]) {
-      box('screen_door_jamb', x, .08, L.minZ + .035, .18, 2.76, .21, C.cream);
+      box('screen_door_jamb', x, 0, L.minZ + .035, .18, 2.84, .21, C.cream);
       box('screen_door_flute', x, .22, L.minZ + .15, .045, 2.48, .025, C.gold, brass);
     }
     // Deep backlit header lightbox above each Screen 2 / Screen 3 double door (trim overhangs 15 mm beyond header)

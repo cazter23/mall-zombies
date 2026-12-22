@@ -37,6 +37,7 @@ export const feel = {
       // floor), with a clear reach to the player. Each loses its attack or charge, is stunned for `seconds` and slides away
       // from `knockback` m/s under `drag` (about knockback / drag metres: the Loss Prevention shove). Bosses are never shoved.
       shove: { radius: 4, levelTolerance: 1, seconds: 2, knockback: 5, drag: 8 },
+      pa: { kicker: 'Customer Service', text: 'Second Chance redeemed. Please return to your shift.', priority: 4 },
     },
   },
 
@@ -116,18 +117,18 @@ export const feel = {
     minHeight: 0.25,
     maxHeight: 1.1,
     maxDepth: 1.4, // the obstacle's thickness straight through the face you enter (a bench's LENGTH isn't a vault)
-    approachFraction: 0.9, // the jump prompt judges the landing from this share of `reach` out (where you will be when the magnet brings you in)
     reach: 1.7, // jump this close to the obstacle (gap from your body to it) and you vault it
     minSpeed: 1.5, // m/s; a slow walk is enough
+    pushSpeed: 3.5, // crossing pace when collision has stopped a deliberate push into a counter
     maxApproachDegrees: 65, // how far off straight-on your path can cross it (steeper is running along it; every obstacle alike)
-    maxLookDegrees: 55, // the vault goes where you LOOK: at most this far between your view and the vault's direction (vault.js facing)
+    maxLookDegrees: 45, // the vault goes where you LOOK: at most this far between your view and the vault's direction (vault.js facing)
     // ...and only over a counter you are looking at: at most this far between your view and straight over it. Without it your
     // view could be 120 degrees off (looking along a counter while drifting into it with W+D vaulted it). docs/archive/vault-notes.md
     maxFaceDegrees: 65,
     magnetRange: 3.0, // a vaultable obstacle this close on your path: a jump press waits to vault it...
     magnetSeconds: 0.4, // ...for up to this long (then it's a normal jump)
     airGraceSeconds: 0.2, // a jump that started this recently can still turn into a vault
-    directionSearchDegrees: [0, 12, -12, 24, -24], // blocked landing? try these slightly angled paths too
+    directionSearchDegrees: [0, 10, -10, 20, -20, 22, -22], // blocked landing? try these slightly angled paths too
     clearance: 0.08, // feet clear the top (and the counter's decorative lip)
     landingDistance: 0.45, // clear the far edge, then drop to the floor over this much ground (at full speed)
     // Speed is constant through a vault. The rise takes at least this long (only matters if you start it

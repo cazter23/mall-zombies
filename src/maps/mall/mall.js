@@ -338,7 +338,7 @@ export function buildMall(scene, colliders) {
     opensZone: 'departmentStore', zones,
     doorway: { minX: R.minX - T, maxX: R.minX, minZ: DSL.from, maxZ: DSL.to, height: DSL.height },
   });
-  tiledFloor(R.minX - T, DSL.from, R.minX, DSL.to, look.hallway.floor); // (under the start room's wall)
+  tiledFloor(R.minX - T, DSL.from, R.minX, DSL.to, { base: '#d9cdb7', grout: '#a99a82', variation: 18, seed: 11 }); // (matches start room floor under its west wall)
 
   // --- Main hallway: escalator, elevator, ceiling ------------------------------
 

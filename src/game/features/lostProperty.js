@@ -47,7 +47,7 @@ export function buildLostPropertyModel(item) {
   return { group, materials, tagMaterial };
 }
 
-export function buildLostProperty(feature, { scene, map, interactions, player, state, sound, lostFound: log }) {
+export function buildLostProperty(feature, { scene, map, interactions, player, state, sound, soundStage = null, lostFound: log }) {
   const item = lostItem(feature.item);
   if (!item) throw new Error(`lostProperty "${feature.name}": no item "${feature.item}" in config/lostFound.js`);
   const { look, cue, pickup } = lostFound;
@@ -114,7 +114,8 @@ export function buildLostProperty(feature, { scene, map, interactions, player, s
       if (Math.abs(p.y - feature.position.y) > cue.levelTolerance) return;
       const distance = Math.hypot(p.x - feature.position.x, p.z - feature.position.z);
       if (distance > cue.radius) return;
-      sound?.play(item.cue, { volume: cue.minVolume + (cue.maxVolume - cue.minVolume) * (1 - distance / cue.radius) });
+      if (soundStage) soundStage.play(item.cue, { position: feature.position, def: { profile: 'alert', maxDistance: cue.radius }, volume: cue.maxVolume });
+      else sound?.play(item.cue, { volume: cue.minVolume + (cue.maxVolume - cue.minVolume) * (1 - distance / cue.radius) });
     },
   };
 }

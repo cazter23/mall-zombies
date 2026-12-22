@@ -38,7 +38,9 @@ function rampTexture(shape) {
     }
   }
   ctx.putImageData(image, 0, 0);
-  return new THREE.CanvasTexture(canvas);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 export function createDoorOpenView({ scene, events, effects, player }) {

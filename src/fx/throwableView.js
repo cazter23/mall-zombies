@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { buildProductModel } from '../world/kioskProducts.js';
+import { applyMetalSheen } from './metalSheen.js';
 import { kiosk } from '../config/kiosk.js';
 
 const MODEL_IDS = { bottle: 'sodaBomb', cake: 'sparklerCake', card: 'glitterBomb', sentry: 'sentry' };
@@ -31,10 +32,13 @@ export function createThrowableView(scene, equipment) {
   const group = new THREE.Group();
   group.name = 'throwables';
   scene.add(group);
+  let envMap = null;
+  let envCfg = null;
 
   function make(model) {
     const root = new THREE.Group();
     const body = buildProductModel(MODEL_IDS[model], mat); // (spun around its middle; a Sentry's origin is its foot)
+    if (envMap) applyMetalSheen(body, envMap, envCfg);
     if (model === 'bottle') body.position.y = -0.02;
     root.add(body);
     root.userData.body = body;
@@ -101,6 +105,11 @@ export function createThrowableView(scene, equipment) {
 
   return {
     group,
+    setEnvironment(env, cfg) {
+      envMap = env;
+      envCfg = cfg;
+      if (envMap) applyMetalSheen(group, envMap, envCfg);
+    },
     update(alpha = 1, dt = 1 / 60) {
       const used = Object.fromEntries(Object.keys(pools).map((model) => [model, 0]));
       for (const item of equipment.live) {

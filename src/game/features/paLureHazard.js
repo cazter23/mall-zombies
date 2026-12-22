@@ -24,7 +24,7 @@ function floorMaterial(color, opacity) {
 
 export function buildPaLureHazard(feature, ctx) {
   const cfg = hazards.paLure;
-  const { scene, zombies, effects, sound, events, state } = ctx;
+  const { scene, zombies, effects, sound, soundStage, events, state } = ctx;
   const cx = cfg.center.x;
   const cz = cfg.center.z;
   const bx = cfg.beaconCenter.x;
@@ -238,7 +238,10 @@ export function buildPaLureHazard(feature, ctx) {
     },
     onPulse() {
       waveAge = 0;
-      if (cfg.pulseSound) sound?.play(cfg.pulseSound);
+      if (cfg.pulseSound) {
+        if (soundStage) soundStage.play(cfg.pulseSound, { position: speakerOrigin, def: { profile: 'cue', maxDistance: 36 } });
+        else sound?.play(cfg.pulseSound);
+      }
       effects?.flash?.(speakerOrigin, cfg.ringEdgeColor, { size: cfg.flashRadius, seconds: cfg.flashDuration });
 
       // Ambient clearance-chime beams from the ceiling speaker to the corridor floor beacon.
@@ -267,7 +270,10 @@ export function buildPaLureHazard(feature, ctx) {
       if (!finished || state?.over) return;
 
       // Final feedback pop at the end of the broadcast window.
-      if (cfg.popSound) sound?.play(cfg.popSound);
+      if (cfg.popSound) {
+        if (soundStage) soundStage.play(cfg.popSound, { position: speakerOrigin, def: { profile: 'cue', maxDistance: 36 } });
+        else sound?.play(cfg.popSound);
+      }
       effects?.flash?.(speakerOrigin, cfg.waveColor, { size: cfg.popFlashRadius, seconds: cfg.popFlashDuration });
       effects?.splat?.(speakerOrigin, UP, cfg.hitSparkColors, cfg.popSparkCount);
       for (const zombie of [...(zombies?.zombies ?? [])]) {

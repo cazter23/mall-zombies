@@ -714,10 +714,11 @@ src/                    The game. Everything the browser loads starts at boot.js
                         (zombies step out of the middle curtain), the shoe wall; everything but counters solid to 2.1 m.
       foodCourtDetails.js Food Court cosmetic detail pass (table-top trays/cups/condiments, wall tray-return stations, overhead pennants), merged per material.
       hallwayLook.js    The hallway's dressing, the reference room of the visual overhaul (neon, slogans, wall bands, posters).
-      kioskCart.js      buildKioskCart(kit, site) -> { position, stand, normal, slots, show(state, stock), say(line), animate(dt, time, viewer) }: one of
+      kioskArt.js       Canvas textures for Kiosk Kevin's cart (mascot header, badge, employee award, policy sticker, and rolling shutter art).
+      kioskCart.js      buildKioskCart(kit, site) -> { position, stand, normal, slots, show(state, stock, prices), say(line), animate(dt, time, viewer) }: one of
                         Kevin's carts (ONE invisible collider, solid to the roof, not vaultable), turned by `faces`; a dynamic rig holds the products
-                        (world/kioskProducts.js), the lid, Kevin (kioskKevin.js) and his bubble. show() only sets targets (it runs headless every tick);
-                        animate() is the browser's (fx/kioskSpectacle.js).
+                        (world/kioskProducts.js), the rolling shutter, Kevin (kioskKevin.js) and his bubble. show() only sets targets (it runs headless
+                        every tick); animate() is the browser's (fx/kioskSpectacle.js).
       kioskKevin.js     buildKevin(mat) -> { group, animate(dt, time, { mode, talking, look }), popUp() }: Kiosk Kevin, baked to 8 draws (world/bakeParts.js)
                         with neck, mouth, shoulders and elbows kept as pivots; modes 'open' (bobs, turns to you, waves, talks), 'hiding' (springs down into the
                         cart, peeking), 'gone'. buildSpeechBubble(): a sprite (never raycast) with the line on two balanced lines ('toyBody' role).

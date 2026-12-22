@@ -61,6 +61,36 @@ test('vault preserves sprint speed, checks body clearance, and feeds a landing s
   assert.equal(f.player.stance, 'slide');
 });
 
+test('releasing forward, strafing or reversing cancels a vault even with sprint momentum', () => {
+  for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, -1]]) {
+    const { input, player } = fixture();
+    input.axis = { x, y };
+    input.pressed.add('jump');
+    player.update(dt);
+    assert.ok(player.velocity.y > 0);
+    assert.equal(player.vaultHold, 0);
+    for (let i = 0; i < 15; i++) {
+      assert.equal(player.vault.active, false);
+      player.update(dt);
+    }
+  }
+});
+
+test('an early vault prompt and buffered jump both require a clear landing', () => {
+  for (const blocked of [true, false]) {
+    const { input, player, colliders } = fixture();
+    player.position.z = 1.8;
+    if (blocked) colliders.push(box(-3, 0, -4, 3, 3, -2));
+    assert.equal(player.vault.preview(), !blocked);
+    input.pressed.add('jump');
+    player.update(dt);
+    assert.equal(player.vaultHold > 0, !blocked);
+    if (blocked) assert.ok(player.velocity.y > 0);
+    for (let i = 0; i < 8; i++) player.update(dt);
+    assert.equal(player.vault.active, !blocked);
+  }
+});
+
 test('normal jumps remain available away from a marked obstacle; slides never auto-vault', () => {
   const f = fixture();
   f.obstacle.vaultable = false;

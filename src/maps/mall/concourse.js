@@ -70,7 +70,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
       }),
       blade: cell((S.blade.width - .06) / (S.blade.height - .06), (ctx, cw, ch) => paintTenantSign(ctx, cw, ch, shop.name, true)),
       slogan: cell(7, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.sub, ground: '#292331', ink: shop.ink, role: 'wayfinding' })),
-      note: shop.note ? cell(3, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.note, ground: '#f4f0e0', ink: '#3b2f44', style: 'handwritten', role: 'marker' })) : null,
+      note: shop.note ? cell(3, (ctx, cw, ch) => paintShopSign(ctx, cw, ch, { name: shop.note, ground: '#f4f0e0', ink: '#3b2f44', style: 'handwritten', role: 'typewriter' })) : null,
     };
   });
   const proofStrip = cell(3, proofs);
@@ -366,6 +366,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     paintMedallion(canvas.getContext('2d'), 256);
     const t = new THREE.CanvasTexture(canvas);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
     return t;
   })();
   const medallionMaterial = new THREE.MeshStandardMaterial({ map: medallionTexture, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -389,6 +390,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
       c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
     }
     const t = new THREE.CanvasTexture(canvas);
+    t.anisotropy = 8;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   })();
@@ -489,8 +491,8 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   // recessed CRT hood with privacy wings, card/receipt slots, and lit overhanging canopy.
   const A = X.atm, az = A.z, aw = A.width;
   const atmBody = mat(0x3a4250), atmDark = mat(0x1f242c), atmAccent = mat(0x274c54);
-  const atmScreen = mat(0x7fe0c4, { emissive: 0x7fe0c4, emissiveIntensity: 0.72, roughness: 0.2 });
-  const cardGlow = mat(0x47e88d, { emissive: 0x3ad67e, emissiveIntensity: 0.9 });
+  const atmScreen = mat(0x557e74, { emissive: 0x3b6a60, emissiveIntensity: 0.22, roughness: 0.32 });
+  const cardGlow = mat(0x3a6e54, { emissive: 0x2a5a42, emissiveIntensity: 0.18 });
   const atmRed = mat(0xd64045), atmGreen = mat(0x3ab870);
   // Stepped plinth + main lower housing + recessed cash dispenser tray
   box(A.x - aw / 2 - 0.03, 0, az, A.x + aw / 2 + 0.03, 0.12, az + 0.29, atmDark, { collide: false, name: 'atm_plinth' });
@@ -531,9 +533,10 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   box(A.x - aw / 2 + 0.04, 1.425, az + 0.20, A.x + aw / 2 - 0.04, 1.445, az + 0.29, atmScreen, { collide: false, name: 'atm_canopy_glow' });
   kit.sign('CASH · 24 HRS · SOMETIMES', { x: A.x, y: 1.55, z: az + 0.318, width: aw - 0.04, height: 0.13, facing: 1, background: '#0c1618', color: '#7fe0c4', style: 'digital' });
 
-  // Fire pull stations (3x): stepped housing, white T-bar pull, vertical conduit pipe, and red fire bell/strobe above.
-  const fireRed = mat(0xc8102e);
-  const strobeGlow = mat(0xff5a5a, { emissive: 0xff2b2b, emissiveIntensity: 0.85 });
+  // Fire pull stations (decorative scenery): muted painted housing, dull conduit and unlit lens so they don't compete with real hazard switches.
+  const fireRed = mat(0x8a4246, { roughness: 0.78 });
+  const pullConduit = mat(0x767c82, { roughness: 0.72, metalness: 0.12 });
+  const strobeLens = mat(0x6b3a3c, { roughness: 0.65 });
   for (const p of X.pullStations) {
     const alongZ = p.wall === 'west' || p.wall === 'east';
     const dir = p.wall === 'west' || p.wall === 'south' ? 1 : -1;
@@ -551,12 +554,12 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     fbox(-0.042, 0.042, 1.13, 1.24, 0.084, 0.094, darkMetal, 'fire_pull_pocket');
     fbox(-0.048, 0.048, 1.195, 1.22, 0.090, 0.110, white, 'fire_pull_tbar');
     fbox(-0.015, 0.015, 1.14, 1.20, 0.090, 0.107, white, 'fire_pull_tbar');
-    // Vertical metallic conduit pipe up to fire bell + strobe housing
-    const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.06, 6), chrome);
+    // Vertical painted conduit pipe up to fire bell + unlit strobe housing
+    const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.06, 6), pullConduit);
     conduit.position.set(alongZ ? p.x + dir * 0.022 : p.x, 1.84, alongZ ? p.z : p.z + dir * 0.022);
     conduit.name = 'fire_conduit';
     group.add(conduit);
-    // Circular red fire alarm bell + strobe beacon box at y = 2.42
+    // Circular red fire alarm bell + unlit strobe beacon box at y = 2.42
     const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.055, 12), fireRed);
     bell.position.set(alongZ ? p.x + dir * 0.04 : p.x, 2.42, alongZ ? p.z : p.z + dir * 0.04);
     if (alongZ) bell.rotation.z = -dir * Math.PI / 2;
@@ -564,7 +567,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     bell.name = 'fire_bell';
     group.add(bell);
     fbox(-0.045, 0.045, 2.55, 2.66, 0, 0.045, fireRed, 'fire_strobe_box');
-    fbox(-0.028, 0.028, 2.575, 2.635, 0.045, 0.065, strobeGlow, 'fire_strobe_lens');
+    fbox(-0.028, 0.028, 2.575, 2.635, 0.045, 0.065, strobeLens, 'fire_strobe_lens');
   }
   for (const [x, y, z] of X.ashtrays) { // sand-topped urns (solid, like the trash cans)
     const f = floorBelow(x, y + 1, z);
