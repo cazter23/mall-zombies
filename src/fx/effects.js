@@ -144,7 +144,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     s.opacity = opacity;
   }
 
-  // --- Particles: one instanced mesh of little lit cubes (dims in dark rooms / power cuts) ---
+  // --- Particles: lit cubes and faceted droplets (dims in dark rooms / power cuts) ---
 
   const max = fx.maxParticles;
   const particles = new THREE.InstancedMesh(
@@ -157,7 +157,15 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   particles.count = 0;
   const white = new THREE.Color(1, 1, 1);
   for (let i = 0; i < max; i++) particles.setColorAt(i, white); // creates the color buffer
-  scene.add(particles);
+  const drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.5), particles.material, max);
+  drops.name = 'bloodDrops';
+  drops.count = 0;
+  drops.frustumCulled = false;
+  drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  drops.setColorAt(0, white);
+  scene.add(particles, drops);
+  const forward = new THREE.Vector3(0, 0, 1);
+  const travel = new THREE.Vector3();
 
   // Per-particle state in flat arrays; live particles are packed at the front.
   const pos = new Float32Array(max * 3);
@@ -185,11 +193,11 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   // different shapes (one InstancedMesh per shape). Drawn the first time one is needed.
 
   const blood = fx.blood;
-  const poolGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+
   const poolMeshes = [];
   for (let v = 0; v < blood.poolVariants; v++) {
     const mesh = new THREE.InstancedMesh(
-      poolGeometry,
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
         transparent: true,
         depthWrite: false,
@@ -200,6 +208,11 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
       }),
       blood.maxPools,
     );
+    // RGBA per instance lets old stains fade independently in one draw per variant.
+    mesh.material.vertexColors = true;
+    mesh.geometry.setAttribute('color', new THREE.InstancedBufferAttribute(
+      new Float32Array(blood.maxPools * 4), 4,
+    ).setUsage(THREE.DynamicDrawUsage));
     mesh.name = `pools_${v}`;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
@@ -389,7 +402,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
         s.sprite.visible = false;
       }
       alive = 0;
-      particles.count = 0;
+      particles.count = drops.count = 0;
       poolCount = 0;
       nextPool = 0;
       for (const mesh of poolMeshes) mesh.count = 0;
@@ -440,7 +453,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
         if (s.life <= 0) s.sprite.visible = false;
       }
 
-      let i = 0;
+      let i = 0, cubes = 0, droplets = 0;
       while (i < alive) {
         life[i] -= dt;
         if (life[i] <= 0 || (fleshMode[i] && fleshMode[i] !== currentFlesh)) {
@@ -461,7 +474,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
         }
 
         const isConfetti = paper[i] || (fleshMode[i] === 1 && (i & 1) === 0);
-        const gravScale = isConfetti ? 0.62 : 1;
+        const gravScale = isConfetti ? 0.62 : fleshMode[i] === 2 ? 1.35 : 1;
         vel[i * 3 + 1] -= fx.particleGravity * gravScale * dt;
         if (isConfetti && pos[i * 3 + 1] > floor[i] + 0.02) {
           vel[i * 3] += Math.sin(life[i] * 22 + i) * 1.8 * dt;
@@ -478,6 +491,10 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
         const floorY = floor[i] + s * 0.45;
         if (pos[i * 3 + 1] < floorY) {
           pos[i * 3 + 1] = floorY;
+          if (fleshMode[i] === 2) {
+            life[i] = 0;
+            continue;
+          }
           if (vel[i * 3 + 1] < -0.45) {
             vel[i * 3 + 1] = -vel[i * 3 + 1] * 0.36;
             vel[i * 3] *= 0.62;
@@ -492,22 +509,36 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
         }
 
         dummy.position.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-        dummy.rotation.set(rot[i * 3], rot[i * 3 + 1], rot[i * 3 + 2]);
-        if (paper[i]) dummy.scale.set(s * (i % 3 === 0 ? 2.1 : 1.25), s * .13, s * .9);
-        else if (isConfetti) dummy.scale.set(s * 1.38, s * 0.36, s * 1.05);
-        else dummy.scale.set(s, s, s);
-        dummy.updateMatrix();
-        particles.setMatrixAt(i, dummy.matrix);
         color.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
-        particles.setColorAt(i, color);
+        if (fleshMode[i] === 2) {
+          travel.fromArray(vel, i * 3);
+          const stretch = Math.min(3.6, 1 + travel.length() * .45);
+          dummy.quaternion.setFromUnitVectors(forward, travel.normalize());
+          dummy.scale.set(s * .78, s * .78, s * stretch);
+          dummy.updateMatrix();
+          drops.setMatrixAt(droplets, dummy.matrix);
+          drops.setColorAt(droplets++, color);
+        } else {
+          dummy.rotation.set(rot[i * 3], rot[i * 3 + 1], rot[i * 3 + 2]);
+          if (paper[i]) dummy.scale.set(s * (i % 3 === 0 ? 2.1 : 1.25), s * .13, s * .9);
+          else if (isConfetti) dummy.scale.set(s * 1.38, s * 0.36, s * 1.05);
+          else dummy.scale.set(s, s, s);
+          dummy.updateMatrix();
+          particles.setMatrixAt(cubes, dummy.matrix);
+          particles.setColorAt(cubes++, color);
+        }
         i++;
       }
 
-      particles.count = alive;
-      particles.instanceMatrix.needsUpdate = true;
-      if (particles.instanceColor) particles.instanceColor.needsUpdate = true;
+      particles.count = cubes;
+      drops.count = droplets;
+      for (const mesh of [particles, drops]) {
+        if (!mesh.count) continue;
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor.needsUpdate = true;
+      }
 
-      // Pools: spread out under the body (fast at first, then slowing), shrink away at the end, free their slot when done.
+      // Pools: spread out under the body (fast at first, then slowing), darken and fade in place, free their slot when done.
       const used = new Array(poolMeshes.length).fill(0);
       let k = 0;
       while (k < poolCount) {
@@ -521,17 +552,20 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
         const t = Math.min(1, pool.age[k] / blood.poolGrowSeconds);
         const grow = 1 - (1 - t) ** 3; // ease out
         const fade = Math.min(1, (pool.life[k] - pool.age[k]) / blood.fadeSeconds);
-        const plane = (pool.size[k] / blood.poolShare) * grow * fade;
+        const plane = (pool.size[k] / blood.poolShare) * grow;
         const v = pool.variant[k];
         dummy.position.set(pool.x[k], pool.y[k], pool.z[k]);
         dummy.rotation.set(0, pool.rot[k], 0);
         dummy.scale.set(plane, 1, plane);
         dummy.updateMatrix();
+        const shade = 1 - .46 * Math.min(1, pool.age[k] / 18);
+        poolMeshes[v].geometry.attributes.color.setXYZW(used[v], shade, shade, shade, fade);
         poolMeshes[v].setMatrixAt(used[v]++, dummy.matrix);
         k++;
       }
       poolMeshes.forEach((mesh, v) => {
         mesh.count = used[v];
+        if (mesh.count) mesh.geometry.attributes.color.needsUpdate = true;
         mesh.instanceMatrix.needsUpdate = true;
       });
     },

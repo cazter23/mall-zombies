@@ -56,9 +56,6 @@ if (!workerCall.test(js)) throw new Error('single build: could not find the musi
 // (Pasted through a function here and below: in a replacement STRING, $& and $' mean "the matched text" and "the rest", and the bundle contains them.)
 js = js.replace(workerCall, () => `new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:"text/javascript"})))`);
 
-// src/boot.js imports main.js dynamically: the code is all inlined, so the import helper needs no address.
-js = js.replace(/,void 0,import\.meta\.url\)/g, ',void 0)');
-
 const safe = (text) => text.replace(/<\/(script|style)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'); // (a "</script" inside the code would end it early)
 
 // The font licences travel with the fonts: this file is shared on its own (a GitHub release), and both licences (SIL OFL 1.1,

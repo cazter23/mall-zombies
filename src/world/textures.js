@@ -410,85 +410,73 @@ export function makeFlashCoreTexture() {
   return finish(canvas);
 }
 
-/**
- * A pool of blood seen from above, on transparent: a smooth, slightly lopsided puddle (low-frequency wobble, no
- * spikes) that is dark red at the rim and lighter and wetter in the middle, with a soft feathered edge, a glossy
- * highlight and a few small drops beside it. Different seeds give different shapes.
- */
+// Connected washes of colour with a tapered spray on one side. Work in a 256-unit
+// square and supersample so the small islands hold up at grazing angles.
 export function makePoolTexture({ seed = 1 } = {}) {
-  const size = 256;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d');
   const rand = seededRandom(seed);
-  const c = size / 2;
-  const R = size * 0.36; // the pool's average radius; the rest of the square is room for the feathered edge and drops
-
-  // The outline: a circle pushed in and out by a few low-frequency waves, so it is organic but smooth.
-  const waves = [
-    [2, 0.09 + rand() * 0.05, rand() * 6.28],
-    [3, 0.06 + rand() * 0.04, rand() * 6.28],
-    [5, 0.035 + rand() * 0.03, rand() * 6.28],
-  ];
-  const stretch = 0.85 + rand() * 0.3; // a little longer one way than the other
-  const rotation = rand() * 3.14;
-  const radiusAt = (angle, scale) => {
-    let k = 1;
-    for (const [n, amp, phase] of waves) k += amp * Math.sin(n * angle + phase);
-    return R * k * scale;
-  };
-  const outline = (scale) => {
+  ctx.scale(2, 2);
+  ctx.translate(128, 128);
+  const drop = (x, y, rx, ry, angle, ink) => {
+    ctx.fillStyle = ink;
     ctx.beginPath();
-    const steps = 96;
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      const r = radiusAt(a, scale);
-      const x = c + Math.cos(a + rotation) * r * stretch;
-      const y = c + Math.sin(a + rotation) * r / stretch;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const edge = '#620d23';
+  // Join asymmetric overlapping contours with a soft minimum. A single outline
+  // keeps the junctions smooth, including where a narrow run leaves the centre.
+  const lobes = [[0, 0, 60, 44], [-34, -17, 40, 28], [40, 8, 39, 29]];
+  for (let i = 0; i < 7; i++) {
+    const a = rand() * Math.PI * 2;
+    lobes.push([Math.cos(a) * 57, Math.sin(a) * 41, 11 + rand() * 26, 8 + rand() * 20]);
+  }
+  function distance(x, y) {
+    let d = Infinity;
+    for (const [cx, cy, w, h] of lobes) {
+      const next = (Math.hypot((x - cx) / w, (y - cy) / h) - 1) * Math.min(w, h);
+      const blend = Math.max(0, 1 - Math.abs(d - next) / 10);
+      d = Math.min(d, next) - 2.5 * blend * blend;
+    }
+    return d;
+  }
+  const rim = [];
+  for (let i = 0; i < 240; i++) {
+    const a = i * Math.PI / 120;
+    const x = Math.cos(a), y = Math.sin(a);
+    let lo = 30, hi = 106;
+    for (let j = 0; j < 9; j++) {
+      const r = (lo + hi) / 2;
+      if (distance(x * r, y * r) < 0) lo = r;
+      else hi = r;
+    }
+    rim.push([x, y, lo + .8 * Math.sin(23 * a) + .6 * Math.sin(37 * a)]);
+  }
+  for (const [inset, ink] of [[0, edge], [1.6, '#99142c'], [5, '#830f27'], [13, '#730e24']]) {
+    ctx.beginPath();
+    for (const [x, y, r] of rim) {
+      const radius = r - inset * (1 + .45 * x);
+      ctx.lineTo(x * radius, y * radius);
     }
     ctx.closePath();
-  };
-
-  // 1. The body of the pool, with a soft feathered edge (a blurred shadow of itself).
-  ctx.save();
-  ctx.shadowColor = 'rgba(48, 3, 7, 0.85)';
-  ctx.shadowBlur = 14;
-  ctx.fillStyle = '#3d050a';
-  outline(1);
-  ctx.fill();
-  ctx.restore();
-
-  // 2. Darker at the rim, lighter and wetter toward the middle.
-  const body = ctx.createRadialGradient(c - R * 0.15, c - R * 0.15, R * 0.05, c, c, R * 1.05);
-  body.addColorStop(0, '#8e0f18');
-  body.addColorStop(0.45, '#6f0a12');
-  body.addColorStop(0.85, '#4a060c');
-  body.addColorStop(1, '#350408');
-  ctx.fillStyle = body;
-  outline(0.93);
-  ctx.fill();
-
-  // 3. A glossy highlight, like a window reflecting in a wet surface.
-  const shine = ctx.createRadialGradient(c - R * 0.35, c - R * 0.4, 1, c - R * 0.35, c - R * 0.4, R * 0.42);
-  shine.addColorStop(0, 'rgba(255, 225, 225, 0.42)');
-  shine.addColorStop(0.5, 'rgba(255, 160, 160, 0.14)');
-  shine.addColorStop(1, 'rgba(255, 120, 120, 0)');
-  ctx.fillStyle = shine;
-  ctx.beginPath();
-  ctx.ellipse(c - R * 0.35, c - R * 0.4, R * 0.42, R * 0.24, -0.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 4. A few small drops just outside the edge.
-  ctx.fillStyle = '#4a060c';
-  for (let i = 0; i < 5; i++) {
-    const a = rand() * Math.PI * 2;
-    const d = R * (1.12 + rand() * 0.22);
-    ctx.beginPath();
-    ctx.arc(c + Math.cos(a) * d, c + Math.sin(a) * d, 1.5 + rand() * 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = ink;
     ctx.fill();
+  }
+  for (let i = 0; i < 17; i++) {
+    const a = i < 6 ? rand() * 1.2 - .6 : rand() * Math.PI * 2;
+    const reach = 72 + rand() * 29;
+    for (let j = 0; j < 5; j++) {
+      const angle = a + (rand() - .5) * .32;
+      const d = reach + rand() * 13;
+      const r = (1 + rand() * 4) / (1 + j * .6);
+      drop(Math.cos(angle) * d, Math.sin(angle) * d * .84, r * (1 + rand() * 1.5), r, angle, j ? edge : '#99142c');
+    }
+  }
+  // Broken reflections of the overhead strip lights.
+  for (const [x, y, w] of [[-33, -22, 11], [-15, -22, 4], [26, 27, 7], [37, 27, 2]]) {
+    drop(x, y, w, 1.3, 0, '#e45858');
   }
 
   const texture = new THREE.CanvasTexture(canvas);

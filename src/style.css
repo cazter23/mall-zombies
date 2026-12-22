@@ -52,22 +52,86 @@ canvas {
   opacity: 0;
 }
 
-/* Instant zero-asset boot splash (created by boot.js before main.js builds the mall) */
+/* The print sits under the shutter seams. The enamel sign hangs in front. */
 .boot-splash {
-  font-family: var(--font-ui, system-ui, sans-serif);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  --unit: min(1vw, 1.65vh);
+  position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+  background: linear-gradient(105deg, #d6c7ad, #fff5dc 42%, #ebdfc5 73%, #c8bba7);
+  color: #39243d; box-shadow: 0 14px 34px #160e22aa;
+  font-size: var(--unit);
 }
-.boot-splash-title {
-  font-size: 28px;
-  font-weight: 800;
-  color: #ff8cc8;
-  text-shadow: 0 0 18px rgba(255, 89, 148, 0.53);
+.boot-splash::before, .boot-splash::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
 }
-.boot-splash-sub {
-  font-size: 12px;
-  opacity: 0.75;
+.boot-splash::before {
+  top: 42%; height: 5em;
+  background: linear-gradient(#e6a341 28%, transparent 28% 36%, #cb4662 36% 64%, transparent 64% 72%, #267977 72%);
+  mask-image: linear-gradient(to right, black calc(50% - 22em), transparent 0 calc(50% + 22em), black 0);
 }
+.boot-splash::after {
+  background: repeating-linear-gradient(#3e242d33, transparent .45em, transparent 4.12em, #fff9 4.25em, #52374555 4.34em, #30233288 4.43em, #f9ead2 4.5em);
+  box-shadow: inset 0 0 4em #31253869;
+  border-inline: .8em ridge #b6a999;
+}
+.boot-print { position: absolute; width: 100%; top: 42%; transform: translateY(-58%); text-align: center; }
+.boot-sun {
+  margin: auto; width: 18em; height: 9em; border-radius: 10em 10em 0 0;
+  background: linear-gradient(#f6b044 0 40%, #ec7844 40% 69%, #da425e 69%);
+  mask-image: linear-gradient(black 37%, transparent 37% 40%, black 40% 54%, transparent 54% 57%, black 57% 67%, transparent 67% 71%, black 71% 79%, transparent 79% 84%, black 84%);
+}
+.boot-wordmark {
+  margin-top: -.23em; font: 400 11.6em/.94 var(--font-display); letter-spacing: -.045em;
+  transform: skew(-12deg); -webkit-text-stroke: .065em #f9eacb; paint-order: stroke fill;
+  text-shadow: .024em .046em #d94464, .047em .085em #ecab47;
+}
+.boot-mall {
+  margin-top: .56em; padding-left: .43em; font: 700 2.85em/1 var(--font-ui);
+  color: #166b68; text-transform: uppercase; letter-spacing: .43em;
+}
+.boot-sign {
+  position: absolute; top: 71%; left: 50%; z-index: 1; width: 16em; height: 5em;
+  transform: translateX(-50%) rotate(-5deg); transform-style: preserve-3d;
+}
+.boot-sign::before {
+  content: ""; position: absolute; width: 8em; height: 8em; left: 4em; top: -2em;
+  border: .15em solid #513d39; transform: rotate(45deg); clip-path: polygon(0 0, 74% 0, 0 74%);
+}
+.boot-sign::after {
+  content: ""; position: absolute; top: -3.86em; left: 7.6em; width: .85em; height: .85em;
+  border-radius: 50%; background: radial-gradient(at 35% 25%, white, #897867 38%, #433334 60%); box-shadow: 0 .16em .2em #35233999;
+}
+.boot-sign div {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .16em;
+  background: #b53552; color: #fff1d4; border: .1em solid; border-radius: .24em;
+  box-shadow: inset 0 0 0 .08em #6f253855, 0 .1em #532338, 0 .24em .32em #35233966;
+  font: 700 2.9em/1 var(--font-hud); text-transform: uppercase; letter-spacing: .04em;
+  backface-visibility: hidden; transform: translateZ(1px);
+}
+.boot-sign div + div { transform: rotateX(180deg) translateZ(1px); background: #137571; }
+.boot-sign .sunny { width: 1.55em; }
+.boot-sill {
+  position: absolute; inset: auto 0 0; height: 3em;
+  background: linear-gradient(#51444a, #e5d5bb 9%, #b3a58f 18%, #827669 85%, #332835 86%);
+}
+.boot-sill i {
+  display: block; margin: .55em auto; width: 9em; height: 1.5em; border-radius: .4em;
+  background: #43363b; border: .22em outset #b2a593; box-shadow: inset 0 .4em .3em #1b1622;
+}
+.boot-splash.opening { pointer-events: none; animation: boot-lift .65s .39s both; }
+.opening .boot-sign div { animation: boot-flip .36s ease-in-out forwards; }
+.opening .boot-sign div + div { animation-name: boot-open; }
+@keyframes boot-flip { to { transform: rotateX(180deg) translateZ(1px); } }
+@keyframes boot-open { to { transform: rotateX(360deg) translateZ(1px); } }
+@keyframes boot-lift {
+  8% { transform: translateY(-1%); }
+  14% { transform: translateY(0); }
+  100% { transform: translateY(-110%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-splash.opening { animation: boot-fade .18s both; }
+  .opening .boot-sign div { animation: none !important; }
+}
+@keyframes boot-fade { to { opacity: 0; } }
 
 /* Crosshair: a zero-size anchor at screen center. --gap is set from JS (the spread cone's edge). */
 .crosshair {

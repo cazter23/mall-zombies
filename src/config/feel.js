@@ -453,14 +453,14 @@ export const feel = {
     // under each corpse, 'off' = nothing.
     blood: {
       mode: 'confetti', // set from the setting
-      colors: [0xc1121f, 0xa4161a, 0xe5383b, 0x8d0801], // red mode: droplet colors
+      colors: [0xb51232, 0x90102c, 0xe33142, 0x780e25], // red mode: droplet colors
       countScale: 1.3, // red mode: more droplets than confetti
       poolVariants: 3, // different pool shapes (so corpses do not all leave the same puddle)
       poolRadius: 0.62, // meters (varies +-15% per corpse)
-      poolShare: 0.72, // how much of the pool's square plane the pool takes (the rest is its soft edge and drops)
-      poolSeconds: 45, // how long a pool lasts (it shrinks away over the last `fadeSeconds`)
+      poolShare: 0.65, // how much of the pool's square plane the pool takes (the rest is its edge and drops)
+      poolSeconds: 45, // how long a pool lasts (it fades out over the last `fadeSeconds`)
       fadeSeconds: 6,
-      poolGrowSeconds: 5, // it spreads out under the body, fast at first and then slowing
+      poolGrowSeconds: 2.8, // it spreads out under the body, fast at first and then slowing
       maxPools: 24, // the oldest are replaced beyond this
     },
     hitMarkerSeconds: 0.18, // how long the crosshair hit marker shows

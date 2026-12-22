@@ -30,8 +30,7 @@ const make = () => {
   return { scene, fx: createEffects(scene) };
 };
 // The colors of the live particles (needs an update to be written).
-function particleColors(scene) {
-  const [particles] = scene.children.filter((c) => c.isInstancedMesh);
+function particleColors(scene, particles = scene.children.find((c) => c.isInstancedMesh)) {
   const out = [];
   const c = new THREE.Color();
   for (let i = 0; i < particles.count; i++) { particles.getColorAt(i, c); out.push(c.clone()); }
@@ -64,13 +63,19 @@ test('confetti mode: a zombie hit sprays its own colors, exactly as before, and 
   assert.equal(fx.counts.pools, 0);
 });
 
-test('red mode: more droplets, all red; the same chunky cubes', () => {
+test('red mode: more droplets, all red; velocity-aligned faceted drops', () => {
   inMode('red', () => {
     const { scene, fx } = make();
     fx.splat(new THREE.Vector3(0, 1, 0), UP, GREEN, 14, { flesh: true });
     fx.update(0);
     assert.equal(fx.counts.particles, Math.round(14 * FX.countScale));
-    assert.ok(particleColors(scene).every(isRed), 'every droplet is red');
+    const drops = scene.getObjectByName('bloodDrops');
+    assert.equal(drops.count, fx.counts.particles);
+    const m = new THREE.Matrix4();
+    drops.getMatrixAt(0, m);
+    const scale = new THREE.Vector3().setFromMatrixScale(m);
+    assert.ok(scale.z > scale.x);
+    assert.ok(particleColors(scene, drops).every(isRed), 'every droplet is red');
   });
 });
 
@@ -155,7 +160,11 @@ test('a corpse leaves ONE pool of blood in red mode only; it spreads out, then f
     const grown = widthNow();
     assert.ok(grown > early * 2, `spreads out: ${early.toFixed(2)} -> ${grown.toFixed(2)} m`);
     assert.ok(grown > FX.poolRadius * 2, 'a pool bigger than the body is wide');
-    settle(fx, FX.poolSeconds);
+    settle(fx, FX.poolSeconds - FX.poolGrowSeconds - FX.fadeSeconds / 2);
+    assert.equal(widthNow(), grown);
+    const rgba = scene.children.find(c => c.name.startsWith('pools_') && c.count).geometry.attributes.color;
+    assert.ok(rgba.getW(0) > 0 && rgba.getW(0) < 1);
+    settle(fx, FX.fadeSeconds);
     assert.equal(fx.counts.pools, 0, 'it faded away');
     fx.pool(0, 0);
     fx.clear();

@@ -4,7 +4,6 @@
 // All gameplay systems are built and ticked by game/createGame.js (which also runs headless in tests).
 // =============================================================================
 
-import './style.css';
 import './ui/retail.css';
 import './ui/readability.css';
 import './ui/launch.css';
@@ -97,7 +96,7 @@ import { guide as guideCfg } from './config/guide.js';
 import { fonts } from './config/fonts.js';
 import { waitForFonts } from './core/fontsReady.js';
 
-// In the offline build Rollup inlines this module before the importing boot script.
+// The preceding boot module has already installed the shutter and font styles.
 // Wait here so map construction always sees the bundled typefaces.
 const yieldBoot = () => new Promise((resolve) => setTimeout(resolve, 0));
 await waitForFonts(document, fonts);
@@ -950,10 +949,16 @@ function applyDeathCamera(alpha) {
   );
 }
 
+// Let the browser paint the sign before flipping it, even on a cached launch.
 const bootSplash = document.getElementById('boot-splash');
 if (bootSplash) {
-  bootSplash.style.opacity = '0';
-  setTimeout(() => bootSplash.remove(), 260);
+  requestAnimationFrame(() => {
+    bootSplash.classList.add('opening');
+    bootSplash.addEventListener('animationend', (event) => {
+      if (event.target === bootSplash) bootSplash.remove();
+    });
+    setTimeout(() => bootSplash.remove(), 1400);
+  });
 }
 
 const loop = startLoop({

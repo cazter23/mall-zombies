@@ -1,56 +1,155 @@
 <p align="center">
-  <img src="src/icons/icon-64.png" alt="Sunset Galleria" width="96" />
+  <img src="src/icons/icon-64.png" alt="Sunset Galleria" width="88" />
 </p>
 
-<h1 align="center">Sunset Galleria</h1>
+<h1 align="center">SUNSET GALLERIA</h1>
 
 <p align="center">
-  <em>A campy wave-survival zombie shooter set in a dying 1986 shopping mall.</em><br />
-  Solo, one life, stylized low-poly, cartoon splatter. Runs in the browser.
+  <strong>A campy wave-survival zombie shooter set in a dying 1986 shopping mall.</strong><br />
+  Solo &middot; One life &middot; Stylized low-poly &middot; Cartoon splatter &middot; Keyboard &amp; Controller
+</p>
+
+<p align="center">
+  <a href="https://cazter23.github.io/mall-zombies/"><strong>&#9654;&nbsp; Play in Your Browser</strong></a>
+  &nbsp;&nbsp;&bull;&nbsp;&nbsp;
+  <a href="https://github.com/cazter23/mall-zombies/releases/latest"><strong>&#11015;&nbsp; Download Offline</strong></a>
+  &nbsp;&nbsp;&bull;&nbsp;&nbsp;
+  <a href="#controls"><strong>Controls</strong></a>
+  &nbsp;&nbsp;&bull;&nbsp;&nbsp;
+  <a href="#screenshots"><strong>Screenshots</strong></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/title-screen.jpg" alt="Sunset Galleria title screen overlooking the 1986 Main Hallway, Food Court neon, and GRAB-A-GUN claw machine" width="100%" />
 </p>
 
 ---
 
-The mall is in its final week. The shoppers never left. Survive wave after wave, earn points for every hit and kill,
-and spend them on the mall itself: open shutters into new wings, buy guns off the wall, upgrade them at Customer
-Service, try your luck at the claw machine, and listen to the PA cheerfully announce flash sales while the lights go out.
+The mall is in its final week. The shoppers never left.
 
-Inspired by the round-based zombies modes of the *Call of Duty* series, with its own mall-themed systems.
+You're on the closing shift—solo, one life, armed with a Staple Gun and a Box Cutter. Survive wave after wave of unruly customers, earn store credit for every hit and kill, and spend it on the mall itself: roll up shutters into new wings, buy absurd hardware off the walls, upgrade your weapons at Customer Service and Build-A-Blaster, try your luck at the claw machine, and trigger mall hazards while the PA cheerfully announces Flash Sales and the lights go out.
 
-## Features
+Inspired by classic round-based *Call of Duty* Zombies, rebuilt from top to bottom as a haunted 1986 shopping mall.
 
-- **A two-storey mall** with nine areas to buy into: the Main Hallway, Food Court, Mega Mart, Grand Atrium, HOFFMAN'S
-  department store, the Sunset Promenade, the Sunset Cinema, the Service Corridor and the Customer Parking lot.
-  Escalators, stairs and balcony rails you can vault.
-- **Wall guns** with their own feel: the Staple Gun you start with, the Price Gun, Nail Gun, Foam Dart Blaster,
-  Confetti Cannon, Rivet Rifle, Heavy Coil Nailer and Barcode Scanner, each with COD-style damage falloff by range.
-- **GRAB-A-GUN**, a claw machine mystery box with wonder weapons (a leaf blower, a tennis ball launcher, a bottle
-  rocket bazooka...), and **Build-A-Blaster**, where your gun comes back upgraded and named.
-- **Upgrades:** warranty tiers at Customer Service, attachments from the Food Court stores, and box cutter tiers.
-- **A roster of zombies:** Shoppers, Shoplifters who steal your points, Cart Pushers who charge, Mannequins that only
-  move when you're not looking, and Mascots in five costumes (plus a rare gold one). Plus **bosses** (the janitor, the
-  security guard, the mall manager, the influencer) with health bars and rewards.
-- **Kiosk Kevin**, a vendor with rotating stock: throwables, armor and a turret.
-- **Employee incentives** (power-ups), **Flash Sales** announced over the mall PA, pay-to-trigger **hazards**
-  (an electrified fountain, a fryer blast, sprinklers, a PA lure), a **wardrobe** of perks, weapon skins and challenges.
-- **Closing Time**, the run's ending: a checklist of duties, a final boss (the Last Customer) and a way out. Directed, or
-  Classic with no pointers.
-- **Extra Modes:** arena survival locked in one part of the mall (Everything Must Go, Last Showing, Lot Full), with a
-  WEAR-O-MATIC that sells every wardrobe perk.
-- **The Staff Survival Guide** (what you've found and learned), **Lost and Found** pickups, and **Galleria FM**, the in-mall radio.
-- **Save & Quit**, a minimap and mall directory, full **controller support**, and graphics presets down to "Potato".
+---
 
-## Play it
+## Play Now
 
-**The easy way:** play it in the browser at https://cazter23.github.io/mall-zombies/, or download from the latest
-[release](https://github.com/cazter23/mall-zombies/releases/latest):
+### 1. Instant Play in Your Browser (No Download)
+Open **[cazter23.github.io/mall-zombies](https://cazter23.github.io/mall-zombies/)** in Chrome, Firefox, or Edge and click **Play**. Works with mouse & keyboard or a plugged-in controller, and saves your progress locally in your browser.
 
-- `sunset-galleria-<your system>`: a small launcher (Windows, Linux, macOS). Run it: it opens the game in its own window, offline.
-- `sunset-galleria.html`: the whole game in one file, just open it in a browser (Firefox or Chrome). Slower to load.
+### 2. Download & Play Offline
+Grab the latest build from **[GitHub Releases](https://github.com/cazter23/mall-zombies/releases/latest)**:
 
-Details, and how releases are made: [`docs/release.md`](docs/release.md).
+- **Desktop Launcher (Recommended)** — `sunset-galleria-windows-*.zip`, `sunset-galleria-darwin-*.tar.gz` (macOS), or `sunset-galleria-linux-*.tar.gz` (~50 MB). Double-click to open Sunset Galleria in its own clean app window, completely offline, with persistent saves.
+  - *Windows SmartScreen:* click **More info &rarr; Run anyway** (unsigned indie build).
+  - *macOS Gatekeeper:* right-click &rarr; **Open** the first time.
+- **Single-File HTML** — `sunset-galleria.html` (~57 MB). The entire game in one file—just double-click to open it in Firefox or Chrome (slower initial load than the launcher).
 
-**From the source:** you need [Node.js](https://nodejs.org/) (version 20 or newer).
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/hallway-combat.jpg" alt="Main Hallway combat facing Sir Waffles, a Cart Pusher, and shoppers with the Rivet Rifle" />
+      <br /><sub><strong>Main Hallway</strong> — Hold the line past Customer Service and GRAB-A-GUN against Cart Pushers and Sir Waffles.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/grand-atrium.jpg" alt="Two-storey Grand Atrium with sunset skylight beams, fountain, Scoops mascot, and Stargazer 3000" />
+      <br /><sub><strong>The Grand Atrium</strong> — Two storeys of sunset skylights, glowing neon, the Electrified Fountain, and the Stargazer 3000.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/food-court.jpg" alt="Food Court firefight dual-wielding BOGO pistols against Captain Coupon and shoppers" />
+      <br /><sub><strong>Food Court</strong> — Dual-wielding BOGO price-gun pistols against Captain Coupon under the neon stalls.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/boss-fight.jpg" alt="Boss fight against Officer Doug Kettle inside HOFFMAN'S Department Store with the Bottle Rocket Bazooka" />
+      <br /><sub><strong>HOFFMAN'S Department Store</strong> — Boss fight against Officer Doug Kettle (Loss Prevention) with the Bottle Rocket Bazooka.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/build-a-blaster.jpg" alt="Build-A-Blaster workshop upstairs with the stuffing carousel, Naming Booth, and Confetti Cannon" />
+      <br /><sub><strong>Build-A-Blaster</strong> — Turn on the power, pick a Stuffing, a Heart, and a Quality, and get your gun back custom-named.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/customer-parking.jpg" alt="Customer Parking outdoors at sunset with the Escape Van, Twisty the Pretzel, Kiosk Kevin, and Leaf Blower" />
+      <br /><sub><strong>Customer Parking</strong> — Step outside at sunset with the Leaf Blower, Kiosk Kevin's cart, and the getaway van.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## What's Inside the Mall
+
+### A Two-Storey 1986 Mall to Unlock
+Start behind a closed shutter and buy your way through **nine interconnected areas**:
+- **Main Hallway** & **Customer Service** (the hub)
+- **Food Court** (four attachment shops + Fryer Blast hazard)
+- **Mega Mart** (warehouse aisles + wall buys)
+- **Grand Atrium** (two-storey court, escalators, and the Electrified Fountain)
+- **HOFFMAN'S** (department store, fitting rooms, and mannequins)
+- **Sunset Promenade** (Level 2 overlook + **Build-A-Blaster**)
+- **Sunset Cinema** (the screening room + Projector Overdrive hazard)
+- **Service Corridor** (flanking shortcut)
+- **Customer Parking** (outdoors at sunset + the Escape Van)
+
+Vault over counters and balcony rails, sprint-slide through crowds, and ride escalators between floors.
+
+### Retail Arsenal & Over-the-Top Upgrades
+- **8 Wall & Starter Guns:** Staple Gun, Price Gun, Nail Gun, Foam Dart Blaster, Confetti Cannon, Rivet Rifle, Heavy Coil Nailer, and Barcode Scanner—each with distinct recoil, handling, and range falloff.
+- **GRAB-A-GUN Claw Machine:** Roll for 7 wonder weapons—**Leaf Blower**, **Tennis Ball Launcher**, **Return to Sender**, **Stargazer 3000**, **Bottle Rocket Bazooka**, **Balloon Launcher**, and dual-wield **BOGO** pistols.
+- **Three Layers of Upgrades:**
+  - **Extended Warranty** tiers at Customer Service (plus Box Cutter melee tiers)
+  - **Attachments** from the four Food Court stores (barrels, sights, magazines, grips)
+  - **Build-A-Blaster** (Pack-a-Punch) — choose a Stuffing, a Heart, and a Quality on an order form and claim a custom-named powerhouse.
+
+### Unruly Customers, Mascots & Management
+- **Special Zombies:** **Shoppers**, point-stealing **Shoplifters** (kill them to get your credit back), charging **Cart Pushers**, **Mannequins** that freeze only while you're looking at them, and **5 costumed Mascots** (*Sir Waffles*, *Captain Coupon*, *Poppy Corn*, *Scoops*, and *Twisty the Pretzel*—plus the rare gold *Employee of the Month*).
+- **Boss Encounters:** Face **Mopwater Murray** (Janitorial), **Officer Doug Kettle** (Loss Prevention), **Dennis Fairweather** (Mall Manager), and **Skylar Sparkle** (Mall Influencer), complete with boss health bars, unique mechanics, and reward vouchers.
+
+### Perks, Hazards, Radio & Modes
+- **The Wardrobe (Perks):** Four apparel slots (Head, Torso, Feet, Extra)—each piece gives a clear upside with a funny trade-off. Buy once, swap free at Fitting Rooms.
+- **Kiosk Kevin:** Rotating cart stocked with lethals, tacticals, armor plates, and a deployable sentry turret.
+- **Pay-to-Trigger Hazards & Flash Sales:** Fry crowds with the **Electrified Fountain**, **Fryer Blast**, **Fire Sprinklers**, or **Projector Overdrive**, and jump on **25–50% off Flash Sales** announced over the voiced mall PA.
+- **Closing Time (The Ending):** Complete the closing duties checklist, survive the final boss (**The Last Customer**), and escape—in **Directed** mode (guided) or **Classic** mode (no pointers).
+- **Extra Modes (Arena Survival):** Drop straight into intense single-area survival in **Everything Must Go**, **Last Showing**, or **Lot Full**, with a **WEAR-O-MATIC** selling every wardrobe perk.
+- **Quality of Life:** **Save & Quit** between rounds, live minimap & full mall directory, **Galleria FM** radio, weapon skins & challenges, the **Staff Survival Guide**, and graphics presets all the way down to **Potato**.
+
+---
+
+## Controls
+
+Full keyboard & mouse and gamepad support—everything can be rebound in **Settings / Controls**.
+
+| Action | Keyboard & Mouse | Controller (Xbox / PlayStation) |
+|---|---|---|
+| Move / Sprint | `W` `A` `S` `D` / `Shift` | Left Stick / Click `L3` |
+| Jump | `Space` | `A` / `Cross` |
+| Crouch *(tap while sprinting to slide)* | `C` | `B` / `Circle` |
+| Prone | `Ctrl` | `LB` / `L1` |
+| Fire / Aim Down Sights | Left Click / Right Click | `RT` / `LT` (`R2` / `L2`) |
+| Reload | `R` | `X` / `Square` *(tap)* |
+| Buy / Interact *(hold)* | `F` | `X` / `Square` *(hold)* |
+| Switch Weapon | Mouse Wheel, `1` / `2` | `Y` / `Triangle` |
+| Melee (Box Cutter) | `V` | `R3` |
+| Lethal / Tactical | `G` / Middle Click | `RB` (`R1`) / D-Pad Right |
+| Inspect Weapon *(hold between rounds: Clock In)* | `I` | D-Pad Down |
+| Minimap *(hold: Mall Directory)* | `Tab` | `Back` / `Select` |
+| Pause | `Esc` | `Start` / `Options` |
+
+---
+
+<details>
+<summary><strong>For Developers: Run from Source, Debug Mode &amp; Architecture</strong></summary>
+
+### Run from Source
+Requires [Node.js](https://nodejs.org/) 20+.
 
 ```bash
 git clone https://github.com/cazter23/mall-zombies.git
@@ -59,88 +158,39 @@ npm install
 npm run play
 ```
 
-`npm run play` builds the whole game into one file, `dist-single/sunset-galleria.html`, and opens it. After that the
-file runs by itself: no server, no internet, just double-click it. On Windows, `play.cmd` does the same by double-click
-and only rebuilds when the code has changed.
+`npm run play` builds the standalone single-file HTML (`dist-single/sunset-galleria.html`) and opens it in your browser (on Windows, double-clicking `play.cmd` does the same and only rebuilds when code changes).
 
-To work on the game with hot reload instead, run `npm run dev` and open the address it prints.
-
-**Debug mode** (cheat keys, and a test range, the Staff Training Center, with a shooting gallery that reads out damage and falloff, an armory bench with every
-gun, upgrade and item for free, a zombie pen to spawn any zombie or boss, and a movement course with a readout) is off when you play. It is on
-with `npm run dev`, when the address ends in `?debug`, or after switching on Settings > Debug > Debug mode and reopening the game.
-The backquote key lists the debug keys and T goes to the test range. A run that uses a debug key is not recorded.
-
-## Controls
-
-| Action | Keyboard & mouse | Controller (Xbox names) |
-|---|---|---|
-| Move / sprint | WASD / Shift | Left stick / click left stick |
-| Jump | Space | A |
-| Crouch (tap while sprinting: slide) | C | B |
-| Prone | Ctrl | LB |
-| Fire / aim | Left mouse / right mouse | RT / LT |
-| Reload | R | X (tap) |
-| Buy / interact (hold) | F | X (hold) |
-| Switch weapon | Mouse wheel, 1 / 2 | Y |
-| Melee (box cutter) | V | R3 |
-| Lethal / tactical | G / middle mouse | RB / D-pad right |
-| Inspect weapon (hold between rounds: clock in) | I | D-pad down |
-| Minimap (hold: mall directory) | Tab | Back |
-| Pause | Esc | Start |
-
-Everything can be rebound in the Controls menu.
-
-## Tech
-
-- [Three.js](https://threejs.org/) for rendering and [Vite](https://vitejs.dev/) for building; plain JavaScript (ES modules).
-- No physics engine, and no models, textures or audio files: the mall, the zombies and the guns are built from code out
-  of simple shapes, signs are painted on canvases, and every sound and the radio's music are synthesised at runtime.
-  The only files besides code are the bundled fonts and the icon.
-- Game logic runs on a fixed 60 Hz step, separate from rendering, and has no browser dependencies, so the real game
-  runs headless in the tests.
-- Every tunable number (damage, prices, round scaling, colours) lives in `src/config/`.
-- Systems talk over an event bus: they announce what happened, and features listen.
-
-## Development
-
+### Common Commands
 ```bash
-npm run dev           # dev server with hot reload
-npm run build         # production build into dist/
-npm run build:single  # the whole game in one html file (dist-single/)
-npm run test:quick    # the tests your change touches, plus a fast core set
-npm test              # the full suite (about 1,950 tests; it takes a while)
-npm run balance       # gun balance report: damage by range, shots to kill by round
+npm run dev            # Vite dev server with hot reload (debug mode on)
+npm run build          # production build into dist/
+npm run build:single   # single-file offline build into dist-single/
+npm run build:launcher # native Go launcher wrapper into dist-launcher/ (needs Go 1.22+)
+npm run test:quick     # fast subset of tests for your changes
+npm test               # full test suite (~2,000 tests across 200+ files)
+npm run balance        # gun DPS and shots-to-kill report by round
 ```
 
-There are more reports and simulations (economy, claw machine odds, Kiosk Kevin, Build-A-Blaster): see the commands
-list in [`CLAUDE.md`](CLAUDE.md).
+More headless reports and simulations (`melee`, `kiosk`, `balance:bab`, `perf`, `sim:claw`, `sim:economy`) are listed in [`CLAUDE.md`](CLAUDE.md).
 
-### Where things are
+### Debug Mode & Staff Training Center
+Debug mode is off for normal play. Enable it via `npm run dev`, appending `?debug` to the URL, or toggling **Settings &rarr; Debug &rarr; Debug mode**. Press `` ` `` for the debug command list and `T` to jump to the **Staff Training Center** (a shooting gallery with damage/falloff readouts, an armory bench with every gun and upgrade for free, a zombie/boss pen, and a movement course). Assisted runs are not recorded.
 
-```
-src/main.js      the browser side: renderer, input, HUD, sound, menus, the loop
-src/game/        all gameplay rules (no DOM, runs headless): createGame.js builds and ticks every system
-src/config/      every tunable number
-src/maps/mall/   the mall, one module per area
-src/weapons/     guns, damage maths (gunStats.js), viewmodels
-src/zombies/     zombies, bosses, navigation
-src/world/       shared building blocks: walls, doors, collision, signs, neon
-src/fx/  src/ui/  src/audio/  effects, HUD and menus, synthesised sound
-tests/           node:test files, one per system or area
-docs/            design notes, the map, balance reports, history
-```
+### Tech & Architecture
+- **Stack:** [Three.js](https://threejs.org/) + [Vite](https://vitejs.dev/), plain JavaScript (ES modules), zero physics engines.
+- **Procedural 3D + Hybrid Audio:** The mall, zombies, and weapons are built from code out of stylized geometry and canvas-painted signs; audio combines real-time Web Audio synthesis and spatial room acoustics with voiced PA clips, studio Galleria FM & boss tracks, and CC0 SFX.
+- **Headless 60 Hz Simulation:** Gameplay lives in `src/game/` with no DOM or WebGL dependencies, allowing the real game to run headless in `node:test`. All tunable numbers live in `src/config/`, and systems communicate over an event bus.
+- **Docs:** [`docs/folder-structure.md`](docs/folder-structure.md) (every module), [`docs/map.md`](docs/map.md) (layout & coordinates), [`docs/release.md`](docs/release.md) (releasing & launcher), and [`docs/history.md`](docs/history.md) (dev history).
 
-The best starting points are [`docs/folder-structure.md`](docs/folder-structure.md) (every module, and how the pieces
-connect), [`docs/map.md`](docs/map.md) (the layout and coordinates) and [`docs/history.md`](docs/history.md) (how and
-why things were built).
+### How It Was Made
+Sunset Galleria was designed and directed by one person and written almost entirely by AI coding agents (mostly [Claude Code](https://claude.com/claude-code)), working in parallel on separate git worktrees. [`CLAUDE.md`](CLAUDE.md) is the rulebook those agents follow, and the ~2,000-test suite is what keeps their work honest.
 
-## How it was made
+</details>
 
-Sunset Galleria was designed and directed by one person and written almost entirely by AI coding agents (mostly
-[Claude Code](https://claude.com/claude-code)), working in parallel on separate git worktrees. [`CLAUDE.md`](CLAUDE.md)
-is the rulebook those agents follow, and the large test suite is what keeps their work honest.
+---
 
-## License
+## License & Credits
 
-[MIT](LICENSE). The bundled fonts in `src/fonts/` keep their own open licenses (SIL Open Font License 1.1 or Apache 2.0): see
-[`src/fonts/LICENSES.md`](src/fonts/LICENSES.md) for each family's copyright and licence, and `src/fonts/licenses/` for the full texts.
+- **Code:** [MIT License](LICENSE).
+- **Bundled Fonts (`src/fonts/`):** SIL Open Font License 1.1 or Apache 2.0 — see [`src/fonts/LICENSES.md`](src/fonts/LICENSES.md) and `src/fonts/licenses/`.
+- **Sound Effects (`src/audio/sfx/`):** CC0 1.0 Public Domain — see [`src/audio/sfx/CREDITS.md`](src/audio/sfx/CREDITS.md).

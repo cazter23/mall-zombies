@@ -27,7 +27,8 @@ test('a stuck network or a failed font never stops the game starting', async () 
 
 test('the page boots through the wait, and the fonts come from the local bundle, not a font host', () => {
   const html = readFileSync('index.html', 'utf8');
-  assert.ok(html.includes('src="/src/boot.js"'));
+  const splash = html.indexOf('src="/src/boot.js"');
+  assert.ok(splash >= 0 && splash < html.indexOf('src="/src/main.js"'));
   assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(html), 'index.html must not load fonts from the network');
   const boot = readFileSync('src/boot.js', 'utf8');
   assert.ok(boot.includes("./fonts/fonts.css"));
