@@ -1,10 +1,13 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -72,5 +75,104 @@ func TestAssetsAreCachedAndEverythingIsReadOnly(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode == 200 {
 		t.Fatal("path traversal must not succeed")
+	}
+}
+
+func TestListenDefaultsToStablePort(t *testing.T) {
+	probe, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", defaultPort))
+	if err != nil {
+		t.Skipf("default port %d is already in use on this machine: %v", defaultPort, err)
+	}
+	probe.Close()
+
+	listener, err := listen(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	if got := listener.Addr().(*net.TCPAddr).Port; got != defaultPort {
+		t.Fatalf("listen(0) picked port %d, want default port %d", got, defaultPort)
+	}
+}
+
+func TestListenFallsBackWhenDefaultPortIsBusy(t *testing.T) {
+	held, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", defaultPort))
+	if err != nil {
+		t.Skipf("default port %d is already in use on this machine: %v", defaultPort, err)
+	}
+	defer held.Close()
+
+	listener, err := listen(0)
+	if err != nil {
+		t.Fatalf("listen(0) should fall back to a free port, got %v", err)
+	}
+	defer listener.Close()
+	got := listener.Addr().(*net.TCPAddr).Port
+	if got == defaultPort {
+		t.Fatalf("listen(0) reused the busy default port %d", defaultPort)
+	}
+	if got <= 0 {
+		t.Fatalf("listen(0) returned an invalid port %d", got)
+	}
+}
+
+func TestListenExplicitPort(t *testing.T) {
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := probe.Addr().(*net.TCPAddr).Port
+	probe.Close()
+
+	listener, err := listen(port)
+	if err != nil {
+		t.Fatalf("listen(%d): %v", port, err)
+	}
+	defer listener.Close()
+	if got := listener.Addr().(*net.TCPAddr).Port; got != port {
+		t.Fatalf("listen(%d) bound port %d", port, got)
+	}
+
+	if other, err := listen(port); err == nil {
+		other.Close()
+		t.Fatalf("listen(%d) succeeded while the port was occupied; want an error", port)
+	}
+}
+
+func TestBrowserArgs(t *testing.T) {
+	const url = "http://127.0.0.1:19890/"
+	app := []string{"--app=" + url}
+	plain := []string{url}
+	cases := []struct {
+		name         string
+		browserPath  string
+		autoDetected bool
+		want         []string
+	}{
+		{"auto-detected browser gets --app", "/usr/bin/chromium", true, app},
+		{"auto-detected non-chromium name still gets --app", "/usr/bin/firefox", true, app},
+		{"Chrome on Windows", `C:\Program Files\Google\Chrome\Application\chrome.exe`, false, app},
+		{"Edge on Windows with uppercase extension", `C:\Program Files\Microsoft\Edge\Application\MSEDGE.EXE`, false, app},
+		{"Brave on Windows", `C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe`, false, app},
+		{"Chromium on Linux", "/usr/bin/chromium-browser", false, app},
+		{"Vivaldi on Linux", "/usr/bin/vivaldi", false, app},
+		{"Opera on Linux", "/usr/bin/opera", false, app},
+		{"Chrome on macOS", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", false, app},
+		{"Edge on macOS", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", false, app},
+		{"Brave on macOS", "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser", false, app},
+		{"Firefox on Windows", `C:\Program Files\Mozilla Firefox\firefox.exe`, false, plain},
+		{"Firefox on macOS", "/Applications/Firefox.app/Contents/MacOS/firefox", false, plain},
+		{"Safari on macOS", "/Applications/Safari.app/Contents/MacOS/Safari", false, plain},
+		{"LibreWolf on Linux", "/usr/bin/librewolf", false, plain},
+		{"Zen on Linux", "/usr/bin/zen", false, plain},
+		{"Unknown custom browser", "/opt/my-browser/run-game", false, plain},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := browserArgs(tc.browserPath, url, tc.autoDetected)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("browserArgs(%q, auto=%v) = %q, want %q", tc.browserPath, tc.autoDetected, got, tc.want)
+			}
+		})
 	}
 }

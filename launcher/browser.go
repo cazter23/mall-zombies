@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // appBrowsers are the Chromium-family browsers that can open the game as a plain window with no tabs or address bar
@@ -51,16 +52,57 @@ func findAppBrowser() string {
 	return ""
 }
 
+// chromiumBasenames are executable / app names that understand Chromium's --app=URL flag (a window with no tabs or address bar).
+var chromiumBasenames = map[string]bool{
+	"chrome":                true,
+	"google-chrome":         true,
+	"google-chrome-stable":  true,
+	"msedge":                true,
+	"microsoft-edge":        true,
+	"microsoft-edge-stable": true,
+	"brave":                 true,
+	"brave-browser":         true,
+	"chromium":              true,
+	"chromium-browser":      true,
+	"google chrome":         true,
+	"microsoft edge":        true,
+	"brave browser":         true,
+	"vivaldi":               true,
+	"opera":                 true,
+}
+
+// browserArgs returns the arguments for opening url. A browser found by findAppBrowser is Chromium-family by construction,
+// so it gets --app. A browser named via --browser gets --app only if its executable name is Chromium-family: Firefox treats
+// --app as an application.ini path, and other browsers may reject or misread it.
+func browserArgs(browserPath, url string, autoDetected bool) []string {
+	if autoDetected {
+		return []string{"--app=" + url}
+	}
+	name := strings.TrimSuffix(strings.ToLower(filepath.Base(browserPath)), ".exe")
+	if chromiumBasenames[name] {
+		return []string{"--app=" + url}
+	}
+	return []string{url}
+}
+
 // openGame opens url in a window of its own when a Chromium browser is installed, else in the default browser.
 func openGame(url, browser string) error {
+	explicit := browser != ""
+	autoDetected := false
 	if browser == "" {
 		browser = findAppBrowser()
+		autoDetected = browser != ""
 	}
 	if browser != "" {
 		// A separate profile would stop the window from joining an already-open browser, which would ignore --app on some platforms;
 		// the default profile is used so the player's own audio and fullscreen permissions behave as in their browser.
-		if err := exec.Command(browser, "--app="+url).Start(); err == nil {
+		err := exec.Command(browser, browserArgs(browser, url, autoDetected)...).Start()
+		if err == nil {
 			return nil
+		}
+		// If the player asked for this browser, report the failure instead of silently opening a different one.
+		if explicit {
+			return err
 		}
 	}
 	switch runtime.GOOS {

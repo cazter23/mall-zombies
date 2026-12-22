@@ -26,6 +26,10 @@ var gameFiles embed.FS
 // Version is stamped at build time: go build -ldflags "-X main.Version=v1.2.3".
 var Version = "dev"
 
+// defaultPort is fixed so browser localStorage (saves, settings, stats, skins) keeps the same origin between launches:
+// localStorage is scoped to scheme + host + port. 19890 is high, unprivileged and a nod to the mall's opening year (1989).
+const defaultPort = 19890
+
 // Windows reads MIME types from the registry, where .js is sometimes text/plain, and a browser refuses module scripts and
 // workers served that way. Every type the game needs is stated here instead of looked up.
 func registerTypes() {
@@ -72,8 +76,27 @@ func gameHandler() (http.Handler, error) {
 	}), nil
 }
 
+// listen binds the game server on 127.0.0.1. Port 0 means "try defaultPort, and fall back to any free port only if that
+// one is already busy" so saves normally survive a restart. An explicit port must bind exactly or fail.
+func listen(port int) (net.Listener, error) {
+	if port > 0 {
+		return net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	}
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", defaultPort))
+	if err == nil {
+		return listener, nil
+	}
+	listener, fallbackErr := net.Listen("tcp", "127.0.0.1:0")
+	if fallbackErr != nil {
+		return nil, fmt.Errorf("default port %d is busy (%v) and no free port could be found: %w", defaultPort, err, fallbackErr)
+	}
+	fmt.Printf("Port %d is busy; using %s instead. Saves live on port %d, so existing saves will not appear in this session.\n",
+		defaultPort, listener.Addr(), defaultPort)
+	return listener, nil
+}
+
 func main() {
-	port := flag.Int("port", 0, "port to listen on (default: any free port)")
+	port := flag.Int("port", 0, "port to listen on (default: 19890, or any free port if 19890 is busy)")
 	noBrowser := flag.Bool("no-browser", false, "start the server only; do not open a window")
 	browser := flag.String("browser", "", "path of the browser to open (default: Chrome, Edge, Brave or Chromium as an app window, else your default browser)")
 	version := flag.Bool("version", false, "print the version and exit")
@@ -88,7 +111,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	listener, err := listen(*port)
 	if err != nil {
 		log.Fatalf("could not start the game server: %v", err)
 	}
