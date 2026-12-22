@@ -256,3 +256,19 @@ test('HUD critical health, damage trail, reload bar, and unified interact states
   hud.setAmmo({ def: { id: 'stapleGun', name: 'Staple Gun' }, magazine: 12, reserve: 12, isReloading: false, reloadTimer: 0, reloadDuration: 2 });
   assert.equal(reloadBar.hidden, true);
 });
+
+test('HUD setInteract shows detail for kiosk and hazard, and does not mark free:false numeric priceLabel as .free', () => {
+  menuDom();
+  const hud = createHud();
+  const prompt = hud.element.querySelector('.interact');
+  const detail = hud.element.querySelector('.interact-detail');
+
+  hud.setInteract({ kind: 'kiosk', label: 'Soda Bomb', detail: 'Throws a fizzy blast', cost: 400, canAfford: true, progress: 0 });
+  assert.match(detail.textContent, /Throws a fizzy blast/);
+
+  hud.setInteract({ kind: 'hazard', label: 'Electrified Fountain', detail: 'Closing Time · 3/10 kills', cost: 500, canAfford: true, progress: 0 });
+  assert.match(detail.textContent, /3\/10 kills/);
+
+  hud.setInteract({ kind: 'ritual', label: 'Stuff your Nail Gun', detail: 'Opens the order form', cost: 0, priceLabel: '1,500', free: false, canAfford: true, progress: 0 });
+  assert.equal(prompt.classList.contains('free'), false, 'BAB bench 1,500 prompt is not styled as .free');
+});

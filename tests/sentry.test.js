@@ -131,6 +131,7 @@ test('it never targets Sunny, a dummy, the dead or a zombie behind a wall', () =
     return target;
   };
   const sunny = fake({ isSunny: true, noRewards: true, ignoreAimAssist: true, type: { id: 'plush', height: 1 } }, 11); // nearest of all
+  const sign = fake({ isRefundSign: true, noRewards: true, type: { id: 'sign', height: 1 } }, 10.5);
   const dummy = fake({}, 9); // (a test-range dummy: no type)
   const dead = place(t, 'shopper', 0.8, 11.2);
   dead.health = 0;
@@ -141,11 +142,12 @@ test('it never targets Sunny, a dummy, the dead or a zombie behind a wall', () =
   const shots = spy(behindWall, inRoom);
   t.tick(ticksFor(turret.warmupSeconds + turret.fireSeconds * 4));
   assert.equal(sunny.struck, 0, 'Sunny untouched');
+  assert.equal(sign.struck, 0, 'sign untouched');
   assert.equal(dummy.struck, 0, 'dummy untouched');
   assert.equal(shots.get(behindWall).length, 0, 'never through the shutter');
   assert.ok(shots.get(inRoom).length >= 4, 'the one it can see');
   assert.ok(item.lastShot?.target === inRoom);
-  for (const target of [sunny, dummy]) g.shootables.splice(g.shootables.indexOf(target), 1);
+  for (const target of [sunny, sign, dummy]) g.shootables.splice(g.shootables.indexOf(target), 1);
 });
 
 test('its kills pay through \'kill\' only, carrying weaponId \'sentry\': no \'hit\', no +10, no meter; a boss is hit normally', () => {

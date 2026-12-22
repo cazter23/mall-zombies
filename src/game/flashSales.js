@@ -76,7 +76,12 @@ export function saleEligibility({ map, gun, warranty, wardrobe, kiosk, features 
     if (group.id === 'weapons') return featuresOf(map, 'wallBuy').some((w) => !gun.owns(w.weapon));
     if (group.id === 'tiers') return gun.slots.some((id) => warranty.offer(id));
     if (group.id === 'attachments') return featuresOf(map, 'attachmentCounter').some((s) => !ownsAttachment(gun, s.attachment));
-    if (group.id === 'apparel') return featuresOf(map, 'wardrobeRack').some((r) => map.zones[r.zone].open && !wardrobe.owns(r.item));
+    if (group.id === 'apparel') return featuresOf(map, 'wardrobeRack').some((r) => map.zones[r.zone].open && !wardrobe.owns(r.item))
+      || (featuresOf(map, 'wardrobeMachine').some((m) => map.zones[m.zone].open)
+        && Object.keys(wardrobeItems).some((id) => !wardrobe.owns(id)));
+    if (group.id === 'claw' && map.areaUnlocks?.sealed) {
+      return featuresOf(map, 'clawMachine').some((c) => (c.sites ?? [c]).some((s) => map.zones[s.zone]?.open));
+    }
     if (group.id === 'kiosk') {
       const status = kiosk?.status;
       return status?.open && !status.hiding;

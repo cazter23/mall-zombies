@@ -277,6 +277,9 @@ export const kiosk = {
     lobDegrees: 14, // thrown this much above the crosshair (a lob)
     startOffset: 0.45, // m in front of the eye...
     startDrop: 0.18, // ...and this far below it (out of the hand)
+    gunDrop: 0.14, // m the gun dips while throwing (weapons/viewmodel.js)
+    gunTiltDegrees: 18, // degrees it tilts forward
+    gunBlendSpeed: 16, // how fast the dip eases in/out (per second)
   },
 
   // The two pockets. Each holds one product at a time (with charges). Products name their pocket below.

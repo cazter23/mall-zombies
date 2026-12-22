@@ -2,6 +2,7 @@
 // a bleed around each print so adjacent designs stay separate under mipmapping.
 import * as THREE from 'three';
 import { printedMaterial } from '../../world/mapKit.js';
+import { fontFor } from '../../world/typeKit.js';
 
 const ink = '#202345', milk = '#fff2cf', gold = '#ffce39', red = '#d63238';
 const prints = {
@@ -23,7 +24,7 @@ const prints = {
   vhs: ['#442659', 'SWEAT!', 'AEROBICS ’86  •  VHS', '#f36395'],
   scary: [gold, 'PRICES SO LOW', 'IT’S SCARY!', '#ff702c'],
   limit: [milk, 'LIMIT 2', 'PER CUSTOMER', red],
-  candy: ['#562c71', 'BOO!', 'FUN SIZE  �  24 PCS', '#ff8626'],
+  candy: ['#562c71', 'BOO!', 'FUN SIZE  �  24 PCS', '#ff8626'],
   sprayBottle: ['#145a92', 'ZIP!', 'GLASS CLEANER', '#59dac5'],
   priceE: [milk, '$9.99'],
   side: [milk], priceA: [milk, '89¢'], priceB: [milk, '$1.49'], priceC: [milk, '$2.99'],
@@ -44,7 +45,7 @@ function paint(c, id) {
     c.closePath(); c.fillStyle = color; c.fill();
   }
   function type(str,y,size,color,outline = false,serif = false) {
-    c.font = serif ? 'bold italic ' + size + 'px Georgia, serif' : '700 ' + size + 'px "Barlow Condensed", sans-serif';
+    c.font = fontFor(serif ? 'hoffmanSub' : 'wayfinding', size);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     if (outline) {
       c.strokeStyle = ink; c.lineWidth = 9; c.lineJoin = 'round';

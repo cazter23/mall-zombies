@@ -305,3 +305,35 @@ test('while it leans (telegraph, charge) the head box leans with it, and no box 
   assert.ok(forwardZ > 0.2, `the head box leans forward (${forwardZ.toFixed(2)} m)`);
   assert.ok(z.hitboxes[0].box.max.y < 1.78, 'and lower');
 });
+
+test('slid onto its back, the Cart Pusher\'s boxes lie flat with its body and no longer cover the upright cart', () => {
+  const t = fixture(9);
+  const z = t.zombie;
+  assert.ok(t.until('charging'));
+  t.player.position.x = 1.5; // dodge, so it crashes
+  assert.ok(t.until('crashed', 120));
+  z.stateTime = 0.4;
+  z.updateHitboxes();
+  const crashedCart = z.hitboxes[2].box.clone();
+  assert.ok(!crashedCart.equals(z.hitboxes[1].box), 'the crashed cart is its own tipped box');
+  assert.equal(z.applySlip(2, 6), true);
+  z.stateTime = 0.4;
+  z.slipTotal = 2; z.slipTimer = 1; // fully lying down
+  z.setState('crashed');
+  z.updateHitboxes();
+  const [head, body, cart] = z.hitboxes;
+  assert.ok(cart.box.equals(body.box), 'the cart box follows the flat body, not the upright cart');
+  assert.ok(!cart.box.equals(crashedCart), 'and is not the tipped-cart box');
+  assert.ok(body.box.max.y < z.position.y + TYPE.hitbox.bodyTop, 'the body box came down with it');
+  assert.ok(head.box.max.y < z.position.y + TYPE.hitbox.headTop, 'the head box came down with it');
+  const backDot = (head.box.getCenter(new THREE.Vector3()).x - z.position.x) * Math.sin(z.yaw)
+    + (head.box.getCenter(new THREE.Vector3()).z - z.position.z) * Math.cos(z.yaw);
+  assert.ok(backDot > 1.0, `slipped head box lies along the visual back (+sin,+cos), dot=${backDot.toFixed(2)}`);
+  for (const { box } of z.hitboxes) {
+    assert.ok(!box.isEmpty());
+    for (const v of [...box.min.toArray(), ...box.max.toArray()]) assert.ok(Number.isFinite(v));
+  }
+  z.slipTimer = 0;
+  z.updateHitboxes();
+  assert.ok(z.hitboxes[2].box.equals(crashedCart), 'up again, the crashed cart box is back');
+});

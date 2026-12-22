@@ -185,6 +185,8 @@ test('moments rumble: blasts, the air horn, bosses, jackpots and Doorbusters (no
   fire('clawPrize', { outcome: 'new' }, defaults.jackpot);
   fire('mascotGold', {}, defaults.jackpot);
   fire('flashSaleStart', { kind: 'doorbuster' }, defaults.doorbuster);
+  fire('bagTaken', { id: 'sodaBomb' }, defaults.pickup);
+  fire('closingKey', { bossId: 'janitor' }, defaults.pickup);
   const count = t.calls.length;
   t.events.emit('flashSaleStart', { kind: 'flashSale' });
   t.events.emit('equipmentBurst', { id: 'glitterBomb' });

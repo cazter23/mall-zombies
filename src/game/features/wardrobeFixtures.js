@@ -7,6 +7,7 @@ import { createFittingRoomPicker } from './fittingRoomPicker.js';
 export function buildWardrobeRack(spot, { map, pricing, interactions, wardrobe, events, sound, soundStage = null, player }) {
   const { item: id, zone, position, showpiece } = spot;
   const { slot, name, pa, motif } = wardrobeItems[id];
+  let justBought = false; // this use() bought the item: it is a real purchase, though it is owned by the time quiet is read
   interactions.add({
     kind: 'wardrobe',
     id,
@@ -17,15 +18,17 @@ export function buildWardrobeRack(spot, { map, pricing, interactions, wardrobe, 
     get detailLines() { return wardrobe.statLines(id); }, // (which terms are upsides and which downsides: the HUD colours them)
     get cost() { return wardrobe.owns(id) ? 0 : pricing.priceOf('wardrobe', id); },
     get priceLabel() { return wardrobe.owns(id) ? 'Free' : null; },
-    get quiet() { return wardrobe.owns(id); }, // (re-equipping an already-owned item is free and doesn't spend discounts/vouchers)
+    get quiet() { return wardrobe.owns(id) && !justBought; }, // (re-equipping an already-owned item is free and doesn't spend discounts/vouchers)
     available: () => map.zones[zone].open && wardrobe.wearing(slot) !== id,
     use: () => {
+      justBought = false;
       if (wardrobe.owns(id)) {
         const changed = wardrobe.wear(id);
         if (changed) sound?.play('purchase');
         return changed;
       }
       const bought = wardrobe.buy(id);
+      justBought = Boolean(bought);
       if (bought && showpiece) { // the buying moment: the showpiece strikes its pose and the mall PA announces it
         showpiece.pose();
         if (pa) events.emit('wardrobeBuy', { id, pa });

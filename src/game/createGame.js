@@ -182,6 +182,7 @@ export function createGame({
     soundStage,
     balls,
     onProjectileHit: () => { if (!runFrozen()) runStats.shotsHit += 1; }, // a thrown ball's first hit makes its shot a hit
+    onProjectileImpact: (impact) => events.emit('projectileImpact', impact),
     onShot: (shot) => events.emit('shot', shot),
     onHit: announceHit,
     onReload: (reload) => events.emit('reload', reload),
@@ -399,7 +400,7 @@ export function createGame({
     input, player, gun, melee, health, state, shootables, colliders, effects, sound, soundStage, events, throwables, getRound,
   });
   // Shopping bags: a bag-carrying zombie sometimes drops one with something from Kevin's cart in it (game/bagDrops.js).
-  const bagDrops = createBagDrops({ events, equipment, health, player, scene, getRound, state, sound });
+  const bagDrops = createBagDrops({ events, equipment, health, player, colliders, scene, getRound, state, sound });
 
   zombies = createZombieManager({
     scene,

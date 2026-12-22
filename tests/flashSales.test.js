@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createFlashSales, doorbusterCandidates, nearOpenSpawnPoints, collectSaleSpots, reachableInTime } from '../src/game/flashSales.js';
+import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, collectSaleSpots, reachableInTime } from '../src/game/flashSales.js';
 import { attachmentFits } from '../src/weapons/upgrades.js';
 import { createEvents } from '../src/game/events.js';
 import { createPricing } from '../src/game/pricing.js';
@@ -777,6 +777,19 @@ test('rush markers stay near the item even when only a few markers are open (non
   assert.ok(near.length < Math.min(openCount, nearestMarkers), 'the far ones are left out');
   // Nothing within reach at all: the single nearest marker, never an empty list (the rush must have somewhere to come from).
   assert.equal(nearOpenSpawnPoints(g.map, shutter, 5, 0.1).length, 1);
+  g.map.dispose();
+});
+
+test('arena Flash Sale eligibility includes WEAR-O-MATIC for apparel and skips claw when no claw machine is open', () => {
+  const t = headlessGame(), { g } = t;
+  t.tick(1);
+  g.setArena('startRoom');
+  const eligible = saleEligibility({ map: g.map, gun: g.gun, warranty: g.warranty, wardrobe: g.wardrobe, kiosk: g.features.instanceOf('kiosk'), features: g.features });
+  assert.equal(eligible(economy.flashSales.groups.find((gr) => gr.id === 'claw')), false, 'startRoom has no claw machine');
+  g.setArena('cinema');
+  const cinemaEligible = saleEligibility({ map: g.map, gun: g.gun, warranty: g.warranty, wardrobe: g.wardrobe, kiosk: g.features.instanceOf('kiosk'), features: g.features });
+  assert.equal(cinemaEligible(economy.flashSales.groups.find((gr) => gr.id === 'apparel')), true, 'cinema WEAR-O-MATIC makes apparel sale worth it');
+  g.setArena(null);
   g.map.dispose();
 });
 

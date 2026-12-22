@@ -17,7 +17,7 @@ function fixture({ round = cfg.fromRound } = {}) {
   g.rounds.jumpTo(round);
   g.rounds.update = () => {};
   const bags = g.bagDrops;
-  const kill = ({ bag = true, at = [6, 0, 12] } = {}) => {
+  const kill = ({ bag = true, at = [3, 0, 12] } = {}) => {
     const zombie = g.zombies.spawn('shopper', new THREE.Vector3(at[0], at[1], at[2]));
     zombie.model.hasBag = bag;
     zombie.setState('chasing');

@@ -371,7 +371,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         of boxes), merged by material, on the model's root so it stays upright when the zombie dies.
     cartPose.js         The Cart Pusher's pose drives its hitboxes (hunched, telegraph, charge, slumped).
     confusion.js        Glitter's AI: a confused zombie forgets the player and fights the nearest other zombie with its normal attack.
-    mannequinModel.js   The Mannequin: articulated faceless plastic model, joint seams, inventory tag, frozen pose retention, owned disposal.
+    mannequinModel.js   The Mannequin: articulated faceless plastic model, joint seams, inventory tag, frozen pose retention, slip/chute pose, flinch/death impulse, status glow/hit flash, owned disposal.
     mascotHeads.js      HEADS[kind] fills a costume's helmet group (waffle, priceTag, popcornBucket, iceCreamCone, pretzel) + buildMascotBadge; shared geometry
                         and canvas prints made once (sharedOnce). A new costume = a config entry + a head kind here.
     mascotModel.js      The Mascot's articulated foam body (every costume) and smaller zombie head; the helmet from mascotHeads.js. Places fixed-tick hitboxes
@@ -392,6 +392,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     shopperBake.js      How a crowd stays cheap: paint(hex) markers; bakeShopper merges each bone's painted pieces into one vertex-coloured mesh drawn with the
                         Shopper's ONE material (createShopperMaterial): 8 draw calls per Shopper. Baked geometry is shared through a ref-counted cache keyed by
                         what the bone wears, freed with its last Shopper (release() on dispose); bakedGeometryStats().
+    targets.js          isZombieTarget(target): shared predicate for real hostile zombies (including noRewards fans), excluding Sunny, NO REFUNDS signs and dummies.
     shopperModel.js     createShopperDresser(look, ...): dresses the shared skeleton from config/shoppers.js parts, all in PAINTS; hasBag (a bag of Kevin's
                         stock: game/bagDrops.js) and the summary on root.userData.appearance.
     statusTint.js       What a Build-A-Blaster effect on a zombie looks like: the glow (flames, ice, goo, butter, rainbow) read by zombieModel.js each frame.
@@ -580,8 +581,8 @@ src/                    The game. Everything the browser loads starts at boot.js
                         zombie is up), stripModifiers().
     interactions.js     createInteractions(): every buyable and hold prompt. add({ label, verb, cost, position, available(), use(), instant?, seeThrough? }).
                         Each tick the nearest available item in range, roughly faced and in plain sight of the eye is the focus; holding interact for
-                        holdSeconds (started while focused) spends and calls use(), else 'denied'. On controller X (interact + reload) the press is hidden from
-                        the gun near a buyable; a tap = onReloadTap. buyables(), `prompt`, reset().
+                        holdSeconds (started while focused) spends and calls use(), else 'denied'. `quiet` is read after use(). On controller X (interact + reload) the press is hidden from
+                        the gun near a buyable; a tap = onReloadTap. gunBusyReason(gun, weaponId?) unifies busy prompts. buyables(), `prompt`, reset().
     lostFound.js        createLostFound({ events, state, save }) (g.lostFound, passed to features): pickUp(id), found(id), blocked, progress(), debug;
                         lostFoundProgress(save) for a menu with only the record. The record is guideSave's `found`. Emits 'lostFound'.
     mascotCostumes.js   createMascotCostumes() (g.mascotCostumes): the costume twists beyond the zombie itself, on the bus: Poppy Corn's pop blast (staggers
@@ -733,6 +734,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         CLAUDE.md "Gotchas".
       mallExterior.js   The opaque outer Atrium facades, roof and returns beyond Mega Mart; meshes opt into userData.alwaysVisible so room culling keeps the
                         building's silhouette.
+      martPrint.js      Shared canvas print atlas for Mega Mart shelf packaging, price cards and signage (uses world/typeKit.js roles).
       martProducts.js   Low-poly shelf product models (Outdoor, Snacks, Holidays, Housewares: 31 types) and the arranger that fills irregular runs (crowded,
                         disturbed, leftovers, bare), merged by material with the Mart dressing.
       megaMartDetails.js Mega Mart's department stock and interrupted-shopping detail, checkout groceries, receiving hardware, the Foam Dart promotion, a

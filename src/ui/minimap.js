@@ -484,6 +484,7 @@ export function createMinimap({ onCornerChange = null } = {}) {
   let heldFor = 0, wasHeld = false, swallow = false;
   let time = 0;
   let indexFor = null;
+  let indexPlan = null;
   // The corner map is on screen for a whole run, so it is kept cheap: its box is measured when it appears and after the
   // window is resized (the HUD's scale only changes in a menu, where the map is hidden), not every frame, and it is
   // redrawn config.corner.redrawsPerSecond times a second, not on every frame the game draws.
@@ -508,7 +509,8 @@ export function createMinimap({ onCornerChange = null } = {}) {
   function buildIndex(plan, state, guidance) {
     const saleMode = (state.sales ?? []).some((s) => s.doorbuster) ? 'D' : (state.sales ?? []).some((s) => s.soon) ? 'soon' : (state.sales?.length ? 'sale' : '');
     const signature = `${[...state.open].sort()}|${state.kevin?.area ?? ''}|${guidance ? state.keys.length : '-'}|${saleMode}`;
-    if (signature === indexFor) return;
+    if (plan === indexPlan && signature === indexFor) return;
+    indexPlan = plan;
     indexFor = signature;
     const sections = plan.index.map((group) => {
       const section = el('section');

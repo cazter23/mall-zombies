@@ -13,6 +13,8 @@
 //                                                        sticker / nail / Foam dart (3 per burst) / whole shotgun blast
 //                magazineLeft = rounds left after it; a cone gun's (Leaf Blower) hits each carry interrupted = the gust shoved
 //                that zombie out of an attack (zombie.isAttacking: a windup, a swing or a cart charge)
+//   'projectileImpact' { weaponId, magazineLeft, target, part, point, normal, first, end }  a bouncing projectile (Tennis Ball Launcher)
+//                                                        hit a zombie, bounced off a surface, or expired (Build-A-Blaster Hearts)
 //   'warrantyClaim' { weaponId, round, pa }              a Platinum gun ran completely dry and its ammo was replaced for free (game/warranty.js)
 //   'rungUp'      { zombie, seconds }                    a Barcode Scanner beam RANG UP a zombie it didn't kill (game/rungUp.js): more damage from
 //                                                        everything for `seconds`, and a kill bonus

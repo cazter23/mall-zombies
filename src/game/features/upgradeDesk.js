@@ -12,6 +12,7 @@
 // =============================================================================
 
 import { renewalLines, tierById, tierLines, tierOf } from '../../weapons/upgrades.js';
+import { gunBusyReason } from '../interactions.js';
 
 export function buildUpgradeDesk(desk, { map, player, gun, pricing, interactions, warranty, secondChance }) {
   interactions.add(upgradeDeskItem({ desk, zones: map.zones, gun, pricing, warranty }));
@@ -50,6 +51,7 @@ export function upgradeDeskItem({ desk, zones, gun, pricing, warranty }) {
     get cost() {
       return pricing.priceOf('tier', offer()?.pricingId);
     },
+    get blocked() { return gunBusyReason(gun); },
     position: desk.position,
     available: () => zones[desk.zone].open && !gun.isSwitching && !gun.isLoaner && offer() !== null,
     use: () => warranty.accept(gun.def.id, offer()),

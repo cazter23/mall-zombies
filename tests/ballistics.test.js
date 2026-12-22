@@ -15,7 +15,7 @@ const wall = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(v(x0, y0, z0), v(x1, y1,
 // A target: a body box and a head box, hit for whatever damageOf says.
 function target(x, z, { alive = true } = {}) {
   const t = {
-    isAlive: alive, damageTaken: [],
+    isAlive: alive, type: { id: 'shopper' }, damageTaken: [],
     hitboxes: [{ part: 'body', box: new THREE.Box3(v(x - 0.3, 0, z - 0.3), v(x + 0.3, 1.4, z + 0.3)) }, { part: 'head', box: new THREE.Box3(v(x - 0.2, 1.4, z - 0.2), v(x + 0.2, 1.8, z + 0.2)) }],
     takeHit({ damage }) { this.damageTaken.push(damage); return { killed: false }; },
   };
@@ -188,13 +188,14 @@ test('homing turns no faster than turnDegreesPerSecond and keeps its speed', () 
   assert.ok(Math.abs(ball.velocity.length() - 8) < 1e-9, 'same speed');
 });
 
-test('homing ignores what it must: a zombie behind it, past its range, behind a wall, dead, or not a zombie at all (Sunny, a dummy)', () => {
+test('homing ignores what it must: a zombie behind it, past its range, behind a wall, dead, or not a zombie at all (Sunny, a sign, a dummy), and homes on a noRewards fan', () => {
   const cases = {
     behind: [zombieAt(-6, 0.5), []],
     outOfRange: [zombieAt(16, 3), []],
     behindAWall: [zombieAt(6, 3), [wall(2, 0, 0.8, 2.2, 2, 1.2)]],
     dead: [zombieAt(6, 3, { isAlive: false }), []],
-    sunny: [zombieAt(6, 3, { noRewards: true }), []],
+    sunny: [zombieAt(6, 3, { isSunny: true, noRewards: true }), []],
+    sign: [zombieAt(6, 3, { isRefundSign: true, noRewards: true }), []],
     dummy: [Object.assign(target(6, 3), { type: null }), []],
   };
   for (const [name, [z, colliders]] of Object.entries(cases)) {
@@ -203,6 +204,11 @@ test('homing ignores what it must: a zombie behind it, past its range, behind a 
     balls.update(dt);
     assert.ok(Math.abs(ball.velocity.z) < 1e-9 && Math.abs(ball.velocity.y) < 1e-9, `${name}: it flies straight on`);
   }
+  const fan = zombieAt(6, 3, { noRewards: true });
+  const balls = createBalls({ colliders: [], shootables: [fan] });
+  const ball = balls.launch({ position: v(0, 1, 0), direction: v(1, 0, 0), projectile: slow(), damageOf: () => 1 });
+  balls.update(dt);
+  assert.equal(ball.homingTarget, fan, 'a noRewards fan is a zombie: it homes in');
 });
 
 test('homing picks the nearest zombie in its cone, and a new one when that one dies', () => {

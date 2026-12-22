@@ -2,13 +2,14 @@ import { feel } from '../../config/feel.js';
 
 export function createGuardBehavior({ zombie, zombies, rounds, map, player, onPhase }) {
   const cfg = zombie.type.lockdown;
-  let threshold = 0, phase = 'chasing', left = 0, headshots = 0, broken = false, backup = 0, slow = 0;
+  let threshold = 0, phase = 'chasing', left = 0, headshots = 0, broken = false, backup = 0, slow = 0, lockdownAnnounced = false;
   let shutters = [];
   const closed = new Set();
   function release(announce = false) {
+    const wasAnnounced = lockdownAnnounced;
     for (const barrier of closed) barrier.open();
-    closed.clear(); shutters = []; backup = 0; phase = 'chasing';
-    if (announce) onPhase('released');
+    closed.clear(); shutters = []; backup = 0; phase = 'chasing'; lockdownAnnounced = false;
+    if (announce && wasAnnounced) onPhase('released');
   }
   function occupied(box) {
     return [player, ...zombies.zombies.filter(z => z.isAlive)].some(body => {
@@ -33,7 +34,7 @@ export function createGuardBehavior({ zombie, zombies, rounds, map, player, onPh
       if (phase === 'chasing') {
         if (!broken && threshold < cfg.thresholds.length && zombie.health <= zombie.maxHealth * cfg.thresholds[threshold]) {
           threshold += 1; phase = 'alarm'; left = cfg.alarmSeconds;
-          onPhase('alarm');
+          if (map.barriersAround(player.position).some(d => d.isOpen)) onPhase('alarm');
         }
         return;
       }
@@ -44,7 +45,8 @@ export function createGuardBehavior({ zombie, zombies, rounds, map, player, onPh
         // boundary during the alarm cannot close a different room around them.
         shutters = map.barriersAround(player.position).filter(d => d.isOpen).map(d => d.barrier);
         phase = 'lockdown'; left = cfg.seconds; backup = cfg.backup;
-        onPhase('lockdown');
+        lockdownAnnounced = shutters.length > 0;
+        if (lockdownAnnounced) onPhase('lockdown');
       }
       if (left <= 1e-9) { release(true); return; }
       for (const barrier of shutters) {

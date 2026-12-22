@@ -18,7 +18,8 @@
 //                      may be standing right behind this one, and must not hit this one again on its way out
 //       seekRange      after a zombie, the ball is sent on at the nearest OTHER zombie this close and in view (0 = it only reflects)
 //       homing         optional { range, coneDegrees, turnDegreesPerSecond, retargetSeconds }: it STEERS in flight (the Balloon Launcher). Every
-//                      retargetSeconds (or when its target dies) it picks the nearest live zombie (a target with a `type`, not `noRewards`) within
+//                      retargetSeconds (or when its target dies) it picks the nearest live zombie (zombies/targets.js: a real zombie,
+//                      never Sunny, a sign or a dummy; noRewards fans are zombies and can be sought) within
 //                      `range`, inside `coneDegrees` of where it is flying and in view, and turns toward its chest, never faster than
 //                      turnDegreesPerSecond; the speed is kept. No target: it flies on as it is.
 //     damageOf({ part, distance }) -> damage of ONE hit on a zombie (the gun's own maths: weapons/gunStats.js hitDamage)
@@ -38,6 +39,7 @@
 
 import * as THREE from 'three';
 import { castShot } from './hitscan.js';
+import { isZombieTarget } from '../zombies/targets.js';
 
 const move = new THREE.Vector3();
 const toNext = new THREE.Vector3();
@@ -61,7 +63,7 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
     let best = null;
     let bestDistance = range;
     for (const target of shootables) {
-      if (target === except || !target.isAlive || !bodyCentre(target, chest)) continue;
+      if (target === except || !target.isAlive || !isZombieTarget(target) || !bodyCentre(target, chest)) continue;
       const distance = chest.distanceTo(from);
       if (distance >= bestDistance || distance < 1e-3) continue;
       lineDir.copy(chest).sub(from).divideScalar(distance);
@@ -80,7 +82,7 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
     let best = null;
     let bestDistance = homing.range;
     for (const target of shootables) {
-      if (!target.isAlive || !target.type || target.noRewards || !bodyCentre(target, chest)) continue;
+      if (!target.isAlive || !isZombieTarget(target) || !bodyCentre(target, chest)) continue;
       const distance = chest.distanceTo(ball.position);
       if (distance >= bestDistance || distance < 1e-3) continue;
       lineDir.copy(chest).sub(ball.position).divideScalar(distance);

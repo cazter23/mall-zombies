@@ -3,8 +3,9 @@
 // a blast hurts everything around a POINT. DOM-free and pure (tests/blast.test.js), so it runs headless; playerGun.js applies what it finds.
 //
 //   blastFalloff(distance, blast)       1 at the centre, blast.edgeFraction at blast.radius, 0 beyond (a straight line in between)
-//   findInBlast(centre, blast, colliders, shootables)   -> [{ target, distance }], nearest first: every live ZOMBIE (a target with a `type`, not
-//                                       `noRewards`: never Sunny, fans or dummies) whose nearest hitbox point is within blast.radius of the centre,
+//   findInBlast(centre, blast, colliders, shootables)   -> [{ target, distance }], nearest first: every live ZOMBIE (a real zombie, see
+//                                       zombies/targets.js: never Sunny, signs, fans? Fans ARE zombies: they can be hurt, they just pay
+//                                       nothing; never dummies) whose nearest hitbox point is within blast.radius of the centre,
 //                                       with no wall between the centre and its body (a wall shields it)
 //   selfBlastDamage({ eye, feetY }, centre, blast, colliders, maxHealth, multiplier)   -> what your OWN blast does to you: maxHealth x blast.self.share
 //                                       x the falloff (from the nearest point of you, a line from your feet to your eye), x `multiplier` (stats.ownBlastDamage: 0 in the
@@ -15,6 +16,7 @@
 
 import * as THREE from 'three';
 import { castShot } from './hitscan.js';
+import { isZombieTarget } from '../zombies/targets.js';
 
 const closest = new THREE.Vector3();
 const toTarget = new THREE.Vector3();
@@ -48,7 +50,7 @@ function clearLine(from, to, colliders) {
 export function findInBlast(centre, blast, colliders, shootables) {
   const found = [];
   for (const target of shootables) {
-    if (!target.isAlive || !target.type || target.noRewards) continue;
+    if (!target.isAlive || !isZombieTarget(target)) continue;
     const distance = distanceTo(target, centre);
     if (distance > blast.radius) continue;
     const body = (target.hitboxes.find((h) => h.part === 'body') ?? target.hitboxes[0]).box;

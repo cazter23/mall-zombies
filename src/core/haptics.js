@@ -79,6 +79,8 @@ export function createHaptics({ gamepad, input, state, health, events, config = 
     }),
     events.on('playerFall', () => { if (!health.invulnerable && !health.isDead) pulse(config.damage); }),
     events.on('powerUpCollect', () => pulse(config.pickup)),
+    events.on('bagTaken', () => pulse(config.pickup)),
+    events.on('closingKey', () => pulse(config.pickup)),
     events.on('gunBlast', () => pulse(config.blast)),
     events.on('equipmentBurst', ({ id }) => { if (id !== 'glitterBomb') pulse(config.blast); }), // (glitter does no damage: no thump)
     events.on('airHornBlast', () => pulse(config.airHorn)),

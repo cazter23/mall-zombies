@@ -22,9 +22,10 @@
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { buildModifiers } from '../../weapons/upgrades.js';
 import { weapons } from '../../config/weapons.js';
-import { workshopRitual as cfg, workshopStuffings, workshopHearts, workshopNames, todayCount, buildOf, comboName, qualityFor, nextQualityFor, stageFor, paLine } from '../../config/workshop.js';
+import { workshopRitual as cfg, workshopStuffings, workshopHearts, heartBlockReason, workshopNames, todayCount, buildOf, comboName, qualityFor, nextQualityFor, stageFor, paLine } from '../../config/workshop.js';
 import * as THREE from 'three';
 import { createOrderForm } from './workshopOrderForm.js';
+import { gunBusyReason } from '../interactions.js';
 
 const asLoaner = (def, name) => ({ ...def, name, loaner: true }); // (loaner: the gun model shows the security tag)
 const scratch = new THREE.Vector3();
@@ -175,8 +176,16 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
     const zone = workshopStuffings[id].stockedBy;
     return zone && !map.zones[zone].open ? `Stocked once ${map.zones[zone].label} is open` : 'Not in today\'s bins';
   };
+  const heartList = () => {
+    const ids = Object.keys(workshopHearts);
+    const items = ids.map((id) => {
+      const note = heartBlockReason(id, gun.def);
+      return { id, available: note === null, note };
+    });
+    return [...items.filter((h) => h.available), ...items.filter((h) => !h.available)];
+  };
   const form = createOrderForm({
-    input, state, wallet, events, sound,
+    input, state, wallet, events, sound, player, position: bench.position,
     label: () => `${hasBuild() ? 'Re-stuff' : 'Stuff'} your ${gun.def.name}`,
     price: () => pricing.priceOf('workshop', hasBuild() ? 'restuff' : 'ritual'),
     options: () => {
@@ -184,20 +193,24 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
       const listed = [...ids.filter((id) => today.includes(id)), ...ids.filter((id) => !today.includes(id))];
       return {
         stuffings: listed.map((id) => ({ id, available: today.includes(id), note: today.includes(id) ? null : stockNote(id) })),
-        hearts: Object.keys(workshopHearts),
+        hearts: heartList(),
       };
     },
     defaults: () => {
       const stuffing = today.includes(pick.stuffing) ? pick.stuffing : today[0];
-      return { stuffing, heart: pick.heart ?? workshopStuffings[stuffing]?.defaultHeart ?? Object.keys(workshopHearts)[0] };
+      const availableHearts = heartList().filter((h) => h.available).map((h) => h.id);
+      const usual = workshopStuffings[stuffing]?.defaultHeart;
+      const heart = availableHearts.includes(pick.heart) ? pick.heart
+        : availableHearts.includes(usual) ? usual
+        : availableHearts[0];
+      return { stuffing, heart };
     },
     onOrder: (stuffing, heart) => {
       pick = { stuffing, heart };
       start();
     },
   });
-  const benchReady = () => phase === 'idle' && map.zones[bench.zone].open && !gun.isSwitching && !gun.isLoaner
-    && !gun.weapon.isReloading && !gun.weapon.isBursting && !gun.weapon.isCharging;
+  const benchReady = () => phase === 'idle' && map.zones[bench.zone].open && !gun.isLoaner;
 
   interactions.add({
     get label() { return `${hasBuild() ? 'Re-stuff' : 'Stuff'} your ${gun.def.name}`; },
@@ -208,7 +221,9 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
     verb: 'order',
     cost: 0,
     get priceLabel() { return pricing.priceOf('workshop', hasBuild() ? 'restuff' : 'ritual').toLocaleString('en-US'); },
+    free: false,
     quiet: true,
+    get blocked() { return gunBusyReason(gun); },
     position: bench.position,
     available: benchReady,
     use: () => form.open(),
@@ -216,7 +231,7 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
 
   // Done, and back at the booth: it comes back to you by itself, unless taking it would cost you a gun.
   const arrived = () => phase === 'ready' && riding >= 1;
-  const canHandBack = () => !gun.collectReplaces && !gun.isSwitching && !gun.weapon.isReloading && !gun.weapon.isBursting && !gun.weapon.isCharging;
+  const canHandBack = () => !gun.collectReplaces && !gunBusyReason(gun);
   let waitingSaid = false;
   interactions.add({
     get label() { return `${order.gunName} collected`; },
@@ -227,6 +242,7 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
     verb: 'collect',
     cost: 0,
     priceLabel: 'Free',
+    get blocked() { return gunBusyReason(gun); },
     position: stations.booth,
     available: () => arrived() && !!gun.collectReplaces,
     use: collect,

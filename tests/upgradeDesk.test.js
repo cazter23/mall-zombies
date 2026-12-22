@@ -165,3 +165,20 @@ test('no prompt before the hallway is open, mid weapon switch, or facing away; P
   g.resetRun(); t.tick(1);
   assert.deepEqual(g.gun.modsFor('stapleGun'), []);
 });
+
+test('Customer Service blocks warranty purchase while reloading with unified busy text', () => {
+  const t = headlessGame();
+  const { g } = t;
+  t.tick(1);
+  g.zombies.clear(); g.rounds.update = () => {};
+  const desk = featuresOf(g.map, 'upgradeDesk')[0];
+  g.map.doors.find((d) => d.id === 'startShutter').open(); t.tick(120);
+  g.gun.weapon.magazine = 1;
+  g.gun.weapon.startReload();
+  t.standAt(desk.position.x, desk.position.z - 1.4, 180); t.tick(2);
+  assert.equal(g.interactions.prompt?.blocked, 'Busy · Finish reloading first');
+  g.wallet.earn(5000);
+  t.press('KeyF', 30);
+  assert.deepEqual(g.gun.modsFor('stapleGun'), [], 'cannot buy warranty while reloading');
+  g.map.dispose();
+});

@@ -29,8 +29,8 @@ export function createOrderFormView() {
   element.innerHTML = `
     <div class="order-head"><span class="order-kicker">Build-A-Blaster · Order form</span><span class="order-title"></span></div>
     <div class="order-scroll"><div class="order-columns">
-      <div class="order-column" data-column="0"><div class="order-label">Stuffing <span class="order-hint" data-hint="move"></span></div><ul class="order-list" data-list="stuffings"></ul><div class="order-out"></div></div>
-      <div class="order-column" data-column="1"><div class="order-label">Heart <span class="order-hint" data-hint="move"></span></div><ul class="order-list" data-list="hearts"></ul></div>
+      <div class="order-column" data-column="0"><div class="order-label">Stuffing <span class="order-hint" data-hint="move"></span></div><ul class="order-list" data-list="stuffings"></ul><div class="order-out" data-out="stuffings"></div></div>
+      <div class="order-column" data-column="1"><div class="order-label">Heart <span class="order-hint" data-hint="move"></span></div><ul class="order-list" data-list="hearts"></ul><div class="order-out" data-out="hearts"></div></div>
     </div></div>
     <div class="order-summary">
       <span class="order-summary-label">Your blaster</span>
@@ -51,7 +51,8 @@ export function createOrderFormView() {
   const title = $('.order-title');
   const lists = { stuffings: $('[data-list="stuffings"]'), hearts: $('[data-list="hearts"]') };
   const columns = [...element.querySelectorAll('.order-column')];
-  const out = $('.order-out');
+  const out = $('[data-out="stuffings"]');
+  const outHearts = $('[data-out="hearts"]');
   const summary = $('[data-summary="effect"]');
   const buildBlurb = $('[data-summary="build"]');
   const switchHint = $('[data-hint="switch"]');
@@ -74,15 +75,15 @@ export function createOrderFormView() {
     return li;
   }
 
-  /** The stuffings you can't pick yet, one short line each, under the list. */
-  function outOfStock(items) {
-    out.replaceChildren();
-    out.hidden = !items.length;
+  /** The options you can't pick yet, one short line each, under the list. */
+  function outOfStock(target, headingText, items) {
+    target.replaceChildren();
+    target.hidden = !items.length;
     if (!items.length) return;
     const heading = document.createElement('div');
     heading.className = 'order-out-heading';
-    heading.textContent = 'Not in stock';
-    out.append(heading);
+    heading.textContent = headingText;
+    target.append(heading);
     for (const item of items) {
       const line = document.createElement('div');
       line.className = 'order-out-row';
@@ -92,7 +93,7 @@ export function createOrderFormView() {
       const note = document.createElement('span');
       note.textContent = item.note ?? '';
       line.append(name, note);
-      out.append(line);
+      target.append(line);
     }
   }
 
@@ -116,8 +117,9 @@ export function createOrderFormView() {
       lastKey = key;
       title.textContent = view.title;
       lists.stuffings.replaceChildren(...view.stuffings.filter((s) => s.available !== false).map(row));
-      outOfStock(view.stuffings.filter((s) => s.available === false));
-      lists.hearts.replaceChildren(...view.hearts.map(row));
+      outOfStock(out, 'Not in stock', view.stuffings.filter((s) => s.available === false));
+      lists.hearts.replaceChildren(...view.hearts.filter((h) => h.available !== false).map(row));
+      outOfStock(outHearts, 'Not compatible', view.hearts.filter((h) => h.available === false));
       columns.forEach((c, i) => c.classList.toggle('active', i === view.column));
       // The up/down keys show on the column you are in.
       moveHints.forEach((h, i) => (i === view.column ? h.replaceChildren(...keycaps(labels.move)) : h.replaceChildren()));

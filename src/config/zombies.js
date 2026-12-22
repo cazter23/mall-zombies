@@ -327,6 +327,8 @@ const cartPusher = {
   },
 };
 
+// A mannequin's splatter is plastic chips, not gore: flagged `foam` so the Red splatter setting keeps its colours.
+const mannequinSplat = Object.assign([0xe9dfc8, 0xcfc3aa], { foam: true });
 const mannequin = {
   ...shopper, id: 'mannequin', speed: 5.8, speedVariation: 0,
   gaits: null, gaitsByRound: null, acceleration: 16,
@@ -334,7 +336,7 @@ const mannequin = {
   attack: { ...shopper.attack, windupSeconds: .45, minWindupSeconds: .45,
     windupShrinkPerRound: 0, recoverSeconds: 1, missRecoverSeconds: 1 },
   plastic: { color: 0xe9dfc8, jointColor: 0x6b6464, tagColor: 0xc45177, roughness: .32 },
-  splatColors: [0xe9dfc8, 0xcfc3aa],
+  splatColors: mannequinSplat,
   // A plastic tap and a joint's creak with every step: only while it moves (frozen, it is silent). The click when it is
   // released (you looked away) is an alert: it is coming.
   sounds: { step: { name: 'mannequinStep', interval: .4, chance: 1, maxDistance: 16, profile: 'step' },
