@@ -687,3 +687,22 @@ test('stuffingLook includes shock so Electrified Fountain slow keeps a status gl
   assert.ok(stuffingLook.shock?.color > 0);
   assert.ok(stuffingLook.shock.strength > 0);
 });
+
+test('glitter confusion sparkles emit at workshopStuffings.glitter.confuse.sparkleSeconds', () => {
+  const t = fixture(), { g } = t;
+  const [z] = t.row([0]);
+  z.applyConfusion(5, 10, 'nailGun');
+  const { sparkle, sparkleSeconds } = workshopStuffings.glitter.confuse;
+  let sparkles = 0;
+  const orig = g.effects.confetti.bind(g.effects);
+  g.effects.confetti = (pos, dir, opts) => {
+    if (opts === sparkle) sparkles++;
+    return orig(pos, dir, opts);
+  };
+  // Tick for ~1 second; expect ~1 / sparkleSeconds + 1 emissions (initial + periodic).
+  const ticks = 60;
+  t.tick(ticks);
+  const expected = Math.floor((ticks / 60) / sparkleSeconds) + 1;
+  assert.ok(sparkles >= expected - 1 && sparkles <= expected + 1, `expected ~${expected} sparkles at ${sparkleSeconds}s cadence, got ${sparkles}`);
+  g.map.dispose();
+});

@@ -190,7 +190,7 @@ export function buildBogoModel(def, skinId) {
       const f = vm.fire;
       const r = vm.reload;
       const spacing = vm.gunSpacing + ((vm.adsGunSpacing ?? vm.gunSpacing) - vm.gunSpacing) * aimAmount;
-      const reloading = reloadWeight > 0.5;
+      const reloading = reloadWeight > 0;
       const p = Math.min(1, Math.max(0, reloadProgress ?? 0));
       const ramp = (u, a, b) => smooth(Math.min(1, Math.max(0, (u - a) / (b - a))));
 
@@ -248,8 +248,8 @@ export function buildBogoModel(def, skinId) {
         s.trigger.rotation.x = pull * f.triggerDegrees * DEG_TO_RAD;
         s.roll.rotation.x = -e * 0.5; // the label roll indexes with each shot
         s.tag.rotation.x = Math.sin(time * 2.3 + i) * 0.12 + e * 0.5 + lift * (0.35 - ramp(u, 0.14, 0.36) * 0.65); // swings, and jumps when its gun fires
-        s.magazine.position.y = magazineRest + turn.magOffset;
-        s.magazine.visible = turn.magVisible;
+        s.magazine.position.y = magazineRest + turn.magOffset * w;
+        s.magazine.visible = reloadWeight > 0.5 ? turn.magVisible : true;
       });
     },
 

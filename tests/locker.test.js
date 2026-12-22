@@ -101,7 +101,7 @@ test('keyboard and controller can reach guns, preview locked finishes and equip 
   assert.equal(t.screens.current, 'runMode', 'the current Play chooser remains intact');
 });
 
-test('real preview releases every model geometry, material and label texture on change and close', () => {
+test('real preview releases every per-model geometry, material and texture on change and close, leaving shared assets intact', () => {
   menuDom();
   const host = document.createElement('div');
   let scene, draws = 0, disposed = 0, lost = 0;
@@ -112,6 +112,7 @@ test('real preview releases every model geometry, material and label texture on 
     dispose() { disposed++; }, forceContextLoss() { lost++; },
   };
   const preview = createLockerPreview(host, { makeRenderer: () => renderer });
+  const isShared = (resource) => !!(resource.userData?.shared || resource.userData?.sharedSkinPattern || resource.userData?.sharedEnvMap);
   function resources() {
     const found = new Set();
     scene.traverse(node => {
@@ -122,19 +123,22 @@ test('real preview releases every model geometry, material and label texture on 
       }
     });
     return [...found].map(resource => {
-      const record = { resource, calls: 0 };
+      const record = { resource, shared: isShared(resource), calls: 0 };
       resource.addEventListener('dispose', () => record.calls++);
       return record;
     });
   }
   preview.show('stapleGun', skins.stapleGun[0].id); preview.render(1);
   const first = resources();
-  assert.ok(first.some(({ resource }) => resource.isTexture), 'brand label is included');
+  assert.ok(first.some(({ resource, shared }) => resource.isBufferGeometry && shared), 'shared gun housing geometry is present');
+  assert.ok(first.some(({ resource, shared }) => resource.isTexture && shared), 'shared brand label texture is present');
   preview.show('rivetRifle', skins.rivetRifle[0].id); preview.render(1);
-  assert.ok(first.every(({ calls }) => calls === 1));
+  assert.ok(first.filter(({ shared }) => !shared).every(({ calls }) => calls === 1), 'every per-instance resource is disposed');
+  assert.ok(first.filter(({ shared }) => shared).every(({ calls }) => calls === 0), 'shared geometries and brand textures are never disposed');
   const second = resources();
   preview.dispose();
-  assert.ok(second.every(({ calls }) => calls === 1));
+  assert.ok(second.filter(({ shared }) => !shared).every(({ calls }) => calls === 1));
+  assert.ok(second.filter(({ shared }) => shared).every(({ calls }) => calls === 0));
   assert.equal(host.children.length, 0);
   assert.equal(draws, 2); assert.equal(disposed, 1); assert.equal(lost, 1);
 });

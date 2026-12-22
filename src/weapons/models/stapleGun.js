@@ -34,6 +34,7 @@ const stapleBodyGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
   }
   return [nx, ny, z];
 });
+stapleBodyGeo.userData.shared = true;
 
 let cachedOfficeTex = null;
 function getOfficeBrandTexture(label) {
@@ -53,6 +54,7 @@ function getOfficeBrandTexture(label) {
   drawType(ctx, 'USE 1/2" CROWN', 7, 43, { role: 'wayfinding', size: 12, fill: label.ink, align: 'left', baseline: 'alphabetic', maxWidth: 114 });
   cachedOfficeTex = new THREE.CanvasTexture(canvas);
   cachedOfficeTex.colorSpace = THREE.SRGBColorSpace;
+  cachedOfficeTex.userData.shared = true;
   return cachedOfficeTex;
 }
 

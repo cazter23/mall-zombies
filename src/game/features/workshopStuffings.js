@@ -23,6 +23,7 @@ export function createBuildEffects({ events, gun, player, zombies, colliders, ef
   let firing = null; // the weapon id whose stuffing is going off right now (its instant kills belong to that gun)
   const killCounts = new Map(); // weapon id -> kills for Every 10th
   let emberTimer = 0;
+  let sparkleTimer = 0;
   let bubbleTimer = 0;
   const chest = (zombie) => from.copy(zombie.position).setY(zombie.position.y + CHEST_HEIGHT);
   const from = new THREE.Vector3(), to = new THREE.Vector3(), direction = new THREE.Vector3();
@@ -283,9 +284,16 @@ export function createBuildEffects({ events, gun, player, zombies, colliders, ef
     update(dt) {
       for (const [id, seconds] of heartCooldowns) heartCooldowns.set(id, Math.max(0, seconds - dt));
       updatePuddles(dt);
+      const { burn } = workshopStuffings.fryerOil, { sparkle, sparkleSeconds } = workshopStuffings.glitter.confuse;
+      sparkleTimer -= dt;
+      if (sparkleTimer <= 0) {
+        sparkleTimer = sparkleSeconds;
+        for (const zombie of zombies.zombies) {
+          if (zombie.isAlive && zombie.confusion) effects.confetti(chest(zombie), UP, sparkle);
+        }
+      }
       emberTimer -= dt;
       if (emberTimer > 0) return;
-      const { burn } = workshopStuffings.fryerOil, { sparkle } = workshopStuffings.glitter.confuse;
       emberTimer = Math.min(burn.emberSeconds, stuffingLook.statusSeconds);
       for (const zombie of zombies.zombies) {
         if (!zombie.isAlive) continue;
@@ -293,10 +301,7 @@ export function createBuildEffects({ events, gun, player, zombies, colliders, ef
           effects.confetti(chest(zombie), UP, stuffingLook.flame); // flames lick up the burning zombie
           effects.confetti(chest(zombie), UP, burn.ember);
         }
-        if (zombie.confusion) {
-          effects.confetti(chest(zombie), UP, sparkle);
-          effects.confetti(chest(zombie), UP, stuffingLook.hearts); // hearts float up off a confused one
-        }
+        if (zombie.confusion) effects.confetti(chest(zombie), UP, stuffingLook.hearts); // hearts float up off a confused one
         if (zombie.slowTimer > 0 && zombie.slowKind === 'smoothie') effects.confetti(chest(zombie), DOWN, stuffingLook.drip); // goo drips
       }
     },
@@ -304,6 +309,7 @@ export function createBuildEffects({ events, gun, player, zombies, colliders, ef
       heartCooldowns.clear();
       killCounts.clear();
       emberTimer = 0;
+      sparkleTimer = 0;
       bubbleTimer = 0;
       for (const puddle of puddles) {
         puddle.remaining = 0;

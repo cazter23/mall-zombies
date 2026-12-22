@@ -24,6 +24,7 @@ function getPartyBrandTexture() {
   drawType(ctx, 'TWIN FESTIVE SHELLS', 64, 36, { role: 'toyBody', size: 12, fill: '#06b6d4', maxWidth: 110 });
   partyBrandTex = new THREE.CanvasTexture(c);
   partyBrandTex.colorSpace = THREE.SRGBColorSpace;
+  partyBrandTex.userData.shared = true;
   return partyBrandTex;
 }
 

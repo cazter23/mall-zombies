@@ -113,3 +113,27 @@ test('ADS center sightline is unobstructed for bulky top-mounted weapons', () =>
     assert.equal(hits.length, 0, `${id} ADS crosshair blocked by ${hits[0]?.object?.name || 'unnamed mesh'}`);
   }
 });
+
+test('viewmodel.reset() clears wasGrounded and fallSpeed so a new run does not start with a landing dip', () => {
+  const vm = createViewmodel(defs, melee.boxCutter);
+  const idle = createViewmodel(defs, melee.boxCutter);
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 1.6, 0);
+  const def = weapons.stapleGun;
+  const weapon = { def, reloadProgress: null, magazine: def.magazineSize };
+  const fallingPlayer = {
+    yaw: 0, pitch: 0, grounded: false, stance: 'stand', sprintAmount: 0, bobPhase: 0,
+    velocity: new THREE.Vector3(0, -10, 0), stats: { walkSpeed: 5 }, vault: { progress: null },
+  };
+  const groundedPlayer = { ...fallingPlayer, grounded: true, velocity: new THREE.Vector3(0, 0, 0) };
+  // Simulate falling mid-air, then reset for a new run (advance idle once too so breathing phase matches).
+  vm.update(dt, camera, { weapon, shownDef: def, aimAmount: 0, player: fallingPlayer });
+  idle.update(dt, camera, { weapon, shownDef: def, aimAmount: 0, player: groundedPlayer });
+  vm.reset();
+  // Both viewmodels update grounded: reset vm must not trigger a landing dip.
+  vm.update(dt, camera, { weapon, shownDef: def, aimAmount: 0, player: groundedPlayer });
+  idle.update(dt, camera, { weapon, shownDef: def, aimAmount: 0, player: groundedPlayer });
+  const vmY = vm.getMuzzleWorldPosition(new THREE.Vector3()).y;
+  const idleY = idle.getMuzzleWorldPosition(new THREE.Vector3()).y;
+  assert.ok(Math.abs(vmY - idleY) < 1e-6, `no landing dip after reset (${vmY} vs ${idleY})`);
+});

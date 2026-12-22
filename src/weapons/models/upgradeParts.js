@@ -410,6 +410,11 @@ export function createUpgradeVisuals(model, gun = model.root) {
       holder.add(PARTS.wristband());
       holder.visible = false;
       gun.add(holder);
+      const cuffParent = gun.getObjectByName('rightCuff')?.parent ?? gun;
+      if (cuffParent !== gun) {
+        gun.updateMatrixWorld(true);
+        cuffParent.attach(holder);
+      }
       parts[id] = holder;
       continue;
     }

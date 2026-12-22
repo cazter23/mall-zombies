@@ -12,6 +12,7 @@ import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { scopeOverlay } from '../src/weapons/scope.js';
 import { zombieTypes } from '../src/config/zombies.js';
 import { buildWeaponModel } from '../src/weapons/models/index.js';
+import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
 
 const sg = weapons.stargazer;
 
@@ -165,4 +166,20 @@ test('the reload as the model shows it: the trigger hand works the bolt, the str
   const sounds = r.events.filter((e) => e.sound);
   assert.deepEqual(sounds.map((e) => e.sound), ['stargazerReloadOut', 'stargazerReloadIn', 'stargazerReloadReady']);
   for (const e of r.events) assert.ok(e.at > 0 && e.at < 0.95);
+});
+
+test('wristband attachment follows stargazerBoltArm during reload', () => {
+  const model = buildWeaponModel(sg);
+  const upgrades = createUpgradeVisuals(model);
+  upgrades.show({ attachments: { grip: 'wristband' } });
+  const boltArm = model.root.getObjectByName('stargazerBoltArm');
+  const wristband = upgrades.parts.wristband;
+  assert.equal(wristband.parent, boltArm, 'wristband is parented to stargazerBoltArm');
+  model.animate({ sinceFire: 9, reloadProgress: 0, reloadWeight: 0, loaded: true });
+  model.root.updateMatrixWorld(true);
+  const restPos = wristband.getWorldPosition(new THREE.Vector3());
+  model.animate({ sinceFire: 9, reloadProgress: 0.2, reloadWeight: 1, loaded: false });
+  model.root.updateMatrixWorld(true);
+  const boltPos = wristband.getWorldPosition(new THREE.Vector3());
+  assert.ok(boltPos.distanceTo(restPos) > 0.08, `wristband moves with boltArm during reload (${boltPos.distanceTo(restPos).toFixed(3)} m)`);
 });

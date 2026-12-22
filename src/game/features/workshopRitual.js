@@ -114,12 +114,18 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
 
   function hideGun() {
     if (!display) return;
-    display.removeFromParent();
+    const owned = new Set();
     display.traverse((o) => {
-      o.geometry?.dispose?.();
-      if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose?.());
-      else o.material?.dispose?.();
+      if (o.geometry && !o.geometry.userData?.shared) owned.add(o.geometry);
+      for (const m of [].concat(o.material ?? [])) {
+        owned.add(m);
+        for (const value of Object.values(m)) {
+          if (value?.isTexture && !value.userData?.shared && !value.userData?.sharedSkinPattern && !value.userData?.sharedEnvMap) owned.add(value);
+        }
+      }
     });
+    display.removeFromParent();
+    for (const resource of owned) resource.dispose?.();
     display = null;
   }
 

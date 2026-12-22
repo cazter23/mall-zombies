@@ -4,10 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { weapons } from '../src/config/weapons.js';
+import { weapons, melee } from '../src/config/weapons.js';
 import { clawMachine } from '../src/config/clawMachine.js';
 import { economy } from '../src/config/economy.js';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
+import { createViewmodel } from '../src/weapons/viewmodel.js';
+import { menuDom } from './helpers/menuDom.js';
 import { Weapon } from '../src/weapons/weapon.js';
 import { createPlayerStats } from '../src/player/stats.js';
 import { createPlayerGun } from '../src/weapons/playerGun.js';
@@ -164,4 +166,81 @@ test('the chute display shows the pair', () => {
   let guns = 0;
   display.traverse((o) => { if (o.name === 'bogoGun') guns++; });
   assert.equal(guns, 2);
+});
+
+test('empty BOGO click fires dryFire sound and viewmodel kick exactly once, not 6 times', () => {
+  const input = Object.create(Input.prototype);
+  input.held = new Set();
+  input.pressed = new Set();
+  input.padMove = { x: 0, y: 0 };
+  const stats = createPlayerStats();
+  const player = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), stats, grounded: true, stance: 'stand',
+    isSprinting: false, sprintAmount: 0, blockSprint() {}, getAim(o, d) { o.set(0, 1.6, 0); d.set(0, 0, -1); }, addRecoil() {} };
+  let vmDryFires = 0;
+  const sounds = [];
+  const gun = createPlayerGun({ def: bogo, stats, player, input, colliders: [], shootables: [],
+    effects: { tracer() {}, splat() {}, puff() {} },
+    viewmodel: { fire() {}, dryFire() { vmDryFires++; }, jolt() {}, getMuzzleWorldPosition: (out) => out.set(0, 1.6, 0) },
+    hud: { showHitMarker() {} }, sound: { play(name) { sounds.push(name); } } });
+  gun.weapon.magazine = 0;
+  gun.weapon.reserve = 0;
+  input.pressed.add('Mouse0');
+  for (let i = 0; i < 10; i++) {
+    gun.update(dt);
+    input.pressed.clear();
+  }
+  assert.equal(vmDryFires, 1, 'viewmodel dryFire fires once');
+  assert.equal(sounds.filter((s) => s === bogo.sounds.dryFire).length, 1, 'dryFire sound plays once');
+});
+
+test('meleeing while holding BOGO keeps the shared viewmodel handLight in a visible ancestor chain', () => {
+  menuDom();
+  const vm = createViewmodel([bogo], melee.boxCutter);
+  const camera = new THREE.PerspectiveCamera();
+  const weapon = new Weapon(bogo, createPlayerStats());
+  const player = {
+    yaw: 0, pitch: 0, grounded: true, stance: 'stand', sprintAmount: 0, bobPhase: 0,
+    velocity: new THREE.Vector3(), stats: createPlayerStats(), vault: { progress: null },
+  };
+  // Fire the left gun, then start a melee swing (which hides bogoLeftHand).
+  vm.fire(0, bogo, 'left');
+  vm.update(dt, camera, { weapon, shownDef: bogo, aimAmount: 0, meleeProgress: 0.3, player });
+  const mirror = vm.scene.getObjectByName('bogoLeftHand');
+  assert.equal(mirror.visible, false, 'left hand is hidden during melee');
+  let handLight = null;
+  vm.scene.traverse((o) => { if (o.isPointLight) handLight = o; });
+  assert.ok(handLight, 'handLight is in the viewmodel scene');
+  let cur = handLight;
+  while (cur) {
+    assert.equal(cur.visible, true, `ancestor ${cur.name || cur.type} stays visible`);
+    cur = cur.parent;
+  }
+});
+
+test('cancelling a BOGO reload eases guns and magazine smoothly to rest with no snap at 0.5', () => {
+  const model = buildWeaponModel(bogo);
+  const guns = [];
+  const mags = [];
+  model.root.traverse((o) => {
+    if (o.name === 'bogoGun') guns.push(o);
+    if (o.name === 'bogoMagazine') mags.push(o);
+  });
+  const r = bogo.viewmodel.reload;
+  // Pick a point during the left gun's drop phase where both tip > 0 and magOffset < 0.
+  const [t0, t1] = r.turns[0];
+  const dropMid = (r.magazineDrop[0] + r.magazineDrop[1]) / 2;
+  const p = t0 + dropMid * (t1 - t0);
+  const sample = (w) => {
+    model.animate({ sinceFire: 1, reloadProgress: p, reloadWeight: w, time: 1, aimAmount: 0 });
+    model.root.updateMatrixWorld(true);
+    return { x: Math.abs(worldX(guns[1])), magY: mags[1].position.y };
+  };
+  const rest = sample(0);
+  const w06 = sample(0.6);
+  const w04 = sample(0.4);
+  const w02 = sample(0.2);
+  // Tip-in moves left gun closer to 0 (smaller |x|), so easing out increases |x| monotonically toward rest.
+  assert.ok(w06.x < w04.x && w04.x < w02.x && w02.x < rest.x, `smooth x ease: ${w06.x} < ${w04.x} < ${w02.x} < ${rest.x}`);
+  // Magazine offset is negative while dropping, so easing out raises magY monotonically toward rest.
+  assert.ok(w06.magY < w04.magY && w04.magY < w02.magY && w02.magY < rest.magY, `smooth magY ease: ${w06.magY} < ${w04.magY} < ${w02.magY} < ${rest.magY}`);
 });

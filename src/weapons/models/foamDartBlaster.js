@@ -31,6 +31,7 @@ const blasterShellGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
   }
   return [nx, ny, z];
 });
+blasterShellGeo.userData.shared = true;
 
 let cachedToyBrandTex = null;
 function getToyBrandTexture() {
@@ -51,6 +52,7 @@ function getToyBrandTexture() {
   drawType(ctx, 'AGES 8-80 · PLAY TIME', 10, 46, { role: 'toyBody', size: 12, fill: '#f1faee', align: 'left', baseline: 'alphabetic', maxWidth: 140 });
   cachedToyBrandTex = new THREE.CanvasTexture(canvas);
   cachedToyBrandTex.colorSpace = THREE.SRGBColorSpace;
+  cachedToyBrandTex.userData.shared = true;
   return cachedToyBrandTex;
 }
 
