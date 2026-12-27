@@ -294,11 +294,13 @@ const COUNTERS = {
   },
 
   // The Closing Time rewards (slots 4 and 5, one copy per gun, all unlocked by the same win): the shift is won ('runWon' is announced the
-  // moment the van leaves, before the clock-out choice) in one of the skin's modes. A debug-assisted run earns nothing.
+  // moment the van leaves, before the clock-out choice) in one of the skin's modes. A debug-assisted or non-Closing-Time run earns nothing.
   closingWin({ skin, best }) {
     return {
       events: {
-        runWon({ summary }) {
+        runWon({ summary, reason }) {
+          if (reason && reason !== 'closingTime') return;
+          if (summary?.mode && summary.mode !== 'standard') return;
           if (summary?.won && !summary.assisted && skin.challenge.modes.includes(summary.closingMode)) best(1);
         },
       },
@@ -394,6 +396,7 @@ export function createChallenges({ events, state, save }) {
     return count;
   }
 
+  const blocked = () => state.assisted || state.mode === 'bossRush';
   const counters = [];
   const lifecycle = new Map();
   for (const [gunId, entries] of Object.entries(skins)) {
@@ -406,7 +409,7 @@ export function createChallenges({ events, state, save }) {
       });
       counters.push({ gunId, skinId: skin.id, counter });
       for (const [event, handler] of Object.entries(counter.events ?? {})) {
-        events.on(event, payload => { if (!state.assisted && !state.over) handler(payload); });
+        events.on(event, payload => { if (!blocked() && !state.over) handler(payload); });
       }
       for (const [event, handler] of Object.entries(counter.finish ?? {})) {
         if (!lifecycle.has(event)) lifecycle.set(event, []);
@@ -415,7 +418,7 @@ export function createChallenges({ events, state, save }) {
     }
   }
   for (const [event, handlers] of lifecycle) events.on(event, payload => {
-    if (state.assisted || (state.over && event !== 'runEnd')) return;
+    if (blocked() || (state.over && event !== 'runEnd')) return;
     for (const handler of handlers) handler(payload);
   });
   // Write prior eligible progress, including when the rest of the run became assisted (nothing new = no write).
@@ -461,7 +464,7 @@ export function createChallenges({ events, state, save }) {
     },
     update(dt) {
       ticks += 1;
-      if (state.assisted || state.over) return;
+      if (blocked() || state.over) return;
       for (const { counter } of counters) counter.update?.(dt);
     },
     /** Write unsaved progress now (main.js: the page is closing). No-op when storage is already current. */

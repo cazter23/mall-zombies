@@ -25,7 +25,10 @@ import { paint, bakeShopper, createShopperMaterial } from './shopperBake.js';
 import { buildCart } from './cartModel.js';
 import { createMannequinModel } from './mannequinModel.js';
 import { createMascotModel } from './mascotModel.js';
+import { createAnchorTenantModel } from './bosses/anchorTenantModel.js';
 import { dressJanitor, poseJanitor } from './bosses/janitorModel.js';
+import { dressGuard, poseGuard } from './bosses/guardModel.js';
+import { dressManager, poseManager } from './bosses/managerModel.js';
 import { dressEmployee } from './bosses/employeeModel.js';
 import { dressInfluencer, poseInfluencer } from './bosses/influencerModel.js';
 import { dressLastCustomer, poseLastCustomer } from './bosses/lastCustomerModel.js';
@@ -200,6 +203,7 @@ export function createZombieModel(type, options = {}) {
 }
 
 function buildZombieModel(type, { random = Math.random, appearance } = {}) {
+  if (type.eldritch) return createAnchorTenantModel(type);
   if (type.mascot) return createMascotModel(type, random);
   if (type.plastic) return createMannequinModel(type);
   const shopperLook = wearsShopperLook(type);
@@ -371,10 +375,12 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
   }
   if (dress) root.userData.appearance = { ...dress.summary };
 
-  if (type.id === 'janitor') dressJanitor(type, { upper, neck, arms, mat, block });
-  if (type.costume) dressEmployee(type, { upper, neck, arms, mat, block, ownedGeometry });
-  const influencerRig = type.appearance ? dressInfluencer(type, { upper, neck, arms, legs, mat, block, ownedGeometry }) : null;
-  const lastCustomerRig = type.id === 'lastCustomer' ? dressLastCustomer({ upper, neck, arms, mat, block, ownedGeometry }) : null;
+  const janitorRig = type.id === 'janitor' ? dressJanitor(type, { upper, neck, arms, mat, block, materials }) : null;
+  const guardRig = type.id === 'guard' ? dressGuard(type, { upper, neck, arms, materials }) : null;
+  const managerRig = type.id === 'manager' ? dressManager(type, { upper, neck, arms, materials }) : null;
+  if (type.costume && type.id !== 'manager') dressEmployee(type, { upper, neck, arms, mat, block, ownedGeometry });
+  const influencerRig = type.appearance ? dressInfluencer(type, { upper, neck, arms, legs, mat, block, ownedGeometry, materials }) : null;
+  const lastCustomerRig = type.id === 'lastCustomer' ? dressLastCustomer({ upper, neck, arms, mat, block, ownedGeometry, materials, cart }) : null;
 
   // A Shopper: every bone's painted pieces become one shared, vertex-coloured mesh drawn with its one material.
   let releaseBaked = null;
@@ -555,26 +561,25 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
       // Cart Pusher: hands on the handle (unless slamming), and the charge poses.
       if (cart) poseCart(zombie, type, armPose !== null);
       if (type.boss && zombie.isAlive && armPose === null) {
-        const pose = bossSpectacle.pose;
         if (type.id === 'influencer') {
-          poseInfluencer(type, zombie, influencerRig, { upper, neck, arms }, walkPhase);
+          poseInfluencer(type, zombie, influencerRig, { upper, neck, arms }, walkPhase, clock);
         } else if (type.id === 'janitor') {
-          poseJanitor(zombie, { upper, neck, arms }, walkPhase);
-        } else if (type.id === 'manager' && zombie.controlled) {
-          arms[0].shoulder.rotation.x = pose.pointingArm;
-          arms[0].elbow.rotation.x = pose.pointingElbow;
+          poseJanitor(zombie, janitorRig, { fall, upper, neck, arms, legs }, walkPhase, clock);
+        } else if (type.id === 'manager') {
+          poseManager(zombie, managerRig, { upper, neck, arms }, walkPhase, clock);
         } else if (lastCustomerRig) {
-          poseLastCustomer(zombie, lastCustomerRig, { upper, neck, arms }, frameTime);
-        } else if (type.id === 'guard' && zombie.state === 'chargeTelegraph') {
-          arms[1].shoulder.rotation.x = pose.radioArm;
-          arms[1].elbow.rotation.x = pose.radioElbow;
+          poseLastCustomer(zombie, lastCustomerRig, { upper, neck, arms, cart }, frameTime, clock);
+        } else if (type.id === 'guard') {
+          poseGuard(zombie, guardRig, { upper, neck, arms }, walkPhase, clock);
         }
       }
 
       // Flinch: jolt the upper body, shoulders and head back when shot, and flash white.
+      // Bosses with `bossFlinchScale` dampen flinch during authored telegraphs/downed poses so silhouettes stay readable under fire.
       const flinchDur = zombie.flinchDuration || type.flinchSeconds;
       const flinch = flinchDur > 0 ? clamp01(zombie.flinchTimer / flinchDur) : 0;
-      const strength = Math.min(2.2, zombie.flinchStrength ?? 1);
+      const flinchScale = zombie.bossFlinchScale ?? 1;
+      const strength = Math.min(2.2, zombie.flinchStrength ?? 1) * flinchScale;
       const isHead = zombie.flinchPart === 'head';
       const side = zombie.flinchSide ?? 1;
       const snap = flinch * flinch;
@@ -591,17 +596,24 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
       }
       // A hit flashes white with an eased decay; Build-A-Blaster status tints blend in underneath as the flash fades (zombies/statusTint.js).
       clock += frameTime;
-      const flash = flinch > 0 ? 0.52 * (flinch * flinch) : 0;
-      const glow = flash < 0.25 ? statusGlow(zombie, clock, glowColor) * (1 - flash * 2) : 0;
+      const bossExposed = !!(zombie.janitorDownExposed || zombie.guardExposed || zombie.managerExposed || zombie.influencerExposed || zombie.lorraineExposed);
+      const flashCap = bossExposed ? 0.18 : (flinchScale < 0.5 ? 0.28 : 0.52);
+      const flash = flinch > 0 ? flashCap * (flinch * flinch) : 0;
+      let glow = flash < 0.25 ? statusGlow(zombie, clock, glowColor) * (1 - flash * 2) : 0;
+      if (glow === 0 && bossExposed && zombie.isAlive) {
+        glowColor.setHex(zombie.guardExposed ? 0x7df9ff : zombie.influencerExposed ? 0xff6ee0 : 0xffc95b);
+        glow = 0.34;
+      }
       if (glow > 0) {
         const w = flash;
         for (const m of materials) {
+          if (!m.emissive) continue;
           m.emissive.copy(glowColor).multiplyScalar(glow);
           if (w > 0) { m.emissive.r += w; m.emissive.g += w; m.emissive.b += w; }
         }
         lastFlash = -1;
       } else if (flash !== lastFlash || lastGlow > 0) {
-        for (const m of materials) m.emissive.setScalar(flash);
+        for (const m of materials) if (m.emissive) m.emissive.setScalar(flash);
         lastFlash = flash;
       }
       lastGlow = glow;
@@ -649,9 +661,15 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
         const sink = Math.max(0, Math.min(1, (t - sinkStart) / type.sinkSeconds));
         root.position.y -= sink * 0.6;
       } else if (zombie.state !== 'spawning') {
-        // Down on Popcorn Butter: flat on its back, easing in as it falls and out as it gets up (the hitboxes follow: zombie.slipPose).
-        fall.rotation.x = (zombie.slipPose ?? 0) * workshopStuffings.popcornButter.puddle.slipAngle;
-        fall.rotation.y = 0;
+        if (type.id !== 'janitor') {
+          // Down on Popcorn Butter: flat on its back, easing in as it falls and out as it gets up (the hitboxes follow: zombie.slipPose).
+          fall.rotation.x = (zombie.slipPose ?? 0) * workshopStuffings.popcornButter.puddle.slipAngle;
+          fall.rotation.y = 0;
+          fall.rotation.z = 0;
+          fall.position.y = 0;
+        } else {
+          fall.rotation.y = 0;
+        }
       }
     },
 

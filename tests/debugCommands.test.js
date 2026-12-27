@@ -12,6 +12,7 @@ import { economy } from '../src/config/economy.js';
 import { weapons } from '../src/config/weapons.js';
 import { zombieTypes } from '../src/config/zombies.js';
 import { upgrades } from '../src/config/upgrades.js';
+import { attachmentsOf, withAttachment } from '../src/weapons/upgrades.js';
 import { createDebugCommands } from '../src/game/debugCommands.js';
 import { createDebugPanel } from '../src/ui/debugPanel.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
@@ -293,4 +294,99 @@ test('the mall is lit the same with or without the test range: the sky lights ar
   });
   withRange.g.map.dispose();
   without.g.map.dispose();
+});
+
+test('Boss Rush debug shortcuts: checkpoints, skipBossWait, bossPhase, killBoss (incl. Lorraine), bossRushKit, and keyless bossRush()', (t) => {
+  const run = headlessGame();
+  const { g, tick } = run;
+  t.after(() => g.map.dispose());
+
+  assert.deepEqual(['BracketLeft', 'BracketRight', 'Backslash'].map(keyLabel), ['[', ']', '\\']);
+  assert.equal(g.debug.resolve('BracketLeft', false).id, 'skipBossWait');
+  assert.equal(g.debug.resolve('BracketLeft', true).id, 'bossRushStage');
+  assert.equal(g.debug.resolve('BracketRight', false).id, 'bossPhase');
+  assert.equal(g.debug.resolve('BracketRight', true).id, 'killBoss');
+  assert.equal(g.debug.resolve('Backslash', false).id, 'bossRushKit');
+
+  // bossRushKit grants Platinum Rivet Rifle + Confetti Cannon with valid full ammo, full armour/health, pockets, and +25k points.
+  const ptsBefore = g.wallet.points;
+  g.debug.run('bossRushKit');
+  assert.equal(g.wallet.points, ptsBefore + 25000);
+  assert.equal(g.gun.owns('rivetRifle'), true);
+  assert.equal(g.gun.owns('confettiCannon'), true);
+  const rivet = g.gun.weaponFor('rivetRifle');
+  const confetti = g.gun.weaponFor('confettiCannon');
+  assert.equal(rivet.magazine, rivet.def.magazineSize, 'Rivet Rifle has full Platinum magazine');
+  assert.equal(rivet.reserve, rivet.reserveCap, 'Rivet Rifle has full finite reserve');
+  assert.equal(confetti.magazine, confetti.def.magazineSize, 'Confetti Cannon has full Platinum magazine');
+  assert.equal(confetti.reserve, confetti.reserveCap, 'Confetti Cannon has full finite reserve');
+  assert.ok(Number.isFinite(rivet.reserve) && rivet.reserve > 0);
+  assert.ok(Number.isFinite(confetti.reserve) && confetti.reserve > 0);
+  // Firing and reloading must consume real reserve ammo (never NaN or blocked reload).
+  rivet.magazine -= 5;
+  assert.equal(rivet.canReload, true, 'Rivet Rifle can reload normally');
+  rivet.startReload();
+  rivet.finishReload();
+  assert.equal(rivet.magazine, rivet.def.magazineSize);
+  assert.equal(rivet.reserve, rivet.reserveCap - 5);
+  assert.equal(g.health.armour.length, g.health.maxArmourLayers);
+  assert.ok(g.health.armour.every((hp) => hp === g.stats.armourLayerStrength));
+
+  // Re-running bossRushKit preserves attachments, active slot, custom equipment, and repairs damaged armour/health.
+  g.gun.setMods('confettiCannon', withAttachment(weapons.confettiCannon, g.gun.modsFor('confettiCannon'), 'laserPointer'));
+  g.gun.restore({ ...g.gun.serialize(), current: 1 }, weapons); // switch to Confetti Cannon
+  g.equipment.give('sentry', 1);
+  g.health.absorb(20); // damage outer armour layer without popping it
+  g.stats.health = 40;
+  g.debug.run('bossRushKit');
+  assert.equal(g.gun.def.id, 'confettiCannon', 'keeps active kit gun in hand');
+  assert.equal(attachmentsOf(g.gun.modsFor('confettiCannon')).sight, 'laserPointer', 'preserves fitted attachments');
+  assert.equal(g.equipment.status.lethal.id, 'sentry', 'refills custom pocket item instead of replacing it');
+  assert.equal(g.stats.health, g.stats.maxHealth, 'heals player health to full');
+  assert.ok(g.health.armour.every((hp) => hp === g.stats.armourLayerStrength), 'repairs damaged armour layers');
+
+  // Shift+[ jumps directly into Boss Rush Round 5 (Lorraine) even from standard mode.
+  assert.match(g.debug.run('bossRushStage'), /Round 5/);
+  assert.equal(g.state.mode, 'bossRush');
+  assert.equal(g.rounds.round, 5);
+  tick(2);
+  // [ skips entrance blackout lead -> Lorraine spawns; second [ clears her introTimer.
+  assert.match(g.debug.run('skipBossWait'), /Skipped entrance lead/);
+  assert.equal(g.bosses.active?.type.id, 'lastCustomer');
+  assert.ok(g.bosses.active.introTimer > 0);
+  g.debug.run('skipBossWait');
+  assert.equal(g.bosses.active.introTimer, 0);
+
+  // ] drops Lorraine to 50% -> then Speechless (1 HP); Shift+] cleanly finishes her -> Round 6 Ambush!
+  g.debug.run('bossPhase');
+  assert.ok(g.bosses.active.health <= g.bosses.active.maxHealth * 0.5);
+  g.debug.run('bossPhase');
+  tick(2);
+  assert.equal(g.bosses.active.state, 'speechless');
+  assert.match(g.debug.status().boss, /SPEECHLESS/);
+  assert.match(g.debug.run('killBoss'), /Defeated Lorraine Pruitt/);
+  tick(4);
+  assert.equal(g.rounds.round, 6, 'defeating Lorraine via killBoss advances directly into Round 6 Ambush');
+
+  // [ skips Round 6 fakeout ambush lead -> Anchor Tenant spawns -> ] steps P2 -> P3 -> 1 HP -> Shift+] triggers Victory!
+  g.debug.run('skipBossWait');
+  assert.equal(g.bosses.active?.type.id, 'anchorTenant');
+  g.debug.run('bossPhase');
+  tick(2);
+  assert.equal(g.bosses.active.eldritchPhase, 2);
+  assert.match(g.debug.status().boss, /P2/);
+  g.debug.run('bossPhase');
+  tick(2);
+  assert.equal(g.bosses.active.eldritchPhase, 3);
+  g.debug.run('killBoss');
+  tick(2);
+  assert.equal(g.state.won, true, 'defeating Anchor Tenant via killBoss triggers Boss Rush Victory');
+
+  // Keyless console helper: bossRush('overtime') & bossRush('finale')
+  g.resetRun();
+  assert.match(g.debug.run('bossRush', 'overtime'), /Round 7/);
+  assert.equal(g.rounds.round, 7);
+  assert.match(g.debug.run('bossRush', 'finale'), /1 HP/);
+  assert.equal(g.bosses.active?.type.id, 'anchorTenant');
+  assert.equal(g.bosses.active.health, 1);
 });

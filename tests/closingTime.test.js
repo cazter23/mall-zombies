@@ -1685,10 +1685,10 @@ test('the Last Customer has no random debut, retains the planned combat numbers 
   assert.equal(Object.hasOwn(type, 'firstRounds'), false);
   for (const roll of [0, 0.12, 0.5, 0.99]) assert.ok(![...chooseBossSchedule(() => roll).values()].includes(type.id));
   assert.equal(type.healthMultiplier, 17);
-  assert.equal(type.speed, 2.6);
+  assert.equal(type.speed, 3.5);
   assert.equal(type.attack.damage, 60);
   assert.equal(economy.killValues.lastCustomer, 2500);
-  assert.equal(type.barNotice, 'Returns accepted with receipt');
+  assert.equal(type.barNotice, null);
   assert.ok(Object.values(bossTypes).some((other) => other !== type && other.introSound === type.introSound));
   assert.deepEqual(getDeathReport({ type: 'zombie', boss: type.id }), deathReports.bosses.lastCustomer);
 });
@@ -1826,7 +1826,7 @@ test('the Last Customer calls four quota-funded Mall Walkers at each threshold t
     tick(30);
     assert.equal(spawned.length, cfg.count * (i + 1), 'no repeated request at the same threshold');
   }
-  assert.deepEqual(phases, ['backup', 'backup']);
+  assert.deepEqual(phases, ['backup', 'enrage', 'backup']);
   assert.equal(quota - g.rounds.remainingToSpawn, cfg.count * cfg.thresholds.length);
   const markers = g.map.spawnPoints.filter(({ zone }) => zone === cfg.zone);
   assert.equal(markers.length, 4);

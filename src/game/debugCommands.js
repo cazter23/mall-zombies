@@ -16,24 +16,102 @@
 // =============================================================================
 
 import { debug } from '../config/debug.js';
+import { kiosk } from '../config/kiosk.js';
 import { gunSkin, skins, skinDebug, challengeDebug } from '../config/skins.js';
 import { weapons } from '../config/weapons.js';
 import { mascotTypes, zombieTypes } from '../config/zombies.js';
 import { bossTypes } from '../config/bosses.js';
 import { MASCOT_VARIANT_IDS } from '../zombies/mascotVariants.js';
+import { armourDefaults } from '../player/stats.js';
 import { toggleDoors } from '../world/door.js';
 import { nextTier, withTier, tierById } from '../weapons/upgrades.js';
 
 const ZOMBIE_IDS = Object.keys(zombieTypes);
 const BOSS_IDS = Object.keys(bossTypes).sort((a,b)=>(bossTypes[a].firstRounds?.[0] ?? Infinity)-(bossTypes[b].firstRounds?.[0] ?? Infinity));
 const WALL_GUN_IDS = Object.keys(weapons).filter((id) => id !== 'stapleGun');
+const BOSS_RUSH_CHECKPOINTS = [1, 5, 6, 7];
 const nameOf = (id) => id.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
 
-export function createDebugCommands({ map, zombies, rounds, wallet, gun, health, player, arena, flashSales, bosses, wardrobe, features = null, equipment = null, challenges = null, closing = null, commands = debug.commands, onUse = null }) {
+function formatBossStatus(list) {
+  if (!list?.length) return null;
+  return list.map((z) => {
+    const pct = Math.max(0, Math.round((z.health / Math.max(1, z.maxHealth)) * 100));
+    const tag = z.introTimer > 0
+      ? 'INTRO'
+      : z.state === 'speechless'
+        ? 'SPEECHLESS'
+        : z.phaseShiftTimer > 0
+          ? (z.type.eldritch ? `P${z.eldritchPhase ?? 1} · SHIFT` : 'SHIFT')
+          : z.type.eldritch
+            ? `P${z.eldritchPhase ?? 1} · ${pct}%`
+            : z.enraged
+              ? `${pct}% · ENRAGED`
+              : `${pct}%`;
+    return `${z.type.name} (${tag})`;
+  }).join(' + ');
+}
+
+export function createDebugCommands({ map, zombies, rounds, wallet, gun, health, player, arena, flashSales, bosses, wardrobe, features = null, equipment = null, challenges = null, closing = null, state: gameState = null, setMode = null, commands = debug.commands, onUse = null }) {
   const clawMachine = () => features?.instanceOf('clawMachine') ?? null; // GRAB-A-GUN
   const state = { panelOpen: debug.panel.startOpen, zombieIndex: 0, bossIndex: 0, gunIndex: 0, mascotIndex: 0, goldIndex: 0, last: '' };
   const skinOverrides = new Map();
   const selectedZombie = () => ZOMBIE_IDS[state.zombieIndex];
+
+  function ensureBossRushMode() {
+    if (gameState?.mode === 'bossRush') return false;
+    if (!setMode) return false;
+    setMode('bossRush');
+    return true;
+  }
+
+  function defeatBoss(z) {
+    if (!z?.isAlive) return false;
+    z.introTimer = 0;
+    z.phaseShiftTimer = 0;
+    if (z.type.returnRequired) {
+      if (z.state !== 'speechless') {
+        z.takeHit({ damage: z.health, part: 'body', source: 'hazard' });
+        z.setState('speechless');
+      }
+      z.takeHit({ damage: z.health + 10, part: 'body', source: 'hazard', returnHit: true });
+      return true;
+    }
+    z.takeHit({ damage: z.health + 10, part: 'body', source: 'hazard' });
+    return true;
+  }
+
+  function advanceBossPhase(z) {
+    if (!z?.isAlive) return null;
+    z.introTimer = 0;
+    z.phaseShiftTimer = 0;
+    if (z.state === 'spawning') z.setState('chasing');
+    const frac = z.health / Math.max(1, z.maxHealth);
+    if (z.type.eldritch) {
+      const p2 = z.type.thresholds.phase2;
+      const p3 = z.type.thresholds.phase3;
+      if (frac > p2 + 0.01) {
+        z.health = Math.max(1, Math.floor(z.maxHealth * p2));
+        return `${z.type.name} -> Phase 2 (66%)`;
+      }
+      if (frac > p3 + 0.01) {
+        z.health = Math.max(1, Math.floor(z.maxHealth * p3));
+        return `${z.type.name} -> Phase 3 (33%)`;
+      }
+      z.health = 1;
+      return `${z.type.name} -> 1 HP`;
+    }
+    const enrageAt = z.type.enrage?.threshold ?? 0.5;
+    if (frac > enrageAt + 0.01) {
+      z.health = Math.max(1, Math.floor(z.maxHealth * enrageAt));
+      return `${z.type.name} -> Phase 2 (${Math.round(enrageAt * 100)}%)`;
+    }
+    if (z.type.returnRequired) {
+      z.takeHit({ damage: z.health, part: 'body', source: 'hazard' });
+      return `${z.type.name} -> Speechless (1 HP)`;
+    }
+    z.health = 1;
+    return `${z.type.name} -> 1 HP`;
+  }
 
   // Spawn a Mascot in a chosen costume at the open spawn point nearest you (the Mascot cap, and one Employee of the
   // Month at a time, still apply). `gold`: true / false, never rolled.
@@ -185,6 +263,92 @@ export function createDebugCommands({ map, zombies, rounds, wallet, gun, health,
       return 'The benchmark runs in the browser: on the title or pause screen, press Shift+B';
     },
 
+    // --- Boss Rush quick-test shortcuts ---
+    skipBossWait() {
+      if (rounds.inBreak) {
+        rounds.endBreak(0);
+        return `Skipped Round ${rounds.round} break`;
+      }
+      if (bosses?.inEntranceLead && bosses.skipLead?.()) {
+        return `Skipped entrance lead -> ${bosses.active?.type.name ?? 'boss'}`;
+      }
+      const actives = bosses?.actives ?? (bosses?.active ? [bosses.active] : []);
+      let cleared = 0;
+      for (const z of actives) {
+        if (z.introTimer > 0 || z.phaseShiftTimer > 0 || z.state === 'spawning') {
+          z.introTimer = 0;
+          z.phaseShiftTimer = 0;
+          if (z.state === 'spawning') z.setState('chasing');
+          cleared += 1;
+        }
+      }
+      if (cleared > 0) return `Cleared intro/phase-shift wait on ${cleared} boss${cleared === 1 ? '' : 'es'}`;
+      return 'No break, entrance lead, or intro timer active';
+    },
+
+    bossRushStage() {
+      const switched = ensureBossRushMode();
+      const cur = rounds.round;
+      const next = switched
+        ? 5
+        : (BOSS_RUSH_CHECKPOINTS.find((r) => r > cur) ?? BOSS_RUSH_CHECKPOINTS[0]);
+      rounds.jumpTo(next);
+      const label = next === 1 ? 'Murray' : next === 5 ? 'Lorraine (pre-ambush)' : next === 6 ? 'Anchor Tenant Ambush' : 'Overtime';
+      return `Boss Rush -> Round ${next} (${label})`;
+    },
+
+    bossPhase() {
+      const actives = bosses?.actives ?? (bosses?.active ? [bosses.active] : []);
+      if (!actives.length) return 'No active boss to phase-shift';
+      const notes = actives.map(advanceBossPhase).filter(Boolean);
+      return notes.join(' | ') || 'No live boss to phase-shift';
+    },
+
+    killBoss() {
+      const actives = [...(bosses?.actives ?? (bosses?.active ? [bosses.active] : []))];
+      if (!actives.length) return 'No active boss to defeat';
+      const names = [];
+      for (const z of actives) {
+        if (defeatBoss(z)) names.push(z.type.name);
+      }
+      return names.length ? `Defeated ${names.join(' & ')}` : 'No live boss to defeat';
+    },
+
+    bossRushKit() {
+      const kitIds = ['rivetRifle', 'confettiCannon'].filter((id) => weapons[id]);
+      if (kitIds.length && gun.restore) {
+        const saved = gun.serialize?.() ?? { slots: [], away: null };
+        const heldId = gun.def?.id ?? null;
+        const heldIndex = kitIds.indexOf(heldId);
+        gun.restore({
+          current: heldIndex >= 0 ? heldIndex : 0,
+          away: saved.away ?? null,
+          slots: kitIds.map((id) => {
+            const existing = saved.slots.find((s) => s.id === id);
+            return {
+              id,
+              mods: withTier(weapons[id], existing?.mods ?? [], 'platinum'),
+            };
+          }),
+        }, weapons);
+      }
+      const layerStrength = player?.stats?.armourLayerStrength ?? armourDefaults.armourLayerStrength;
+      if (health.restoreArmour) health.restoreArmour(Array(health.maxArmourLayers).fill(layerStrength));
+      else health.addArmour(health.maxArmourLayers);
+      if (player?.stats && !health.isDead) player.stats.health = player.stats.maxHealth;
+      if (equipment) {
+        for (const pocketId of kiosk.pockets) {
+          const heldId = equipment.status?.[pocketId]?.id;
+          const product = (heldId && kiosk.products[heldId]) || Object.values(kiosk.products).find((p) => p.pocket === pocketId);
+          if (!product) continue;
+          if (equipment.refill) equipment.refill(product.id, product.charges);
+          else equipment.give?.(product.id, product.charges);
+        }
+      }
+      wallet.earn(25000);
+      return 'Boss Rush kit: Platinum Rivet + Confetti, full armour/pockets, +25,000 pts';
+    },
+
     panel() {
       state.panelOpen = !state.panelOpen;
       return state.panelOpen ? 'Debug window shown' : 'Debug window hidden';
@@ -237,6 +401,42 @@ export function createDebugCommands({ map, zombies, rounds, wallet, gun, health,
       if (flashSales.active || flashSales.pending) return 'A Flash Sale or teaser is already active';
       return flashSales.teaseNow(mode) ? `Teaser: ${flashSales.pending.label}` : 'Nothing worth teasing right now';
     },
+    // Boss Rush console helper: bossRush(1..7 | 'ambush' | 'finale' | 'overtime' | 'victory')
+    bossRush(target = 6) {
+      ensureBossRushMode();
+      if (typeof target === 'number' && Number.isInteger(target) && target >= 1) {
+        rounds.jumpTo(target);
+        return `Boss Rush -> Round ${target}`;
+      }
+      if (target === 'ambush') {
+        rounds.jumpTo(6);
+        return 'Boss Rush -> Round 6 Fakeout Ambush (let it play!)';
+      }
+      if (target === 'finale') {
+        rounds.jumpTo(6);
+        const z = bosses?.summon?.('anchorTenant');
+        if (z) {
+          z.introTimer = 0;
+          z.health = 1;
+          return 'Boss Rush -> Anchor Tenant at 1 HP (1 shot triggers finale!)';
+        }
+        return 'Boss Rush -> Round 6 (Anchor Tenant pending)';
+      }
+      if (target === 'victory') {
+        rounds.jumpTo(6);
+        const z = bosses?.active ?? bosses?.summon?.('anchorTenant');
+        if (z) {
+          defeatBoss(z);
+          return 'Boss Rush -> Triggered Anchor Tenant Victory finale';
+        }
+        return 'Could not summon Anchor Tenant for victory';
+      }
+      if (target === 'overtime') {
+        rounds.jumpTo(7);
+        return 'Boss Rush -> Round 7 Double-Boss Overtime';
+      }
+      return 'Usage: bossRush(1..7 | "ambush" | "finale" | "overtime" | "victory")';
+    },
   };
 
   return {
@@ -263,7 +463,7 @@ export function createDebugCommands({ map, zombies, rounds, wallet, gun, health,
         alive: zombies.aliveCount,
         zombieType: nameOf(selectedZombie()),
         nextGun: weapons[WALL_GUN_IDS[state.gunIndex % WALL_GUN_IDS.length]].name,
-        boss: bosses?.active?.type.name ?? null,
+        boss: formatBossStatus(bosses?.actives?.length ? bosses.actives : (bosses?.active ? [bosses.active] : [])),
         nextBoss: bossTypes[BOSS_IDS[state.bossIndex]].name,
         god: health.invulnerable,
         panelOpen: state.panelOpen,

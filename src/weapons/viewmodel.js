@@ -574,7 +574,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     /** Couple the viewmodel lights to the active room grade & horror state while staying readable in dark corridors. */
     setLighting(grade) {
       if (!grade) return;
-      const scale = Math.max(0.42, Math.min(1.15, grade.exposure ?? 1));
+      const scale = Math.max(0.64, Math.min(1.15, grade.exposure ?? 1));
       vmHemi.intensity = baseHemiIntensity * scale;
       keyLight.intensity = baseKeyIntensity * scale;
       if (grade.tint) {

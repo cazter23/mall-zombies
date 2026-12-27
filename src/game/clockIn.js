@@ -10,23 +10,48 @@
 // =============================================================================
 
 import { economy } from '../config/economy.js';
+import { bossRush } from '../config/bossRush.js';
 
 /**
  * @param input   actionDown(action)
  * @param rounds  round, inBreak, breakRemaining, endBreak(lead)
  * @param events  the game's event bus: emits 'clockIn' { round, skipped }
+ * @param state   optional game state ({ mode })
  */
-export function createClockIn({ input, rounds, events }) {
+export function createClockIn({ input, rounds, events, state = null }) {
   const cfg = economy.rounds.clockIn;
+  const openerDelay = bossRush.show.openingShow?.clockInAt ?? 3.0;
+  const round1PrepMinSeconds = openerDelay + cfg.leadSeconds + 2;
   let holdTime = 0; // seconds the button has been held (armed presses only)
   let armed = false; // the press began while the offer was up
   let wasDown = false; // the button's state last tick (to spot a fresh press)
   let usedRound = 0; // the round whose break was already cut short
+  let round1Initial = 0; // initial Round 1 break length (distinguishes Boss Rush's 22 s prep window from Standard's 3 s wait)
+  let round1Elapsed = 0;
 
-  // Is there a break to end right now? (Not the wait before round 1, and not one already ended.)
+  events?.on?.('roundStart', ({ round }) => {
+    if (round === 1) {
+      round1Initial = Math.max(0, rounds.breakRemaining ?? 0);
+      round1Elapsed = 0;
+    }
+  });
+
+  function syncRound1() {
+    if (rounds.inBreak && rounds.round === 1) {
+      round1Initial = Math.max(round1Initial, rounds.breakRemaining ?? 0);
+    }
+  }
+
+  // Is there a break to end right now? (Standard skips the short 3 s wait before round 1; Boss Rush offers Clock-In
+  // on Round 1 once its ~3 s theatrical opener beat finishes so the player can jump straight into Bout 01 when ready.)
   function offered() {
-    return rounds.inBreak && rounds.round >= cfg.fromRound && rounds.round !== usedRound
-      && rounds.breakRemaining > cfg.leadSeconds;
+    if (!rounds.inBreak || rounds.round === usedRound || rounds.breakRemaining <= cfg.leadSeconds) return false;
+    if (rounds.round >= cfg.fromRound) return true;
+    syncRound1();
+    const isRound1Prep = state?.mode === 'bossRush' || round1Initial >= round1PrepMinSeconds;
+    if (!isRound1Prep) return false;
+    const elapsed = Math.max(round1Elapsed, round1Initial - rounds.breakRemaining);
+    return elapsed >= openerDelay;
   }
 
   function release() {
@@ -43,6 +68,10 @@ export function createClockIn({ input, rounds, events }) {
 
     // Fixed tick. `allowed` false (an open menu): the offer stays up but the button is ignored.
     update(dt, allowed = true) {
+      if (rounds.inBreak && rounds.round === 1) {
+        syncRound1();
+        round1Elapsed += dt;
+      }
       const down = allowed && input.actionDown(cfg.action);
       const fresh = down && !wasDown;
       wasDown = down;
@@ -62,6 +91,8 @@ export function createClockIn({ input, rounds, events }) {
       release();
       wasDown = false;
       usedRound = 0;
+      round1Initial = 0;
+      round1Elapsed = 0;
     },
   };
 }

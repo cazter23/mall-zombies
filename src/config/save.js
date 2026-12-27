@@ -7,7 +7,8 @@
 //   reasons     why the pause menu's Save & Quit is greyed out (the button shows the text).
 // =============================================================================
 export const save = {
-  version: 10, // 10: the integration of three branches that each bumped to 9 on their own (one number above all of them):
+  version: 11, // 11: Boss Rush & per-run rules (saveSteps gained 'mode' and 'runRules', so older builds must not load Boss Rush saves into the whole mall);
+  //             10: the integration of three branches that each bumped to 9 on their own (one number above all of them):
   //             trimmed 10-type incentives + jackpot tier (powerUps saves lastWasJackpot and jackpotRotation); Flash Sales
   //             save pending teasers and Doorbuster targets, pricing saves per-item discounts; stats gained ownBlastDamage
   //             (the Hi-Vis Vest's blast-proofing: an older save restored into it lost the vest's factor);

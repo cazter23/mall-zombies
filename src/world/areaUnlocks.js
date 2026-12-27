@@ -41,8 +41,8 @@ export function createAreaUnlocks({ zones, doors, connections }) {
     unlock,
     get sealed() { return sealed; },
     set sealed(value) { sealed = Boolean(value); },
-    openAll() {
-      for (const id of Object.keys(zones)) unlock(id);
+    openAll(options) {
+      for (const id of Object.keys(zones)) unlock(id, options);
     },
     reset() {
       for (const door of doors) door.reset();

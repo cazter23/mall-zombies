@@ -22,7 +22,7 @@ const mix = economy.zombieMix;
 const { shopper, shoplifter, mallWalker, cartPusher, mannequin } = zombieTypes;
 const theft = shoplifter.theft;
 const mascot = zombieTypes.mascot.mascot;
-const { janitor, guard, manager, influencer, lastCustomer } = bossTypes;
+const { janitor, guard, manager, influencer, lastCustomer, anchorTenant } = bossTypes;
 const rewardName = (id) => bossVouchers[id]?.name ?? powerUps.types?.[id]?.name ?? null;
 const titleCase = (text) => text.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 
@@ -149,44 +149,54 @@ export const guideEntries = [
   bossPage(janitor, {
     memo: 'Thirty-one years of service. Has never once been thanked. Has noticed.',
     notes: [
-      `Chases and swings like a Shopper with a mop. ${janitor.attack.damage} damage a hit.`,
-      `Leaves wet patches behind him, up to ${janitor.wetFloor.maxPatches} at once, ${janitor.wetFloor.seconds} seconds each. Standing in one cuts me to ${pct(janitor.wetFloor.speedFraction)} speed.`,
+      `Lobs buckets of suds marked with yellow Wet Floor signs (up to ${janitor.wetFloor.maxPatches}, or ${janitor.wetFloor.phase2MaxPatches} below half health; ${janitor.wetFloor.seconds}s each, ${pct(janitor.wetFloor.speedFraction)} speed), sweeps up close for ${janitor.sweep.damage}, and commits to a straight scrub rush (${janitor.rush.damage} damage).`,
+      `His braced push-mop softens frontal body shots to ${pct(janitor.guard.bodyMultiplier)} — aim for his head, flank him, or pop his backpack tank. Below half health, he switches to industrial cleaner and casts a foaming suds wave (${janitor.sudsWave.damage} damage) you can jump.`,
     ],
-    tip: 'Fight him in a big room and back away in a wide circle, not a straight line: his puddles are always where he has just been.',
+    tip: `Bait his committed rush through a Wet Floor sign and step aside: he wipes out for ${pct(janitor.rush.slipCrashFraction)} instant crash damage plus ${janitor.rush.downStableSeconds} seconds of ${janitor.rush.downDamageMultiplier}× whole-body damage. On a dry miss, shoot his backpack bleach tank (${pct(janitor.tank.ruptureChunkFraction)} burst) to spill a fresh slick right beneath him.`,
   }),
   bossPage(guard, {
     memo: 'Has apprehended four shoplifters and one very surprised delivery driver. Considers survival to be suspicious behaviour.',
     notes: [
-      `Charges from ${guard.charge.minRange} to ${guard.charge.maxRange} metres like a Cart Pusher, after a chime. ${guard.charge.damage} damage, and the taser slows me to ${pct(guard.taserSlow.speed)} speed for ${guard.taserSlow.seconds} second.`,
-      `At ${lock.thresholds.map(pct).join(' and ')} health he calls a lockdown. ${lock.alarmSeconds} second alarm, then the shutters round whatever area I'm standing in close for ${lock.seconds} seconds and ${lock.backup} ${lock.backupType === 'mallWalker' ? 'Mall Walkers' : 'zombies'} join in.`,
+      `Blows his whistle before a straight baton lunge (${guard.charge.minRange} to ${guard.charge.maxRange} metres, ${guard.charge.damage} damage) and winds up a laser-aimed taser shot (${guard.taserShot.damage} damage) that slows me to ${pct(guard.taserSlow.speed)} speed for ${guard.taserSlow.seconds} seconds.`,
+      `At ${lock.thresholds.map(pct).join(' and ')} health he triggers a lockdown: ${lock.alarmSeconds} second squelch, then surrounding shutters close for ${lock.seconds} seconds (or an EAS security pylon locks Atrium machines) while ${lock.backup} ${lock.backupType === 'mallWalker' ? 'Mall Walkers' : 'zombies'} respond.`,
     ],
-    tip: `${lock.headshots} headshots during the alarm or the lockdown break his radio: the shutters open and he can never call another. Dodge a charge and he is stunned for ${guard.charge.crashSeconds} seconds, taking ${extra(guard.charge.crashDamageTakenMultiplier)} more damage.`,
+    tip: `${lock.headshots} headshots, a shot to his flashing shoulder radio, or smashing his security pylon breaks lockdown for ${pct(lock.sabotageChunkFraction)} burst damage and a ${lock.sabotageStunSeconds}s stagger. Shoot his glowing taser capacitor mid-aim to short-circuit him (${pct(guard.taserShot.interrupt.chunkFraction)} burst, ${guard.taserShot.interrupt.stunSeconds}s stun); dodge a lunge for ${guard.charge.crashSeconds}s at ${extra(guard.charge.crashDamageTakenMultiplier)} damage.`,
   }),
   bossPage(manager, {
     memo: 'Would like a quick word. Please budget the rest of your life. His door is always open; that is how they got in.',
     notes: [
-      `Every ${report.interval} seconds he picks up to ${report.maxTargets} zombies near him and makes them ${extra(report.speed)} faster for ${report.seconds} seconds.`,
-      `At ${meet.thresholds.map(pct).join(' and ')} health he calls a Staff Meeting. He and the zombies near him stand still for ${meet.seconds} seconds and he takes ${extra(meet.damageTaken)} more damage. If it finishes, every zombie in the mall is ${extra(meet.speed)} faster and hits ${extra(meet.damage)} harder for ${meet.buffSeconds} seconds.`,
+      `Every ${report.interval} seconds he tethers up to ${manager.tether.maxMarked} Employees of the Quarter (green badges + clipboard tethers) who sprint ${extra(report.speed)} faster and soften his body shots to ${pct(manager.tether.armorBodyMultiplier)} while alive, and he flings telegraphed fans of spinning red FINAL WARNING memos (${manager.memoVolley.damage} damage).`,
+      `At ${meet.thresholds.map(pct).join(' and ')} health he wheels a rolling Q4 whiteboard in front of himself for a ${meet.seconds}-second Staff Meeting. If it finishes, every zombie in the mall is ${extra(meet.speed)} faster and hits ${extra(meet.damage)} harder for ${meet.buffSeconds} seconds.`,
     ],
-    tip: `Take ${pct(meet.cancelFraction)} of his health off during a meeting and it is cancelled: no bonus for them, and he is stunned for ${meet.stunSeconds} seconds. Save a full magazine for it.`,
+    tip: `Drop his tethered employees first (${pct(manager.tether.killChunkFraction)} morale shock each and strips his armor), strafe between the spinning memo fan, and during a Staff Meeting shoot the 3 red KPI hinges on his whiteboard to shatter it (${pct(meet.whiteboardCover.shatterChunkFraction)} burst, ${meet.whiteboardCover.stunDamageMultiplier}× stagger, and demoralized attendees) — or deal ${pct(meet.cancelFraction)} of his health to cancel it.`,
   }),
   bossPage(influencer, {
     memo: 'Is filming. Was always filming. Engagement is up eleven per cent since the incident, which she describes as "a rebrand".',
     notes: [
-      `Never attacks. Aims for a spot ${influencer.filming.minRange} to ${influencer.filming.maxRange} metres away and shifts every ${influencer.filming.relocateSeconds} seconds.`,
+      `Never attacks directly. Aims for a spot ${influencer.filming.minRange} to ${influencer.filming.maxRange} metres away, shifts every ${influencer.filming.relocateSeconds} seconds in a vaporwave trail, and launches hovering Ring-Light Camera Drones that pump her follower count and soften body shots to ${pct(influencer.drones.bodyDamageMultiplier)}.`,
       `Her follower count climbs on its own and every hit knocks it back, a headshot most. At ${fol.thresholds.join(', ')} per cent, ${fans.perThreshold} fans arrive; at ${fol.viral} she goes viral and ${fans.viralCount} more do. Fans are weak Mall Walkers and pay nothing.`,
-      `Within ${flash.range} metres she charges her phone flash for ${flash.windupSeconds} seconds. It only blinds me if I'm facing her.`,
+      `Within ${flash.range} metres she charges a world-space shutter-iris flash for ${flash.windupSeconds} seconds. Looking away or ducking behind cover denies the blind and her ${flash.caughtFanCount}-fan viral clip.`,
     ],
-    tip: 'Ignore the fans and keep shooting her: steady hits hold the count down, and the fans leave when she does. Turn away when the flash warning appears.',
+    tip: `Shoot down her orbiting Ring-Light Camera Drones to trigger Feed Drop (${pct(influencer.drones.feedDropChunkFraction)} burst, follower wipe, and a ${influencer.drones.staggerSeconds}s Signal Lost stagger at ${influencer.drones.exposedDamageMultiplier}× damage). Look away when the shutter iris widens so she misses the shot.`,
   }),
   bossPage(lastCustomer, {
     memo: 'Has a receipt. Has been waiting since before closing, and would like that noted. Associates are reminded that the customer is always right, and in this case also always there.',
     notes: [
-      `Turns up in Customer Parking the round after I validate parking. Charges like a Cart Pusher, ${lastCustomer.charge.damage} damage, and swings for ${lastCustomer.attack.damage} up close.`,
+      `Turns up in Customer Parking the round after I validate parking. Charges down a glowing Express Lane (${lastCustomer.charge.damage} damage) with frontal trolley armor (${pct(lastCustomer.cartArmor.bodyMultiplier)} body damage while charging), slams her purse to send out a jumpable golden CLEARANCE ring (${lastCustomer.purseSlam.damage} damage), and swings for ${lastCustomer.attack.damage} up close.`,
       `At ${lastCustomer.backup.thresholds.map(pct).join(' and ')} health, ${lastCustomer.backup.count} Mall Walkers arrive to back her up.`,
-      `Shooting her does NOT finish her. At the end of her health she goes Speechless for ${lastCustomer.speechlessSeconds} seconds. Miss that and she's back at ${pct(lastCustomer.recoverHealthFraction)}.`,
+      `Shooting her does NOT finish her. At the end of her health she goes Speechless under a glowing STAMP RETURNED beacon for ${lastCustomer.speechlessSeconds} seconds. Miss that and she's back at ${pct(lastCustomer.recoverHealthFraction)}.`,
     ],
-    tip: `While she is Speechless, return her: one shot from Return to Sender, or walk up and hold use for ${lastCustomer.handReturn.holdSeconds} seconds to stamp her by hand. Clear the Mall Walkers first so you can reach her. Dodge a charge and she is stunned for ${lastCustomer.charge.crashSeconds} seconds, taking ${extra(lastCustomer.charge.crashDamageTakenMultiplier)} more damage.`,
+    tip: `Matador her Express Lane charge into a wall, pillar, van or fountain to spill her sale boxes for ${pct(lastCustomer.wallCrash.chunkFraction)} crash damage and ${lastCustomer.wallCrash.punishSeconds}s at ${lastCustomer.wallCrash.damageMultiplier}× damage, jump the golden CLEARANCE ring, and when she goes Speechless use Return to Sender or hold use for ${lastCustomer.handReturn.holdSeconds}s to stamp her RETURNED.`,
+  }),
+  bossPage(anchorTenant, {
+    hiddenUntilSeen: true,
+    firstSeen: 'Signal Override',
+    memo: 'Leased the Grand Atrium skylight in October 1986. Lease term: perpetual. All inquiries are routed directly to Channel 86.',
+    notes: [
+      `Not a shopper and not staff. Floats above the floor and opens SMPTE Clearance Rifts that erupt after ${anchorTenant.rifts.chargeSeconds} seconds for ${anchorTenant.rifts.damage} damage, alongside bursts of cyan Dead-Channel Bolts.`,
+      `At ${pct(anchorTenant.thresholds.phase2)} and ${pct(anchorTenant.thresholds.phase3)} health its outer neon rings ignite, manifesting Mannequins, orbiting Channel Relay CRTs, jumpable Spatial Blink Signal Novas (${anchorTenant.blink.novaDamage} damage), and a dual-rail sweeping Broadcast Beam.`,
+    ],
+    tip: `Shatter an orbiting Channel Relay CRT to trigger Dead-Air Backlash (${pct(anchorTenant.relays.backlashChunkFraction)} burst, interrupts its beam, and drops the monolith to eye level for ${anchorTenant.relays.backlashSeconds}s at ${anchorTenant.relays.backlashDamageMultiplier}× damage). Jump the Signal Nova, duck behind Atrium pillars for the beam, and unload into the central CRT eye.`,
   }),
 ];
 

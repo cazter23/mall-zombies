@@ -35,7 +35,7 @@ import { scopeOverlay } from './weapons/scope.js';
 import { createPlayerBody } from './player/body.js';
 import { connectWardrobeAppearance } from './player/wardrobeAppearance.js';
 import { createSound } from './audio/sound.js';
-import { studioTracks, bossTrackId } from './audio/studioTracks.js';
+import { studioTracks, isCombatScore, selectScoreTrack } from './audio/studioTracks.js';
 import { paClips } from './audio/paClips.js';
 import { sfxClips } from './audio/sfxClips.js';
 import { createSettings, hasSavedSettings, readSavedSetting } from './game/settings.js';
@@ -67,8 +67,10 @@ import { createRocketView } from './fx/rocketView.js';
 import { createThrowableView } from './fx/throwableView.js';
 import { createKioskSpectacle } from './fx/kioskSpectacle.js';
 import { createVanLights } from './fx/vanLights.js';
+import { createBossRushShow } from './fx/bossRushShow.js';
 import { closingTime } from './config/closingTime.js';
 import { arenas as arenaConfig, arenaById } from './config/arenas.js';
+import { bossRush } from './config/bossRush.js';
 import { createLightPool, collectPointLights } from './fx/lightPool.js';
 import { batchStatic, freezeStatic, movedWhileFrozen } from './world/staticBatch.js';
 import { sheenEnvironment, applyMetalSheen, applyMetalSheenTracked, scaleMetalSheen } from './fx/metalSheen.js';
@@ -77,7 +79,7 @@ import { wireRunIntro } from './game/runIntro.js';
 import { atmosphere } from './config/environment.js';
 import { createPostProcessing } from './fx/postProcessing.js';
 import { createZoneGrading, gradeZoneAt } from './fx/zoneGrading.js';
-import { setRimDaylight, setStragglerPulse, syncStragglerHighlights } from './zombies/zombieRim.js';
+import { setRimDaylight, setRimBoost, setStragglerPulse, syncStragglerHighlights } from './zombies/zombieRim.js';
 import { createDetailCulling } from './fx/detailCulling.js';
 import { createRoomCulling } from './fx/roomCulling.js';
 import { createShaderWarmup, createFirstFrameGate } from './fx/shaderWarmup.js';
@@ -266,11 +268,15 @@ const zoneGrading = createZoneGrading({ zones: map.gradeZones, ...look.grading }
 // (map.horror.state: the horror layer's round darkness and power cuts, game/features/horror.js)
 // The haze (config/look.js grading fog): built once (so no shader recompiles later), its colour and density follow the grade.
 scene.fog = new THREE.FogExp2(0xffffff, 0);
+let bossRushShow = null;
 const gradeAt = (frameTime) => {
-  const grade = zoneGrading.update(frameTime, camera.position, look.runtime.zoneGrading, map.horror?.state, map.cinema?.presentation?.screen.userData.overdrive);
+  const stage = bossRushShow?.getStageMood?.() ?? null;
+  const mood = stage ? { ...(map.horror?.state ?? {}), stage } : map.horror?.state;
+  const grade = zoneGrading.update(frameTime, camera.position, look.runtime.zoneGrading, mood, map.cinema?.presentation?.screen.userData.overdrive);
   scene.fog.density = grade.fog;
   scene.fog.color.setRGB(grade.fogColor[0], grade.fogColor[1], grade.fogColor[2], THREE.SRGBColorSpace);
   setRimDaylight(grade.exposure); // (zombie edges: dark in bright areas, a light rim in dim ones: zombies/zombieRim.js)
+  setRimBoost(bossRushShow?.getRimBoost?.() ?? 1);
   viewmodel.setLighting(grade);
   scaleMetalSheen(worldMetals, look.metalSheen.intensity, THREE.MathUtils.clamp(grade.exposure, 0.22, 1.05));
   // The room reverb follows the same areas (config/audio.js roomOf): the Atrium rings, the corridors are tight, the lot is dry.
@@ -408,12 +414,14 @@ g.events.on('runReset', () => {
   rocketView.clear();
   throwableView.clear();
   saleTags.clear();
+  bossRushShow?.reset();
 });
 // A bought door going up: dust at its floor line and housing, light from the new area spilling through (game/doorOpenings.js).
 const doorOpenView = createDoorOpenView({ scene, events: g.events, effects, player });
 // Kiosk Kevin's show: Kevin's animation and shouts, the cola geyser, the glitter, the air-horn rings, bubble-wrap pops, the Sentry's flash and break-up.
 const kioskSpectacle = createKioskSpectacle({ scene, events: g.events, camera, kiosk: g.features.instanceOf('kiosk'), equipment: g.equipment, effects, sound, soundStage: g.soundStage });
 const vanLights = createVanLights({ scene, sound }); // Skylar's van: hazards once the run can be won, the drive-off to the receipt
+bossRushShow = createBossRushShow({ scene, map, effects, events: g.events, state: game, sound, rounds: g.rounds, getRules: () => g.rules }); // Boss Rush: 3D stage lighting, searchlights, spotlights, tracking halos, 5-lamp marquee & Victory finale
 // Shader warm-up (fx/shaderWarmup.js): every shader is compiled in the background behind the title and kept for the session, and
 // every object is drawn once into one pixel (a few per frame) so nothing compiles or uploads a texture mid-fight. It starts
 // again when a Graphics setting changes the shaders (the Visual effects path, the number of lamps). ?nowarmup: off, to compare.
@@ -467,21 +475,36 @@ const arenaPreviews = {
   startRoom: map.benchmarkShots.find(shot => shot.name === 'start room'),
   cinema: map.benchmarkShots.find(shot => shot.name === 'cinema screen'),
   parkingLot: map.benchmarkShots.find(shot => shot.name === 'parking lot'),
+  bossRush: map.benchmarkShots.find(shot => shot.name === 'atrium court'),
 };
 const titleCamera = createTitleCamera(map.titleShots, feel.titleScreen);
 const careerStats = createCareerStats();
-g.events.on('runEnd', ({ summary }) => screens.setCareerResult(careerStats.recordRun(summary)));
+g.events.on('runEnd', ({ summary, previousSummary = null }) => screens.setCareerResult(careerStats.recordRun(summary, { previousSummary })));
 function showWin(summary, clockedOut = false) {
   hud.setDimmed(true);
   screens.show('results', { ...g.receiptFor(summary), shiftComplete: true, clockedOut }); // (Classic: no checklist line)
 }
-g.events.on('runWon', ({ summary }) => {
+g.events.on('runWon', ({ summary, reason }) => {
   sound.stopPA?.();
+  if (reason === 'bossRush') {
+    // Record the Boss Rush clear immediately so the victory receipt shows NEW RECORD / career stats and
+    // closing the tab during the finale or receipt never drops the win (Overtime updates deltas on runEnd).
+    screens.setCareerResult(careerStats.recordRun(summary));
+    // Keep the player free to move, look around, and watch Anchor Tenant's 3D ring-shatter & breaking dawn!
+    bossRushShow.startVictory(() => {
+      game.winCelebrating = false;
+      haptics.stop();
+      game.padPlaying = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+      showWin(summary);
+    });
+    return;
+  }
   haptics.stop();
   game.padPlaying = false;
   hud.setDimmed(true);
-  vanLights.start(() => showWin(summary)); // the van starts, its lights come on, the screen fades to the receipt (the run is frozen)
   if (document.pointerLockElement) document.exitPointerLock();
+  vanLights.start(() => showWin(summary)); // the van starts, its lights come on, the screen fades to the receipt (the run is frozen)
 });
 
 function enterPlaying() {
@@ -502,12 +525,16 @@ function play({ pad }) {
     input.requestLock(); // playing starts when the lock is granted (onLockChange below)
   }
 }
+function modeKicker() {
+  if (game.mode === 'bossRush') return bossRush.hud.pauseKicker;
+  return arenaById(game.arena)?.name ?? null;
+}
 function runSoFar() {
   return {
     round: rounds.round, points: wallet.points, time: g.runStats.timeAlive, kills: g.runStats.kills,
     outfit: g.outfitRail.snapshot(), closing: game.showClosingGuidance ? g.closing.checklist : null,
     canSave: g.saveGame.canSave(), // Save & quit: greyed with the reason when it can't save now
-    arena: arenaById(game.arena)?.name ?? null, // (arena survival: the pause card names it)
+    arena: modeKicker(), // (Boss Rush / Arena Survival: the pause card names it)
   };
 }
 function pauseRun() {
@@ -525,7 +552,7 @@ function freshRun(how) {
   screens.setCareerResult(null);
   sound.stopPA?.();
   resetRun();
-  screens.show('pause', { fresh: true, closing: game.showClosingGuidance ? [] : null, arena: arenaById(game.arena)?.name ?? null });
+  screens.show('pause', { fresh: true, closing: game.showClosingGuidance ? [] : null, arena: modeKicker() });
   hud.setDimmed(true);
   play(how);
 }
@@ -536,13 +563,15 @@ function goToTitle({ saved = false } = {}) {
   // A won run left by Quit to title is recorded first. Not after Save & quit: that run goes on after Continue and is
   // recorded once, when it really ends (a save that is never continued is never recorded, like any run left unwon).
   if (!saved) g.leaveRun();
-  game.arena = null; // (the title shows the whole mall: an arena is applied again when one is chosen, or by Continue)
   sound.stopPA?.();
-  resetRun();
+  // (the title shows the whole mall: Boss Rush / an arena is applied again when chosen, or by Continue)
+  if (!g.setMode('standard')) resetRun();
   benchForm?.update(null);
   rangeReadout?.update(null);
   movementReadout?.update(null);
-  screens.setArenaBests(careerStats.snapshot().arenas); // (Extra Modes shows the best round filed in each arena)
+  const careerSnap = careerStats.snapshot();
+  screens.setArenaBests(careerSnap.arenas); // (Extra Modes shows the best round filed in each arena)
+  screens.setBossRushBest?.(careerSnap.bossRush);
   screens.setCareerResult(null);
   screens.setContinue(g.saveGame.peek()); // "Continue · Round N" while a save exists
   // The save slot's notice (an older save discarded, a newer one left alone) goes on the title itself: a HUD announcement
@@ -577,7 +606,7 @@ function commitNewShift() {
 
 // The title's mode chooser (ui/runStart.js): stores the mode and asks to play. On a controller it commits at once;
 // with the mouse it waits until the browser grants pointer lock before applying an arena or discarding a save.
-const runStart = createRunStart({ game, screens, settings, play, setArena: g.setArena, onStart: commitNewShift });
+const runStart = createRunStart({ game, screens, settings, play, setArena: g.setArena, setMode: g.setMode, onStart: commitNewShift });
 screens.on('continue', continueRun);
 screens.on('saveQuit', saveAndQuit);
 screens.on('resume', play);
@@ -603,13 +632,18 @@ screens.on('guide', () => screens.show('guide'));
 screens.on('challenges', () => screens.show('challenges'));
 connectChallengeTracker({ events: g.events, tracker: hud.challengeTracker, pins: challengePins, save: skinSave, challenges: g.challenges, sound, guideSave });
 window.addEventListener('pagehide', () => { g.challenges.flush(); g.guide.flush(); }); // closing the tab mid-run keeps the skin progress it earned
-wireRunIntro({ events: g.events, hud, sound, arenaLine: () => arenaById(game.arena)?.pa ?? null }); // (an arena opens with its own line) // the PA's opening line as round 1 begins
+wireRunIntro({
+  events: g.events,
+  hud,
+  sound,
+  modeLine: () => (game.mode === 'bossRush' ? bossRush.pa.intro : arenaById(game.arena)?.pa ?? null),
+}); // the PA's opening line as round 1 begins
 screens.on('controls', () => controlsMenu.open());
 screens.on('notices', () => noticesMenu.open());
 
 input.onLockChange((locked) => {
   if (locked) {
-    if (game.winPending || game.over || !runStart.acceptsLock()) {
+    if ((game.winPending && !game.winCelebrating) || game.over || !runStart.acceptsLock()) {
       document.exitPointerLock();
       return;
     }
@@ -711,14 +745,39 @@ function render(alpha, frameTime) {
   sound.updateSpatial();
   // (Before the title's early return, so both go quiet and dark when a run is left for the title.)
   vanLights.update(frameTime, { ready: g.closing.readyToLeave && !game.won && !game.over, won: game.won && !game.over, listener: camera.position });
-  // Boss & Last Call scores: per-boss themes in Studio mode, Last Call in both modes.
-  // They fade out under a menu, as the radio does, and start again from the top on Resume.
-  const wantedScore = game.running && !game.over && g.bosses.active ? bossTrackId(g.bosses.active.type.id) : null;
-  if (wantedScore !== activeScoreId) {
-    const wasFinale = activeScoreId === 'lastCall';
-    activeScoreId = wantedScore;
-    if (wantedScore) sound.playScore(wantedScore);
-    else sound.stopScore({ resolve: wasFinale && g.closing.lastCustomerDefeated });
+  bossRushShow.update(frameTime);
+  // Boss, Last Call & Boss Rush scores: per-boss themes (R1-R6), Overtime anthem (R7+), Breaking-Dawn Victory,
+  // and Intermission prep groove. Fade out under a pause menu, and stay alive on the Boss Rush Victory receipt.
+  const wantedScore = selectScoreTrack({
+    mode: game.mode,
+    running: game.running,
+    over: game.over,
+    won: game.won,
+    winPending: game.winPending,
+    victoryScreen: screens.current === 'results',
+    round: g.rounds.round,
+    victoryRound: g.rules.victoryRound ?? bossRush.rules.victoryRound,
+    activeBossId: g.bosses.active?.type.id ?? null,
+    inBreak: g.rounds.inBreak,
+    inOpening: bossRushShow.inOpening,
+    inEntranceLead: g.bosses.inEntranceLead,
+    finaleStage: bossRushShow.finaleStage,
+  });
+  const wantedScoreId = wantedScore?.trackId ?? null;
+  if (wantedScoreId !== activeScoreId) {
+    const prevScoreId = activeScoreId;
+    activeScoreId = wantedScoreId;
+    if (wantedScore) sound.playScore(wantedScore.trackId, { synthFallback: wantedScore.synthFallback });
+    else {
+      const wasFinale = prevScoreId === 'lastCall';
+      const bossRushResolve = game.mode === 'bossRush'
+        && isCombatScore(prevScoreId)
+        && !game.winPending
+        && game.running
+        && !game.over
+        && g.bosses.actives.length === 0;
+      sound.stopScore({ resolve: (wasFinale && g.closing.lastCustomerDefeated) || bossRushResolve });
+    }
   }
 
   const titleOn = screens.showsFlyover && !benchmark.active;
@@ -864,6 +923,7 @@ function render(alpha, frameTime) {
   // The line under the round box: the shutter until the Hallway is owned, then (Directed only) Closing Time's next step.
   const shutterShut = g.map.zones[objectiveArea]?.open === false;
   hud.setObjective(game.over ? null
+    : game.mode === 'bossRush' ? bossRush.hud.subtitle(rounds.round, g.rules.victoryRound ?? bossRush.rules.victoryRound, g.rules.displayVictoryRound ?? bossRush.rules.displayVictoryRound)
     : game.arena ? `${arenaById(game.arena).name} · ${arenaConfig.sealed}` // (arena survival: the exits stay shut all run)
     : shutterShut ? ui.startObjective.text.replace('{price}', g.pricing.priceOf('door', objectiveArea).toLocaleString('en-US'))
       : game.showClosingGuidance ? g.closing.nextStep : null);
@@ -885,10 +945,10 @@ function render(alpha, frameTime) {
   sound.setTapeWear(tapeWear(rounds.round, look.runtime.horror !== false)); // (the radio wears out with the later rounds)
   {
     const active = game.running && !game.over && !game.menu;
-    if (!minimapPlan || minimapMap !== g.map || minimapArena !== game.arena) {
+    if (!minimapPlan || minimapMap !== g.map || minimapArena !== g.map.arena) {
       minimapPlan = buildMinimapPlan(g.map, g.colliders);
       minimapMap = g.map;
-      minimapArena = game.arena;
+      minimapArena = g.map.arena;
     }
     stragglersScratch.length = 0;
     if (active && minimapPlan && activeStragglerZombies.length) {

@@ -28,6 +28,7 @@ import { wardrobeLook } from '../config/wardrobe.js';
 import { createOutfitRail } from './outfitRail.js';
 import { createBossFlashView } from './bossFlash.js';
 import { createNoticeHistory } from './noticeHistory.js';
+import { boutCardEmblemSvg } from './boutCardArt.js';
 import { createChallengeTracker } from './challengeTracker.js';
 
 function el(tag, className) {
@@ -202,6 +203,31 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   }
   const skinToast = makeToast('skin-unlock-toast', skinNotices.toastTitle);
   const discoveryToast = makeToast('skin-unlock-toast incentive-discovery-toast', powerUps.meter.newDiscoveryLabel);
+  // Boss Rush theatrical bout card: kinetic 1986 broadcast / arcade title slam with bespoke SVG emblem & themed accents.
+  const boutCard = el('div', 'bout-card');
+  boutCard.setAttribute('role', 'status');
+  const boutWatermark = el('div', 'bout-card-watermark');
+  boutWatermark.setAttribute('aria-hidden', 'true');
+  const boutSheen = el('div', 'bout-card-sheen');
+  boutSheen.setAttribute('aria-hidden', 'true');
+  const boutEmblem = el('div', 'bout-card-emblem');
+  boutEmblem.setAttribute('aria-hidden', 'true');
+  const boutCopy = el('div', 'bout-card-copy');
+  const boutTop = el('div', 'bout-card-top');
+  const boutBadge = el('span', 'bout-card-badge');
+  const boutKicker = el('span', 'bout-card-kicker');
+  boutTop.append(boutBadge, boutKicker);
+  const boutTitle = el('div', 'bout-card-title');
+  const boutSub = el('div', 'bout-card-sub');
+  const boutTagline = el('div', 'bout-card-tagline');
+  boutCopy.append(boutTop, boutTitle, boutSub, boutTagline);
+  const boutStamp = el('div', 'bout-card-stamp');
+  boutStamp.hidden = true;
+  const boutBar = el('div', 'bout-card-bar');
+  boutBar.setAttribute('aria-hidden', 'true');
+  boutCard.append(boutWatermark, boutSheen, boutEmblem, boutCopy, boutStamp, boutBar);
+  hud.append(boutCard);
+  let boutCardTimer = null;
   function clearNotices() {
     announcements.clear();
     skinToast.hide();
@@ -209,6 +235,9 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     clearTimeout(purchaseTimer);
     purchaseStamp.classList.remove('show');
     roundBanner.classList.remove('show');
+    clearTimeout(boutCardTimer);
+    boutCardTimer = null;
+    boutCard.classList.remove('show', 'overtime', 'glitch');
     butter.classList.remove('show');
     certificate.hide();
     damageIndicators.replaceChildren();
@@ -280,21 +309,99 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   });
   hud.append(roundBanner);
 
-  const bossBar = el('section', 'boss-bar');
-  bossBar.hidden = true;
-  const bossKicker = el('div', 'boss-kicker');
-  bossKicker.hidden = true;
-  const bossWarning = el('span', 'boss-warning');
-  bossWarning.textContent = '!';
-  bossWarning.setAttribute('aria-hidden', 'true');
-  const bossNotice = el('span', 'boss-notice');
-  bossKicker.append(bossWarning, bossNotice);
-  const bossName = el('strong', 'boss-name');
-  const bossTitle = el('span', 'hud-label');
-  const bossHealth = el('progress', 'boss-health');
-  bossBar.append(bossKicker, bossName, bossTitle, bossHealth);
-  hud.append(bossBar);
-  let displayedBoss = null;
+  const bossBarStack = el('div', 'boss-bar-stack');
+  bossBarStack.hidden = true;
+  function createBossBarSlot() {
+    const bar = el('section', 'boss-bar');
+    bar.hidden = true;
+    const kicker = el('div', 'boss-kicker');
+    kicker.hidden = true;
+    const warning = el('span', 'boss-warning');
+    warning.textContent = '!';
+    warning.setAttribute('aria-hidden', 'true');
+    const notice = el('span', 'boss-notice');
+    kicker.append(warning, notice);
+    const name = el('strong', 'boss-name');
+    const title = el('span', 'hud-label');
+    const healthWrap = el('div', 'boss-health-wrap');
+    const healthTrail = el('div', 'boss-health-trail');
+    healthTrail.setAttribute('aria-hidden', 'true');
+    const health = el('progress', 'boss-health');
+    healthWrap.append(healthTrail, health);
+    bar.append(kicker, name, title, healthWrap);
+    bossBarStack.append(bar);
+    let displayed = null;
+    let lastHp = -1;
+    let lastNotice = null;
+    let chunkTimer = null;
+    return {
+      update(zombie) {
+        if (zombie !== displayed) {
+          displayed = zombie;
+          lastHp = -1;
+          lastNotice = null;
+          clearTimeout(chunkTimer);
+          bar.classList.remove('chunk-flash');
+          bar.hidden = !zombie;
+          bar.setAttribute('data-boss', zombie?.type.id ?? '');
+          bar.classList.toggle('boss-bar-janitor', zombie?.type.id === 'janitor');
+          kicker.hidden = !zombie?.type.barNotice;
+          if (zombie) {
+            warning.textContent = zombie.type.barSymbol ?? '!';
+            notice.textContent = zombie.type.barNotice ?? '';
+            lastNotice = notice.textContent;
+            name.textContent = zombie.type.name;
+            title.textContent = zombie.type.title;
+            health.setAttribute('aria-label', `${zombie.type.name} health`);
+            health.max = zombie.maxHealth;
+            if (healthTrail.style) healthTrail.style.width = '100%';
+          }
+        }
+        if (zombie) {
+          const entering = zombie.introTimer > 0 && zombie.introDuration > 0;
+          const shifting = zombie.phaseShiftTimer > 0;
+          const tone = (!entering && !shifting) ? (zombie.bossBarState?.tone ?? null) : null;
+          bar.classList.toggle('entering', entering);
+          bar.classList.toggle('phase-shift', shifting);
+          bar.classList.toggle('enraged', Boolean(zombie.enraged));
+          bar.classList.toggle('tone-guard', tone === 'guard');
+          bar.classList.toggle('tone-warn', tone === 'warn');
+          bar.classList.toggle('tone-exposed', tone === 'exposed');
+          const hp = entering
+            ? Math.round(zombie.maxHealth * (1 - zombie.introTimer / zombie.introDuration))
+            : Math.max(0, zombie.health - (zombie.type.damageFloor ?? 0));
+          if (hp !== lastHp) {
+            const dropFrac = lastHp > hp && zombie.maxHealth > 0 ? (lastHp - hp) / zombie.maxHealth : 0;
+            lastHp = hp;
+            health.value = hp;
+            const pct = zombie.maxHealth > 0 ? Math.max(0, Math.min(100, (hp / zombie.maxHealth) * 100)) : 0;
+            if (healthTrail.style) healthTrail.style.width = `${pct.toFixed(1)}%`;
+            if (!entering && dropFrac >= 0.08) {
+              bar.classList.add('chunk-flash');
+              clearTimeout(chunkTimer);
+              chunkTimer = setTimeout(() => bar.classList.remove('chunk-flash'), 420);
+            }
+          }
+          let nextNotice = zombie.bossBarState?.notice ?? zombie.type.phaseNotices?.[zombie.eldritchPhase] ?? zombie.type.barNotice ?? '';
+          if (zombie.type.speechlessNotice && zombie.state === 'speechless') nextNotice = zombie.type.speechlessNotice;
+          else if (zombie.followers !== undefined && !zombie.bossBarState?.notice) nextNotice = `${zombie.type.barNotice}: ${Math.floor(zombie.followers)}%`;
+          if (entering) nextNotice = zombie.type.eldritch ? 'SIGNAL OVERRIDE · DESCENDING' : 'ENTERING THE ATRIUM';
+          else if (shifting) {
+            nextNotice = zombie.type.eldritch
+              ? (zombie.eldritchPhase >= 3 ? 'PHASE 3 · FULL TRANSMITTER POWER' : 'PHASE 2 · SIGNAL WIDENING')
+              : 'PHASE 2 · OVERTIME SHIFT';
+          }
+          kicker.hidden = !nextNotice;
+          if (nextNotice !== lastNotice) {
+            lastNotice = nextNotice;
+            notice.textContent = nextNotice;
+          }
+        }
+      },
+    };
+  }
+  const bossSlots = [createBossBarSlot()];
+  hud.append(bossBarStack);
 
   // A small intercom unit: permanent station identification above the current message.
   const announceBanner = el('div', 'announce-banner');
@@ -448,7 +555,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const leftStack = el('div', 'hud-left-stack');
   leftStack.append(roundCounter, objectiveLine, checklist, challengeTracker.element, clockIn, incentives.element, ritualTicket.element);
   const topStack = el('div', 'hud-top-stack');
-  topStack.append(bossBar, roundBanner, ...closingLines.map(({ marker }) => marker.element), bagMarker.element);
+  topStack.append(bossBarStack, roundBanner, ...closingLines.map(({ marker }) => marker.element), bagMarker.element);
   const rightStack = el('div', 'hud-right-stack');
   rightStack.append(saleTag, clawTag, announceBanner, skinToast.element, discoveryToast.element, certificate.element);
   hud.append(leftStack, topStack, rightStack);
@@ -467,8 +574,6 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   let lastFull = null;
   let uiScale = 1, textSize = 1;
   const refreshTextLayout = () => document.documentElement.classList.toggle('ui-expanded', uiScale * textSize > 1.35);
-  let lastBossHp = -1;
-  let lastBossNotice = null;
   let lastOrderOpen = false;
   let lastFittingOpen = false;
   let lastRoundFlashing = false;
@@ -488,39 +593,15 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     setUiScale(value) { uiScale = value; document.documentElement.style.setProperty('--ui-scale', value); refreshTextLayout(); },
     setTextSize(value) { textSize = value; document.documentElement.style.setProperty('--ui-text-scale', value); refreshTextLayout(); },
 
+    setBosses(list) {
+      const bosses = Array.isArray(list) ? list.filter(Boolean) : [];
+      bossBarStack.hidden = bosses.length === 0;
+      while (bossSlots.length < bosses.length) bossSlots.push(createBossBarSlot());
+      for (let i = 0; i < bossSlots.length; i++) bossSlots[i].update(bosses[i] ?? null);
+    },
+
     setBoss(zombie) {
-      if (zombie !== displayedBoss) {
-        displayedBoss = zombie;
-        lastBossHp = -1;
-        lastBossNotice = null;
-        bossBar.hidden = !zombie;
-        bossBar.setAttribute('data-boss', zombie?.type.id ?? '');
-        bossBar.classList.toggle('boss-bar-janitor', zombie?.type.id === 'janitor');
-        bossKicker.hidden = !zombie?.type.barNotice;
-        if (zombie) {
-          bossWarning.textContent = zombie.type.barSymbol ?? '!';
-          bossNotice.textContent = zombie.type.barNotice ?? '';
-          lastBossNotice = bossNotice.textContent;
-          bossName.textContent = zombie.type.name;
-          bossTitle.textContent = zombie.type.title;
-          bossHealth.setAttribute('aria-label', `${zombie.type.name} health`);
-          bossHealth.max = zombie.maxHealth;
-        }
-      }
-      if (zombie) {
-        const hp = Math.max(0, zombie.health - (zombie.type.damageFloor ?? 0));
-        if (hp !== lastBossHp) {
-          lastBossHp = hp;
-          bossHealth.value = hp;
-        }
-        let notice = lastBossNotice;
-        if (zombie.type.speechlessNotice) notice = zombie.state === 'speechless' ? zombie.type.speechlessNotice : zombie.type.barNotice;
-        if (zombie.followers !== undefined) notice = `${zombie.type.barNotice}: ${Math.floor(zombie.followers)}%`;
-        if (notice !== lastBossNotice) {
-          lastBossNotice = notice;
-          bossNotice.textContent = notice;
-        }
-      }
+      this.setBosses(zombie ? [zombie] : []);
     },
 
     // Peripheral feedback listens to the existing event bus; no purchase callbacks in gameplay.
@@ -891,10 +972,12 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       lastHurt = rounded;
     },
 
-    // A shot connected. Headshots get a bigger yellow marker; kills get a red one.
-    showHitMarker({ headshot, killed }) {
+    // A shot connected. Headshots get a bigger yellow marker; weakpoints/exposed get cyan; guarded gets muted grey; kills get red.
+    showHitMarker({ headshot = false, killed = false, feedback = 'normal' } = {}) {
       hitMarkerAlt = !hitMarkerAlt;
-      hitMarker.className = `hitmarker show${hitMarkerAlt ? ' alt' : ''}${headshot ? ' head' : ''}${killed ? ' kill' : ''}`;
+      const weak = !headshot && (feedback === 'weakpoint' || feedback === 'exposed');
+      const guarded = !headshot && !killed && feedback === 'guarded';
+      hitMarker.className = `hitmarker show${hitMarkerAlt ? ' alt' : ''}${headshot ? ' head' : ''}${weak ? ' weakpoint' : ''}${guarded ? ' guarded' : ''}${killed ? ' kill' : ''}`;
       clearTimeout(hitMarkerTimeout);
       hitMarkerTimeout = setTimeout(() => { hitMarker.className = 'hitmarker'; }, feel.effects.hitMarkerSeconds * 1000);
     },
@@ -1198,6 +1281,43 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       interact.classList.toggle('denied', info.denied);
       interactBar.hidden = !!info.instant;
       interactFill.style.transform = `scaleX(${info.progress})`;
+    },
+
+    showBoutCard(card) {
+      clearTimeout(boutCardTimer);
+      boutCardTimer = null;
+      if (!card) {
+        boutCard.classList.remove('show', 'overtime', 'glitch');
+        delete boutCard.dataset.theme;
+        return;
+      }
+      boutWatermark.textContent = card.code ?? '';
+      boutWatermark.hidden = !card.code;
+      boutEmblem.innerHTML = boutCardEmblemSvg(card.theme ?? (card.overtime ? 'overtime' : null));
+      boutBadge.textContent = card.badge ?? '';
+      boutBadge.hidden = !card.badge;
+      boutKicker.textContent = card.kicker ?? '';
+      boutTitle.textContent = card.title ?? '';
+      boutSub.textContent = card.subtitle ?? '';
+      boutSub.hidden = !card.subtitle;
+      boutTagline.textContent = card.tagline ?? '';
+      boutTagline.hidden = !card.tagline;
+      boutStamp.textContent = card.stamp ?? '';
+      boutStamp.hidden = !card.stamp;
+      if (card.theme) boutCard.dataset.theme = card.theme;
+      else delete boutCard.dataset.theme;
+      if (card.accent) boutCard.style.setProperty('--bout-accent', card.accent);
+      else boutCard.style.removeProperty('--bout-accent');
+      boutCard.classList.toggle('overtime', Boolean(card.overtime));
+      boutCard.classList.toggle('glitch', Boolean(card.glitch));
+      boutCard.classList.remove('show');
+      void boutCard.offsetWidth;
+      boutCard.classList.add('show');
+      const seconds = card.seconds ?? 3.1;
+      boutCardTimer = setTimeout(() => {
+        boutCardTimer = null;
+        boutCard.classList.remove('show');
+      }, seconds * 1000);
     },
 
     setSprint(fraction, exhausted, active) {

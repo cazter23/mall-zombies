@@ -1639,15 +1639,15 @@ export function createMallProps(kit) {
    * items: [{ id, name }] (config/upgrades.js attachments). Returns [{ id, position, normal }], one buy spot each,
    * spread along the wall in item order, left to right as a customer sees them.
    */
-  function attachmentDisplay({ along, center, wallAt, facing, style = 'case', items, title, titleColor = '#ffd23f', gap = 0.25, width = 2.4, height = 1.25, capTo = null }) {
+  function attachmentDisplay({ along, center, wallAt, facing, floorY = 0, style = 'case', items, title, titleColor = '#ffd23f', gap = 0.25, width = 2.4, height = 1.25, capTo = null, bottom = 0.9, top = 2.3 }) {
     const place = wallPlacer(along);
     const d = (offset) => wallAt + facing * offset;
     const rightward = along === 'x' ? facing : -facing;
     const spacing = width / items.length;
     const uOf = (i) => center + rightward * (i - (items.length - 1) / 2) * spacing;
     const signAt = (u, y, offset) => (along === 'x'
-      ? { x: u, y, z: d(offset), facing }
-      : { x: d(offset), y, z: u, facing: facing > 0 ? 'x+' : 'x-' });
+      ? { x: u, y: floorY + y, z: d(offset), facing }
+      : { x: d(offset), y: floorY + y, z: u, facing: facing > 0 ? 'x+' : 'x-' });
     const u0 = center - width / 2;
     const u1 = center + width / 2;
     let front; // how far the buy spots stand out from the wall
@@ -1655,32 +1655,43 @@ export function createMallProps(kit) {
     if (style === 'case') {
       const depth = 0.6;
       // Match the visible counter to its solid height, rather than blocking bullets above the glass.
-      place(u0, 0, u1, height - 0.03, d(gap), d(gap + depth), mat(COLORS.caseBody), { collide: false, name: 'attachment_case' });
-      place(u0, height - 0.03, u1, height, d(gap), d(gap + depth), mat(COLORS.caseGlass, { transparent: true, opacity: 0.45, roughness: 0.1 }), { collide: false, name: 'attachment_case_glass' });
+      place(u0, floorY, u1, floorY + height - 0.03, d(gap), d(gap + depth), mat(COLORS.caseBody), { collide: false, name: 'attachment_case' });
+      place(u0, floorY + height - 0.03, u1, floorY + height, d(gap), d(gap + depth), mat(COLORS.caseGlass, { transparent: true, opacity: 0.45, roughness: 0.1 }), { collide: false, name: 'attachment_case_glass' });
       addCollider(...(along === 'x'
-        ? [u0, 0, Math.min(d(gap), d(gap + depth)), u1, height, Math.max(d(gap), d(gap + depth))]
-        : [Math.min(d(gap), d(gap + depth)), 0, u0, Math.max(d(gap), d(gap + depth)), height, u1]));
+        ? [u0, floorY, Math.min(d(gap), d(gap + depth)), u1, floorY + height, Math.max(d(gap), d(gap + depth))]
+        : [Math.min(d(gap), d(gap + depth)), floorY, u0, Math.max(d(gap), d(gap + depth)), floorY + height, u1]));
       // capTo (a height): an unseen, shot-through block from the glass up to there, where nobody may get over the case.
       if (capTo !== null) {
         addCollider(...(along === 'x'
-          ? [u0, height, Math.min(d(gap), d(gap + depth)), u1, capTo, Math.max(d(gap), d(gap + depth))]
-          : [Math.min(d(gap), d(gap + depth)), height, u0, Math.max(d(gap), d(gap + depth)), capTo, u1])).ignoreShots = true;
+          ? [u0, floorY + height, Math.min(d(gap), d(gap + depth)), u1, floorY + capTo, Math.max(d(gap), d(gap + depth))]
+          : [Math.min(d(gap), d(gap + depth)), floorY + height, u0, Math.max(d(gap), d(gap + depth)), floorY + capTo, u1])).ignoreShots = true;
       }
       if (title) sign(title, { ...signAt(center, 0.35, gap + depth + 0.01), width: width - 0.3, height: 0.28, background: '#1d1626', color: titleColor });
       front = gap + depth + 0.1;
       partY = height - 0.03;
     } else {
-      place(u0, 0.9, u1, 2.3, d(0), d(0.04), mat(COLORS.pegboard), { collide: false, name: 'attachment_pegboard' });
-      const holes = mat(COLORS.pegboardHoles);
-      for (let row = 0; row < 6; row++) {
-        for (let col = 0; col < Math.round(width / 0.2); col++) {
+      place(u0, floorY + bottom, u1, floorY + top, d(0), d(0.04), mat(COLORS.pegboard), { collide: false, name: 'attachment_pegboard' });
+      const rows = Math.max(2, Math.floor((top - bottom - 0.1) / 0.24) + 1);
+      const cols = Math.round(width / 0.2);
+      const holeGeo = new THREE.BoxGeometry(along === 'x' ? 0.024 : 0.002, 0.024, along === 'x' ? 0.002 : 0.024);
+      const holeMesh = new THREE.InstancedMesh(holeGeo, mat(COLORS.pegboardHoles), rows * cols);
+      holeMesh.name = 'attachment_pegboard_holes';
+      const holeMatrix = new THREE.Matrix4();
+      const holeDepth = (d(0.04) + d(0.042)) / 2;
+      let holeIdx = 0;
+      for (let row = 0; row < rows; row++) {
+        const hy = floorY + bottom + 0.092 + row * 0.24;
+        for (let col = 0; col < cols; col++) {
           const u = u0 + 0.1 + col * 0.2;
-          place(u - 0.012, 0.98 + row * 0.24, u + 0.012, 1.004 + row * 0.24, d(0.04), d(0.042), holes, { collide: false });
+          holeMatrix.makeTranslation(along === 'x' ? u : holeDepth, hy, along === 'x' ? holeDepth : u);
+          holeMesh.setMatrixAt(holeIdx++, holeMatrix);
         }
       }
-      if (title) sign(title, { ...signAt(center, 2.15, 0.05), width: width - 0.2, height: 0.25, background: '#1d1626', color: titleColor });
+      holeMesh.instanceMatrix.needsUpdate = true;
+      group.add(holeMesh);
+      if (title) sign(title, { ...signAt(center, top - 0.15, 0.05), width: width - 0.2, height: 0.25, background: '#1d1626', color: titleColor });
       front = 0.5;
-      partY = 1.55;
+      partY = top - 0.75;
     }
     return items.map((item, i) => {
       const u = uOf(i);
@@ -1688,14 +1699,26 @@ export function createMallProps(kit) {
       const part = buildAttachmentPart(item.id, {}, { display: true });
       part.scale.setScalar(7);
       part.rotation.y = along === 'x' ? Math.PI / 2 : 0;
-      part.position.copy(along === 'x' ? new THREE.Vector3(u, 0, d(front - 0.35)) : new THREE.Vector3(d(front - 0.35), 0, u));
-      // Seat it: resting on the glass (case) or hung at eye level (pegboard), whatever its shape.
+      part.position.copy(along === 'x' ? new THREE.Vector3(u, floorY, d(front - 0.35)) : new THREE.Vector3(d(front - 0.35), floorY, u));
+      // Seat it: resting on the glass (case) or hung at eye level proud of the pegboard (never clipping through the wall behind).
       part.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(part);
-      part.position.y += style === 'case' ? height + 0.02 - bounds.min.y : 1.75 - (bounds.min.y + bounds.max.y) / 2;
+      part.position.y += style === 'case' ? floorY + height + 0.02 - bounds.min.y : floorY + (top - 0.55) - (bounds.min.y + bounds.max.y) / 2;
+      if (style !== 'case') {
+        const minFront = d(0.055);
+        if (along === 'x') {
+          const back = facing > 0 ? bounds.min.z : bounds.max.z;
+          const push = facing > 0 ? Math.max(0, minFront - back) : Math.max(0, back - minFront);
+          part.position.z += facing * push;
+        } else {
+          const back = facing > 0 ? bounds.min.x : bounds.max.x;
+          const push = facing > 0 ? Math.max(0, minFront - back) : Math.max(0, back - minFront);
+          part.position.x += facing * push;
+        }
+      }
       group.add(part);
       sign(item.name.toUpperCase(), { ...signAt(u, partY - 0.12 + (style === 'case' ? 0 : -0.18), style === 'case' ? front - 0.1 + 0.005 : 0.05), width: Math.min(spacing - 0.2, 1.7), height: 0.16, background: '#f1faee', color: '#1d1626' });
-      const position = along === 'x' ? new THREE.Vector3(u, 1.1, d(front)) : new THREE.Vector3(d(front), 1.1, u);
+      const position = along === 'x' ? new THREE.Vector3(u, floorY + 1.1, d(front)) : new THREE.Vector3(d(front), floorY + 1.1, u);
       const normal = along === 'x' ? new THREE.Vector3(0, 0, facing) : new THREE.Vector3(facing, 0, 0);
       return { id: item.id, position, normal };
     });

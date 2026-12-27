@@ -21,7 +21,7 @@ import { economy } from '../../config/economy.js';
 import { createBenchForm } from './benchForm.js';
 
 const HOLD_SECONDS = 0.3; // a held zombie's hold, refreshed every tick while Stand still is on
-const MALL_BOSSES = Object.keys(bossTypes).filter((id) => id !== 'lastCustomer'); // (the Last Customer is Closing Time's, not a summons)
+const MALL_BOSSES = Object.keys(bossTypes).filter((id) => id !== 'lastCustomer' && id !== 'anchorTenant'); // (Last Customer & Anchor Tenant are mode finales, not summons)
 const MASCOT_COSTUMES = Object.keys(mascotVariants);
 const nameOfCostume = (id) => mascotVariants[id].name ?? id;
 // A zombie type's words (the plain types carry no name: 'cartPusher' -> 'Cart Pusher', as the debug window says it).

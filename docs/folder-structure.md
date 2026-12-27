@@ -29,6 +29,8 @@ src/                    The game. Everything the browser loads starts at boot.js
     LICENSES.md         The font credits: each family's licence and copyright notice, with a link to its full text.
     licenses/*.txt      Each family's full licence text with its copyright notice, copied unchanged from its @fontsource package.
   config/               EVERY tunable number (CLAUDE.md rule). Systems read these through the stats object or g.pricing where those exist.
+    anchorTenantLook.js THE ANCHOR TENANT (Channel 86): procedural eldritch 1986 neon-and-CRT look (monolith prism, CRT eye, 3 neon rings, orbiting CRT sub-screens,
+                        VHS tape & receipt tendrils, skylight descent and death implosion; zombies/bosses/anchorTenantModel.js).
     arenas.js           ARENA SURVIVAL (Extra Modes; docs/archive/arena-modes-plan.md): the three arenas in menu order (name, menu line, round 1 PA, zones,
                         player spawn, extra spawn markers, arena-only fixtures: RESTOCK-O-MATIC, Customer Service desk or Box Office windows, wall guns on fence
                         boards, the WEAR-O-MATIC), plus the menu, HUD, receipt and record words. arenaById, ARENA_IDS.
@@ -41,6 +43,8 @@ src/                    The game. Everything the browser loads starts at boot.js
     bosses.js           The bosses: debut windows (none for the booked-only Last Customer), parking markers, wave timing (bossTiming, encores), combat and
                         control tuning, bossComfort, PA lines (introBanner, encoreBanner pools, phases, defeatBanner), bossSpectacle, the Janitor's Wet Floor,
                         the Last Customer's `cart`. Kill values and health: economy.js.
+    bossRush.js         BOSS RUSH MODE: tuning, menu/HUD/receipt/PA copy, per-run `rules` preset (5-boss gauntlet + secret Round 6 Anchor Tenant ambush, boss HP
+                        round curve, +1,500 clear bonus, guaranteed `stockroomDelivery` drop, Round 7+ double-boss Overtime), and the Grand Atrium `stage` layout built by maps/mall/arenas.js.
     careerStats.js      Career schema versions, recent-run limit and accuracy record threshold.
     challengeBoard.js   The Challenges tab and the challenge tracker: maxPins (3), the pins' storage key/version, the board's words, slot tags, the tracker's
                         seconds (shown, struck through), words and soft fail sound.
@@ -348,29 +352,55 @@ src/                    The game. Everything the browser loads starts at boot.js
   zombies/              Zombies: behaviour, crowd, navigation, models. Types and tuning: config/zombies.js; health and mix: config/economy.js.
     bosses/             One behaviour + look per boss (config/bosses.js; game/bossDirector.js schedules them). A behaviour is created with the zombie and
                         reports phases (onPhase); the shared zombie.js charge, buffs, holds and control hook do the rest.
+      anchorTenant.js   createAnchorTenantBehavior(...): THE ANCHOR TENANT (secret Boss Rush Round 6 eldritch boss): hovering orbit, Clearance Rifts,
+                        Dead-Channel Bolts, Phase 2+ Broadcast Beam & Spatial Blink + Signal Nova, and 3-phase Mannequin manifestations.
+      anchorTenantArt.js Procedural CanvasTexture art kit for THE ANCHOR TENANT (Channel 86 CRT eye, static overlays, and broadcast telegraphs).
+      anchorTenantModel.js createAnchorTenantModel(type): standalone procedural 1986 neon-and-CRT cosmic horror model (no zombie skeleton; config/anchorTenantLook.js).
       employeeModel.js  dressEmployee(type, { upper, neck, arms, mat, block, ownedGeometry }): mounts a boss's configured costume parts on the shared skeleton
                         (the skeleton owns materials, geometry and bones); createWhiteboard(scene, cfg): Dennis's temporary whiteboard.
-      filmingSpots.js   chooseFilmingSpot({ nav, player, zombie, colliders, config }): where Skylar films from: a reachable, shootable nav cell centre (never a
-                        prop), in the preferred distance band when the room allows.
-      guard.js          createGuardBehavior({ zombie, zombies, rounds, map, player, onPhase }): Officer Doug Kettle: the alarm, then a real shutter lockdown of
-                        the area you are in AFTER the warning (maps/areaBarriers.js; ownership is never touched), radio headshots, reinforcements through
-                        rounds.spawnBackup (out of the round's toSpawn budget, within maxAlive, retried), the taser slowdown.
-      influencer.js     createInfluencerBehavior({ zombie, zombies, rounds, player, colliders, events, onPhase }): Skylar Sparkle: filming movement
-                        (filmingSpots.js, navigation.pathTo), follower thresholds, fans (zombieManager spawn metadata; dismissed later with no kill) and the
-                        phone flash wind-up (`phoneFlashWindup`, read by her pose; ui/bossFlash.js shows the flash).
-      influencerModel.js dressInfluencer(type, parts) / poseInfluencer(type, zombie, rig, parts, walkPhase): Skylar's look (config/influencerLook.js) on the
-                        shared skeleton; zombieModel batches and disposes it.
-      janitor.js        createJanitorBehavior({ zombie, scene, colliders, player, powerUps, onPhase }): Mopwater Murray: the normal chase plus Wet Floor patches
-                        on clear floor (placed, aged, disposed; kept off the nav and collision grids) that slow the player and feed the Spill Cleanup incentive.
-      janitorModel.js   Murray's uniform, bucket, wet floor sign and animated mop on the standard skeleton.
-      lastCustomer.js   createLastCustomerBehavior(...): the Last Customer (Closing Time): the shared type.charge, Mall Walker backup at two health thresholds
-                        through the four safe parking markers, and Speechless at the damage floor: a timed window with a priority 'handReturn' interaction
-                        (Return to Sender also finishes her); she recovers if it runs out.
-      lastCustomerModel.js dressLastCustomer(parts) / poseLastCustomer(zombie, rig, parts, frameTime): Lorraine's costume (config/lastCustomerLook.js; the mouth
-                        keeps its own colour) and the Speechless pose. Her trolley is type.cart, built by cartModel.js with its `heap`; a boss with a cart keeps
-                        its own look and gets no cart hitbox.
-      manager.js        createManagerBehavior({ zombie, scene, zombies, colliders, player, onPhase }): Dennis Fairweather: meetings and reports (damage is
-                        checked first, so an exact threshold on the last tick still cancels a meeting).
+      encounterCoord.js createEncounterCoordinator(): transient, owner-scoped spawn-exclusion reservations and FIFO critical-action coordination shared across
+                        concurrent bosses (e.g. Overtime Murray/Kettle & Murray/Skylar) and zombieManager spawn/backup/rescue placement.
+      enrage.js         createBossEnrage({ zombie, effects, sound, onPhase, onEnrage }): shared 50% HP Overtime Shift escalation for bosses without
+                        `localPhaseShift` (speed buff, tighter windup, faster ability cooldowns, spark burst, and `enrage` phase emission).
+      filmingSpots.js   chooseFilmingSpot({ nav, player, zombie, colliders, config, preferUpper }): where Skylar films from: a reachable, shootable nav cell centre
+                        (never a prop), in the preferred distance band when the room allows (favoring Upper Ring balcony spots in Boss Rush).
+      guard.js          createGuardBehavior({ zombie, scene, colliders, zombies, rounds, map, player, sound, soundStage, state, onPhase, getRules, coord }):
+                        Officer Doug Kettle: Overcharged Taser interrupt (shootable baton capacitor -> short-circuit chunk + stun), whistle-telegraphed
+                        baton lunge with security-stripe lane, diegetic lockdown (shoulder radio + Boss Rush EAS Security Pylon sabotage, shutter
+                        lockdown preserving ownership, backup quota), knockable cap & aviators, and 3D spatial audio.
+      guardArt.js       Procedural CanvasTexture art kit for Kettle: GALLERIA SECURITY crest patch, brass LOSS PREVENTION star badge, 1986 EAS
+                        theft-detector security pylon panel, and scrolling red/blue security-stripe lunge lane.
+      guardModel.js     Kettle's 1986 mall-security model & poses (`dressGuard`, `poseGuard`, `buildGuardHeadgear`, `computeGuardUpperPartMatrix`):
+                        duty belt, handcuffs, Maglite, knockable peaked cap + aviators, brick walkie-talkie with spinning red/blue strobe, and
+                        crackling twin-prong taser baton.
+      influencer.js     createInfluencerBehavior({ zombie, scene, zombies, rounds, player, colliders, events, effects, sound, soundStage, onPhase, coord }):
+                        Skylar Sparkle: filming movement, orbiting Ring-Light Camera Drones (stream-shielding, Feed Drop stagger), gaze-dodge shutter-iris
+                        flash (denies blind + fan burst), vaporwave relocation trail, follower thresholds, and 3D spatial audio.
+      influencerArt.js  Procedural CanvasTexture art kit for Skylar: LIVE / SIGNAL LOST stream overlays, drone ring graphic, shutter-iris reticle, and vaporwave trail.
+      influencerModel.js dressInfluencer(type, parts) / poseInfluencer(type, zombie, rig, parts, walkPhase, clock): Skylar's 1986 neon aerobic look,
+                        3D Ring-Light Selfie Rig, holographic stream overlay, and Signal Lost phone-tapping stagger pose.
+      janitor.js        createJanitorBehavior({ zombie, scene, colliders, player, health, zombies, events, effects, sound, soundStage, onPhase, coord }): Mopwater Murray:
+                        one authoritative attack state machine (Slosh Toss with painted Wet Floor signs & organic soapy puddles -> committed Scrub Rush with
+                        scrolling hazard-stripe chevrons -> wipeout slip-crash chunk + exposed down), frontal push-mop brace (0.55x body; 1x head/flank),
+                        Backpack Bleach Tank burst (spills a fresh slick), close-range locked sweep, Phase 2 wall/floor-clipped 3D foam wave, and 3D spatial audio.
+      janitorArt.js     Procedural CanvasTexture art kit for Murray: organic soapy puddle, CAUTION/WET FLOOR A-frame sign graphic, scrolling hazard-stripe
+                        rush lane, painted landing ring, feathered sweep arc, bubbly suds wave wall, MURRAY name badge, and brass pressure gauge dial.
+      janitorModel.js   Murray's custodial details (name badge, brass key ring, rubber gloves), tapered mop bucket + wringer + suds, cylindrical push-mop
+                        with cotton fringe, twin-canister glass Bleach Sprayer (`computeJanitorPose` / `computeJanitorTankWorldMatrix`), and state poses.
+      lastCustomer.js   createLastCustomerBehavior(...): Lorraine Pruitt (The Last Customer): Express Lane bull-rush with frontal cart armor and matador
+                        wall-crash punish (spilled sale boxes + exposed stagger), jumpable Price Check Purse Slam CLEARANCE ring, Mall Walker backup,
+                        and Speechless climax (handReturn / Return to Sender).
+      lastCustomerArt.js Procedural CanvasTexture art kit for Lorraine: 10-foot trailing receipt banner, Express Lane floor corridor, CLEARANCE ring,
+                        painted sale boxes, and STAMP RETURNED Speechless beacon.
+      lastCustomerModel.js dressLastCustomer(parts) / poseLastCustomer(zombie, rig, parts, frameTime, clock): Lorraine's twinset, towering perm, articulated
+                        receipt banner, quilted purse, chrome-trimmed return trolley, STAMP RETURNED beacon, and purse-slam / wall-crash / Speechless poses.
+      manager.js        createManagerBehavior({ zombie, scene, zombies, colliders, player, health, effects, sound, soundStage, onPhase, coord }): Dennis
+                        Fairweather: breakable rolling Q4 whiteboard cover with 3 shootable KPI hinges, Employee of the Quarter tethered interns with
+                        delegated-liability armor + morale shock, telegraphed Spinning Memo Volley, and 3D spatial audio.
+      managerArt.js     Procedural CanvasTexture art kit for Dennis: Q4 sales crash whiteboard, GENERAL MANAGER lapel pin, E.O.Q. roster clipboard,
+                        FINAL WARNING spinning memos, and Employee of the Quarter overhead badges.
+      managerModel.js   Dennis's 1986 double-breasted power-suit model, PA headset, clipboard tether beacon, memo fan, rolling Dry-Erase Whiteboard
+                        with 3 KPI hinge weakpoints (`dressManager`, `poseManager`, `createRollingWhiteboard`, `WHITEBOARD_HINGE_OFFSETS`).
     cartModel.js        buildCart(cfg, mat): the Cart Pusher's shopping cart (wire basket, chassis, casters, red handle, shopping inside; optional fixed `heap`
                         of boxes), merged by material, on the model's root so it stays upright when the zombie dies.
     cartPose.js         The Cart Pusher's pose drives its hitboxes (hunched, telegraph, charge, slumped).
@@ -436,10 +466,11 @@ src/                    The game. Everything the browser loads starts at boot.js
     bagDrops.js         createBagDrops() (g.bagDrops): a bag-carrying zombie sometimes drops a shopping bag with one of Kevin's items (config/kiosk.js bagDrops:
                         a product charge or a Bubble Wrap layer, never the Sentry), only something you have ROOM for; walk over it to take it. One bag at a
                         time. Emits bagDrop / bagTaken; `status` feeds ui/bagMarker.js.
-    bossDirector.js     createBossDirector(): picks debut rounds (never a zombie type's or Mascot costume's; bossIntroRounds, isEncoreRound; bossTiming), spawns
-                        the boss partway through the wave (retried; spawnMarker restricts it), holds the round open while a boss is pending, owns the
-                        encounter's behaviour and emits 'bossSpawn' (encore: true for an encore), 'bossPhase', 'bossDefeated'. book(round, id) (saved in
-                        `schedule`), summon(id, at) (debug, the test range's pen). The active boss's slow reports 'boss' to surfaceSlows.js.
+    bossDirector.js     createBossDirector(): picks debut rounds (never a zombie type's or Mascot costume's; bossIntroRounds, isEncoreRound; bossTiming) or a
+                        gauntlet order (game/runRules.js), spawns one or more bosses (`active`, `actives`, `bossMaxConcurrent`, `bossSpawnFallback`), holds the
+                        round open while bosses are pending, owns each encounter's behaviour and emits 'bossSpawn' (encore: true for an encore), 'bossPhase',
+                        'bossDefeated'. book(round, idOrIds) (saved in `schedule`), summon(id, at) (debug, the test range's pen). Each active boss's slow reports
+                        'boss:<key>' to surfaceSlows.js.
     bossVouchers.js     configureBossVouchers({ pricing, wallet, map, gun, state }): a boss's voucher reward: which carried gun / area it applies to (checked
                         each live tick and at pickup) and its points conversion. Prices and use stay in pricing.js; powerUps.js delivers the pickup.
     careerStats.js      createCareerStats({ storage }): the permanent employee record (versioned): lifetime totals, personal bests, the last 12 shifts, and
@@ -620,7 +651,9 @@ src/                    The game. Everything the browser loads starts at boot.js
     rungUp.js           createRungUp({ events, wallet, runFrozen }) (g.rungUp): the Barcode Scanner's mark. A non-lethal 'hit' from a gun with `rungUp` RINGS UP
                         the target (zombie.applyRungUp: x damage taken from everything) and announces 'rungUp'; a 'kill' of a marked zombie pays
                         rungUp.killBonus ('rungUpKill'). No per-run state.
-    runIntro.js         The PA's opening announcement on a run's first round ('roundStart'); arenaLine(): an arena run's own opener (config/arenas.js).
+    runIntro.js         The PA's opening announcement on a run's first round ('roundStart'); modeLine() / arenaLine(): a mode's own opener (config/arenas.js).
+    runRules.js         Per-run simulation rule overrides (plain JSON data for Save & Quit, vanilla defaults in DEFAULT_RUN_RULES; resolveRunRules,
+                        runRulesEqual, isDefaultRunRules, DEFAULT_GAUNTLET_ORDER) backing Boss Rush and future Custom Mutations without mutating config/*.
     runStats.js         createRunStats(): time alive, kills, headshot/melee kills, bosses defeated, shots fired/hit, accuracy. serialize / restore.
     saltTrail.js        Twisty's salt patches: one fixed pool (oldest gives way), dropped on a helmet pop; a moving grounded player and any bare-headed Twisty
                         play a positional 'saltCrunch'. Sound only, no damage or slow.
@@ -850,9 +883,11 @@ src/                    The game. Everything the browser loads starts at boot.js
     spatial.js          Pure: toListener(listener, point) (listener space: +x right, +y up x elevationScale, -z ahead), distanceGain(d, profile),
                         occlusionOf(level), worseLevel, voiceScore / lowestVoice (the voice cap), segmentHitsBox (a line through an opening). Shared by
                         sound.js, game/soundStage.js and tools/auditionSpatial.js.
-    studioTracks.js     Imports the 12 generated Studio OST MP3s (src/audio/tracks/*.mp3?url) and exports `studioTracks` plus `bossTrackId(bossId)`
-                        for per-boss and Closing Time themes.
-    tracks/             The 12 locked-in Studio OST MP3 files (titleTheme, six Galleria FM songs, four boss themes, lastCall); inlined in build:single.
+    scoreSelect.js      Pure: `BOSS_TRACK_IDS`, `bossTrackId(bossId)`, `isCombatScore(trackId)`, and `selectScoreTrack(state)` — maps every boss
+                        (including Anchor Tenant), Closing Time, and Boss Rush's full musical arc (intermission, R1-R6, Victory, Overtime).
+    studioTracks.js     Imports the 16 generated Studio OST MP3s (src/audio/tracks/*.mp3?url), exports `studioTracks`, and re-exports scoreSelect.js.
+    tracks/             The 16 locked-in Studio OST MP3 files (titleTheme, six Galleria FM songs, four mall boss themes, lastCall, plus four Boss Rush
+                        tracks: bossAnchorTenant, bossOvertime, bossRushVictory, bossRushIntermission); inlined in build:single.
     paClips.js          Imports the generated mall PA voice MP3s (src/audio/pa/*.mp3?url) and exports `paClips` keyed by exact announcement text.
     pa/                 Generated overhead mall PA announcement MP3 clips (Perky Galleria Hostess voice); inlined in build:single.
     sfxClips.js         Imports the curated CC0 1.0 one-shot MP3s (src/audio/sfx/*.mp3?url) and exports `sfxClips` keyed by sound recipe name (with optional `gain`/`layer`).
@@ -862,6 +897,8 @@ src/                    The game. Everything the browser loads starts at boot.js
     beacon.js           createBeacon({ color, ring, base }): an additive light column and a pulsing floor ring (2 draws; geometry shared by every beacon,
                         materials by colour, userData.shared) over a power-up, a Closing Time key and Kevin's open cart.
     benchmark.js        Times a fixed camera route (map.benchmarkShots) so a visual change can say what it costs (Shift+B on the title or pause screen).
+    bossRushShow.js     createBossRushShow({ scene, effects, events, state }): Boss Rush theatricality — additive entrance spotlight cones/rings, north-balcony
+                        5-lamp Bout Marquee, per-boss Atrium colour-grade mood (`getStageMood`), defeat bursts, and the Round 5 Victory fountain celebration. No real lights.
     closingKeyView.js   The four Closing Time pickups: a spinning key and its signature prop, with a beacon while it lies there.
     contactShadows.js   One instanced draw for soft zombie grounding: interpolated feet, the supporting collider top found from the colliders remembered near
                         where it last looked (re-read after walking that far or when colliderSignature changes). No gameplay effect; clear on restart, dispose
@@ -874,6 +911,9 @@ src/                    The game. Everything the browser loads starts at boot.js
                         when idle: no real lights, no draws between openings. update(dt), active, dispose().
     effects.js          Tracers (pooled) + particle bursts (one InstancedMesh): splat(), puff(), confetti, clear() (new run). A splat palette flagged `foam`
                         (the Mascot's, Sunny's stuffing) keeps its colours in Red splatter mode.
+    groundWave.js       createGroundWaves({ scene, player, health, events, sound, effects, colliders }): reusable jumpable expanding floor-ring hazard for boss attacks
+                        (unclipped rings for Anchor Tenant; wall/floor-clipped constant-width crests via `computeClippedWaveSectors` for Murray's Phase 2 Suds Wave);
+                        respects `player.reviveGrace` and jump clearance.
     impactMarks.js      Persistent bullet marks: a ring of 200 over instanced pools, placed by ray + flat-face checks (never on shutters). The surfaces are
                         LISTED ONCE and relisted by refresh() (a barrier opening, batching, a new run: anything else that adds or removes map meshes must call
                         it); meshes under a userData.dynamic parent are tested every shot and their marks follow them. prepare(renderer, camera).
@@ -988,6 +1028,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         (each scrolled to its choice), the current values, the last change. On the order form's paper (retail.css .armory-*).
     birthCertificate.js The Build-A-Blaster Birth Certificate notice when you collect a build. Clears itself; nothing pauses.
     bossFlash.js        createBossFlashView(): the full-screen flash of Skylar's phone and a Clearance (flashPresentation(flash): dimmed when the Comfort option
+    boutCardArt.js      boutCardEmblemSvg(theme): bespoke inline SVG emblems for Boss Rush theatrical entrance title slams (ui/hud.js showBoutCard).
                         bossComfort.dimPhoneFlash is on); cancelled on death and reset.
     challengeBoard.js   The title screen's Challenges tab (a screens.js "book" like the locker): groups by category on the left, the chosen group's challenges
                         with tag, sentence, progress and a pin on the right; the pin count; a note while the tracker setting is off. Mouse, keyboard and pad.

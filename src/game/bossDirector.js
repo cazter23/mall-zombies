@@ -1,13 +1,25 @@
+import * as THREE from 'three';
 import { bossTiming, bossTypes } from '../config/bosses.js';
+import { bossRush } from '../config/bossRush.js';
 import { economy, maxAliveForRound, zombieCountForRound } from '../config/economy.js';
 import { createJanitorBehavior } from '../zombies/bosses/janitor.js';
 import { createManagerBehavior } from '../zombies/bosses/manager.js';
 import { createGuardBehavior } from '../zombies/bosses/guard.js';
 import { createInfluencerBehavior } from '../zombies/bosses/influencer.js';
 import { createLastCustomerBehavior } from '../zombies/bosses/lastCustomer.js';
+import { createAnchorTenantBehavior } from '../zombies/bosses/anchorTenant.js';
+import { createEncounterCoordinator } from '../zombies/bosses/encounterCoord.js';
 import * as zombieConfig from '../config/zombies.js';
+import { DEFAULT_GAUNTLET_ORDER, DEFAULT_RUN_RULES } from './runRules.js';
 
-const behaviors = { janitor: createJanitorBehavior, manager: createManagerBehavior, guard: createGuardBehavior, influencer: createInfluencerBehavior, lastCustomer: createLastCustomerBehavior };
+const behaviors = {
+  janitor: createJanitorBehavior,
+  manager: createManagerBehavior,
+  guard: createGuardBehavior,
+  influencer: createInfluencerBehavior,
+  lastCustomer: createLastCustomerBehavior,
+  anchorTenant: createAnchorTenantBehavior,
+};
 
 export function bossIntroRounds(variants = zombieConfig.mascotVariants ?? {}) {
   return new Set([...Object.values(economy.zombieMix).map(({ fromRound }) => fromRound),
@@ -29,119 +41,365 @@ export function chooseBossSchedule(random = Math.random) {
   return new Map([...schedule].sort(([a], [b]) => a - b));
 }
 
-// `surfaces`: game/surfaceSlows.js. The active boss's slow (behavior.surfaceSpeed: the Janitor's wet floor, the Guard's
-// taser) is reported there as 'boss', never written to the stat itself: Scoops' melt reports too and the lowest wins.
-export function createBossDirector({ events, rounds, zombies, scene, colliders, player, surfaces, powerUps, state, map, interactions, effects, sound }) {
+// `surfaces`: game/surfaceSlows.js. Each active boss encounter reports its own slow (`boss:<key>`: the Janitor's wet floor,
+// the Guard's taser) so multiple concurrent bosses never overwrite each other and Scoops' melt still takes the lowest factor.
+export function createBossDirector({ events, rounds, zombies, scene, colliders, player, health = null, surfaces, powerUps, state, map, interactions, effects, sound, soundStage = null, getRules = () => DEFAULT_RUN_RULES }) {
   let schedule = null;
-  let active = null;
-  let behavior = null;
-  let spawned = false;
+  const encounters = []; // [{ key, id, zombie, behavior, surfaceKey }]
+  let nextEncounterKey = 0;
+  let spawnedCount = 0;
   let retry = 0;
+  let leadTimer = 0;
+  let leadActive = false;
+  let leadId = null;
+  let leadPosition = null;
+  let leadAmbush = false;
+  let leadHijackRemaining = 0;
+  let leadHijacked = false;
   const met = new Set();
   let lastBoss = null;
-  const pending = () => !spawned && !!schedule?.has(rounds.round);
+  const coord = createEncounterCoordinator();
+  zombies.setSpawnBlocker?.((x, y, z, r) => coord.isSpawnBlocked(x, y, z, r));
 
-  function clear(reason = 'clear') {
-    active = null;
-    behavior?.dispose(reason);
-    behavior = null;
-    surfaces.clear('boss');
+  function clearLead() {
+    leadTimer = 0;
+    leadActive = false;
+    leadId = null;
+    leadPosition = null;
+    leadAmbush = false;
+    leadHijackRemaining = 0;
+    leadHijacked = false;
   }
 
-  function spawn(id, at = null) {
-    if (state.over || spawned || active) return null;
+  function scheduledIdsFor(round) {
+    const entry = schedule?.get(round);
+    if (!entry) return [];
+    return Array.isArray(entry) ? entry : [entry];
+  }
+
+  const maxConcurrent = () => Math.max(1, getRules().bossMaxConcurrent ?? 1);
+  const pending = () => spawnedCount < scheduledIdsFor(rounds.round).length;
+
+  function disposeEncounter(index, reason = 'clear') {
+    const [encounter] = encounters.splice(index, 1);
+    if (!encounter) return null;
+    encounter.behavior?.dispose(reason);
+    coord.releaseOwner(encounter.zombie);
+    surfaces.clear(encounter.surfaceKey);
+    return encounter;
+  }
+
+  function clearAll(reason = 'clear') {
+    while (encounters.length > 0) disposeEncounter(encounters.length - 1, reason);
+    coord.reset();
+  }
+
+  function pickStageSpawn(id) {
+    if (map?.arena !== bossRush.stage.id) return null;
+    const spots = bossRush.show?.stageSpawns;
+    if (!spots?.length) return null;
+    if (id === 'anchorTenant') {
+      const fountain = spots.find((s) => s.fountain);
+      if (fountain) return new THREE.Vector3(...fountain.at);
+    }
+    const minDist = bossRush.show.minSpawnDistanceFromPlayer ?? 8;
+    const wantBalcony = id === 'influencer';
+    const preferred = spots.filter((s) => !s.fountain && Boolean(s.balcony) === wantBalcony);
+    const pool = preferred.length ? preferred : spots.filter((s) => !s.fountain);
+    let best = null;
+    let bestDist = -1;
+    for (const s of pool) {
+      const d = Math.hypot(s.at[0] - player.position.x, s.at[2] - player.position.z);
+      if (d > bestDist) { bestDist = d; best = s; }
+    }
+    if (!best || (bestDist < minDist && !wantBalcony)) {
+      for (const s of spots) {
+        if (s.balcony || s.fountain) continue;
+        const d = Math.hypot(s.at[0] - player.position.x, s.at[2] - player.position.z);
+        if (d > bestDist) { bestDist = d; best = s; }
+      }
+    }
+    return best ? new THREE.Vector3(...best.at) : null;
+  }
+
+  function spawn(id, at = null, { scheduled = false } = {}) {
+    const rules = getRules();
+    const cap = maxConcurrent();
+    if (state.over || encounters.length >= cap) return null;
+    // In single-boss runs with at most one scheduled boss, preserve the one-boss-per-round ceiling for manual summons.
+    if (!scheduled && cap === 1 && spawnedCount > 0) return null;
     const marker = bossTypes[id].spawnMarker;
-    // (at: an exact spot, for the test range's zombie pen; otherwise the boss's own marker, else any spawn point)
-    const zombie = at ? zombies.spawn(id, at) : marker ? zombies.spawn(id, null, { spawnPoints: map.spawnPoints.filter(({ name }) => name === marker) }) : zombies.spawn(id);
+    const stageAt = !at && rules.bossArenaTwists ? pickStageSpawn(id) : null;
+    // (at: an exact spot, for the test range's zombie pen; otherwise stage entrance in Boss Rush, or the boss's own marker with optional fallback)
+    let zombie;
+    if (at) {
+      zombie = zombies.spawn(id, at);
+    } else if (stageAt) {
+      zombie = zombies.spawn(id, stageAt);
+    } else if (marker) {
+      const markerPoints = map.spawnPoints.filter(({ name }) => name === marker);
+      const hasOpenMarker = markerPoints.some(({ zone }) => map.zones[zone]?.open);
+      zombie = !rules.bossSpawnFallback || hasOpenMarker
+        ? zombies.spawn(id, null, { spawnPoints: markerPoints })
+        : zombies.spawn(id);
+    } else {
+      zombie = zombies.spawn(id);
+    }
     if (!zombie) return null;
-    active = zombie;
     const encore = bossTypes[id].encore !== false && met.has(id);
     if (bossTypes[id].encore !== false) {
       met.add(id);
       lastBoss = id;
     }
-    spawned = true;
-    behavior = behaviors[id]({
-      zombie, scene, colliders, player, powerUps, zombies, rounds, map, events, interactions, effects, sound, state,
+    const waveIds = scheduledIdsFor(rounds.round);
+    const spawnedIndex = spawnedCount;
+    spawnedCount += 1;
+    const introSeconds = scheduled && rules.bossIntroSeconds > 0 ? rules.bossIntroSeconds : 0;
+    if (introSeconds > 0) {
+      zombie.introDuration = introSeconds;
+      zombie.introTimer = introSeconds;
+    }
+    const key = ++nextEncounterKey;
+    const surfaceKey = `boss:${key}`;
+    const behavior = behaviors[id]({
+      zombie, scene, colliders, player, health, powerUps, zombies, rounds, map, events, interactions, effects, sound, soundStage, state, getRules, coord,
       onPhase: (phase) => events.emit('bossPhase', { zombie, phase, round: rounds.round }),
     });
-    events.emit('bossSpawn', { zombie, round: rounds.round, encore });
+    encounters.push({ key, id, zombie, behavior, surfaceKey, wasInIntro: introSeconds > 0 });
+    const boutTotal = rules.victoryRound ?? (rules.bossOrder?.length ?? DEFAULT_GAUNTLET_ORDER.length);
+    const displayBoutTotal = rules.displayVictoryRound ?? boutTotal;
+    const overtime = rules.bossSchedule === 'gauntlet' && rounds.round > boutTotal;
+    const secretAmbush = Boolean(rules.bossAmbushRounds?.includes(rounds.round));
+    events.emit('bossSpawn', {
+      zombie,
+      round: rounds.round,
+      encore,
+      boutIndex: rounds.round,
+      boutTotal,
+      displayBoutTotal,
+      secretAmbush,
+      overtime,
+      duoIds: waveIds.length > 1 ? waveIds : null,
+      spawnedIndex,
+    });
     return zombie;
   }
 
   events.on('roundStart', () => {
-    schedule ??= chooseBossSchedule();
-    if (isEncoreRound(rounds.round) && !schedule.has(rounds.round) && met.size) {
-      const alternatives = [...met].filter(id => id !== lastBoss);
-      const pool = alternatives.length ? alternatives : [...met];
-      schedule.set(rounds.round, pool[Math.floor(Math.random()*pool.length)]);
+    const rules = getRules();
+    if (rules.bossSchedule === 'gauntlet') {
+      schedule ??= new Map();
+      if (!schedule.has(rounds.round)) {
+        const order = rules.bossOrder ?? DEFAULT_GAUNTLET_ORDER;
+        if (rounds.round <= order.length) {
+          const entry = order[rounds.round - 1];
+          schedule.set(rounds.round, Array.isArray(entry) ? [...entry] : entry);
+        } else if (rules.bossEncoreAfterOrder) {
+          const overtimeOrder = rules.bossOvertimeOrder;
+          if (overtimeOrder?.length) {
+            const entry = overtimeOrder[(rounds.round - order.length - 1) % overtimeOrder.length];
+            schedule.set(rounds.round, Array.isArray(entry) ? [...entry] : entry);
+          } else {
+            const flat = [...new Set(order.flat())];
+            const alternatives = flat.filter((id) => id !== lastBoss);
+            const pool = alternatives.length ? alternatives : flat;
+            schedule.set(rounds.round, pool[Math.floor(Math.random() * pool.length)]);
+          }
+        }
+      }
+    } else {
+      schedule ??= chooseBossSchedule();
+      if (isEncoreRound(rounds.round) && !schedule.has(rounds.round) && met.size) {
+        const alternatives = [...met].filter(id => id !== lastBoss);
+        const pool = alternatives.length ? alternatives : [...met];
+        schedule.set(rounds.round, pool[Math.floor(Math.random() * pool.length)]);
+      }
     }
-    spawned = false;
+    spawnedCount = 0;
     retry = 0;
+    clearLead();
   });
-  events.on('roundDiscard', () => clear('discard'));
-  events.on('hit', hit => { if (hit.target === active) behavior?.onHit?.(hit); });
-  events.on('playerHit', hit => { if (hit.zombie === active) behavior?.onPlayerHit?.(hit); });
+  events.on('roundDiscard', () => { clearLead(); clearAll('discard'); });
+  events.on('hit', hit => {
+    const encounter = encounters.find((e) => e.zombie === hit.target);
+    encounter?.behavior?.onHit?.(hit);
+  });
+  events.on('playerHit', hit => {
+    const encounter = encounters.find((e) => e.zombie === hit.zombie);
+    encounter?.behavior?.onPlayerHit?.(hit);
+  });
   events.on('playerDeath', () => {
-    clear('death');
+    clearLead();
+    clearAll('death');
     zombies.clearBosses();
   });
   events.on('kill', ({ zombie }) => {
-    if (state.over || zombie !== active) return;
-    clear('defeated');
+    if (state.over) return;
+    const index = encounters.findIndex((e) => e.zombie === zombie);
+    if (index === -1) return;
+    disposeEncounter(index, 'defeated');
     events.emit('bossDefeated', { zombie, round: rounds.round });
   });
 
   return {
-    get active() { return active; },
+    get active() { return encounters[0]?.zombie ?? null; },
+    get actives() { return encounters.map((e) => e.zombie); },
     get pending() { return pending(); },
-    get patches() { return behavior?.patches ?? []; },
+    get inEntranceLead() { return leadActive; },
+    get patches() { return encounters.flatMap((e) => e.behavior?.patches ?? []); },
+    get coord() { return coord; },
     get scheduledRound() { return [...(schedule?.keys() ?? [])][0] ?? null; },
-    // A booking owns the one boss slot for that round, replacing an encore or a debut. It is saved in the same schedule.
-    book(round, id) {
-      if (state.over || !Object.hasOwn(bossTypes, id) || !Number.isInteger(round) || round <= 0 || round < rounds.round || (round === rounds.round && spawned)) return false;
-      schedule ??= chooseBossSchedule();
-      schedule.set(round, id);
+    // A booking owns the boss slot(s) for that round, replacing an encore or a debut. Accepts one boss id or an array of ids.
+    book(round, idOrIds) {
+      if (state.over || !Number.isInteger(round) || round <= 0 || round < rounds.round || (round === rounds.round && spawnedCount > 0)) return false;
+      const ids = Array.isArray(idOrIds) ? idOrIds : [idOrIds];
+      if (ids.length === 0 || ids.some((id) => !Object.hasOwn(bossTypes, id))) return false;
+      schedule ??= getRules().bossSchedule === 'gauntlet' ? new Map() : chooseBossSchedule();
+      schedule.set(round, ids.length === 1 ? ids[0] : [...ids]);
       schedule = new Map([...schedule].sort(([a], [b]) => a - b));
       return true;
     },
-    summon(id = schedule?.get(rounds.round) ?? 'janitor', at = null) { return bossTypes[id] ? spawn(id, at) : null; }, // (at: the zombie pen)
-    update(dt, allowSpawn = true) {
-      if (active && !zombies.zombies.includes(active)) {
-        const zombie = active;
-        clear('vanished');
-        events.emit('bossVanished', { zombie, round: rounds.round });
+    summon(id = scheduledIdsFor(rounds.round)[spawnedCount] ?? 'janitor', at = null) {
+      return bossTypes[id] ? spawn(id, at) : null;
+    },
+    // Debug helper: finish an active entrance/ambush blackout lead immediately so the boss spawns on the next tick (or right away).
+    skipLead() {
+      if (!leadActive) return false;
+      if (leadAmbush && !leadHijacked) {
+        leadHijacked = true;
+        sound?.stopPA?.();
+        sound?.play?.('broadcastHijack');
+        events.emit('bossAmbushHijack', { id: leadId, round: rounds.round, position: leadPosition });
       }
-      if (active) {
-        behavior.update(dt);
-        surfaces.set('boss', behavior.surfaceSpeed ?? 1);
-        return;
+      const pos = leadPosition;
+      const id = leadId;
+      clearLead();
+      const spawned = spawn(id, pos, { scheduled: true });
+      if (spawned) retry = pending() ? getRules().bossSpawnStaggerSeconds : 0;
+      else retry = bossTiming.retrySeconds;
+      return Boolean(spawned);
+    },
+    update(dt, allowSpawn = true) {
+      coord.update(dt);
+      for (let i = encounters.length - 1; i >= 0; i--) {
+        if (!zombies.zombies.includes(encounters[i].zombie)) {
+          const { zombie } = disposeEncounter(i, 'vanished');
+          events.emit('bossVanished', { zombie, round: rounds.round });
+        }
+      }
+      for (const encounter of [...encounters]) {
+        if (!encounters.includes(encounter)) continue;
+        if (encounter.wasInIntro && encounter.zombie.introTimer <= 0) {
+          encounter.wasInIntro = false;
+          effects?.splat(encounter.zombie.position.clone().setY(encounter.zombie.position.y + 1.1), new THREE.Vector3(0, 1, 0), [0xffd23f, 0xffffff, 0x56e0e8], 45);
+          events.emit('bossEntranceDone', { zombie: encounter.zombie, round: rounds.round });
+        }
+        if (encounter.zombie.introTimer > 0) continue;
+        if (encounter.zombie.phaseShiftTimer > 0) {
+          encounter.behavior.updateActiveEffects?.(dt);
+          if (encounters.includes(encounter)) surfaces.set(encounter.surfaceKey, encounter.behavior.surfaceSpeed ?? 1);
+          continue;
+        }
+        encounter.behavior.update(dt);
+        if (encounters.includes(encounter)) surfaces.set(encounter.surfaceKey, encounter.behavior.surfaceSpeed ?? 1);
       }
       if (!allowSpawn || !pending() || rounds.state !== 'active') return;
-      const quota = zombieCountForRound(rounds.round);
-      if (quota - rounds.remainingToSpawn < Math.ceil(quota * bossTiming.waveFraction)) return;
-      if (zombies.aliveCount >= maxAliveForRound(rounds.round)) return;
+      if (encounters.length >= maxConcurrent()) return;
+      const rules = getRules();
+      const fraction = rules.bossWaveFraction ?? bossTiming.waveFraction;
+      const quota = rounds.quota ?? zombieCountForRound(rounds.round);
+      if (fraction > 0 && quota > 0 && quota - rounds.remainingToSpawn < Math.ceil(quota * fraction)) return;
+      if (zombies.aliveCount >= maxAliveForRound(rounds.round) && !rules.bossEndsWave) return;
+      // Grand Entrance pre-spawn blackout & spotlight build-up (or fakeout-to-hijack ambush on secret rounds).
+      const isAmbush = Boolean(rules.bossAmbushRounds?.includes(rounds.round));
+      const wantedLead = isAmbush
+        ? (rules.bossAmbushLeadSeconds > 0 ? rules.bossAmbushLeadSeconds : rules.bossIntroLeadSeconds)
+        : rules.bossIntroLeadSeconds;
+      if (spawnedCount === 0 && wantedLead > 0) {
+        if (!leadActive) {
+          const nextId = scheduledIdsFor(rounds.round)[0];
+          leadId = nextId;
+          leadPosition = rules.bossArenaTwists ? pickStageSpawn(nextId) : null;
+          leadTimer = wantedLead;
+          leadActive = true;
+          leadAmbush = isAmbush;
+          leadHijackRemaining = isAmbush ? Math.min(wantedLead, rules.bossAmbushFakeoutSeconds ?? 0) : 0;
+          leadHijacked = !isAmbush || leadHijackRemaining <= 0;
+          const boutTotal = rules.victoryRound ?? (rules.bossOrder?.length ?? DEFAULT_GAUNTLET_ORDER.length);
+          const displayBoutTotal = rules.displayVictoryRound ?? boutTotal;
+          const overtime = rules.bossSchedule === 'gauntlet' && rounds.round > boutTotal;
+          events.emit('bossEntranceLead', {
+            id: nextId,
+            ids: scheduledIdsFor(rounds.round),
+            round: rounds.round,
+            boutIndex: rounds.round,
+            boutTotal,
+            displayBoutTotal,
+            overtime,
+            ambush: isAmbush,
+            fakeoutSeconds: leadHijackRemaining,
+            leadSeconds: wantedLead,
+            position: leadPosition,
+          });
+          if (!isAmbush) sound?.play?.('paChime');
+          return;
+        }
+        if (leadAmbush && !leadHijacked) {
+          leadHijackRemaining -= dt;
+          if (leadHijackRemaining <= 0) {
+            leadHijacked = true;
+            sound?.stopPA?.();
+            sound?.play?.('broadcastHijack');
+            events.emit('bossAmbushHijack', {
+              id: leadId,
+              round: rounds.round,
+              position: leadPosition,
+            });
+          }
+        }
+        leadTimer -= dt;
+        if (leadTimer > 0) return;
+        const pos = leadPosition;
+        const id = leadId;
+        clearLead();
+        if (spawn(id, pos, { scheduled: true })) {
+          retry = pending() ? rules.bossSpawnStaggerSeconds : 0;
+        } else {
+          retry = bossTiming.retrySeconds;
+        }
+        return;
+      }
       retry -= dt;
-      if (retry <= 0 && !spawn(schedule.get(rounds.round))) retry = bossTiming.retrySeconds;
+      if (retry <= 0) {
+        const nextId = scheduledIdsFor(rounds.round)[spawnedCount];
+        if (spawn(nextId, null, { scheduled: true })) {
+          retry = pending() ? rules.bossSpawnStaggerSeconds : 0;
+        } else {
+          retry = bossTiming.retrySeconds;
+        }
+      }
     },
-    // Save & Quit (game/saveGame.js): the run's boss schedule (encores included), who you have met, and the last one. The boss
-    // of the saved round is still to come, so a replay meets the same boss.
+    // Save & Quit (game/saveGame.js): the run's boss schedule (encores included), who you have met, and the last one. The boss(es)
+    // of the saved round are still to come, so a replay meets the same boss(es).
     serialize() {
       return { schedule: schedule ? [...schedule] : null, met: [...met], lastBoss };
     },
     restore(data) {
-      schedule = data.schedule ? new Map(data.schedule) : null;
+      schedule = data.schedule ? new Map(data.schedule.map(([r, v]) => [r, Array.isArray(v) ? [...v] : v])) : null;
       met.clear();
       for (const id of data.met) if (bossTypes[id]?.encore !== false) met.add(id);
       lastBoss = data.lastBoss;
-      spawned = false;
+      spawnedCount = 0;
       retry = 0;
+      clearLead();
+      coord.reset();
     },
 
     reset() {
-      clear('reset');
+      clearLead();
+      clearAll('reset');
       schedule = null;
-      spawned = false;
+      spawnedCount = 0;
       retry = 0;
       met.clear();
       lastBoss = null;

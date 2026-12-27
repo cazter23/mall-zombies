@@ -287,15 +287,18 @@ export function createPlayerGun({
       projectile,
       impact: d.impact,
       damageOf: ({ part, distance, target }) => hitDamage(d, { part, distance }, 0, stats, 1, target),
-      onHit({ target, part, point, normal, killed, direction: hitDirection }) {
+      onHit({ target, part, point, normal, killed, feedback = 'normal', direction: hitDirection }) {
         const headshot = part === 'head';
+        const guarded = feedback === 'guarded';
+        const weakpoint = feedback === 'weakpoint' || feedback === 'exposed';
         if (!counted) { counted = true; onProjectileHit?.(); }
-        effects.splat(point, normal, target.splatColors, headshot ? feel.effects.headshotSplatCount : feel.effects.splatCount,
-          { flesh: true, speedScale: Math.sqrt(Math.max(1, d.impact?.deathImpulse ?? 1)) * (headshot ? 1.2 : 1), direction: hitDirection });
+        effects.splat(point, normal, guarded ? [0xdce6ec, 0xffffff] : target.splatColors,
+          guarded ? Math.max(4, Math.round(feel.effects.splatCount * 0.5)) : (headshot || weakpoint ? feel.effects.headshotSplatCount : feel.effects.splatCount),
+          { flesh: !guarded, speedScale: Math.sqrt(Math.max(1, d.impact?.deathImpulse ?? 1)) * (headshot || weakpoint ? 1.2 : 1), direction: hitDirection });
         if (onHit) onHit({ target, killed, headshot, melee: false, weaponId: d.id });
-        hud.showHitMarker({ headshot, killed });
+        hud.showHitMarker({ headshot, killed, feedback });
         if (sound) {
-          sound.play(headshot ? 'hitHead' : 'hitBody');
+          sound.play(headshot ? 'hitHead' : (weakpoint ? 'hitWeakpoint' : (guarded ? 'hitGuarded' : 'hitBody')));
           if (killed) sound.play('killConfirm');
         }
         const first = !impactSent;
@@ -450,7 +453,7 @@ export function createPlayerGun({
         // Headshot x distance falloff x pass-through (pierce) falloff x player stats: gunStats.js.
         const damage = hitDamage(d, hit, i, stats, chargeScale, hit.target);
         const returned = !!d.instantKill && isReturnable(hit.target);
-        const { killed } = returned ? returnToSender(hit.target, { effects, sound, point: hit.point, normal: hit.normal, part: hit.part, direction, impact: d.impact, distance: hit.distance }) : hit.target.takeHit({
+        const { killed, feedback = 'normal' } = returned ? returnToSender(hit.target, { effects, sound, point: hit.point, normal: hit.normal, part: hit.part, direction, impact: d.impact, distance: hit.distance }) : hit.target.takeHit({
           damage,
           part: hit.part,
           point: hit.point,
@@ -460,10 +463,13 @@ export function createPlayerGun({
           distance: hit.distance,
         });
         const previous = targets.get(hit.target);
+        // Priority for multi-pellet feedback on one target: weakpoint/exposed > normal > guarded.
+        const rank = (f) => (f === 'weakpoint' || f === 'exposed' ? 2 : f === 'guarded' ? 0 : 1);
+        const bestFeedback = !previous || rank(feedback) >= rank(previous.feedback) ? feedback : previous.feedback;
         // On a kill, ONLY the killing pellet decides the headshot bonus.
         targets.set(hit.target, {
           hit: killed || headshot || !previous ? hit : previous.hit,
-          killed, returned,
+          killed, returned, feedback: bestFeedback,
           headshot: killed ? headshot : headshot || (previous?.headshot ?? false),
         });
       });
@@ -479,26 +485,33 @@ export function createPlayerGun({
     }
     let anyKilled = false;
     let anyHeadshot = false;
+    let bestFeedback = null;
+    const feedbackRank = (f) => (f === 'weakpoint' || f === 'exposed' ? 2 : f === 'guarded' ? 0 : 1);
     const baseImpulse = Math.sqrt(Math.max(1, d.impact?.deathImpulse ?? 1));
     for (const [target, result] of targets) {
-      const { hit, killed, headshot } = result;
+      const { hit, killed, headshot, feedback = 'normal' } = result;
       anyKilled ||= killed;
       anyHeadshot ||= headshot;
+      if (bestFeedback === null || feedbackRank(feedback) > feedbackRank(bestFeedback)) bestFeedback = feedback;
       if (!result.returned) {
-        effects.splat(hit.point, hit.normal, target.splatColors,
-          headshot ? feel.effects.headshotSplatCount : feel.effects.splatCount, {
-            flesh: true,
-            speedScale: baseImpulse * (headshot ? 1.2 : 1),
+        const guarded = feedback === 'guarded' && !headshot;
+        const weak = feedback === 'weakpoint' || feedback === 'exposed';
+        effects.splat(hit.point, hit.normal, guarded ? [0xdce6ec, 0xffffff] : target.splatColors,
+          guarded ? Math.max(4, Math.round(feel.effects.splatCount * 0.5)) : (headshot || weak ? feel.effects.headshotSplatCount : feel.effects.splatCount), {
+            flesh: !guarded,
+            speedScale: baseImpulse * (headshot || weak ? 1.2 : 1),
             direction,
           });
       }
       if (onHit) onHit({ target, killed, headshot, melee: false, weaponId: d.id });
     }
     if (targets.size > 0) {
-      const isHead = anyHeadshot;
-      hud.showHitMarker({ headshot: isHead, killed: anyKilled });
+      const isHead = anyHeadshot && bestFeedback !== 'guarded';
+      const weak = !isHead && (bestFeedback === 'weakpoint' || bestFeedback === 'exposed');
+      const guarded = bestFeedback === 'guarded';
+      hud.showHitMarker({ headshot: isHead, killed: anyKilled, feedback: bestFeedback ?? 'normal' });
       if (sound) {
-        sound.play(isHead ? 'hitHead' : 'hitBody');
+        sound.play(isHead ? 'hitHead' : (weak ? 'hitWeakpoint' : (guarded ? 'hitGuarded' : 'hitBody')));
         if (anyKilled) sound.play('killConfirm');
       }
     }
@@ -818,17 +831,17 @@ export function createPlayerGun({
     restore(data, defs) {
       const slotFrom = (d) => {
         const base = d.loanerName ? { ...defs[d.id], name: d.loanerName, loaner: true } : defs[d.id];
-        const slot = makeSlot(base, structuredClone(d.mods));
+        const slot = makeSlot(base, structuredClone(d.mods ?? []));
         if (d.loanerName) slot.loaner = true;
-        slot.weapon.magazine = d.magazine;
-        slot.weapon.reserve = d.reserve;
-        slot.weapon.unloaded = d.unloaded ?? 0;
-        slot.weapon.peakMagazineSize = d.peakMagazineSize ?? slot.def.magazineSize;
+        if (Number.isFinite(d.magazine)) slot.weapon.magazine = d.magazine;
+        if (Number.isFinite(d.reserve)) slot.weapon.reserve = d.reserve;
+        slot.weapon.unloaded = Number.isFinite(d.unloaded) ? d.unloaded : 0;
+        slot.weapon.peakMagazineSize = Number.isFinite(d.peakMagazineSize) ? d.peakMagazineSize : slot.def.magazineSize;
         return slot;
       };
       this.reset();
       slots = data.slots.map(slotFrom);
-      current = Math.min(data.current, slots.length - 1);
+      current = Math.min(data.current ?? 0, slots.length - 1);
       away = data.away ? slotFrom(data.away) : null;
     },
 

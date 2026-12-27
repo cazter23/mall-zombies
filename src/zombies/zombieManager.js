@@ -53,6 +53,7 @@ export function createZombieManager({
   isZoneOpen = () => true,
   getRound,
   getRounds = null,
+  getHealthRound = (typeId, round) => round,
   getHealthMultiplier = () => 1,
   canAttack,
   onPlayerHit,
@@ -86,6 +87,7 @@ export function createZombieManager({
   const scratch = new THREE.Vector3();
   let steered = null; // spawn markers tried before the map's own (Build-A-Blaster's Returns Chute), or null
   let chuteDrop = 0, onChuteDrop = null;
+  let spawnBlocker = null; // optional (x, y, z, radius) => boolean from bossDirector's encounter coordinator
 
   // Hard safety checks first. A rising zombie reserves its full ground-level body,
   // and a rescue ignores only the zombie being relocated. No safe point => retry later.
@@ -96,6 +98,7 @@ export function createZombieManager({
       if (!isZoneOpen(point.zone)) continue;
       const p = point.position;
       if (Math.hypot(p.x - player.position.x, p.z - player.position.z) < zombieCrowd.minSpawnDistance) continue;
+      if (!type.boss && spawnBlocker?.(p.x, p.y, p.z, type.radius + zombieSpawn.clearanceGap)) continue;
       const cost = nav.distanceToTarget(p.x, p.z, p.y);
       if (!Number.isFinite(cost)) continue;
       const occupied = zombies.some((z) => {
@@ -458,6 +461,10 @@ export function createZombieManager({
       }
     },
 
+    setSpawnBlocker(fn) {
+      spawnBlocker = fn;
+    },
+
     // Steer new spawns to these markers ({ zone, position }) while they are usable; null = back to normal. Only WHERE
     // changes: rounds still decides how many, so this adds no zombies. A failsafe rescue ignores it.
     steerSpawns(points, { dropHeight = 0, onDrop = null } = {}) {
@@ -478,7 +485,7 @@ export function createZombieManager({
     // Employee of the Month or not (otherwise rolled here); `nearest` = the safe spawn point closest to the player
     // instead of a random nearby one (debug); `fanOwner` / `healthMultiplier` = a boss's summoned fan (no rewards, never
     // past the round's max alive, never out of the chute).
-    spawn(typeId = 'shopper', at = null, { variant = null, gold = null, nearest = false, fanOwner = null, healthMultiplier = 1, spawnPoints: requestedPoints = null } = {}) {
+    spawn(typeId = 'shopper', at = null, { variant = null, gold = null, nearest = false, fanOwner = null, noRewards = false, healthMultiplier = 1, spawnPoints: requestedPoints = null } = {}) {
       setBakedGeometryCacheLimit(perf.shopperBake?.lruEntries ?? 256);
       if (fanOwner && zombies.filter(z => z.isAlive).length >= maxAliveForRound(getRound())) return null;
       const cap = economy.zombieMix[typeId]?.maxAlive;
@@ -502,15 +509,16 @@ export function createZombieManager({
         type = golden ? mascotGoldTypes[costume] : mascotTypes[costume];
       }
       const speed = pickGaitSpeed(type, round);
-      // Overtime (game/closingTime.js) makes every zombie and boss tougher, on top of a summoned fan's own fraction.
-      const extra = getHealthMultiplier();
-      const health = extra === 1 ? zombieHealthFor(typeId, round) * healthMultiplier : Math.round(zombieHealthFor(typeId, round) * healthMultiplier * extra);
+      // Overtime (game/closingTime.js) and per-mode boss curves (game/runRules.js) scale zombie and boss HP at spawn time.
+      const extra = getHealthMultiplier(typeId);
+      const healthRound = getHealthRound(typeId, round);
+      const health = extra === 1 ? zombieHealthFor(typeId, healthRound) * healthMultiplier : Math.round(zombieHealthFor(typeId, healthRound) * healthMultiplier * extra);
       // Which Shopper look it wears (zombie.lookSeed): ONE draw per spawn, whatever the look turns out to be (building it
       // never touches Math.random: zombieModel.js), so seeded tests stay put when a look changes.
       const lookSeed = Math.floor(Math.random() * 2147483646) + 1;
       const zombie = new Zombie({ type, health: type.gold ? Math.round(health * mascotGold.healthMultiplier) : health, position, yaw, speed, round, lookSeed });
       zombie.fanOwner = fanOwner;
-      zombie.noRewards = !!fanOwner;
+      zombie.noRewards = Boolean(fanOwner || noRewards);
       zombie.onDeath = onZombieDeath;
       zombie.onHeadPop = keepHelmet;
       if (type.mascot) zombie.onReclaim = reclaimHelmet;
@@ -553,6 +561,24 @@ export function createZombieManager({
         if (!updating) { removeActor(i); continue; }
         zombies[i].removed = true;
         const target = shootables.indexOf(zombies[i]);
+        if (target !== -1) shootables.splice(target, 1);
+      }
+    },
+
+    // Boss Rush (`bossEndsWave`): dismiss all remaining non-boss fodder immediately with a clean puff, no kill credit.
+    clearNonBosses({ puff = true } = {}) {
+      for (let i = zombies.length - 1; i >= 0; i--) {
+        const z = zombies[i];
+        if (z.type.boss) continue;
+        if (puff && z.isAlive && effects) {
+          scratch.copy(z.position);
+          scratch.y += 0.9;
+          effects.splat(scratch, UP, zombieCrowd.spawnDustColors, 10);
+        }
+        tankDeaths.remove(z);
+        if (!updating) { removeActor(i); continue; }
+        z.removed = true;
+        const target = shootables.indexOf(z);
         if (target !== -1) shootables.splice(target, 1);
       }
     },

@@ -73,6 +73,7 @@ test('Extra Modes: listed after Classic, opens the arena list (each with its lin
   pad('PadStart');
   pad('PadDown');
   pad('PadDown');
+  pad('PadDown');
   assert.equal(document.activeElement, button('extraModes'));
   pad('PadA');
   assert.equal(screens.current, 'arenaMode');

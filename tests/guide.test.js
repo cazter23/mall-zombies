@@ -83,7 +83,7 @@ test('the facts a page quotes are the config\'s own', () => {
     assert.equal(guideEntry(id).health, type.healthMultiplier);
     assert.equal(guideEntry(id).name, type.name);
     for (const round of type.firstRounds ?? []) assert.ok(guideEntry(id).firstSeen.includes(String(round)));
-    if (!type.firstRounds) assert.equal(guideEntry(id).firstSeen, 'Closing Time', 'a boss off the rota is booked by the checklist');
+    if (!type.firstRounds) assert.equal(guideEntry(id).firstSeen, type.eldritch ? 'Signal Override' : 'Closing Time', 'a boss off the rota is booked by the checklist or secret override');
   }
   assert.ok(guideEntry('mallWalker').notes.join(' ').includes(String(zombieTypes.mallWalker.winded.standSeconds)));
   assert.ok(guideEntry('guard').tip.startsWith(String(bossTypes.guard.lockdown.headshots)));

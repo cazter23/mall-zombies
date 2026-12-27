@@ -31,6 +31,7 @@ const darkEdge = look.zombieRim.darkEdge;
 const strag = look.zombieRim.straggler;
 export const rimShared = {
   rimDaylight: { value: 1 },
+  rimBoost: { value: 1 },
   edgeColor: { value: new THREE.Color(darkEdge.color) },
   edgePower: { value: darkEdge.power },
   edgeStrength: { value: darkEdge.strength },
@@ -117,6 +118,11 @@ export function setRimDaylight(exposure) {
   rimShared.rimDaylight.value = rimDaylightFor(exposure);
 }
 
+/** Boosts enemy light-rim visibility during dark Boss Rush fights without brightening the room or rebuilding shaders. */
+export function setRimBoost(multiplier = 1) {
+  rimShared.rimBoost.value = Math.max(0.5, multiplier);
+}
+
 function addRim(material, color) {
   if (material.userData.rim) return;
   const { power, strength } = look.zombieRim;
@@ -130,12 +136,12 @@ function addRim(material, color) {
     Object.assign(shader.uniforms, uniforms, rimShared);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;\nuniform float rimPower;\nuniform float straggler;\n'
-        + 'uniform float rimDaylight;\nuniform vec3 edgeColor;\nuniform float edgePower;\nuniform float edgeStrength;\n'
+        + 'uniform float rimDaylight;\nuniform float rimBoost;\nuniform vec3 edgeColor;\nuniform float edgePower;\nuniform float edgeStrength;\n'
         + 'uniform vec3 stragglerColor;\nuniform vec3 stragglerEdgeColor;\nuniform float stragglerPower;\n'
         + 'uniform float stragglerStrength;\nuniform float stragglerEdgeStrength;\nuniform float stragglerPulse;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'
         + '  float rimFacing = 1.0 - saturate(dot(normal, normalize(vViewPosition)));\n'
-        + '  totalEmissiveRadiance += rimColor * pow(rimFacing, rimPower) * (1.0 - rimDaylight);\n'
+        + '  totalEmissiveRadiance += rimColor * pow(rimFacing, rimPower) * ((1.0 - rimDaylight) * rimBoost + max(0.0, rimBoost - 1.0) * 0.35);\n'
         + '  totalEmissiveRadiance += stragglerColor * pow(rimFacing, stragglerPower) * (stragglerStrength * straggler * stragglerPulse);')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n'
         + '  gl_FragColor.rgb = mix(gl_FragColor.rgb, edgeColor, saturate(pow(rimFacing, edgePower) * edgeStrength * rimDaylight));\n'

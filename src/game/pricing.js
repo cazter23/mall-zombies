@@ -59,7 +59,7 @@ const BASE = {
 
 export const PRICE_CATEGORIES = Object.keys(BASE);
 
-export function createPricing() {
+export function createPricing({ getPriceMultiplier = () => 1 } = {}) {
   const discounts = new Map(); // category -> fraction off (0..1)
   const itemDiscounts = new Map(); // category -> Map(id -> fraction off (0..1))
   let voucher = null;
@@ -72,9 +72,12 @@ export function createPricing() {
 
   function basePriceOf(category, id) {
     check(category);
-    const base = BASE[category](id);
-    if (typeof base !== 'number') throw new Error(`pricing: no ${category} price for "${id}"`);
-    return base;
+    const raw = BASE[category](id);
+    if (typeof raw !== 'number') throw new Error(`pricing: no ${category} price for "${id}"`);
+    const mult = getPriceMultiplier();
+    if (mult === 1) return raw;
+    const step = economy.discountRoundTo;
+    return Math.max(0, Math.round((raw * mult) / step) * step);
   }
 
   function applies(category, id) {

@@ -989,7 +989,38 @@ export function buildMall(scene, colliders) {
   lamp(workLight, workLight.x, workLight.y, workLight.z);
   levelTwo.workshop.stations.lamps = levelTwo.workshop.lamps.map(l => lamp(l, l.x, l.y, l.z)); // (ritual mode recolours these two)
   for (const l of cinemaWing.lamps) lamp(l, l.x, l.y, l.z);
-  for (const l of atrium.lamps) lamp(atmosphere.roomLights.atrium, l.x, l.y, l.z);
+  const atriumLamps = atrium.lamps.map(l => lamp(atmosphere.roomLights.atrium, l.x, l.y, l.z));
+  const atriumLampBaseColor = new THREE.Color(atmosphere.roomLights.atrium.color);
+  const atriumLampBaseIntensity = atmosphere.roomLights.atrium.intensity;
+  const atriumShaftBaseColor = atrium.shafts.material.color.clone();
+  let atriumStageActive = false;
+
+  // Boss Rush live 3D stage lighting: tints the unbatched Atrium skylight, volumetric sun shafts, Atrium point lights,
+  // and mall dusk with zero new real lights and zero shader rebuilds. Pass null to restore normal mall lighting.
+  function setAtriumStageLight(spec) {
+    if (!spec) {
+      if (!atriumStageActive) return;
+      atriumStageActive = false;
+      setDusk(horror.state.dusk ?? 0);
+      atrium.shafts.material.color.copy(atriumShaftBaseColor);
+      for (const light of atriumLamps) {
+        light.color.copy(atriumLampBaseColor);
+        light.intensity = atriumLampBaseIntensity;
+      }
+      return;
+    }
+    atriumStageActive = true;
+    setDusk(spec.dusk ?? 0);
+    if (spec.skylightColor !== undefined) atrium.skylight.color.set(spec.skylightColor);
+    if (spec.skylightEmissive !== undefined) atrium.skylight.emissive.set(spec.skylightEmissive);
+    if (spec.skylightIntensity !== undefined) atrium.skylight.emissiveIntensity = spec.skylightIntensity;
+    if (spec.shaftColor !== undefined) atrium.shafts.material.color.set(spec.shaftColor);
+    if (spec.shaftOpacity !== undefined) atrium.shafts.material.opacity = spec.shaftOpacity;
+    for (const light of atriumLamps) {
+      if (spec.lampColor !== undefined) light.color.set(spec.lampColor);
+      if (spec.lampIntensity !== undefined) light.intensity = spec.lampIntensity;
+    }
+  }
   for (const at of [3, 12]) lamp(atmosphere.roomLights.serviceCorridor, service.points[1].x, SC.height * 0.65, service.pointAt(1, at).z);
   for (const l of departmentStoreRoom.lamps) lamp(DS.lamp, l.x, l.y, l.z);
   lamps.push(...parking.lamps);
@@ -1353,6 +1384,7 @@ export function buildMall(scene, colliders) {
       repair: escalatorDoor,
       workshop: levelTwo.workshop.arrival, // for the debug "workshop" command
     },
+    setAtriumStageLight,
     update(dt) {
       for (const door of doors) door.update(dt);
       dressing.update(dt);
@@ -1363,6 +1395,7 @@ export function buildMall(scene, colliders) {
       parkingDressing.update(dt);
     },
     reset() {
+      setAtriumStageLight(null);
       areaUnlocks.reset();
       dressing.reset();
       atrium.reset();

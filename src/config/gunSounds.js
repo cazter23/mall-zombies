@@ -411,6 +411,17 @@ export const gunSounds = {
     body: [thump(220, 100, 0.25, 0.04)],
     mech: [metal(2093, BELL, 0.3, 0.22, { partialDecay: 0.6 })],
   } },
+  // A guarded/armored boss hit: dull hollow plastic/bucket thud so the player immediately hears reduced damage.
+  hitGuarded: { volume: 1.55, duckExempt: true, maxVoices: 3, pitchVariation: 0.07, vary: VARY, parts: {
+    crack: [crack(920, 0.45, { q: 2.2 })],
+    body: [thump(155, 78, 0.42, 0.045), air('bandpass', 620, 0.24, 0.035, { q: 2.5 })],
+  } },
+  // A boss weakpoint or exposed crit hit: crisp high metallic ping + brief hiss.
+  hitWeakpoint: { volume: 2.35, duckExempt: true, maxVoices: 3, pitchVariation: 0.03, parts: {
+    crack: [crack(3400, 0.55, { ms: 1.5, q: 1.1 })],
+    body: [thump(260, 115, 0.28, 0.04), air('highpass', 3800, 0.22, 0.06)],
+    mech: [metal(2637, BELL, 0.34, 0.2, { partialDecay: 0.62 }), at(0.025, metal(3520, [1, 1.5], 0.16, 0.14))],
+  } },
   // A kill: the cash register's CHA-CHING (the drawer's ratchet, then the bell).
   killConfirm: { volume: 0.94, duckExempt: true, maxVoices: 3, pitchVariation: 0.02, parts: {
     crack: [air('bandpass', 3500, 0.4, 0.03, { q: 1.5, attack: 0.002 }), at(0.012, tick(3000, 0.3)), at(0.024, tick(3300, 0.3))],

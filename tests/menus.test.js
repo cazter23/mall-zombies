@@ -188,8 +188,8 @@ test('Play opens the mode chooser: Directed is listed and focused first, then th
   assert.equal(screens.current, 'runMode');
   assert.equal(screens.showsFlyover, true);
   const listed = button('directed').parentElement.querySelectorAll('[data-action]').map((node) => node.dataset.action);
-  assert.deepEqual(listed, [...closingTime.modes.list.map(({ id }) => id), 'extraModes', 'modeBack']);
-  assert.deepEqual(listed, ['directed', 'classic', 'extraModes', 'modeBack'], 'Directed is listed first, Extra Modes after Classic');
+  assert.deepEqual(listed, [...closingTime.modes.list.map(({ id }) => id), 'bossRush', 'extraModes', 'modeBack']);
+  assert.deepEqual(listed, ['directed', 'classic', 'bossRush', 'extraModes', 'modeBack'], 'Directed is listed first, Boss Rush and Arenas after Classic');
   assert.equal(closingTime.modes.default, 'directed');
   assert.equal(document.activeElement, button('directed'), 'and focused first');
   assert.ok(button('directed').classList.contains('primary') && !button('classic').classList.contains('primary'));

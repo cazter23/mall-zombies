@@ -813,7 +813,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   // paused/dead games never retain a running soundtrack.
   function setAmbience(mix) {
     if (!ctx) return;
-    if (score.wanted && !score.voice) playScore(score.trackId ?? closingMusic.track.id); // (wanted before the audio could start it, or before it was rendered)
+    if (score.wanted && !score.voice) playScore(score.trackId ?? closingMusic.track.id, { synthFallback: score.synthFallback }); // (wanted before the audio could start it, or before it was rendered)
     if (title.wanted && !title.voice) startTitleMusic();
     const now = ctx.currentTime, cfg = atmosphere.ambience;
     const hasMusic = mix.some((v) => v.kind === 'music');
@@ -927,7 +927,11 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
 
   // ---- Title Theme (studioTracks.titleTheme): plays on the main menu flyover once audio is unlocked.
   const title = { wanted: false, voice: null, loading: false };
-  const scoreVolumeOf = (trackId) => (trackId && useStudio(trackId) ? (closingMusic.studioVolume ?? closingMusic.volume) : closingMusic.volume);
+  const SCORE_GAIN_SCALE = { bossRushIntermission: 0.72, bossRushVictory: 0.85 };
+  const scoreVolumeOf = (trackId) => (
+    (trackId && useStudio(trackId) ? (closingMusic.studioVolume ?? closingMusic.volume) : closingMusic.volume)
+    * (SCORE_GAIN_SCALE[trackId] ?? 1)
+  );
   const titleTargetGain = () => scoreVolumeOf('titleTheme') * 0.85 * audio.musicVolume;
   function stopTitleVoice(seconds = 0.8) {
     const voice = title.voice;
@@ -1167,11 +1171,12 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     source.start(now);
     score.voice = { source, gain };
   }
-  function playScore(trackId = closingMusic.track.id) {
+  function playScore(trackId = closingMusic.track.id, { synthFallback = false } = {}) {
     const studio = useStudio(trackId);
-    // Clean no-op in Classic synth mode for mid-run boss tracks (only Last Call has a synth score):
+    score.synthFallback = synthFallback;
+    // Clean no-op in Classic synth mode for mid-run boss tracks unless synthFallback is requested (e.g. Boss Rush):
     // remember trackId so switching live back to Studio resumes it, without leaving score.wanted true.
-    if (!studio && trackId !== closingMusic.track.id) {
+    if (!studio && !synthFallback && trackId !== closingMusic.track.id) {
       if (score.voice) stopScoreVoice(0.5);
       score.wanted = false;
       score.trackId = trackId;
@@ -1203,7 +1208,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     score.loading = true;
     const pending = studio
       ? loadStudioBuffer(trackId)
-      : Promise.resolve().then(() => renderMusic(trackId)).then((pcm) => {
+      : Promise.resolve().then(() => renderMusic(closingMusic.track.id)).then((pcm) => {
         const buffer = ctx.createBuffer(2, pcm.left.length, pcm.sampleRate);
         buffer.getChannelData(0).set(pcm.left);
         buffer.getChannelData(1).set(pcm.right);
@@ -1266,9 +1271,10 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     else stopTitleVoice(0.35);
     if (score.wanted || score.trackId) {
       const id = score.trackId ?? closingMusic.track.id;
+      const fallback = Boolean(score.synthFallback);
       stopScoreVoice(0.35);
       score.trackId = null; score.loading = false; score.gen++;
-      playScore(id);
+      playScore(id, { synthFallback: fallback });
     }
   }
 

@@ -6,9 +6,9 @@
 
 import { economy } from '../config/economy.js';
 
-export function createWallet({ onChange = null, getMultiplier = null } = {}) {
+export function createWallet({ onChange = null, getMultiplier = null, getStartingPoints = () => economy.startingPoints } = {}) {
   return {
-    points: economy.startingPoints,
+    points: getStartingPoints(),
     totalEarned: 0, // for the results screen
     totalSpent: 0, // for this run's receipt / persistent career record
 
@@ -78,7 +78,7 @@ export function createWallet({ onChange = null, getMultiplier = null } = {}) {
     },
 
     reset() {
-      this.points = economy.startingPoints;
+      this.points = getStartingPoints();
       this.totalEarned = 0;
       this.totalSpent = 0;
       if (onChange) onChange(0, this.points);

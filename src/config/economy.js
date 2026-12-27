@@ -30,6 +30,7 @@ export const economy = {
     guard: 750,
     influencer: 1000,
     lastCustomer: 2500,
+    anchorTenant: 5000,
   },
 
   // Special zombie types mixed into the waves (every other spawn is a Shopper).

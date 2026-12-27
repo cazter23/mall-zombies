@@ -16,6 +16,11 @@ import bossGuard from './tracks/bossGuard.mp3?url';
 import bossManager from './tracks/bossManager.mp3?url';
 import bossInfluencer from './tracks/bossInfluencer.mp3?url';
 import lastCall from './tracks/lastCall.mp3?url';
+import bossAnchorTenant from './tracks/bossAnchorTenant.mp3?url';
+import bossOvertime from './tracks/bossOvertime.mp3?url';
+import bossRushVictory from './tracks/bossRushVictory.mp3?url';
+import bossRushIntermission from './tracks/bossRushIntermission.mp3?url';
+export { BOSS_TRACK_IDS, bossTrackId, isCombatScore, selectScoreTrack } from './scoreSelect.js';
 
 export const studioTracks = {
   titleTheme,
@@ -30,16 +35,8 @@ export const studioTracks = {
   bossManager,
   bossInfluencer,
   lastCall,
+  bossAnchorTenant,
+  bossOvertime,
+  bossRushVictory,
+  bossRushIntermission,
 };
-
-const BOSS_TRACK_IDS = {
-  janitor: 'bossJanitor',
-  guard: 'bossGuard',
-  manager: 'bossManager',
-  influencer: 'bossInfluencer',
-  lastCustomer: 'lastCall',
-};
-
-export function bossTrackId(bossId) {
-  return BOSS_TRACK_IDS[bossId] ?? null;
-}

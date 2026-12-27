@@ -13,6 +13,7 @@
 
 import { economy } from '../config/economy.js';
 import { bossTiming } from '../config/bosses.js';
+import { bossRush } from '../config/bossRush.js';
 import { feel } from '../config/feel.js';
 import { mascotGold, mascotTypes, zombieTypes } from '../config/zombies.js';
 import { save as saveConfig } from '../config/save.js';
@@ -38,7 +39,18 @@ const CLOSING_PA_EVENTS = ['closingBriefing', 'closingKeyDrop', 'closingKey', 'c
 // Note: closingKeyDrop and closingKey remain here via CLOSING_PA_EVENTS so any recorded clips play in Minimal.
 const MINIMAL_PA_EVENTS = new Set([
   'typeIntro', 'mascotVariantIntro', 'bossSpawn', 'bossPhase', 'bossDefeated',
+  'overtimeStart', 'bossEntranceLead', 'bossAmbushHijack',
   'secondChance', 'mascotGold', ...CLOSING_PA_EVENTS,
+]);
+
+// Boss Rush PA discipline: silence routine mall chatter that piles up in a fast arena gauntlet, let live boss beats
+// supersede stale lines immediately (`replace: true`), and only speak secondary notices when the PA is quiet (`ifQuiet`).
+const BOSS_RUSH_SILENT_EVENTS = new Set([
+  'waveEnding', 'stragglers', 'typeIntro', 'mascotVariantIntro',
+  'kioskStock', 'clockIn', 'flashSaleSoon', 'flashSaleEnd', 'guideEntry', 'bagDrop', 'bagTaken',
+]);
+const BOSS_RUSH_REPLACE_EVENTS = new Set([
+  'bossEntranceLead', 'bossAmbushHijack', 'bossSpawn', 'bossPhase', 'bossDefeated', 'overtimeStart',
 ]);
 
 // Which line of a pool the PA reads is cosmetic, so it never draws from Math.random: a seeded test or bot (and the game's
@@ -91,8 +103,13 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom, 
   function register(table) {
     for (const [name, line, chime = 'paChime', options = null] of table) {
       events.on(name, (payload) => {
-        const announcement = line(payload);
+        if (state.mode === 'bossRush' && BOSS_RUSH_SILENT_EVENTS.has(name)) return;
+        let announcement = line(payload);
         if (!announcement) return;
+        if (state.mode === 'bossRush') {
+          if (BOSS_RUSH_REPLACE_EVENTS.has(name)) announcement = { ...announcement, replace: true };
+          else if (!announcement.keep) announcement = { ...announcement, ifQuiet: true };
+        }
         const id = typeof chime === 'function' ? chime(payload) : chime;
         const immediate = Boolean(options?.immediate && id && id !== 'paChime');
         emitPaAnnouncement({
@@ -151,13 +168,33 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom, 
     // A boss's defeat banner (registered before Closing Time so the key-drop PA queues behind it).
     bossDefeated() {
       register([
-        ['bossDefeated', ({ zombie }) => (zombie.type.defeatBanner ? { ...zombie.type.defeatBanner, priority: bossTiming.introPriority } : null), null],
+        ['bossDefeated', ({ zombie, round }) => {
+          if (runFrozen()) return null; // (e.g. Boss Rush victory already opened the receipt)
+          if (state.mode === 'bossRush' && zombie.type.id === 'lastCustomer') {
+            if (round === bossRush.rules.displayVictoryRound && bossRush.rules.bossAmbushRounds?.includes(round + 1)) {
+              return null; // fakeoutVictory owns the PA immediately on Round 5 -> 6 ambush!
+            }
+            if (bossRush.pa.lastCustomerDefeat) {
+              return { ...bossRush.pa.lastCustomerDefeat, priority: bossTiming.introPriority };
+            }
+          }
+          return zombie.type.defeatBanner ? { ...zombie.type.defeatBanner, priority: bossTiming.introPriority } : null;
+        }, null],
       ]);
     },
 
     // A boss's spawn and phase lines, power-ups and employee incentives. Registered after Closing Time.
     bossesAndIncentives() {
       register([
+        ['overtimeStart', () => (state.mode === 'bossRush' && bossRush.pa.overtime
+          ? { ...bossRush.pa.overtime, priority: bossTiming.introPriority }
+          : null)],
+        ['bossEntranceLead', ({ ambush }) => (state.mode === 'bossRush' && ambush && bossRush.pa.fakeoutVictory
+          ? { ...bossRush.pa.fakeoutVictory, priority: bossTiming.introPriority }
+          : null)],
+        ['bossAmbushHijack', () => (state.mode === 'bossRush' && bossRush.pa.ambushHijack
+          ? { ...bossRush.pa.ambushHijack, priority: bossTiming.introPriority + 1 }
+          : null), null],
         ['bossSpawn', ({ zombie, encore }) => {
           const banner = encore && zombie.type.encoreBanner
             ? pickPa(zombie.type.encoreBanner, random)

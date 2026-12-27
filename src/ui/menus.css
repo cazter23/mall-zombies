@@ -205,7 +205,8 @@ body:not([data-input="xbox"], [data-input="playstation"]) :is(.screen, .settings
 .results-screen .receipt-wrap > .menu-row {
   width: 100%;
   box-sizing: border-box;
-  flex-wrap: nowrap;
+  display: flex;
+  flex-wrap: wrap;
   bottom: 10px;
   padding: 7px;
   gap: 6px;
@@ -215,15 +216,18 @@ body:not([data-input="xbox"], [data-input="playstation"]) :is(.screen, .settings
   box-shadow: 0 10px 28px #0d071488, 3px 3px 0 #140b1cb3;
 }
 .results-screen .menu-row .menu-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: .62em .55em;
+  flex: 1 1 auto;
+  min-width: max-content;
+  padding: .62em .75em;
   text-align: center;
   white-space: nowrap;
   font-size: var(--ui-small);
   background: #2f203b;
   color: var(--paper);
   border: 1px solid #f4ebd622;
+}
+.results-screen.boss-rush-win .menu-row .menu-btn[data-action='overtime'] {
+  flex: 1 0 100%;
 }
 .results-screen .menu-row .menu-btn.primary {
   font-weight: 800;

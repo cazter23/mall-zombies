@@ -38,7 +38,8 @@ import { challengeBoard as boardCfg } from '../config/challengeBoard.js';
 import { guide as guideCfg } from '../config/guide.js';
 import { closingTime } from '../config/closingTime.js';
 import { arenas, arenaById } from '../config/arenas.js';
-import { receiptArtHtml, returnSlipHtml, overtimeCouponHtml } from './receiptArt.js';
+import { bossRush } from '../config/bossRush.js';
+import { receiptArtHtml, returnSlipHtml, bossRushReceiptArtHtml, bossRushSlipHtml, overtimeCouponHtml } from './receiptArt.js';
 import { createOutfitRail } from './outfitRail.js';
 import { outfitRail as outfitCfg } from '../config/wardrobe.js';
 import { menuFeel } from '../config/settings.js';
@@ -73,7 +74,8 @@ export function receiptLinesFor(r) {
     ['Bosses defeated', r.bossesDefeated ?? 0],
     ['Accuracy', `${Math.round(r.accuracy * 100)}%`],
   ];
-  if (arenaById(r.arena)) lines.unshift([arenas.receiptLabel, arenaById(r.arena).name]); // (arena survival: first, it names the arena)
+  if (r.mode === 'bossRush') lines.unshift([bossRush.receipt.label, bossRush.receipt.value]);
+  else if (arenaById(r.arena)) lines.unshift([arenas.receiptLabel, arenaById(r.arena).name]); // (arena survival: first, it names the arena)
   if (r.closingDone != null) lines.push([closingTime.title, closingTime.receiptProgress(r.closingDone, Object.keys(closingTime.lines).length)]);
   if (r.won && !r.shiftComplete) {
     lines.push([closingTime.receipt.clockedOut, `Round ${r.winRound} · ${clock(r.winTime)}`]);
@@ -213,6 +215,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   `);
   const modeCfg = closingTime.modes;
   const modeIds = modeCfg.list.map(({ id }) => id);
+  const chooserModeIds = [...modeIds, bossRush.id];
   const arenaCfg = arenas.menu;
   let preferredMode = modeCfg.default; // focused on the chooser and drawn as its primary button (setRunMode: the remembered choice)
   let preferredArena = null; // the arena chosen last (setArenaChoice): Extra Modes is focused instead, and this arena inside it
@@ -225,6 +228,8 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       <div class="menu-list">${modeCfg.list.map(({ id, label, description }) => `
         <button class="menu-btn" data-action="${id}" aria-describedby="${id}-description" type="button">${label}</button>
         <p id="${id}-description">${description}</p>`).join('')}
+        <button class="menu-btn" data-action="${bossRush.id}" aria-describedby="${bossRush.id}-description" type="button">${bossRush.menu.label}</button>
+        <p id="${bossRush.id}-description">${bossRush.menu.description} <small hidden class="arena-best boss-rush-best" data-boss-rush-best="1">${bossRush.menu.noBest}</small></p>
         <button class="menu-btn" data-action="extraModes" aria-describedby="extraModes-description" type="button">${arenaCfg.label}</button>
         <p id="extraModes-description">${arenaCfg.description}</p>
         <button class="menu-btn" data-action="modeBack" type="button">${modeCfg.back}</button>
@@ -249,8 +254,9 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     </div>
   `);
   const arenaButtons = [...arenaMode.querySelectorAll('[data-action="arena"]')];
+  const bossRushBestNode = runMode.querySelector('.boss-rush-best');
   function markPreferredMode() {
-    for (const id of modeIds) runMode.querySelector(`[data-action="${id}"]`).classList.toggle('primary', !preferredArena && id === preferredMode);
+    for (const id of chooserModeIds) runMode.querySelector(`[data-action="${id}"]`).classList.toggle('primary', !preferredArena && id === preferredMode);
     runMode.querySelector('[data-action="extraModes"]').classList.toggle('primary', !!preferredArena);
     for (const button of arenaButtons) button.classList.toggle('primary', button.dataset.arena === preferredArena);
   }
@@ -400,7 +406,8 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   const cashier = results.querySelector('.receipt-cashier');
   const receiptStamp = results.querySelector('.receipt-stamp');
   const receiptThanks = results.querySelector('.receipt-thanks');
-  const winArt = results.querySelectorAll('.receipt-art, .receipt-return'); // (ui/receiptArt.js: only on a win)
+  const receiptArt = results.querySelector('.receipt-art');
+  const receiptReturn = results.querySelector('.receipt-return'); // (ui/receiptArt.js: only on a win)
   const overtimeCoupon = results.querySelector('.receipt-coupon');
   const deathSections = results.querySelectorAll('.receipt-review, .receipt-incident, .receipt-death-rule');
   const resultButtons = [...results.querySelectorAll('[data-action]')];
@@ -450,7 +457,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       ${sunny('file')}
       <div class="stats-empty">Finish a shift to see your record.</div>
       <div class="record-tabs">
-        ${['Career', 'Bests', 'Arenas', 'Recent'].map((text, i) =>
+        ${['Career', 'Bests', 'Modes', 'Recent'].map((text, i) =>
           `<button class="menu-btn" type="button" data-action="recordTab" data-record="${i}">${text}</button>`).join('')}
       </div>
       <div class="stats-content">
@@ -523,7 +530,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       button.classList.remove('armed');
     }
     const action = button.dataset.action;
-    if (['resume', 'directed', 'classic', 'arena', 'continue', 'playAgain'].includes(action)) handlers.cue?.('menuPunch');
+    if (['resume', 'directed', 'classic', bossRush.id, 'arena', 'continue', 'playAgain'].includes(action)) handlers.cue?.('menuPunch');
     else if (['help', 'stats', 'recordTab', 'challenges', 'guide', 'settings'].includes(action)) handlers.cue?.('pageTurn');
     else handlers.cue?.(/back$|^mainMenu$/i.test(action) ? 'menuBack' : 'menuScan');
     if (action === 'loadout') return expandLoadout(shiftInfo.hidden);
@@ -541,7 +548,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     if (action === 'fileBack') return backFromFile();
     if (action === 'extraModes') return api.show('arenaMode');
     if (action === 'arenaBack') return backFromArena();
-    if (modeIds.includes(action)) {
+    if (chooserModeIds.includes(action)) {
       startRequested = true; // (stays true while the chooser waits for play to start; any show() clears it)
       return handlers.startRun?.({ mode: action, arena: null, pad });
     }
@@ -607,19 +614,37 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     const [charge, amount] = courtesyLine(r);
     results.querySelector('.courtesy-name').textContent = charge;
     results.querySelector('.courtesy-value').textContent = amount;
+    const isBossRush = r.mode === 'bossRush';
+    const words = isBossRush ? bossRush.receipt : closingTime.receipt;
     shiftHeading.hidden = !shiftComplete;
-    const words = closingTime.receipt;
+    shiftHeading.textContent = isBossRush ? bossRush.receipt.heading : closingTime.receipt.shiftComplete;
     cashier.textContent = shiftComplete ? words.cashier : 'Cashier: YOU (deceased)';
     receiptStamp.textContent = shiftComplete && !r.clockedOut ? words.stampComplete : 'Clocked out';
     receiptThanks.innerHTML = shiftComplete ? words.thanks : deathThanks;
     receiptWearing.querySelector('.receipt-wearing-head').textContent = shiftComplete ? words.woreOnShift : outfitCfg.diedWearing;
     for (const section of deathSections) section.hidden = shiftComplete;
-    for (const section of winArt) section.hidden = !shiftComplete;
+    receiptArt.innerHTML = isBossRush ? bossRushReceiptArtHtml() : receiptArtHtml();
+    receiptArt.hidden = !shiftComplete;
+    receiptReturn.innerHTML = isBossRush ? bossRushSlipHtml() : returnSlipHtml();
+    receiptReturn.hidden = !shiftComplete;
+    overtimeCoupon.innerHTML = overtimeCouponHtml(closingTime.overtime, isBossRush ? [bossRush.receipt.overtimeLine] : []);
     overtimeCoupon.hidden = !(shiftComplete && !r.clockedOut);
     results.classList.toggle('won', shiftComplete);
+    const bossRushWinChoice = isBossRush && shiftComplete && !r.clockedOut;
+    results.classList.toggle('boss-rush-win', bossRushWinChoice);
     for (const button of resultButtons) {
-      const choice = button.dataset.action === 'clockOut' || button.dataset.action === 'overtime';
-      button.hidden = choice !== (shiftComplete && !r.clockedOut);
+      const action = button.dataset.action;
+      if (bossRushWinChoice) {
+        // Boss Rush victory: explicit immediate choices (Stay for overtime, Play again, Details, Quit to menu) — no extra Clock out gate.
+        button.hidden = action === 'clockOut';
+        button.classList.toggle('primary', action === 'overtime');
+        if (action === 'mainMenu') button.textContent = bossRush.receipt.quitLabel;
+      } else {
+        const choice = action === 'clockOut' || action === 'overtime';
+        button.hidden = choice !== (shiftComplete && !r.clockedOut);
+        button.classList.toggle('primary', action === 'clockOut' || action === 'playAgain');
+        if (action === 'mainMenu') button.textContent = 'Main menu';
+      }
     }
     const now = new Date();
     receiptDate.textContent = `${now.toLocaleDateString('en-US')} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
@@ -696,18 +721,27 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       ['Best accuracy', bests.accuracy === null ? '—' : percent(bests.accuracy)],
       [closingTime.stats.fastestWin, bests.fastestWin == null ? closingTime.stats.noWin : clock(bests.fastestWin)],
     ]);
-    // Arena survival: each arena's best round (an arena run's round is never in the whole mall's bests above), and an arena run's
-    // name beside its round in the recent list.
-    statsArenas.innerHTML = statCards(arenas.list.map(({ id, name }) => {
-      const best = data.arenas?.[id]?.best ?? 0;
-      return [name, best > 0 ? arenas.menu.best(best) : arenas.menu.noBest];
-    }));
-    const arenaMark = (run) => (arenaById(run.arena) ? ` <span class="stats-arena">${arenaById(run.arena).name}</span>` : '');
+    // Extra modes: Boss Rush records alongside each Arena Survival best (none of these touch the whole mall's bests),
+    // and each mode's badge beside its round in the recent list.
+    const br = data.bossRush ?? {};
+    statsArenas.innerHTML = statCards([
+      [`${bossRush.stats.title} · ${bossRush.stats.fastestClear}`, br.fastestClear != null ? clock(br.fastestClear) : bossRush.stats.noClear],
+      [bossRush.stats.clears, (br.clears ?? 0).toLocaleString('en-US')],
+      [bossRush.stats.bestRound, br.bestRound > 0 ? br.bestRound : '—'],
+      ...arenas.list.map(({ id, name }) => {
+        const best = data.arenas?.[id]?.best ?? 0;
+        return [name, best > 0 ? arenas.menu.best(best) : arenas.menu.noBest];
+      }),
+    ]);
+    const modeMark = (run) => (run.mode === 'bossRush'
+      ? ` <span class="stats-arena">${bossRush.name}</span>`
+      : arenaById(run.arena) ? ` <span class="stats-arena">${arenaById(run.arena).name}</span>` : '');
     statsRecent.innerHTML = recent.map((run) => {
       const date = run.endedAt ? new Date(run.endedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Unknown';
       // A won shift carries a mark beside its round (and the row a class, for the style).
-      const won = run.won ? ` <span class="stats-won" title="${closingTime.stats.wonTitle}">${closingTime.stats.wonMark}</span>` : '';
-      return `<tr class="stats-run${run.won ? ' won' : ''}"><td>${date}</td><td><b>${run.round}</b>${won}${arenaMark(run)}</td><td>${clock(run.timeAlive)}</td><td>${run.kills}</td><td>${percent(run.accuracy)}</td></tr>`;
+      const wonInfo = run.mode === 'bossRush' ? bossRush.stats : closingTime.stats;
+      const won = run.won ? ` <span class="stats-won" title="${wonInfo.wonTitle}">${wonInfo.wonMark}</span>` : '';
+      return `<tr class="stats-run${run.won ? ' won' : ''}"><td>${date}</td><td><b>${run.round}</b>${won}${modeMark(run)}</td><td>${clock(run.timeAlive)}</td><td>${run.kills}</td><td>${percent(run.accuracy)}</td></tr>`;
     }).join('');
   }
 
@@ -787,17 +821,24 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
 
     // The mode the chooser focuses: the one chosen last time (unknown ids are ignored).
     setRunMode(mode) {
-      if (modeIds.includes(mode)) preferredMode = mode;
+      if (chooserModeIds.includes(mode)) preferredMode = mode;
       markPreferredMode();
     },
 
-    // The arena chosen last (an id from config/arenas.js), or null when the last run was Directed / Classic: the chooser then
+    // The arena chosen last (an id from config/arenas.js), or null when the last run was Directed / Classic / Boss Rush: the chooser then
     // focuses Extra Modes, and the arena list this arena. Unknown ids count as none.
     setArenaChoice(id) {
       preferredArena = arenaById(id) ? id : null;
       markPreferredMode();
     },
     get arenaPreview() {
+      if (current === 'runMode') {
+        const anyHovered = document.body.classList.contains('menu-keys') ? null : runMode.querySelector('[data-action]:hover');
+        if (anyHovered) return anyHovered.dataset.action === bossRush.id ? bossRush.id : null;
+        const btn = runMode.querySelector('[data-action="bossRush"]');
+        const focused = (btn && document.activeElement === btn) ? btn : runMode.querySelector('[data-action="bossRush"]:focus');
+        return focused ? bossRush.id : null;
+      }
       if (current !== 'arenaMode') return null;
       const hovered = document.body.classList.contains('menu-keys') ? null : arenaMode.querySelector('[data-arena]:hover');
       const button = hovered ?? arenaMode.querySelector('[data-arena]:focus');
@@ -805,6 +846,22 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     },
     get arenaChoice() {
       return preferredArena;
+    },
+
+    // Boss Rush record shown under the Boss Rush button on the chooser.
+    setBossRushBest(record = null) {
+      if (!bossRushBestNode) return;
+      if (record?.fastestClear != null) {
+        bossRushBestNode.hidden = false;
+        const extra = record.bestRound > bossRush.rules.victoryRound ? ` · ${bossRush.menu.bestRound(record.bestRound)}` : '';
+        bossRushBestNode.textContent = `${bossRush.menu.fastestClear(clock(record.fastestClear))}${extra}`;
+      } else if (record?.bestRound > 0) {
+        bossRushBestNode.hidden = false;
+        bossRushBestNode.textContent = bossRush.menu.bestRound(record.bestRound);
+      } else {
+        bossRushBestNode.hidden = true;
+        bossRushBestNode.textContent = bossRush.menu.noBest;
+      }
     },
 
     // The best round filed in each arena (game/careerStats.js snapshot().arenas: { [id]: { best } }, or { [id]: round }): shown
@@ -832,8 +889,8 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
 
     setContinue(saved) {
       continueButton.hidden = !saved;
-      const arenaName = arenaById(saved?.arena)?.name; // (a saved arena run says which arena)
-      continueButton.textContent = saved ? `Continue · Round ${saved.round}${arenaName ? ` · ${arenaName}` : ''}` : 'Continue';
+      const label = saved?.mode === 'bossRush' ? bossRush.name : arenaById(saved?.arena)?.name; // (a saved Boss Rush or arena run names its mode)
+      continueButton.textContent = saved ? `Continue · Round ${saved.round}${label ? ` · ${label}` : ''}` : 'Continue';
       playButton.classList.toggle('primary', !saved);
       if (saved) playButton.dataset.confirm = 'New shift? Your save is discarded';
       else delete playButton.dataset.confirm;

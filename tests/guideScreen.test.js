@@ -7,7 +7,8 @@ import { guide as cfg, guideEntries, guideEntry, guideSections, incentiveEntries
 import { powerUps } from '../src/config/powerUps.js';
 import { lostFound, lostItem } from '../src/config/lostFound.js';
 
-const PAGES = guideEntries.length + incentiveEntries.length + lostFound.items.length + 1; // zombies/bosses, incentives, lost property, summary
+const VISIBLE_ENTRIES = guideEntries.filter((entry) => !entry.hiddenUntilSeen);
+const PAGES = VISIBLE_ENTRIES.length + incentiveEntries.length + lostFound.items.length + 1; // visible zombies/bosses, incentives, lost property, summary
 import { createGuideScreen, createGuidePreview } from '../src/ui/guide.js';
 import { padInput } from './helpers/padInput.js';
 
@@ -51,10 +52,13 @@ test('the title opens the guide: every page is listed by section, unseen ones as
   assert.ok(t.row('shopper').textContent.includes('Shopper'));
   assert.equal(t.row('shopper').getAttribute('aria-pressed'), 'true');
   assert.equal(t.shown.at(-1), guideEntry('shopper').type);
-  for (const entry of guideEntries.filter((candidate) => candidate.id !== 'shopper')) {
+  for (const entry of VISIBLE_ENTRIES.filter((candidate) => candidate.id !== 'shopper')) {
     assert.ok(t.row(entry.id).textContent.includes(cfg.unknownName), entry.id);
     assert.ok(!t.row(entry.id).textContent.includes(entry.name), entry.id + ' keeps its name to itself');
     assert.equal(t.row(entry.id).classList.contains('unknown'), true);
+  }
+  for (const entry of guideEntries.filter((candidate) => candidate.hiddenUntilSeen)) {
+    assert.equal(t.row(entry.id), null, entry.id + ' stays completely hidden until first seen');
   }
   t.row('janitor').click();
   assert.equal(t.shown.at(-1), null, 'no model for a page not seen yet');
@@ -96,7 +100,7 @@ test('a page shows its memo, then its field notes, then its tip, and says how ma
 test('the index counts complete pages per section and is rebuilt when the book is reopened', () => {
   const t = fixture((save) => save.add('janitor', guideEntry('janitor').tipAt));
   const count = (section) => t.guide.element.querySelector(`[data-section="${section}"]`).querySelector('.guide-count').textContent;
-  const bosses = guideEntries.filter((entry) => entry.section === 'management').length;
+  const bosses = VISIBLE_ENTRIES.filter((entry) => entry.section === 'management').length;
   assert.equal(count('management'), cfg.sectionCount(1, bosses));
   assert.equal(t.row('janitor').getAttribute('data-stage'), '3');
   t.screens.show('title');
@@ -104,6 +108,13 @@ test('the index counts complete pages per section and is rebuilt when the book i
   t.screens.show('guide');
   assert.equal(count('management'), cfg.sectionCount(2, bosses));
   assert.ok(t.row('guard').textContent.includes(guideEntry('guard').name));
+  // Encountering a hiddenUntilSeen secret boss reveals its page and increments Management's total count.
+  assert.equal(t.row('anchorTenant'), null, 'secret boss stays hidden before sighting');
+  t.screens.show('title');
+  t.save.see('anchorTenant');
+  t.screens.show('guide');
+  assert.equal(count('management'), cfg.sectionCount(2, bosses + 1));
+  assert.ok(t.row('anchorTenant').textContent.includes(guideEntry('anchorTenant').name));
   t.screens.show('title');
 });
 

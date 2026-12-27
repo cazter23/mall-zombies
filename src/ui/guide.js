@@ -160,6 +160,8 @@ export function createGuideScreen({ save, onBack, onTurn = null, createPreview =
     const seen = save.seen(entry.id) || !!entry.alwaysSeen, kills = save.kills(entry.id);
     return { seen, kills, stage: guideStage(entry, { seen, kills }) };
   };
+  const isVisible = (leaf) => leaf.kind !== 'entry' || !leaf.entry.hiddenUntilSeen || standing(leaf.entry).seen;
+  const visiblePages = () => pages.filter(isVisible);
   // How far a page has got, 0..3, whatever its kind (the contents' ticks and the complete count read this).
   const stageOf = (leaf) => leaf.kind === 'entry' ? standing(leaf.entry).stage
     : leaf.kind === 'incentive' ? (save.discovered(leaf.incentive.id) ? 3 : 0)
@@ -286,9 +288,11 @@ export function createGuideScreen({ save, onBack, onTurn = null, createPreview =
 
   function showPage(id) {
     if (!open || shown === id) return;
+    const shownPages = visiblePages();
+    const at = shownPages.findIndex((candidate) => candidate.id === id);
+    if (at === -1) return;
     shown = selected = id;
-    const at = pages.findIndex((candidate) => candidate.id === id);
-    const leaf = pages[at];
+    const leaf = shownPages[at];
     const form = cfg.sheets[leaf.section];
     const stage = stageOf(leaf);
     for (const row of element.querySelectorAll('.guide-entry')) row.setAttribute('aria-pressed', String(row.dataset.entry === id));
@@ -303,7 +307,7 @@ export function createGuideScreen({ save, onBack, onTurn = null, createPreview =
     letterhead.replaceChildren();
     add(letterhead, 'span', '', cfg.letterhead);
     add(letterhead, 'b', '', form.heading);
-    add(letterhead, 'span', '', `${form.form} · ${cfg.pageOf(at + 1, pages.length)}`);
+    add(letterhead, 'span', '', `${form.form} · ${cfg.pageOf(at + 1, shownPages.length)}`);
     stamp.textContent = leaf.kind === 'entry' ? cfg.stamps[stage]
       : leaf.kind === 'incentive' ? cfg.incentives.stamps[stage ? 1 : 0]
         : leaf.kind === 'item' ? cfg.lost.stamps[stage ? 1 : 0]
@@ -325,8 +329,9 @@ export function createGuideScreen({ save, onBack, onTurn = null, createPreview =
   // The contents are rebuilt each time the binder opens: the record may have changed during a shift.
   function fillIndex() {
     index.replaceChildren();
+    const shownPages = visiblePages();
     for (const section of guideSections) {
-      const leaves = pages.filter((leaf) => leaf.section === section.id);
+      const leaves = shownPages.filter((leaf) => leaf.section === section.id);
       const group = add(index, 'section', 'guide-section');
       group.setAttribute('data-section', section.id);
       add(group, 'h2', 'guide-tab', section.name);
@@ -398,11 +403,13 @@ export function createGuideScreen({ save, onBack, onTurn = null, createPreview =
       element.classList.remove('hidden');
       preview = createPreview(previewHost);
       document.addEventListener('keydown', onKey);
+      const shownPages = visiblePages();
+      if (!shownPages.some((leaf) => leaf.id === selected)) selected = shownPages[0].id;
       fillIndex();
       shown = null;
       showPage(selected);
-      focus = pages.findIndex((leaf) => leaf.id === selected);
-      buttons()[focus].focus();
+      focus = shownPages.findIndex((leaf) => leaf.id === selected);
+      buttons()[focus]?.focus();
     },
     close() {
       if (!open) return;

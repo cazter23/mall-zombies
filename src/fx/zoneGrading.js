@@ -87,6 +87,20 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
         target.fogColor[i] += (red.fogColor[i] - target.fogColor[i]) * k;
       }
     }
+    const stage = mood?.stage;
+    if (stage && stage.level > 0) {
+      const st = full(stage);
+      const k = Math.min(1, Math.max(0, stage.level));
+      target.exposure += (st.exposure - target.exposure) * k;
+      target.saturation += (st.saturation - target.saturation) * k;
+      target.contrast += (st.contrast - target.contrast) * k;
+      target.vignette += (st.vignette - target.vignette) * k;
+      target.fog += (st.fog - target.fog) * k;
+      for (let i = 0; i < 3; i++) {
+        target.tint[i] += (st.tint[i] - target.tint[i]) * k;
+        target.fogColor[i] += (st.fogColor[i] - target.fogColor[i]) * k;
+      }
+    }
     target.exposure *= mood?.exposure ?? 1;
     return target;
   };

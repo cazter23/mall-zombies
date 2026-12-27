@@ -71,8 +71,8 @@ export function createStragglers({ rounds, zombies, events, state }) {
       clear('disabled');
       return;
     }
-    if (state.over) {
-      clear('over');
+    if (state.over || state.mode === 'bossRush') {
+      clear(state.over ? 'over' : 'mode');
       return;
     }
     if (rounds.state !== 'active' || rounds.remainingToSpawn > 0 || zombies.aliveCount <= 0) {

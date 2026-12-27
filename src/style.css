@@ -547,6 +547,24 @@ kbd {
   background: var(--mall-yellow);
   box-shadow: 0 0 8px rgba(255, 210, 63, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.7);
 }
+.hitmarker.guarded span {
+  height: 5px;
+  top: -11px;
+  background: #9aa3ad;
+  opacity: 0.78;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.hitmarker.show.weakpoint {
+  animation: hitmarker-head 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.hitmarker.show.weakpoint.alt {
+  animation-name: hitmarker-head-b;
+}
+.hitmarker.weakpoint span {
+  width: 2.5px;
+  background: #56f0ff;
+  box-shadow: 0 0 10px rgba(86, 240, 255, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.7);
+}
 .hitmarker.show.kill {
   animation: hitmarker-kill 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

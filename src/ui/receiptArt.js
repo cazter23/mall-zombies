@@ -8,8 +8,10 @@
 // =============================================================================
 
 import { closingTime } from '../config/closingTime.js';
+import { bossRush } from '../config/bossRush.js';
 
 const words = closingTime.receipt.art;
+const brArt = bossRush.receipt.art;
 const PAPER = 'var(--receipt-paper, #fbf8f1)';
 
 // Left: the mall with its pylon sign; right: the parking deck, a lamp post and the fence. Paper-coloured windows.
@@ -67,9 +69,47 @@ export function returnSlipHtml() {
     <div class="receipt-return-note">${words.returnNote}</div>`;
 }
 
-export function overtimeCouponHtml(terms = closingTime.overtime) {
+// Boss Rush true clear thermal print: Grand Atrium skylight dome + breaking 1986 sunrise + shattered Channel 86 rings over the fountain.
+export function bossRushReceiptArtHtml() {
+  return `
+    <svg class="receipt-art-picture" viewBox="0 0 260 100" role="img" aria-label="${brArt.caption}" fill="currentColor">
+      <defs>
+        <pattern id="receipt-br-dots" width="3" height="3" patternUnits="userSpaceOnUse">
+          <circle cx="1.5" cy="1.5" r="0.9" />
+        </pattern>
+      </defs>
+      <path d="M24 72 A106 64 0 0 1 236 72" fill="none" stroke="currentColor" stroke-width="1.6" />
+      <path d="M44 72 A86 50 0 0 1 216 72" fill="none" stroke="currentColor" stroke-width="1.0" stroke-dasharray="3 3" />
+      ${[52, 86, 130, 174, 208].map((x) => `<line x1="${x}" y1="72" x2="130" y2="10" stroke="currentColor" stroke-width="0.7" opacity="0.45" />`).join('')}
+      <circle cx="130" cy="64" r="32" fill="url(#receipt-br-dots)" />
+      <circle cx="130" cy="64" r="32" fill="none" stroke="currentColor" stroke-width="1.4" />
+      ${[[44, 2], [51, 3], [58, 3.5]].map(([y, h]) => `<rect x="94" y="${y}" width="72" height="${h}" fill="${PAPER}" />`).join('')}
+      <ellipse cx="130" cy="40" rx="22" ry="7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4" transform="rotate(-14 130 40)" />
+      <ellipse cx="130" cy="40" rx="16" ry="5.5" fill="none" stroke="currentColor" stroke-width="1.1" stroke-dasharray="5 5" transform="rotate(18 130 40)" />
+      <rect x="120" y="33" width="20" height="14" rx="2" fill="${PAPER}" stroke="currentColor" stroke-width="1.3" />
+      <line x1="123" y1="36" x2="137" y2="44" stroke="currentColor" stroke-width="1.2" />
+      <line x1="137" y1="36" x2="123" y2="44" stroke="currentColor" stroke-width="1.2" />
+      <rect x="0" y="72" width="260" height="28" fill="${PAPER}" />
+      <rect x="0" y="71.2" width="260" height="1.6" />
+      <rect x="104" y="74" width="52" height="10" rx="1.5" />
+      <rect x="108" y="76" width="44" height="3.5" fill="${PAPER}" />
+      <rect x="123" y="66" width="14" height="8" />
+      <rect x="115" y="63" width="30" height="3.5" />
+      <text x="130" y="95" text-anchor="middle" font-size="8" font-weight="700" letter-spacing="2">CH. 86 · SIGNAL TERMINATED</text>
+    </svg>
+    <div class="receipt-art-caption">${brArt.caption}</div>`;
+}
+
+export function bossRushSlipHtml() {
+  return `
+    <div class="receipt-return-head">${brArt.slipHead}</div>
+    <div class="receipt-line"><span>${brArt.slipItem}</span><i></i><span>${brArt.slipValue}</span></div>
+    <div class="receipt-return-note">${brArt.slipNote}</div>`;
+}
+
+export function overtimeCouponHtml(terms = closingTime.overtime, extraLines = []) {
   return `
     <div class="receipt-coupon-head">${words.couponHead}</div>
-    ${words.couponLines(terms).map((line) => `<div class="receipt-coupon-line">${line}</div>`).join('')}
+    ${[...extraLines, ...words.couponLines(terms)].map((line) => `<div class="receipt-coupon-line">${line}</div>`).join('')}
     <div class="receipt-coupon-fine">${words.couponFine}</div>`;
 }

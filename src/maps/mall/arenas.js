@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { createMapKit } from '../../world/mapKit.js';
 import { markCollidersChanged } from '../../world/collision.js';
 import { arenas as config } from '../../config/arenas.js';
+import { bossRush } from '../../config/bossRush.js';
 import { upgrades } from '../../config/upgrades.js';
 import { createMallProps } from './props.js';
 import { buildRestockMachine } from './restockMachine.js';
@@ -99,6 +100,26 @@ function wallBuys(kit, arena) {
   });
 }
 
+/** Arena-only attachment displays (pegboards or glass cases; mall/props.js attachmentDisplay). */
+function attachmentDisplays(kit, arena) {
+  const props = createMallProps(kit);
+  const out = [];
+  for (const display of arena.attachmentDisplays) {
+    const items = display.items.map((id) => ({ id, name: upgrades.attachments[id].name }));
+    const spots = props.attachmentDisplay({ ...display, items });
+    for (const spot of spots) {
+      out.push({
+        kind: 'attachmentCounter',
+        name: `attachment_arena_${arena.id}_${spot.id}`,
+        attachment: spot.id,
+        position: spot.position,
+        normal: spot.normal,
+      });
+    }
+  }
+  return out;
+}
+
 /** What an arena adds, from its config entry (each part only when the entry has it). */
 function buildFixtures(kit, arena) {
   return [
@@ -107,17 +128,18 @@ function buildFixtures(kit, arena) {
     ...(arena.boxOffice ? boxOffice(kit, arena) : []),
     ...(arena.wallBuys?.length ? wallBuys(kit, arena) : []),
     ...(arena.wardrobeMachine ? wardrobeMachine(kit, arena) : []),
+    ...(arena.attachmentDisplays?.length ? attachmentDisplays(kit, arena) : []),
   ];
 }
 
-export function buildArenas({ group, colliders, zones, areaUnlocks, spawnPoints, features, build = buildFixtures }) {
+export function buildArenas({ group, colliders, zones, areaUnlocks, spawnPoints, features, build = buildFixtures, extraStages = [bossRush.stage] }) {
   const root = new THREE.Group();
   root.name = 'arenas';
   root.userData.dynamic = true; // (shown and hidden at runtime: never batched or frozen)
   // Kept detached from `group` during normal runs so its 500+ inactive meshes are never walked by scene updates.
   const list = {};
   const kits = [];
-  for (const arena of config.list) {
+  for (const arena of [...config.list, ...extraStages]) {
     for (const zone of arena.zones) if (!Object.hasOwn(zones, zone)) throw new Error(`arena "${arena.id}": unknown zone "${zone}"`);
     const arenaGroup = new THREE.Group();
     arenaGroup.name = `arena_${arena.id}`;

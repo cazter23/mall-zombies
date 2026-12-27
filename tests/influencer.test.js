@@ -10,14 +10,15 @@ import { flashPresentation } from '../src/ui/bossFlash.js';
 
 const cfg=bossTypes.influencer;
 function fixture(t) {
-  const game=headlessGame(); const {g}=game;
-  g.health.invulnerable=true; g.rounds.jumpTo(15);
-  const updateRounds=g.rounds.update.bind(g.rounds); g.rounds.update=()=>{};
+  const scene = new THREE.Scene();
+  const game = headlessGame({ scene }); const { g } = game;
+  g.health.invulnerable = true; g.rounds.jumpTo(15);
+  const updateRounds = g.rounds.update.bind(g.rounds); g.rounds.update = () => {};
   g.map.areaUnlocks.openAll(); game.tick(120);
-  const boss=g.bosses.summon('influencer'); assert.ok(boss);
-  boss.position.set(0,0,9); boss.prevPosition.copy(boss.position); boss.setState('chasing');
-  t.after(()=>{g.resetRun();g.map.dispose();});
-  return {...game,boss,updateRounds};
+  const boss = g.bosses.summon('influencer'); assert.ok(boss);
+  boss.position.set(0, 0, 9); boss.prevPosition.copy(boss.position); boss.setState('chasing');
+  t.after(() => { g.resetRun(); g.map.dispose(); });
+  return { ...game, scene, boss, updateRounds };
 }
 const fansOf=g=>g.zombies.zombies.filter(z=>z.fanOwner && z.isAlive);
 const hit=(g,boss,headshot=false)=>g.events.emit('hit',{target:boss,killed:false,headshot,melee:false});
@@ -140,4 +141,127 @@ test('Discount Code stacks after sale and coupon, caps savings and survives Empl
   assert.equal(g.pricing.voucher,bossVouchers.discountCode);
   assert.equal(g.pricing.priceOf('tier','platinum'),g.pricing.basePriceOf('tier','platinum')-2000);
   assert.ok(bossVouchers.discountCode.excludedCategories.includes('clawMachine'));
+});
+
+test('hovering Ring-Light Camera Drones shield body hits, pump followers, and shooting one triggers Feed Drop + Signal Lost', t => {
+  const { g, scene, boss, tick } = fixture(t);
+  boss.speed = 0;
+  boss.position.set(0, 0, 9);
+  boss.prevPosition.copy(boss.position);
+
+  // Advance until the first aerial Ring-Light Camera Drone launches and registers its hitbox.
+  let droneHb = null;
+  for (let i = 0; i < 200; i++) {
+    tick();
+    droneHb = boss.hitboxes.find((h) => h.part === 'weakpoint' && h.kind === 'drone');
+    if (droneHb) break;
+  }
+  assert.ok(droneHb, 'active drone registers weakpoint hitbox in zombie.hitboxes');
+  assert.equal(boss.activeDroneCount, 1);
+  assert.equal(boss.bossBarState?.notice, '', 'tone-only bossBarState has empty notice');
+  assert.ok(droneHb.box.min.y > boss.position.y + 1.8, 'drone hovers aerially above Skylar');
+
+  // Active drone stream-shields body shots (0.65x + guarded feedback), skipped during phaseShiftTimer > 0.
+  const hpBeforeShield = boss.health;
+  const bodyHit = boss.takeHit({ damage: 100, part: 'body', source: 'gun' });
+  assert.equal(bodyHit.feedback, 'guarded');
+  assert.ok(Math.abs((hpBeforeShield - boss.health) - 65) < 1e-5, 'active drone softens body damage to 0.65x');
+
+  boss.phaseShiftTimer = 0.5;
+  const hpShift = boss.health;
+  boss.takeHit({ damage: 100, part: 'body', source: 'gun' });
+  assert.ok(Math.abs((hpShift - boss.health) - 20) < 1e-5, 'stream-shielding is skipped during phaseShiftTimer > 0 (only 0.2x shift armor applies)');
+  boss.phaseShiftTimer = 0;
+
+  // Pump followers up so we can verify Feed Drop wipes follower progress.
+  boss.followers = 60;
+  const phases = [];
+  g.events.on('bossPhase', (e) => phases.push(e.phase));
+  const hpBeforePop = boss.health;
+  const droneCenter = droneHb.box.getCenter(new THREE.Vector3());
+  const breakDmg = Math.ceil(boss.maxHealth * 0.04) + 10;
+  const popRes = boss.takeHit({ damage: breakDmg, part: 'weakpoint', source: 'gun', point: droneCenter });
+  assert.equal(popRes.feedback, 'weakpoint');
+  assert.equal(boss.activeDroneCount, 0, 'destroyed drone is removed');
+  assert.ok(!boss.hitboxes.some((h) => h.kind === 'drone'), 'destroyed drone hitbox is unregistered');
+  assert.equal(boss.followers, 0, 'Feed Drop wipes follower progress');
+  assert.equal(boss.influencerSignalLost, true, 'Feed Drop triggers Signal Lost stagger');
+  assert.equal(boss.influencerPoseState, 'signalLost');
+  assert.equal(boss.bossBarState?.tone, 'exposed');
+  assert.ok(phases.includes('feedDrop'), 'Feed Drop emits feedDrop phase');
+  assert.ok(hpBeforePop - boss.health >= boss.maxHealth * 0.10, 'Feed Drop deals 10% HP chunk on Skylar');
+
+  // Exposed stagger amplifies follow-up hits.
+  const hpStagger = boss.health;
+  const exposedHit = boss.takeHit({ damage: 100, part: 'body', source: 'gun' });
+  assert.equal(exposedHit.feedback, 'exposed');
+  assert.ok(Math.abs((hpStagger - boss.health) - 145) < 1e-5, 'Signal Lost exposes Skylar to 1.45x damage');
+
+  // Disposal removes influencerFx, drone hitboxes, and bossBarState cleanly.
+  assert.ok(scene.getObjectByName('influencerFx'), 'influencerFx exists in scene while alive');
+  boss.takeHit({ damage: boss.health, part: 'head', source: 'gun' });
+  tick();
+  assert.equal(scene.getObjectByName('influencerFx'), undefined, 'dispose removes influencerFx from scene');
+  assert.ok(!boss.hitboxes.some((h) => h.kind === 'drone'), 'dispose clears all drone hitboxes');
+  assert.equal(boss.bossBarState, null);
+  assert.equal(boss.influencerSignalLost, false);
+});
+
+test('gaze-dodge camera flash is not bullet-interrupted; caught triggers flash + mini fan burst, looking away denies it', t => {
+  const { g, scene, boss, tick } = fixture(t);
+  boss.speed = 0;
+  boss.position.set(0, 0, 10);
+  boss.prevPosition.copy(boss.position);
+  g.player.yaw = 0; // looking at Skylar
+
+  const flashes = [];
+  const phases = [];
+  g.events.on('bossFlash', (e) => flashes.push(e));
+  g.events.on('bossPhase', (e) => phases.push(e.phase));
+
+  // Tick once to start flash windup.
+  tick(2);
+  assert.ok(boss.phoneFlashWindup !== null, 'flash windup started');
+  assert.equal(boss.bossBarState?.tone, 'warn');
+  assert.equal(scene.getObjectByName('influencerFlashShutter')?.visible, true, '3D shutter-iris telegraph is visible during windup');
+
+  // Shooting Skylar during flash windup does NOT cancel the camera flash.
+  boss.takeHit({ damage: 50, part: 'head', source: 'gun' });
+  assert.ok(boss.phoneFlashWindup !== null, 'camera flash is strictly gaze/cover-dodged, not bullet-interrupted');
+
+  // Finish windup while looking at her -> triggers flash + mini fan burst.
+  const fansBefore = fansOf(g).length;
+  tick(Math.ceil((cfg.flash.windupSeconds ?? 1.1) / dt) + 2);
+  assert.equal(flashes.length, 1, 'caught looking triggers bossFlash');
+  assert.equal(boss.lastFlashDodged, false);
+  assert.ok(fansOf(g).length > fansBefore, 'getting caught looking triggers a mini fan burst');
+
+  // Clear fans, look away (yaw = PI), wait for next flash cycle (clamping followers so passive thresholds don't conflate) -> dodging denies flash AND mini fan burst.
+  for (const f of fansOf(g)) f.takeHit({ damage: f.health, part: 'body', source: 'gun' });
+  g.player.yaw = Math.PI;
+  const flashCaughtBefore = phases.filter((p) => p === 'flashCaught').length;
+  const waitTicks = Math.ceil((cfg.flash.cooldownSeconds + (cfg.flash.windupSeconds ?? 1.1)) / dt) + 5;
+  for (let i = 0; i < waitTicks; i++) {
+    boss.followers = 0;
+    tick();
+  }
+  assert.equal(flashes.length, 1, 'looking away prevents bossFlash');
+  assert.equal(boss.lastFlashDodged, true);
+  assert.ok(phases.includes('flashDodged'), 'dodging emits flashDodged');
+  assert.equal(phases.filter((p) => p === 'flashCaught').length, flashCaughtBefore, 'dodging never emits flashCaught');
+  assert.equal(fansOf(g).length, 0, 'dodging denies the mini fan burst');
+});
+
+test('enraged Skylar launches up to 2 aerial drones and leaves a vaporwave trail while relocating', t => {
+  const { g, scene, boss, tick } = fixture(t);
+  // Trigger enrage (< 50% HP) and allow movement so vaporwave trail spawns.
+  boss.health = boss.maxHealth * 0.45;
+  tick(180);
+  const trailGroup = scene.getObjectByName('influencerVaporTrail');
+  assert.ok(trailGroup, 'vaporwave trail group is mounted in scene');
+  // Advance enough ticks for both enraged drones to spawn.
+  for (let i = 0; i < 360 && boss.activeDroneCount < 2; i++) tick();
+  assert.equal(boss.enraged, true);
+  assert.equal(boss.activeDroneCount, 2, 'enraged Skylar launches 2 hovering Ring-Light Camera Drones');
+  assert.equal(boss.hitboxes.filter((h) => h.kind === 'drone').length, 2);
 });

@@ -47,6 +47,22 @@ const urlAssetPlugin = {
   },
 };
 
+// `src/fonts/fonts.css` is linked directly in <head> so its relative `./files/*.woff2`
+// URLs stream straight from disk; stub its import when bundling `src/boot.js`.
+const externalFontsCssPlugin = {
+  name: 'external-fonts-css',
+  setup(build) {
+    build.onResolve({ filter: /fonts\/fonts\.css$/ }, (args) => ({
+      path: args.path,
+      namespace: 'external-fonts-css',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'external-fonts-css' }, () => ({
+      contents: '',
+      loader: 'js',
+    }));
+  },
+};
+
 const bundles = new Map();
 const clients = new Set();
 
@@ -73,11 +89,13 @@ const commonBuild = {
 };
 
 const t0 = Date.now();
-const [mainCtx, workerCtx] = await Promise.all([
+const [bootCtx, mainCtx, workerCtx] = await Promise.all([
+  esbuild.context({ ...commonBuild, plugins: [externalFontsCssPlugin, urlAssetPlugin], entryPoints: { boot: join(root, 'src', 'boot.js') } }),
   esbuild.context({ ...commonBuild, entryPoints: { main: join(root, 'src', 'main.js') } }),
   esbuild.context({ ...commonBuild, entryPoints: { musicWorker: join(root, 'src', 'audio', 'musicWorker.js') } }),
 ]);
 
+storeOutput(await bootCtx.rebuild());
 storeOutput(await mainCtx.rebuild());
 storeOutput(await workerCtx.rebuild());
 const initialMs = Date.now() - t0;
@@ -88,8 +106,11 @@ const LIVE_RELOAD_SNIPPET = `
   const es = new EventSource('/__dev/events');
   es.onmessage = (e) => {
     if (e.data === 'css') {
-      const link = document.getElementById('dev-main-css');
-      if (link) link.href = '/__dev/main.css?t=' + Date.now();
+      const stamp = Date.now();
+      for (const [id, href] of [['dev-boot-css', '/__dev/boot.css'], ['dev-main-css', '/__dev/main.css']]) {
+        const link = document.getElementById(id);
+        if (link) link.href = href + '?t=' + stamp;
+      }
     } else if (e.data === 'reload') {
       location.reload();
     }
@@ -102,10 +123,14 @@ function renderIndex() {
   return raw
     .replace(
       '</head>',
-      `    <link rel="stylesheet" href="/src/fonts/fonts.css" />\n    <link id="dev-main-css" rel="stylesheet" href="/__dev/main.css" />\n  </head>`,
+      `    <link rel="stylesheet" href="/src/fonts/fonts.css" />\n    <link id="dev-boot-css" rel="stylesheet" href="/__dev/boot.css" />\n    <link id="dev-main-css" rel="stylesheet" href="/__dev/main.css" />\n  </head>`,
     )
     .replace(
       /<script[^>]*src="\/src\/boot\.js"[^>]*><\/script>/i,
+      `<script type="module" src="/__dev/boot.js"></script>`,
+    )
+    .replace(
+      /<script[^>]*src="\/src\/main\.js"[^>]*><\/script>/i,
       `<script type="module" src="/__dev/main.js"></script>${LIVE_RELOAD_SNIPPET}`,
     );
 }
@@ -206,6 +231,7 @@ async function triggerRebuild() {
   pendingCssOnly = true;
   const start = Date.now();
   try {
+    storeOutput(await bootCtx.rebuild());
     storeOutput(await mainCtx.rebuild());
     if (!cssOnly) storeOutput(await workerCtx.rebuild());
     const ms = Date.now() - start;
@@ -274,7 +300,7 @@ server.listen({ port, host: explicitHost ?? 'localhost', exclusive: true }, () =
 function shutdown() {
   watcher.close();
   server.close();
-  Promise.all([mainCtx.dispose(), workerCtx.dispose()]).finally(() => process.exit(0));
+  Promise.all([bootCtx.dispose(), mainCtx.dispose(), workerCtx.dispose()]).finally(() => process.exit(0));
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

@@ -32,7 +32,8 @@ import { Vector3 } from 'three';
 import { powerUps as incentiveConfig } from '../config/powerUps.js';
 import { economy, maxAliveForRound } from '../config/economy.js';
 import { upgrades } from '../config/upgrades.js';
-import { bossTiming } from '../config/bosses.js';
+import { bossTiming, bossTypes } from '../config/bosses.js';
+import { bossRush } from '../config/bossRush.js';
 import { createBossDirector } from './bossDirector.js';
 import { configureBossVouchers } from './bossVouchers.js';
 import { createShutterSounds } from './shutterSounds.js';
@@ -88,6 +89,7 @@ import { createInteractions } from './interactions.js';
 import { buildFeatures, featuresOf } from './features/index.js';
 import { ownedAttachments, unlockAttachment } from './features/attachmentCounter.js';
 import { createSaveGame } from './saveGame.js';
+import { DEFAULT_RUN_RULES, bossHealthRoundFor, resolveRunRules, runRulesEqual } from './runRules.js';
 import { comboName } from '../config/workshop.js';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -129,8 +131,9 @@ export function createGame({
   // Live combat bodies also block a vault's path and landing, even without a world collider.
   const shootables = [...(arena ? arena.shootables : [])];
   const stats = createPlayerStats();
-  // Where a run starts: the map's spawn, or the arena's (state.arena, below; read at reset time).
-  const playerSpawn = () => map.arenas?.[state.arena]?.playerSpawn ?? map.playerSpawn;
+  // Where a run starts: the map's spawn, or the active stage's (Boss Rush / Arena Survival; read at reset time).
+  const activeStageId = () => (state.mode === 'bossRush' ? bossRush.stage.id : state.arena);
+  const playerSpawn = () => map.arenas?.[activeStageId()]?.playerSpawn ?? map.playerSpawn;
   // Player slows (a boss's: the Janitor's wet floor, the Guard's taser; Scoops' melt): each reports its factor here, the
   // lowest becomes stats.surfaceSpeed.
   const surfaces = createSurfaceSlows(stats);
@@ -147,12 +150,16 @@ export function createGame({
   // Where every world-space and zombie sound comes from: placed in 3D, muffled by walls and floors, the horde as a crowd bed (game/soundStage.js).
   let zombies;
   const soundStage = createSoundStage({ map, player, sound, zombies: () => zombies?.zombies ?? [] });
+  // Per-run rule overrides (Boss Rush, Custom Mutations): plain JSON-serializable data, vanilla by default (game/runRules.js).
+  let runRules = DEFAULT_RUN_RULES;
+  const getRules = () => runRules;
   // Every price the player pays goes through here (base price from config/economy.js + any discount).
-  const pricing = createPricing();
+  const pricing = createPricing({ getPriceMultiplier: () => runRules.priceMultiplier });
   // Points. Every gain/spend shows a "+60" / "-500" pop-up by the counter.
   const wallet = createWallet({
     onChange: (amount, points, style) => style ? hud.pointsPopup(amount, style) : hud.pointsPopup(amount),
     getMultiplier: () => stats.pointsMultiplier,
+    getStartingPoints: () => runRules.startingPoints ?? economy.startingPoints,
   });
   const runStats = createRunStats();
   events.on('purchase', ({ kind, id, cost }) => pricing.spendVoucher(kind, id, cost));
@@ -247,20 +254,23 @@ export function createGame({
   // The game runs while the mouse is locked (Esc pauses) or while playing on a controller
   // (Start pauses). A controller doesn't need the mouse locked.
   const state = {
+    mode: 'standard', // 'standard' | 'arena' | 'bossRush' (g.setMode / g.setArena). Fresh-run resets keep it.
     closingMode: 'directed', // Title confirmation selects the mode; fresh-run resets keep it.
     // ARENA SURVIVAL (config/arenas.js): null = the whole mall, or the arena id the run is locked in (g.setArena). Fresh-run resets keep it.
     arena: null,
-    get closingQuest() { return !this.arena; }, // Closing Time exists (an arena has none: no keys, checklist or van)
+    get closingQuest() { return runRules.closingQuest === 'auto' ? (!this.arena && this.mode === 'standard') : Boolean(runRules.closingQuest); }, // Closing Time exists (an arena or custom mode can disable it)
     get showClosingGuidance() { return this.closingMode === 'directed' && this.closingQuest; },
     forceRun: false, // debug: run without pointer lock (used by automated tests)
     over: false, // death or Clock out
     won: false,
     winPending: false, // waiting for Clock out or Stay for overtime
+    winCelebrating: false, // true during Boss Rush's live victory finale so the player stays free to move and watch
+    machineLockdown: false, // Boss Rush: Officer Kettle temporarily locks RESTOCK-O-MATIC & GRAB-A-GUN
     padPlaying: false, // started/resumed with a controller
     menu: null, // an in-game menu a feature has open (Build-A-Blaster's 'orderForm'): the player stands still, the world doesn't
     assisted: false, // gameplay-changing debug command used; career records ignore this run
     get running() {
-      return !this.over && !this.winPending && (input.locked || this.padPlaying || this.forceRun);
+      return !this.over && (!this.winPending || this.winCelebrating) && (input.locked || this.padPlaying || this.forceRun);
     },
   };
   const challenges = createChallenges({ events, state, save: skinSave });
@@ -304,6 +314,7 @@ export function createGame({
       skinsUnlocked: challenges.earned,
       closingDone: closing.done,
       closingMode: state.closingMode, // 'directed' | 'classic': the Closing Time rewards read it (game/challenges.js closingWin)
+      mode: state.mode, // 'standard' | 'arena' | 'bossRush'
       arena: state.arena, // the arena the run was locked in, or null (the receipt and career record read it)
       won: state.won,
       winTime: state.won ? winSummary?.timeAlive ?? runStats.timeAlive : null,
@@ -329,7 +340,7 @@ export function createGame({
     state.padPlaying = false;
     if (afterDeath) afterDeath(); // main.js frees the mouse now, so it's usable by the results screen
     events.emit('playerDeath');
-    events.emit('runEnd', { summary });
+    events.emit('runEnd', { summary, previousSummary: state.mode === 'bossRush' && state.won ? winSummary : null });
   }
 
   function onRunWon() {
@@ -339,14 +350,26 @@ export function createGame({
     closing.completeLeaving(); // line 4 is the win itself: ticked here, before the summary, so the receipt reads 4 of 4
     winSummary = buildRunSummary();
     ambience.silence();
-    events.emit('runWon', { summary: winSummary });
+    events.emit('runWon', { summary: winSummary, reason: 'closingTime' });
   }
   events.on('escapeVanStart', onRunWon);
+
+  function onGauntletWon() {
+    if (state.over || state.won) return;
+    state.won = true;
+    state.winPending = true;
+    state.winCelebrating = state.mode === 'bossRush';
+    if (state.winCelebrating) zombies.clearNonBosses?.({ puff: true });
+    winSummary = buildRunSummary();
+    ambience.silence();
+    events.emit('runWon', { summary: winSummary, reason: state.mode });
+  }
 
   function clockOut() {
     if (!state.winPending) return false;
     state.over = true;
     state.winPending = false;
+    state.winCelebrating = false;
     state.padPlaying = false;
     events.emit('runEnd', { summary: winSummary });
     return true;
@@ -358,17 +381,28 @@ export function createGame({
   // (death, Clock out) was recorded when it ended.
   function leaveRun() {
     if (state.over || !state.won) return false;
+    // Boss Rush clears are recorded as soon as the victory receipt opens; leaving from that receipt needs no duplicate runEnd.
+    if (state.mode === 'bossRush' && state.winPending) {
+      state.over = true;
+      state.winPending = false;
+      state.winCelebrating = false;
+      state.padPlaying = false;
+      return true;
+    }
     const summary = state.winPending ? winSummary : buildRunSummary();
+    const previousSummary = state.mode === 'bossRush' ? winSummary : null;
     state.over = true;
     state.winPending = false;
+    state.winCelebrating = false;
     state.padPlaying = false;
-    events.emit('runEnd', { summary });
+    events.emit('runEnd', { summary, previousSummary });
     return true;
   }
 
   function stayForOvertime() {
     if (!state.winPending) return false;
     state.winPending = false;
+    state.winCelebrating = false;
     interactions.reset();
     rounds.startOvertime();
     clockIn.reset(); // the fresh break can be cut short like any other
@@ -412,7 +446,13 @@ export function createGame({
     isZoneOpen: (zone) => map.zones[zone].open,
     getRound,
     getRounds: () => rounds,
-    getHealthMultiplier: () => closing.healthMultiplier, // (overtime's extra health; `closing` is built below, read at spawn time)
+    getHealthRound: (typeId, round) => (Object.hasOwn(bossTypes, typeId) ? bossHealthRoundFor(runRules, round) : round),
+    getHealthMultiplier: (typeId) => {
+      const base = closing.healthMultiplier * runRules.zombieHealthMultiplier;
+      if (!Object.hasOwn(bossTypes, typeId)) return base;
+      const modeScale = runRules.bossHealthMultiplier > 1 ? (bossTypes[typeId].bossRushHealthScale ?? 1) : 1;
+      return base * runRules.bossHealthMultiplier * modeScale;
+    }, // (overtime + runRules health scaling; read at spawn time)
     canAttack: () => !health.isDead,
     onPlayerHit: (damage, zombie, knockback = null, attackerPosition = null) => {
       // Second Chance's grace period: the swing lands on nothing, so nothing reacts to it (no damage arrow, rumble, outfit
@@ -465,6 +505,7 @@ export function createGame({
 
   rounds = createRounds({
     zombies,
+    getRules,
     onRoundStart: (round) => events.emit('roundStart', { round }),
     onTypeIntro: (typeId, zombie) => events.emit('typeIntro', { typeId, zombie }),
     onVariantIntro: (variant, zombie) => events.emit('mascotVariantIntro', { variant, zombie }),
@@ -512,7 +553,7 @@ export function createGame({
   });
   // A hard landing (feel.fall): the same hurt as a zombie's swing, without a zombie.
   player.onFall = ({ drop, damage }) => {
-    if (health.isReviveProtected) return; // (Second Chance's grace period: this landing can't hurt, so it isn't announced)
+    if (runFrozen() || health.isReviveProtected) return; // (Second Chance's grace period / victory finale: can't hurt)
     events.emit('playerFall', { drop, damage });
     health.takeDamage(damage, { type: 'fall', fall: true });
     if (!health.isReviveProtected) player.addViewKick(-feel.fall.viewJoltDegrees * DEG_TO_RAD); // (not when this fall just spent it)
@@ -528,7 +569,7 @@ export function createGame({
   // The costume twists that reach past the zombie (Poppy Corn's blast...): game/mascotCostumes.js.
   const mascotCostumes = createMascotCostumes({ events, scene, zombies, player, colliders, effects, surfaces, state, sound, soundStage });
   events.on('playerHit', ({ damage, zombie, knockback }) => {
-    if (runFrozen()) return;
+    if (runFrozen() || health.isReviveProtected) return;
     const isBoss = Boolean(zombie?.type?.boss);
     const source = zombie ? {
       type: 'zombie',
@@ -551,6 +592,7 @@ export function createGame({
   });
   events.on('roundStart', ({ round }) => {
     hud.setRound(round);
+    if (runRules.bossAmbushRounds?.includes(round)) return; // keep secret ambush rounds hidden until the hijack!
     hud.showRoundBanner(round, closing.isClosingRound(round) ? closingTime.finale.banner : null);
   });
   // Closing Time's own sounds, in both run modes (Classic has no PA text): a key picked up, a checklist line ticked.
@@ -568,25 +610,90 @@ export function createGame({
     events, player, gun, zombies, colliders, state, stats, pricing, wallet, interactions,
     areaAt: (point) => map.areaAt?.(point) ?? null, // (Store-Wide Clearance clears the area it lies in)
     view: createPowerUpView(scene, colliders),
+    getRules,
   });
   configureBossVouchers({ pricing, wallet, map, gun, state });
-  const bosses = createBossDirector({ events, rounds, zombies, scene, colliders, player, surfaces, powerUps, state, map, interactions, effects, sound });
-  let displayedBoss = null, displayedBossHealth, displayedFollowers;
-  function updateBossBar(zombie) {
-    const hp = zombie?.health;
-    const followers = zombie?.followers === undefined ? undefined : Math.floor(zombie.followers);
-    if (displayedBoss === zombie && displayedBossHealth === hp && displayedFollowers === followers) return;
-    displayedBoss = zombie;
-    displayedBossHealth = hp;
-    displayedFollowers = followers;
-    hud.setBoss(zombie);
+  const bosses = createBossDirector({ events, rounds, zombies, scene, colliders, player, health, surfaces, powerUps, state, map, interactions, effects, sound, soundStage, getRules });
+  let displayedBosses = [];
+  function updateBossBars(list) {
+    const same = list.length === displayedBosses.length && list.every((z, i) => {
+      const prev = displayedBosses[i];
+      const followers = z.followers === undefined ? undefined : Math.floor(z.followers);
+      const introBucket = z.introTimer > 0 ? Math.round((z.introTimer / (z.introDuration || 1)) * 40) : 0;
+      const shiftActive = z.phaseShiftTimer > 0;
+      return prev.zombie === z && prev.health === z.health && prev.followers === followers && prev.state === z.state
+        && prev.introBucket === introBucket && prev.shiftActive === shiftActive && prev.enraged === Boolean(z.enraged)
+        && prev.eldritchPhase === (z.eldritchPhase ?? 0);
+    });
+    if (same) return;
+    displayedBosses = list.map((z) => ({
+      zombie: z,
+      health: z.health,
+      followers: z.followers === undefined ? undefined : Math.floor(z.followers),
+      state: z.state,
+      introBucket: z.introTimer > 0 ? Math.round((z.introTimer / (z.introDuration || 1)) * 40) : 0,
+      shiftActive: z.phaseShiftTimer > 0,
+      enraged: Boolean(z.enraged),
+      eldritchPhase: z.eldritchPhase ?? 0,
+    }));
+    if (list.length > 1 && hud.setBosses) hud.setBosses(list);
+    else hud.setBoss(list[0] ?? null);
   }
-  events.on('bossSpawn', ({ zombie }) => updateBossBar(zombie));
+  events.on('bossSpawn', ({ zombie, boutIndex, boutTotal, displayBoutTotal, secretAmbush, overtime, duoIds, spawnedIndex }) => {
+    updateBossBars(bosses.actives);
+    if (state.mode !== 'bossRush' || !hud.showBoutCard) return;
+    const showCfg = bossRush.show;
+    if (overtime && duoIds?.length > 1) {
+      if (spawnedIndex !== 0) return; // show one combined duo Bout Card as the Overtime pair begins
+      const duoNames = duoIds.map((id) => bossTypes[id]?.name?.split(' ').at(-1) ?? id).join(' & ');
+      const ot = showCfg.boutCards.overtime;
+      hud.showBoutCard({
+        kicker: ot.kicker,
+        title: duoNames,
+        subtitle: `Round ${boutIndex} · Double Boss`,
+        tagline: ot.tagline,
+        accent: ot.accent,
+        code: ot.code,
+        theme: ot.theme,
+        badge: ot.badge,
+        stamp: ot.stamp,
+        overtime: true,
+        seconds: showCfg.boutCardSeconds,
+      });
+      return;
+    }
+    const card = showCfg.boutCards[zombie.type.id];
+    const shownTotal = displayBoutTotal ?? boutTotal;
+    const kicker = secretAmbush
+      ? `SIGNAL OVERRIDE · BOUT ${boutIndex} OF ???`
+      : overtime
+        ? `OVERTIME · ROUND ${boutIndex}`
+        : `BOUT ${Math.min(boutIndex, shownTotal)} OF ${shownTotal}`;
+    hud.showBoutCard({
+      kicker,
+      title: zombie.type.name,
+      subtitle: zombie.type.title,
+      tagline: card?.tagline ?? '',
+      accent: card?.accent,
+      code: card?.code ?? String(boutIndex).padStart(2, '0'),
+      theme: card?.theme ?? zombie.type.id,
+      badge: card?.badge ?? '',
+      stamp: card?.stamp ?? '',
+      overtime: Boolean(overtime),
+      glitch: Boolean(secretAmbush || zombie.type.eldritch),
+      seconds: secretAmbush ? showCfg.boutCardSeconds + 0.8 : showCfg.boutCardSeconds,
+    });
+  });
   // A boss walking in: the shop door's chime, from where it is (config/zombies.js zombieSoundCues; the PA's sting is the announcer's).
   events.on('bossSpawn', ({ zombie }) => soundStage.play(zombieSoundCues.bossEntrance.name, { emitter: zombie, def: zombieSoundCues.bossEntrance }));
   events.on('bossDefeated', () => {
     runStats.bossesDefeated += 1;
-    updateBossBar(null);
+    updateBossBars(bosses.actives);
+    if (!runFrozen() && runRules.bossClearBonus > 0) wallet.award(runRules.bossClearBonus);
+    if (!state.over && !state.won && runRules.victoryRound !== null
+        && rounds.round === runRules.victoryRound && !bosses.pending && bosses.actives.length === 0) {
+      onGauntletWon();
+    }
   });
   announcer.bossDefeated(); // registered before Closing Time so the defeat banner queues before the key-drop PA
   // Register after the defeat banner so the key-drop PA queues behind it.
@@ -595,9 +702,12 @@ export function createGame({
     // Overtime rounds begun so far (the first overtime round is 1), from the saved `overtimeFrom`: a loaded run needs no counter.
     getOvertimeRound: () => (overtimeFrom === null ? 0 : Math.max(0, rounds.round - overtimeFrom + 1)),
   });
-  events.on('runLoaded', () => hud.showRoundBanner(rounds.round, closing.isClosingRound(rounds.round) ? closingTime.finale.banner : null));
-  events.on('roundDiscard', () => updateBossBar(null));
-  events.on('playerDeath', () => updateBossBar(null));
+  events.on('runLoaded', () => {
+    if (runRules.bossAmbushRounds?.includes(rounds.round)) return;
+    hud.showRoundBanner(rounds.round, closing.isClosingRound(rounds.round) ? closingTime.finale.banner : null);
+  });
+  events.on('roundDiscard', () => { state.machineLockdown = false; updateBossBars([]); });
+  events.on('playerDeath', () => { state.machineLockdown = false; updateBossBars([]); });
   announcer.bossesAndIncentives(); // a boss's spawn and phase lines, power-ups, employee incentives
   events.on('incentiveBurst', ({ position }) => {
     const visual = incentiveConfig.types.inventoryLiquidation;
@@ -656,7 +766,8 @@ export function createGame({
   events.on('roundDiscard', () => flashSales.clearRush());
   // Developer shortcuts (config/debug.js lists the keys; main.js turns key presses into debug.run(id)).
   const debugCommands = createDebugCommands({
-    map, zombies, rounds, wallet, gun, health, player, arena, flashSales, bosses, wardrobe, features, equipment, challenges, closing,
+    map, zombies, rounds, wallet, gun, health, player, arena, flashSales, bosses, wardrobe, features, equipment, challenges, closing, state,
+    setMode: (...args) => setMode(...args),
     onUse: (id) => {
       // Merely showing the panel or choosing the next spawn type changes no run outcome.
       if (id !== 'panel' && id !== 'cycleZombie' && id !== 'cycleBoss' && id !== 'benchmark') state.assisted = true;
@@ -707,7 +818,10 @@ export function createGame({
     ['stragglers', () => stragglers.reset()],
     ['player', () => player.teleport(playerSpawn())],
     ['map', () => map.reset()], // doors closed, zones locked
-    ['arena', () => map.setArena?.(state.arena)], // (after the map) an arena's zones, fixtures and spawns, every exit sealed; or none
+    ['arena', () => map.setArena?.(activeStageId())], // (after the map) an arena or Boss Rush stage's zones, fixtures and spawns, every exit sealed; or none
+    ['runRules', () => {
+      if (runRules.allDoorsOpen && !map.areaUnlocks?.sealed) map.areaUnlocks?.openAll({ instant: true });
+    }],
     ['doorOpenings', () => doorOpenings.reset()], // no barrier mid-show, no area welcomed yet
     ['features', () => features.reset()],
     ['outfitRail', () => outfitRail.reset()],
@@ -716,6 +830,7 @@ export function createGame({
       state.over = false;
       state.won = false;
       state.winPending = false;
+      state.winCelebrating = false;
       winSummary = null;
       overtimeFrom = null;
       state.assisted = false;
@@ -725,7 +840,7 @@ export function createGame({
     }],
     ['hud', () => {
       hud.setVoucher?.(null);
-      updateBossBar(null);
+      updateBossBars([]);
       hud.setRound(0);
       hud.setRoundFlashing(false);
       hud.setOccupancy?.(0, true);
@@ -737,16 +852,41 @@ export function createGame({
 
   // Fresh run: everything back to the start without reloading the page.
   function resetRun() {
+    state.machineLockdown = false;
     for (const [, reset] of resetSteps) reset();
     events.emit('runReset');
   }
 
-  // ARENA SURVIVAL: lock the next run in one arena (an id from map.arenas), or null for the whole mall. A change resets the run
-  // (the title has already reset it once: picking the same mode again resets nothing more). Returns true if it changed.
+  const isArenaStage = (id) => id !== bossRush.stage.id && Boolean(map.arenas?.[id]);
+
+  // MODE SELECTION: switch between 'standard' (whole mall), 'arena' (Arena Survival), and 'bossRush' (Grand Atrium gauntlet).
+  // A change resets the run. Returns true if the mode, arena, or rules changed.
+  function setMode(mode = 'standard', { arena: arenaId = null, rules = null } = {}) {
+    if (mode !== 'standard' && mode !== 'arena' && mode !== 'bossRush') throw new Error(`Unknown mode "${mode}"`);
+    if (mode === 'arena' && !isArenaStage(arenaId)) throw new Error(`Unknown arena "${arenaId}"`);
+    const nextArena = mode === 'arena' ? arenaId : null;
+    const nextRules = resolveRunRules(rules ?? (mode === 'bossRush' ? bossRush.rules : null));
+    if (state.mode === mode && state.arena === nextArena && runRulesEqual(runRules, nextRules)) return false;
+    state.mode = mode;
+    state.arena = nextArena;
+    runRules = nextRules;
+    resetRun();
+    return true;
+  }
+
+  // ARENA SURVIVAL: lock the next run in one arena (an id from map.arenas, excluding Boss Rush's own stage), or null for the whole mall.
+  // Leaving Boss Rush resets rules back to vanilla instead of leaking Boss Rush's rules preset into Arena Survival or Standard.
   function setArena(id = null) {
-    if (id !== null && !map.arenas?.[id]) throw new Error(`Unknown arena "${id}"`);
-    if (state.arena === id) return false;
-    state.arena = id;
+    if (id !== null && !isArenaStage(id)) throw new Error(`Unknown arena "${id}"`);
+    const carryRules = state.mode === 'bossRush' ? null : runRules;
+    return setMode(id ? 'arena' : 'standard', { arena: id, rules: carryRules });
+  }
+
+  // RUN RULES (game/runRules.js): apply per-run rule overrides (null = vanilla). A change resets the run. Returns true if it changed.
+  function setRunRules(overrides = null) {
+    const next = resolveRunRules(overrides);
+    if (runRulesEqual(runRules, next)) return false;
+    runRules = next;
     resetRun();
     return true;
   }
@@ -755,11 +895,32 @@ export function createGame({
   // resetRun first). Every reset step above is either here or in transientSteps; tests/saveGame.test.js fails otherwise,
   // so a new system with run state decides whether a save keeps it.
   const saveSteps = [
-    // The arena the run is locked in (null: the whole mall). FIRST: a different arena resets the run into it before anything else
+    // The top-level mode ('standard' | 'arena' | 'bossRush'). Restored first so Boss Rush activates its Grand Atrium stage.
+    ['mode', () => state.mode, (mode) => {
+      if (mode !== 'standard' && mode !== 'arena' && mode !== 'bossRush') throw new Error(`Saved mode "${mode}" is unknown`);
+      if (mode === 'bossRush') {
+        state.mode = 'bossRush';
+        state.arena = null;
+        runRules = resolveRunRules(bossRush.rules);
+        resetRun();
+      } else {
+        state.mode = mode;
+      }
+    }],
+    // The arena the run is locked in (null: the whole mall or Boss Rush). A different arena resets the run into it before anything else
     // is restored. (A load starts from a whole-mall reset, so a save written before arenas existed is a whole-mall run.)
     ['arena', () => state.arena, (id) => {
-      if (id !== null && !map.arenas?.[id]) throw new Error(`Saved arena "${id}" is not on this map`);
-      setArena(id);
+      if (id !== null && !isArenaStage(id)) throw new Error(`Saved arena "${id}" is not on this map`);
+      if (id !== null) {
+        if (state.mode === 'bossRush') throw new Error('Saved Boss Rush run cannot also set an arena');
+        setArena(id);
+      } else if (state.mode === 'arena') {
+        throw new Error('Saved arena run is missing its arena id');
+      }
+    }],
+    // Per-run rule overrides (vanilla defaults when absent from an older save). Restored before wallet, rounds, bosses and map.
+    ['runRules', () => ({ ...runRules }), (data) => {
+      runRules = resolveRunRules(data);
     }],
     // The stats as they are (clothes, box cutter tiers and health included), stripped of any active
     // temporary incentive modifiers or transient surface slows so a round-start snapshot never leaks them into a loaded run.
@@ -827,9 +988,9 @@ export function createGame({
     'doorOpenings', // (a load counts every owned area as already welcomed: game/doorOpenings.js, on 'runLoaded')
     'guide', // (its replay count travels in the guide's own record, not the run save)
   ];
-  // (A load resets to the whole mall first; the 'arena' step then moves the run into its saved arena.)
+  // (A load resets to the whole mall and vanilla rules first; the 'mode', 'arena' and 'runRules' steps then restore the saved ones.)
   const saveGame = createSaveGame({ steps: saveSteps, events, stats, state, rounds, storage: saveStorage,
-    resetRun: () => { state.arena = null; resetRun(); } });
+    resetRun: () => { state.mode = 'standard'; state.arena = null; runRules = DEFAULT_RUN_RULES; resetRun(); } });
   events.on('roundStart', () => saveGame.markRoundStart()); // (the snapshot waits for the end of the tick: see update)
   // Stay for overtime in a break restarts the break without a 'roundStart': snapshot again, so a save there keeps the win.
   events.on('overtimeStart', () => saveGame.markRoundStart());
@@ -863,7 +1024,7 @@ export function createGame({
       return;
     }
 
-    runStats.timeAlive += dt;
+    if (!runFrozen()) runStats.timeAlive += dt;
     if (!rounds.started) rounds.start(); // round 1 begins the first time the game actually runs
 
     if (debugTick) debugTick();
@@ -890,8 +1051,8 @@ export function createGame({
     vaultPromptVisible = !inMenu && player.grounded && !player.vault.active && player.vault.preview();
     const alreadyWon = state.won;
     if (!inMenu) interactions.update(dt); // before the gun: on controller X, a hold near a buyable buys instead of reloading
-    // Stop this tick at the van, even if a runWon listener makes its choice synchronously.
-    if (!alreadyWon && state.won) {
+    // Stop this tick at the van (Closing Time), unless Boss Rush is playing its live victory finale where the player stays mobile.
+    if (!alreadyWon && state.won && !state.winCelebrating) {
       player.freeze();
       input.endTick();
       return;
@@ -909,14 +1070,19 @@ export function createGame({
     throwables.update(dt); // (same for a thrown Soda Bomb)
     equipment.updateThrown(dt); // fuses run out and burst where the bottle is now
     mascotCostumes.update(dt);
-    // Rounds pause while you're off in the debug test range (zombies can't reach you there).
+    // Rounds pause while you're off in the debug test range (zombies can't reach you there), or once a gauntlet victory is pending.
     const inMall = !arena?.contains(player.position);
-    if (!state.over) {
+    if (!state.over && !state.winPending) {
       bosses.update(dt, inMall);
       if (inMall) clockIn.update(dt, !inMenu); // before the rounds: a finished hold shortens this tick's break
-      if (inMall) rounds.update(dt, !bosses.pending);
+      if (inMall) {
+        const bossCanFinish = runRules.bossEndsWave
+          ? (!bosses.pending && bosses.actives.length === 0)
+          : !bosses.pending;
+        rounds.update(dt, bossCanFinish, { allowAmbient: !bosses.inEntranceLead });
+      }
       if (inMall) stragglers.update(dt);
-      updateBossBar(bosses.active);
+      updateBossBars(bosses.actives);
     }
     health.update(dt);
     map.update(dt);
@@ -995,7 +1161,11 @@ export function createGame({
     },
     update,
     resetRun,
+    setMode, // MODE SELECTION: setMode('standard' | 'arena' | 'bossRush', { arena?, rules? })
     setArena, // ARENA SURVIVAL: setArena(id | null) locks the next run in one arena (state.arena); a change resets the run
+    get stage() { return activeStageId(); },
+    get rules() { return runRules; },
+    setRunRules, // RUN RULES: setRunRules(overrides | null) sets per-run simulation overrides (game/runRules.js)
     resetSteps: resetSteps.map(([name]) => name), // (read-only list, for tests / debugging)
     saveGame, // Save & Quit's one slot (game/saveGame.js)
     saveSteps: saveSteps.map(([name]) => name), // (read-only lists, for tests: every reset step is saved or transient)

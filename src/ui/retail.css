@@ -87,6 +87,19 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .boss-name { display: block; font: 700 clamp(14px, 2.2vw, 21px)/1.1 var(--font-ui); }
 .boss-bar .hud-label { color: var(--mall-yellow); }
+.boss-health-wrap { position: relative; width: 100%; margin-top: 5px; background: var(--boss-track, #243b36); border-radius: 2px; overflow: hidden; }
+.boss-health-trail {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(to bottom, #fff7d6, #ffd23f);
+  opacity: 0.9;
+  transition: width 0.55s cubic-bezier(.22, 1, .36, 1);
+  border-radius: 2px;
+}
+.boss-health-wrap .boss-health { position: relative; z-index: 2; margin-top: 0; background: transparent; }
+.boss-health-wrap .boss-health::-webkit-progress-bar { background: transparent; }
+.boss-bar.chunk-flash { box-shadow: 0 0 0 3px #fff8d6, 0 0 18px #ffd23fcc; }
+.boss-bar.tone-warn .boss-kicker { background: #ff7a2f33; border-radius: 2px; padding: 2px 6px 4px; }
+.boss-bar.tone-exposed .boss-kicker { background: #36e8a844; border-radius: 2px; padding: 2px 6px 4px; }
 .boss-health { display: block; width: 100%; height: 8px; margin-top: 5px; accent-color: var(--mall-yellow); }
 .boss-bar-janitor {
   padding: 8px 22px 10px;
@@ -148,7 +161,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   background: #243b36;
   overflow: hidden;
 }
-.boss-bar-janitor .boss-health::-webkit-progress-bar { background: #243b36; }
+.boss-bar-janitor .boss-health::-webkit-progress-bar { background: transparent; }
 .boss-bar-janitor .boss-health::-webkit-progress-value {
   background: linear-gradient(to bottom, #b4f4e3 0 2px, #5bc5ba 2px, #36978f 100%);
   box-shadow: inset -1px 0 #c7fff1;
@@ -159,13 +172,14 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 /* Employee departments issue their own encounter signage. The native progress
    element supplies the same accessible health value in every treatment. */
-.boss-bar[data-boss='guard'], .boss-bar[data-boss='manager'], .boss-bar[data-boss='influencer'], .boss-bar[data-boss='lastCustomer'] {
+.boss-bar[data-boss='guard'], .boss-bar[data-boss='manager'], .boss-bar[data-boss='influencer'], .boss-bar[data-boss='lastCustomer'], .boss-bar[data-boss='anchorTenant'] {
   padding: 9px 16px 11px;
 }
 .boss-bar[data-boss='guard'] .boss-name,
 .boss-bar[data-boss='manager'] .boss-name,
 .boss-bar[data-boss='influencer'] .boss-name,
-.boss-bar[data-boss='lastCustomer'] .boss-name {
+.boss-bar[data-boss='lastCustomer'] .boss-name,
+.boss-bar[data-boss='anchorTenant'] .boss-name {
   font: 700 clamp(15px, 2.2vw, 23px)/1.05 var(--font-hud);
   letter-spacing: .035em;
   text-transform: uppercase;
@@ -173,7 +187,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .boss-bar[data-boss='guard'] .boss-warning,
 .boss-bar[data-boss='manager'] .boss-warning,
 .boss-bar[data-boss='influencer'] .boss-warning,
-.boss-bar[data-boss='lastCustomer'] .boss-warning {
+.boss-bar[data-boss='lastCustomer'] .boss-warning,
+.boss-bar[data-boss='anchorTenant'] .boss-warning {
   clip-path: none;
   width: auto; height: auto; padding: 0;
   background: none;
@@ -182,7 +197,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .boss-bar[data-boss='guard'] .boss-health,
 .boss-bar[data-boss='manager'] .boss-health,
 .boss-bar[data-boss='influencer'] .boss-health,
-.boss-bar[data-boss='lastCustomer'] .boss-health {
+.boss-bar[data-boss='lastCustomer'] .boss-health,
+.boss-bar[data-boss='anchorTenant'] .boss-health {
   appearance: none;
   -webkit-appearance: none;
   box-sizing: border-box;
@@ -196,11 +212,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .boss-bar[data-boss='guard'] .boss-health::-webkit-progress-value,
 .boss-bar[data-boss='manager'] .boss-health::-webkit-progress-value,
 .boss-bar[data-boss='influencer'] .boss-health::-webkit-progress-value,
-.boss-bar[data-boss='lastCustomer'] .boss-health::-webkit-progress-value { background: var(--boss-fill); }
+.boss-bar[data-boss='lastCustomer'] .boss-health::-webkit-progress-value,
+.boss-bar[data-boss='anchorTenant'] .boss-health::-webkit-progress-value { background: var(--boss-fill); }
 .boss-bar[data-boss='guard'] .boss-health::-moz-progress-bar,
 .boss-bar[data-boss='manager'] .boss-health::-moz-progress-bar,
 .boss-bar[data-boss='influencer'] .boss-health::-moz-progress-bar,
-.boss-bar[data-boss='lastCustomer'] .boss-health::-moz-progress-bar { background: var(--boss-fill); }
+.boss-bar[data-boss='lastCustomer'] .boss-health::-moz-progress-bar,
+.boss-bar[data-boss='anchorTenant'] .boss-health::-moz-progress-bar { background: var(--boss-fill); }
 
 /* Officer Kettle's brass-trimmed security badge and incident tape. */
 .boss-bar[data-boss='guard'] {

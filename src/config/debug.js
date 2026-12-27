@@ -57,6 +57,12 @@ export const debug = {
     { id: 'clawPlush', key: 'KeyE', group: 'Map', label: 'GRAB-A-GUN: Sunny in the next grab' },
     { id: 'clawMove', key: 'KeyE', shift: true, group: 'Map', label: 'GRAB-A-GUN: move it to another open area now' },
 
+    { id: 'skipBossWait', key: 'BracketLeft', group: 'Boss Rush', label: 'Skip break / entrance lead / intro timer' },
+    { id: 'bossRushStage', key: 'BracketLeft', shift: true, group: 'Boss Rush', label: 'Jump to next Boss Rush checkpoint (R1/R5/R6/R7)' },
+    { id: 'bossPhase', key: 'BracketRight', group: 'Boss Rush', label: 'Drop active boss to next phase / 1 HP' },
+    { id: 'killBoss', key: 'BracketRight', shift: true, group: 'Boss Rush', label: 'Defeat active boss(es) now (incl. Lorraine)' },
+    { id: 'bossRushKit', key: 'Backslash', group: 'Boss Rush', label: 'Endgame test kit (Platinum guns, armour, +25k)' },
+
     { id: 'panel', key: 'Backquote', group: 'Debug', label: 'Show / hide this window' },
     { id: 'benchmark', key: 'KeyB', shift: true, group: 'Debug', label: 'Benchmark: time a camera route (title or pause screen)' },
   ],
@@ -93,9 +99,12 @@ export const debug = {
   exposeToWindow: true,
 };
 
-// Human name of a key code for the window: KeyZ -> Z, Backquote -> `, Quote -> '
+// Human name of a key code for the window: KeyZ -> Z, Backquote -> `, Quote -> ', BracketLeft -> [
 export function keyLabel(code) {
   if (code === 'Backquote') return '`';
   if (code === 'Quote') return "'";
+  if (code === 'BracketLeft') return '[';
+  if (code === 'BracketRight') return ']';
+  if (code === 'Backslash') return '\\';
   return code.replace(/^Key/, '').replace(/^Digit/, '');
 }

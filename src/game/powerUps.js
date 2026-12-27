@@ -3,9 +3,10 @@ import { powerUps as defaults } from '../config/powerUps.js';
 import { bossVouchers } from '../config/bosses.js';
 import { createFloorPickups } from './floorPickups.js';
 import { createIncentiveEffects } from './incentiveEffects.js';
+import { DEFAULT_RUN_RULES } from './runRules.js';
 
 // `areaAt(point)`: the map's area at a point (map.areaAt), for Store-Wide Clearance; null without one (it then uses its radius).
-export function createPowerUps({ events, player, gun, zombies, colliders, state, stats, pricing, wallet, interactions = null, config = defaults, random = Math.random, view = null, areaAt = null }) {
+export function createPowerUps({ events, player, gun, zombies, colliders, state, stats, pricing, wallet, interactions = null, config = defaults, random = Math.random, view = null, areaAt = null, getRules = () => DEFAULT_RUN_RULES }) {
   let round = 0;
   let earned = 0;
   let threshold;
@@ -147,6 +148,12 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
 
   const benefits = createIncentiveEffects({ events, player, gun, zombies, stats, pricing, wallet, state, config, clearLine, findPosition, areaAt, getRound: () => round });
 
+  function isVoucherMapEligible(id) {
+    const voucher = bossVouchers[id];
+    if (!voucher || !pricing?.isVoucherMapEligible) return true;
+    return pricing.isVoucherMapEligible(voucher);
+  }
+
   function collect() {
     const item = pickup;
     const voucher = bossVouchers[item.id];
@@ -195,8 +202,37 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
       benefits.reset('death');
       view?.update(null, 0);
     }),
-    events.on('bossDefeated', ({ zombie }) => {
-      if (zombie.type.reward) bossRewards.push({ id: zombie.type.reward, position: zombie.position.clone() });
+    events.on('bossDefeated', ({ zombie, round: defeatedRound }) => {
+      const rules = getRules();
+      const ambushNext = Boolean(rules.bossAmbushRounds?.includes((defeatedRound ?? round) + 1));
+      if (zombie.type.reward) {
+        const rewardId = zombie.type.reward;
+        if (isVoucherMapEligible(rewardId)) {
+          bossRewards.push({ id: rewardId, position: zombie.position.clone() });
+        } else if (state?.mode !== 'bossRush' && !state?.over) {
+          // Sealed Arena Survival (no bossClearBonus): silently award pointsInstead without spawning a useless pickup or PA line.
+          const voucher = bossVouchers[rewardId];
+          if (voucher?.pointsInstead > 0) wallet.earn(voucher.pointsInstead);
+        }
+        // In Boss Rush, skip map-ineligible vouchers (e.g. Kettle's Master Key) cleanly: Boss Rush already pays bossClearBonus + guaranteed stockroomDelivery.
+      }
+      if (rules.bossAmmoDrop) {
+        const drop = { id: 'stockroomDelivery', position: zombie.position.clone() };
+        if (ambushNext) {
+          // Entering a zero-break ambush round: clear any stale uncollected floor pickup (refunding a voucher)
+          // and prioritize stockroomDelivery so the player is never starved behind an older drop.
+          if (pickup && pickup.id !== 'stockroomDelivery') {
+            const staleId = pickup.id;
+            pickup = null;
+            const voucher = bossVouchers[staleId];
+            if (voucher && !state.over) wallet.earn(voucher.pointsInstead);
+            events.emit('powerUpExpire', { id: staleId, pointsInstead: voucher?.pointsInstead ?? 0 });
+          }
+          bossRewards.unshift(drop);
+        } else {
+          bossRewards.push(drop);
+        }
+      }
     }),
     // A zombie whose type promises a drop (zombie.type.guaranteedDrop: the Employee of the Month) leaves one at its body,
     // whatever killed it, through the same queue as a boss's reward: it never counts against maxPerRound or the meter.
@@ -251,15 +287,18 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
       if (state.over) return;
       clock += dt;
       benefits.update(dt);
-      if (!pickup && bossRewards.length) {
+      while (!pickup && bossRewards.length) {
         const reward = bossRewards[0];
-        const position = findPosition(reward.position) ?? findPosition(player.position);
-        if (position) {
+        if (!isVoucherMapEligible(reward.id)) {
           bossRewards.shift();
-          pickup = { id: reward.id, position, remaining: config.lifetime, age: 0, bossReward: true };
-          lastWasJackpot = config.types[reward.id]?.tier === 'jackpot';
-          events.emit('powerUpDrop', { id: reward.id, position: position.clone(), seconds: config.lifetime });
+          continue;
         }
+        const position = findPosition(reward.position) ?? findPosition(player.position);
+        if (!position) break;
+        bossRewards.shift();
+        pickup = { id: reward.id, position, remaining: config.lifetime, age: 0, bossReward: true };
+        lastWasJackpot = config.types[reward.id]?.tier === 'jackpot';
+        events.emit('powerUpDrop', { id: reward.id, position: position.clone(), seconds: config.lifetime });
       }
       if (pendingPosition && !pickup && !bossRewards.length) {
         const position = findPosition(pendingPosition);

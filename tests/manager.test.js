@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { bossTypes, bossVouchers } from '../src/config/bosses.js';
 import { tierOf, withTier } from '../src/weapons/upgrades.js';
+import { dressManager, poseManager } from '../src/zombies/bosses/managerModel.js';
+import { createWhiteboardTexture, createMemoTexture, createEmployeeBadgeTexture } from '../src/zombies/bosses/managerArt.js';
 
 const cfg = bossTypes.manager;
 function fixture(t) {
@@ -30,7 +32,7 @@ test('Staff Meeting cancels at exactly 15% max health after vulnerability and re
   tick();
   assert.ok(phases.includes('cancelled')); assert.equal(staff.hold, null);
   assert.equal(boss.damageTakenMultiplier, 1);
-  assert.equal(g.zombies.zombies.some(z => z.buffs.size), false);
+  assert.equal(g.zombies.zombies.some(z => !z.type.boss && z.buffs.size), false);
   tick(Math.ceil(cfg.meeting.stunSeconds / dt) + 1); assert.equal(boss.controlled, false);
 });
 
@@ -46,7 +48,7 @@ test('uninterrupted meeting buffs every ordinary survivor, then expires', t => {
   tick(Math.ceil(cfg.report.interval / dt) + 1);
   assert.equal(staff.damageMultiplier, cfg.meeting.damage, 'a Direct Report cannot replace the longer meeting damage buff');
   // Stop further reports; this checks the existing buff's own timer.
-  boss.takeHit({ damage: boss.health, part: 'body' });
+  boss.takeHit({ damage: boss.health, part: 'head' });
   tick(Math.ceil(cfg.meeting.buffSeconds / dt) + 1);
   assert.equal(staff.speedMultiplier, 1); assert.equal(staff.damageMultiplier, 1);
 });
@@ -98,4 +100,149 @@ test('Signed Approval drops, collects, survives Employee Discount, buys a booth 
   g.gun.setMods(g.gun.def.id, withTier(g.gun.def.base, g.gun.modsFor(g.gun.def.id), 'premium'));
   tick();
   assert.equal(g.pricing.voucher, null); assert.equal(g.wallet.points, points + bossVouchers.signedApproval.pointsInstead);
+});
+
+test('Whiteboard cover blocks frontal shots, flanking bypasses it, and breaking 3 KPI hinges cancels meeting & demoralizes attendees', t => {
+  const { boss, staff, phases, tick } = fixture(t);
+  meeting(boss, tick);
+  const hingeBoxes = () => boss.hitboxes.filter(hb => hb.part === 'weakpoint' && hb.kind === 'kpiHinge');
+  assert.equal(hingeBoxes().length, 3, 'all 3 KPI hinge weakpoints are active during meeting');
+  assert.equal(boss.bossBarState.notice, '');
+  assert.equal(boss.bossBarState.tone, 'warn');
+
+  // Frontal body shot hits whiteboard cover (guarded, reduced damage)
+  const fx = -Math.sin(boss.yaw);
+  const fz = -Math.cos(boss.yaw);
+  const hpBeforeFront = boss.health;
+  const frontHit = boss.takeHit({ damage: 100, part: 'body', direction: { x: -fx, y: 0, z: -fz } });
+  assert.equal(frontHit.feedback, 'guarded');
+  const frontDmg = hpBeforeFront - boss.health;
+  assert.ok(frontDmg < 100 * cfg.meeting.damageTaken * 0.6, `frontal shot should be reduced by whiteboard cover (got ${frontDmg})`);
+
+  // Flanking body shot from behind bypasses whiteboard cover
+  const hpBeforeFlank = boss.health;
+  const flankHit = boss.takeHit({ damage: 100, part: 'body', direction: { x: fx, y: 0, z: fz } });
+  assert.notEqual(flankHit.feedback, 'guarded');
+  const flankDmg = hpBeforeFlank - boss.health;
+  assert.ok(flankDmg > frontDmg * 1.8, `flank shot (${flankDmg}) should deal full unguarded meeting damage vs frontal (${frontDmg})`);
+
+  // Destroy all 3 KPI hinges via weakpoint hits
+  const hingeKillDmg = boss.maxHealth * 0.05;
+  const hpBeforeBreak = boss.health;
+  for (let i = 0; i < 3; i++) {
+    const active = hingeBoxes();
+    assert.equal(active.length, 3 - i);
+    const center = active[0].box.getCenter(new THREE.Vector3());
+    const res = boss.takeHit({ damage: hingeKillDmg, part: 'weakpoint', point: center });
+    assert.equal(res.feedback, 'weakpoint');
+  }
+  assert.ok(phases.includes('cancelled'), 'breaking all 3 hinges immediately cancels the meeting');
+  assert.equal(hingeBoxes().length, 0, 'hinge hitboxes are removed on shatter');
+  assert.equal(staff.hold, null, 'attendee hold released');
+  assert.ok(staff.slowTimer > 0, 'nearby attendee is demoralized (slowed)');
+  assert.ok(staff.staggerTimer > 0, 'nearby attendee is staggered when board shatters');
+  assert.equal(boss.bossBarState.tone, 'exposed');
+  assert.equal(boss.bossBarState.notice, '');
+  // Verify shatter HP chunk was dealt on top of hinge damage
+  assert.ok(hpBeforeBreak - boss.health >= boss.maxHealth * 0.12, 'shattering whiteboard deals clean HP burst');
+  // Exposed stun bonus applies to follow-up hits
+  const stunHit = boss.takeHit({ damage: 100, part: 'body' });
+  assert.equal(stunHit.feedback, 'exposed');
+});
+
+test('Employee of the Quarter tethers grant delegated-liability armor and killing marked interns shocks Dennis', t => {
+  const { g, boss, staff, tick } = fixture(t);
+  const intern2 = g.zombies.spawn('shopper', new THREE.Vector3(-1.5, 0, 9));
+  intern2.setState('chasing'); intern2.speed = 0;
+
+  // Advance to Direct Report so interns get tethered
+  tick(Math.ceil(cfg.report.interval / dt) + 1);
+  assert.equal(boss.managerTetherCount, 2, 'two nearby employees are tethered');
+
+  // Delegated-liability armor softens body shots to 0.60x ('guarded')
+  const hp1 = boss.health;
+  const guardedHit = boss.takeHit({ damage: 100, part: 'body' });
+  assert.equal(guardedHit.feedback, 'guarded');
+  assert.ok(Math.abs((hp1 - boss.health) - 60) < 0.01, 'body shot reduced to 0.60x while tethered employee lives');
+
+  // Headshots bypass tether body armor
+  const hpHead = boss.health;
+  const headHit = boss.takeHit({ damage: 100, part: 'head' });
+  assert.equal(headHit.feedback, 'normal');
+  assert.ok(Math.abs((hpHead - boss.health) - 100) < 0.01, 'headshot bypasses tether armor');
+
+  // Phase shift timer skips tether armor
+  boss.phaseShiftTimer = 1.0;
+  const hpShift = boss.health;
+  boss.takeHit({ damage: 100, part: 'body' });
+  assert.ok(Math.abs((hpShift - boss.health) - 20) < 0.01, 'phaseShiftTimer applies its own 0.2x without double-stacking tether armor');
+  boss.phaseShiftTimer = 0;
+
+  // Killing first tethered intern deals morale-shock HP chunk while armor remains for the second
+  const hpBeforeKill1 = boss.health;
+  staff.takeHit({ damage: staff.health, part: 'head' });
+  tick();
+  assert.equal(boss.managerTetherCount, 1);
+  assert.ok(hpBeforeKill1 - boss.health >= boss.maxHealth * 0.055, 'killing a tethered employee shocks Dennis for an HP chunk');
+  assert.equal(boss.takeHit({ damage: 10, part: 'body' }).feedback, 'guarded', 'armor stays active while 1 intern lives');
+
+  // Killing last tethered intern deals another morale-shock chunk and strips armor
+  const hpBeforeKill2 = boss.health;
+  intern2.takeHit({ damage: intern2.health, part: 'head' });
+  tick();
+  assert.equal(boss.managerTetherCount, 0);
+  assert.ok(hpBeforeKill2 - boss.health >= boss.maxHealth * 0.055, 'killing last tethered employee shocks Dennis');
+  const hpUnarmored = boss.health;
+  const unarmoredHit = boss.takeHit({ damage: 100, part: 'body' });
+  assert.equal(unarmoredHit.feedback, 'normal');
+  assert.ok(Math.abs((hpUnarmored - boss.health) - 100) < 0.01, 'body armor is stripped once all tethered employees die');
+});
+
+test('Spinning Memo Volley telegraphs a fan toss and damages a stationary player', t => {
+  const { g, boss, tick } = fixture(t);
+  // Player starts at (0, 0, 12) and boss at (0, 0, 8): 4.5 m clear line of sight inside startRoom.
+  g.player.teleport({ position: new THREE.Vector3(0, 0, 12.5), yaw: Math.PI });
+  boss.position.set(0, 0, 8);
+  boss.speed = 0.05;
+  g.health.invulnerable = false;
+
+  const memoHits = [];
+  g.events.on('playerHit', e => { if (e.source === 'memoVolley') memoHits.push(e); });
+
+  let sawWindup = false;
+  for (let i = 0; i < Math.ceil(6.0 / dt); i++) {
+    tick();
+    if (boss.managerPoseState === 'memoWindup') sawWindup = true;
+    if (memoHits.length > 0) break;
+  }
+  assert.ok(sawWindup, 'Dennis enters telegraphed memoWindup before tossing memos');
+  assert.ok(memoHits.length > 0, 'spinning memo volley connects with a stationary player');
+  assert.equal(memoHits[0].damage, 18);
+});
+
+test('managerModel dressManager/poseManager and managerArt are headless-safe', () => {
+  const savedDoc = globalThis.document;
+  try {
+    delete globalThis.document;
+    assert.equal(createWhiteboardTexture(), null);
+    assert.equal(createMemoTexture(), null);
+    assert.equal(createEmployeeBadgeTexture(), null);
+  } finally {
+    if (savedDoc !== undefined) globalThis.document = savedDoc;
+  }
+
+  const upper = new THREE.Group();
+  const neck = new THREE.Group();
+  const arms = [
+    { shoulder: new THREE.Group(), elbow: new THREE.Group() },
+    { shoulder: new THREE.Group(), elbow: new THREE.Group() },
+  ];
+  const materials = [];
+  const rig = dressManager(cfg, { upper, neck, arms, materials });
+  assert.ok(materials.length > 0);
+  assert.ok(rig.headsetGroup && rig.clipboardGroup && rig.memoFan);
+  for (const state of ['chasing', 'meeting', 'memoWindup', 'stunned', 'moraleShock']) {
+    poseManager({ state: 'chasing', managerPoseState: state, managerTetherCount: 2 }, rig, { upper, neck, arms }, 1.2, 2.5);
+  }
+  for (const m of materials) m.dispose();
 });

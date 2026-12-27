@@ -23,6 +23,7 @@ import {
   zombieTypeForRound,
 } from '../config/economy.js';
 import { mascotDebutIn } from '../zombies/mascotVariants.js';
+import { DEFAULT_RUN_RULES } from './runRules.js';
 
 /**
  * @param zombies       zombie manager (spawn, aliveCount, clear)
@@ -33,11 +34,12 @@ import { mascotDebutIn } from '../zombies/mascotVariants.js';
  *                                        first: that one is the type's own intro)
  * @param onWaveEnding  ({ round, remaining }) => void wave has no pending spawns and <= 2 zombies alive
  */
-export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null, onVariantIntro = null, onRoundDiscard = null, onWaveEnding = null }) {
+export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null, onVariantIntro = null, onRoundDiscard = null, onWaveEnding = null, getRules = () => DEFAULT_RUN_RULES }) {
   const cfg = economy.rounds;
   let started = false;
   let round = 0;
   let state = 'idle'; // 'idle' | 'active' | 'break'
+  let roundQuota = 0; // total regular spawns planned for this round
   let toSpawn = 0; // zombies still to spawn this round
   let spawnTimer = 0;
   let breakTimer = 0;
@@ -45,6 +47,14 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
   let waveEndingEmitted = false;
   const seenTypes = new Set(); // zombie types that have spawned this run
   const seenVariants = new Set(); // Mascot costumes that have spawned this run
+
+  function countFor(n) {
+    const r = getRules();
+    if (r.roundCountFlat !== null) return Math.max(0, Math.round(r.roundCountFlat));
+    return Math.max(0, Math.round(zombieCountForRound(n) * r.roundCountScale));
+  }
+  const breakDelay = () => getRules().breakSeconds ?? cfg.breakSeconds;
+  const firstDelay = () => getRules().firstRoundDelay ?? cfg.firstRoundDelay;
 
   // The costume debuting this round that hasn't appeared yet (so the round's next Mascot must wear it), or null.
   function pendingDebut() {
@@ -68,7 +78,8 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
   // Announce round n now; its zombies start spawning after `delay` seconds.
   function announce(n, delay) {
     round = n;
-    toSpawn = zombieCountForRound(n);
+    roundQuota = countFor(n);
+    toSpawn = roundQuota;
     spawnedThisRound = 0;
     waveEndingEmitted = false;
     if (delay > 0) {
@@ -98,24 +109,32 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
     get started() {
       return started;
     },
+    get quota() {
+      return roundQuota;
+    },
     get remainingToSpawn() {
       return toSpawn;
     },
     // The last shoppers of the round (economy.rounds.lastShoppers): nothing left to spawn and only a few alive.
+    // Disabled when `bossEndsWave` is true (ambient fodder trickles continuously and vanishes when the boss dies).
     get lastShoppers() {
+      if (getRules().bossEndsWave) return false;
       return state === 'active' && toSpawn === 0 && zombies.aliveCount > 0 && zombies.aliveCount <= cfg.lastShoppers.count;
     },
     get remainingInWave() {
       return toSpawn + zombies.aliveCount;
     },
 
-    // Reserved reinforcements spend the existing wave budget. Failed safe spawns
-    // and a full living cap keep the request pending in the encounter.
+    // Reserved reinforcements spend the existing wave budget unless `ignoreQuota` is set (or runRules.allowBackupOverflow).
+    // Overflow/fallback spawns marked `noRewards` never steal from the regular reward-paying wave quota (`toSpawn`).
+    // Failed safe spawns and a full living cap keep the request pending in the encounter.
     spawnBackup(typeId, options = {}) {
-      if (state !== 'active' || toSpawn <= 0 || zombies.aliveCount >= maxAliveForRound(round)) return null;
-      const zombie = zombies.spawn(typeId, null, options);
+      const { ignoreQuota = getRules().allowBackupOverflow, ...spawnOptions } = options;
+      if (state !== 'active' || (!ignoreQuota && toSpawn <= 0) || zombies.aliveCount >= maxAliveForRound(round)) return null;
+      const spendQuota = toSpawn > 0 && !spawnOptions.noRewards;
+      const zombie = zombies.spawn(typeId, null, spawnOptions);
       if (!zombie) return null;
-      toSpawn -= 1;
+      if (spendQuota) toSpawn -= 1;
       spawnedThisRound += 1;
       // (As a wave spawn does: the type that actually arrived, and the zombie itself for the guide's first sighting.)
       const arrived = zombie.type?.id ?? typeId;
@@ -146,12 +165,52 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
     start() {
       if (started) return;
       started = true;
-      announce(1, cfg.firstRoundDelay);
+      announce(1, firstDelay());
     },
 
-    update(dt, canFinish = true) {
+    update(dt, canFinish = true, { allowAmbient = true } = {}) {
+      const rules = getRules();
       if (state === 'active') {
         spawnTimer -= dt;
+        if (rules.bossEndsWave) {
+          // Boss-driven wave: when the boss(es) are gone, dismiss remaining fodder and advance straight to the break
+          // (or immediately into an ambush round with zero break when `bossAmbushRounds` includes round + 1).
+          if (canFinish) {
+            toSpawn = 0;
+            zombies.clearNonBosses?.({ puff: true });
+            const nextRound = round + 1;
+            const ambushNext = Boolean(rules.bossAmbushRounds?.includes(nextRound));
+            announce(nextRound, ambushNext ? 0 : breakDelay());
+            return;
+          }
+          // Otherwise keep a steady ambient crowd trickling in while the boss fight is live.
+          const cap = rules.ambientFodderCap ?? 8;
+          const maxAlive = Math.max(maxAliveForRound(round), cap + (rules.bossMaxConcurrent ?? 1) + 4);
+          const nonBossAlive = zombies.zombies.filter((z) => z.isAlive && !z.type.boss).length;
+          if (allowAmbient && cap > 0 && nonBossAlive < cap && spawnTimer <= 0 && zombies.aliveCount < maxAlive) {
+            let typeId = nextType();
+            const debut = typeId === 'mascot' ? pendingDebut() : null;
+            const spawned = debut ? zombies.spawn(typeId, null, { variant: debut }) : zombies.spawn(typeId);
+            if (spawned) {
+              typeId = spawned.type?.id ?? typeId;
+              spawnedThisRound += 1;
+              const firstOfType = !seenTypes.has(typeId);
+              if (firstOfType) {
+                seenTypes.add(typeId);
+                if (onTypeIntro) onTypeIntro(typeId, spawned);
+              }
+              const variant = spawned.type?.variant;
+              if (variant && !seenVariants.has(variant)) {
+                seenVariants.add(variant);
+                if (!firstOfType && onVariantIntro) onVariantIntro(variant, spawned);
+              }
+              spawnTimer = rules.ambientSpawnSeconds ?? spawnDelayForRound(round);
+            } else {
+              spawnTimer = cfg.spawnRetrySeconds;
+            }
+          }
+          return;
+        }
         if (toSpawn > 0 && spawnTimer <= 0 && zombies.aliveCount < maxAliveForRound(round)) {
           let typeId = nextType();
           const debut = typeId === 'mascot' ? pendingDebut() : null;
@@ -175,12 +234,12 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
             spawnTimer = cfg.spawnRetrySeconds; // no usable spawn point right now: try again shortly
           }
         }
-        if (!waveEndingEmitted && toSpawn === 0 && zombies.aliveCount > 0 && zombies.aliveCount <= cfg.lastShoppers.count) {
+        if (!waveEndingEmitted && !getRules().bossEndsWave && roundQuota > 0 && toSpawn === 0 && zombies.aliveCount > 0 && zombies.aliveCount <= cfg.lastShoppers.count) {
           waveEndingEmitted = true;
           if (onWaveEnding) onWaveEnding({ round, remaining: zombies.aliveCount });
         }
         // Round over: the next round number goes up right away, then the short break.
-        if (canFinish && toSpawn === 0 && zombies.aliveCount === 0) announce(round + 1, cfg.breakSeconds);
+        if (canFinish && toSpawn === 0 && zombies.aliveCount === 0) announce(round + 1, breakDelay());
       } else if (state === 'break') {
         breakTimer -= dt;
         if (breakTimer <= 0) {
@@ -196,11 +255,11 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
     // next round is announced.
     startOvertime() {
       if (state === 'break') {
-        breakTimer = cfg.breakSeconds;
+        breakTimer = breakDelay();
         return;
       }
       discardWave('overtime');
-      announce(round + 1, cfg.breakSeconds);
+      announce(round + 1, breakDelay());
     },
 
     // Debug: end the current round right now and jump straight into the next one (no break).
@@ -227,11 +286,14 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
     restore(data) {
       started = true;
       round = data.round;
-      toSpawn = zombieCountForRound(round);
+      roundQuota = countFor(round);
+      toSpawn = roundQuota;
       spawnedThisRound = 0;
       waveEndingEmitted = false;
-      state = 'break';
-      breakTimer = round === 1 ? cfg.firstRoundDelay : cfg.breakSeconds;
+      const ambush = Boolean(getRules().bossAmbushRounds?.includes(round));
+      const delay = ambush ? 0 : (round === 1 ? firstDelay() : breakDelay());
+      state = delay > 0 ? 'break' : 'active';
+      breakTimer = delay;
       spawnTimer = 0;
       seenTypes.clear();
       for (const id of data.seenTypes) seenTypes.add(id);
@@ -243,6 +305,7 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
       started = false;
       round = 0;
       state = 'idle';
+      roundQuota = 0;
       toSpawn = 0;
       spawnTimer = 0;
       breakTimer = 0;

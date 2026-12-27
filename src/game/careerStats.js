@@ -8,6 +8,7 @@
 // in the whole mall's bests; each arena keeps its own best round and run count under `arenas` ({ [id]: { best, runs } }).
 import { CAREER_STATS_VERSION, PREVIOUS_CAREER_STATS_VERSION, RECENT_RUN_LIMIT, ACCURACY_RECORD_MIN_SHOTS } from '../config/careerStats.js';
 import { arenas, arenaById } from '../config/arenas.js';
+import { bossRush } from '../config/bossRush.js';
 
 export const CAREER_STATS_KEY = 'sunsetGalleria.careerStats';
 export { CAREER_STATS_VERSION, RECENT_RUN_LIMIT, ACCURACY_RECORD_MIN_SHOTS };
@@ -36,6 +37,7 @@ function blank() {
     },
     recentRuns: [],
     arenas: Object.fromEntries(arenas.list.map(({ id }) => [id, { best: 0, runs: 0 }])),
+    bossRush: { runs: 0, clears: 0, fastestClear: null, bestRound: 0 },
   };
 }
 
@@ -52,6 +54,7 @@ function cleanRun(run = {}) {
   cleaned.won = run.won === true;
   cleaned.winTime = cleaned.won && Number.isFinite(run.winTime) && run.winTime >= 0 ? run.winTime : null;
   cleaned.arena = arenaById(run.arena) ? run.arena : null; // (an arena run's id; anything else is a whole-mall run)
+  cleaned.mode = run.mode === 'bossRush' ? 'bossRush' : (cleaned.arena ? 'arena' : 'standard');
   return cleaned;
 }
 
@@ -80,6 +83,13 @@ function normalize(raw) {
   for (const id of Object.keys(data.arenas)) {
     const saved = raw.arenas?.[id];
     data.arenas[id] = { best: whole(saved?.best), runs: whole(saved?.runs) };
+  }
+  if (raw.bossRush && typeof raw.bossRush === 'object') {
+    data.bossRush.runs = whole(raw.bossRush.runs);
+    data.bossRush.clears = Math.min(whole(raw.bossRush.clears), data.bossRush.runs);
+    data.bossRush.bestRound = whole(raw.bossRush.bestRound);
+    const fastest = raw.bossRush.fastestClear;
+    data.bossRush.fastestClear = Number.isFinite(fastest) && fastest >= 0 ? fastest : null;
   }
   data.recentRuns = Array.isArray(raw.recentRuns)
     ? raw.recentRuns.slice(0, RECENT_RUN_LIMIT).map((run) => ({
@@ -146,11 +156,55 @@ export function createCareerStats({ storage, key = CAREER_STATS_KEY, now = () =>
       return result;
     },
 
-    recordRun(summary) {
+    recordRun(summary, { previousSummary = null } = {}) {
       if (summary?.assisted) return { saved: false, reason: 'assisted', newRecords: [], snapshot: this.snapshot() };
       reread();
       const run = cleanRun(summary);
       const newRecords = [];
+      // Boss Rush: separate records (clears, fastest clear, best round), isolated from whole-mall bests and arenas.
+      if (run.mode === 'bossRush') {
+        const record = data.bossRush;
+        if (previousSummary && run.won) {
+          // Overtime finished after the Round 6 clear was already recorded on the victory receipt: add deltas only, never double-count runs/clears.
+          const prev = cleanRun(previousSummary);
+          if (run.round > record.bestRound) {
+            record.bestRound = run.round;
+            newRecords.push(bossRush.stats.newBestRound);
+          }
+          if (run.winTime !== null && (record.fastestClear === null || run.winTime < record.fastestClear)) {
+            record.fastestClear = run.winTime;
+            newRecords.push(bossRush.stats.newFastestClear);
+          }
+          for (const field of TOTAL_FIELDS.filter((field) => field !== 'runs' && field !== 'wins')) {
+            data.totals[field] += Math.max(0, run[field] - prev[field]);
+          }
+          data.totals.shotsHit = Math.min(data.totals.shotsHit, data.totals.shotsFired);
+          const matchIdx = data.recentRuns.findIndex((entry) => entry.mode === 'bossRush' && entry.won && entry.winTime === prev.winTime);
+          const updated = { ...run, endedAt: now().toISOString() };
+          if (matchIdx !== -1) data.recentRuns[matchIdx] = updated;
+          else {
+            data.recentRuns.unshift(updated);
+            data.recentRuns.length = Math.min(data.recentRuns.length, RECENT_RUN_LIMIT);
+          }
+          save();
+          return { saved: true, newRecords, snapshot: this.snapshot() };
+        }
+        record.runs += 1;
+        if (run.round > record.bestRound) {
+          record.bestRound = run.round;
+          newRecords.push(bossRush.stats.newBestRound);
+        }
+        if (run.won) {
+          record.clears += 1;
+          if (run.winTime !== null && (record.fastestClear === null || run.winTime < record.fastestClear)) {
+            record.fastestClear = run.winTime;
+            newRecords.push(bossRush.stats.newFastestClear);
+          }
+        }
+        addToTotals(run);
+        save();
+        return { saved: true, newRecords, snapshot: this.snapshot() };
+      }
       // An arena run: the totals and the recent list, and its arena's own best round; none of the whole mall's bests.
       if (run.arena) {
         const record = data.arenas[run.arena];

@@ -128,7 +128,12 @@ export function createSaveGame({ steps, events, stats, state, rounds, resetRun, 
         drop();
         return null;
       }
-      return { round: saved.round, savedAt: saved.savedAt, arena: saved.data.arena ?? null }; // (arena: an arena run's id, for the title)
+      return {
+        round: saved.round,
+        savedAt: saved.savedAt,
+        arena: saved.data.arena ?? null,
+        mode: saved.data.mode ?? (saved.data.arena ? 'arena' : 'standard'),
+      }; // (arena/mode: for the title Continue button)
     },
 
     load() {

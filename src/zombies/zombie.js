@@ -101,7 +101,13 @@ export class Zombie {
     this.hold = null; // { source, seconds, point }, independent of Mannequin observation
     this.detour = null; // { x, y, z } a point to walk through on the way to the player (Spill Cleanup: game/incentiveEffects.js)
     this.control = null; // behavior-owned function(dt, ctx): true when it handled movement
+    this.onBeforeHit = null; // optional boss hook({ damage, part, source, melee, direction, point }) -> { damageMultiplier?, feedback?, onApplied? }
+    this.updateExtraHitboxes = null; // optional boss hook(baseY) to keep oriented weakpoint boxes synced
+    this.bossBarState = null; // optional { notice, tone?: 'guard' | 'warn' | 'exposed' } read by HUD boss bar
     this.damageTakenMultiplier = 1;
+    this.introTimer = 0; // Boss Rush Grand Entrance: invulnerable dramatic arrival while boss bar fills 0 -> 100%
+    this.introDuration = 0;
+    this.phaseShiftTimer = 0; // Boss Rush 50% HP Phase 2 transition beat (80% damage resistance)
     this.burn = null; // Fryer Oil: { perTick, tickSeconds, nextTick, left, weaponId }, or null
     this.confusion = null; // Glitter: { left, damage, target, retarget, weaponId }, or null (zombies/confusion.js)
     this.confusionImmune = 0; // seconds before it can be confused again
@@ -207,21 +213,31 @@ export class Zombie {
   // `source`: what dealt the damage, for kill credit ('gun' by default, 'melee' for the box cutter,
   // later 'hazard' / 'effect'...). Read as zombie.killedBy by the 'kill' event (game/events.js).
   // `distance` / `bounces`: how far the shot travelled and a ball's bounces so far (reported on the kill only; they change no damage).
-  takeHit({ damage, part, melee = false, source = melee ? 'melee' : 'gun', weaponId = null, direction = null, impact = null,
-    distance = null, bounces = null, projectile = null, returnHit = false }) {
-    if (!this.isAlive) return { killed: false };
+  takeHit({ damage, part, point = null, melee = false, source = melee ? 'melee' : 'gun', weaponId = null, direction = null, impact = null,
+    distance = null, bounces = null, projectile = null, returnHit = false, mechanic = false }) {
+    if (!this.isAlive) return { killed: false, feedback: 'normal' };
+    if (this.introTimer > 0 && !returnHit) return { killed: false, feedback: 'guarded' };
     if (!this.firstWound && damage > 0) this.firstWound = { weaponId, seconds: 0 };
     if (damage > 0) this.woundedBy.add(weaponId ?? source);
+    const before = this.onBeforeHit?.({ damage, part, source, melee, direction, point, weaponId, mechanic }) ?? null;
+    const beforeMul = before?.damageMultiplier ?? 1;
+    damage *= beforeMul;
     damage *= this.damageTakenMultiplier;
+    if (this.phaseShiftTimer > 0 && !returnHit) damage *= 0.2;
     if (this.vulnerableTimer > 0) damage *= this.vulnerableMultiplier; // (Smoothie: slowed zombies take more from everything)
     if (this.rungUpTimer > 0) damage *= this.rungUpMultiplier; // (Barcode Scanner: RUNG UP, more from everything)
-    if (this.slipTimer > 0 && part === 'head') damage *= workshopStuffings.popcornButter.puddle.fallenHeadshotMultiplier; // (Popcorn Butter: it's down)
+    if (!this.type.boss && this.slipTimer > 0 && part === 'head') damage *= workshopStuffings.popcornButter.puddle.fallenHeadshotMultiplier; // (Popcorn Butter: non-bosses down)
     // A crashed Cart Pusher is wide open: hits do extra damage.
     if (this.state === 'crashed') damage *= this.type.charge.crashDamageTakenMultiplier;
+    const feedback = before?.feedback ?? (
+      this.damageTakenMultiplier > 1.25 || this.state === 'crashed' ? 'exposed'
+        : part === 'weakpoint' ? 'weakpoint'
+          : (beforeMul < 0.85 || this.phaseShiftTimer > 0) ? 'guarded' : 'normal'
+    );
     // The Last Customer can only cross her damage floor on an accepted return during Speechless.
     const returned = returnHit && (!this.type.returnRequired || this.state === 'speechless');
     this.health = Math.max(returned ? 0 : (this.type.damageFloor ?? -Infinity), this.health - damage);
-    const flinchMul = (impact?.flinch ?? 1) * (part === 'head' ? 1.35 : 1);
+    const flinchMul = (impact?.flinch ?? 1) * (part === 'head' || part === 'weakpoint' ? 1.35 : 1);
     this.flinchDuration = this.type.flinchSeconds * Math.min(1.6, Math.max(0.85, flinchMul * 0.85));
     this.flinchTimer = this.flinchDuration; // flinches, but an attack already winding up still comes
     this.flinchStrength = flinchMul;
@@ -253,7 +269,8 @@ export class Zombie {
           this.hitstopTimer = Math.max(this.hitstopTimer, impact.hitstopSeconds * (part === 'head' ? 1.3 : 1));
         }
       }
-      return { killed: false };
+      before?.onApplied?.({ damage, part, source, point });
+      return { killed: !this.isAlive, feedback };
     }
     this.killedByHeadshot = part === 'head' && !melee;
     this.killedByMelee = melee;
@@ -266,7 +283,7 @@ export class Zombie {
     this.deathImpulse = (impact?.deathImpulse ?? 1) * (this.killedByHeadshot ? 1.25 : 1);
     this.deathTwist = this.flinchSide * Math.min(0.42, 0.16 * this.deathImpulse);
     this.die();
-    return { killed: true };
+    return { killed: true, feedback };
   }
 
   die() {
@@ -291,8 +308,8 @@ export class Zombie {
   get speedMultiplier() { return Math.max(1, ...[...this.buffs.values()].map(b => b.speed)); }
   get damageMultiplier() { return Math.max(1, ...[...this.buffs.values()].map(b => b.damage)); }
 
-  applyBuff(source, { seconds, speed = 1, damage = 1 }) {
-    if (!this.isAlive || this.type.boss) return false;
+  applyBuff(source, { seconds, speed = 1, damage = 1, allowBoss = false }) {
+    if (!this.isAlive || (this.type.boss && !allowBoss)) return false;
     this.buffs.set(source, { seconds, speed, damage });
     return true;
   }
@@ -309,6 +326,9 @@ export class Zombie {
   clearBossEffects() {
     this.hold = null;
     this.buffs.clear();
+    this.onBeforeHit = null;
+    this.updateExtraHitboxes = null;
+    this.bossBarState = null;
   }
 
   // Interrupt attacks and charges without invoking damage or kill events.
@@ -360,9 +380,9 @@ export class Zombie {
   get isRungUp() { return this.isAlive && this.rungUpTimer > 0; }
 
   // Popcorn Butter: it slips and slides for `seconds` (steering lost, like a stagger, but it keeps its speed), flat on its back. Refused
-  // for bosses, while it rises, while it's already down or just got up.
-  applySlip(seconds, drag) {
-    if (this.type.boss || !this.isAlive || this.state === 'spawning' || this.slipTimer > 0 || this.slipImmune > 0) return false;
+  // for bosses (unless `allowBoss` is explicitly set by a boss's own weakpoint rupture), while rising, already down, or just got up.
+  applySlip(seconds, drag, { allowBoss = false } = {}) {
+    if ((this.type.boss && !allowBoss) || !this.isAlive || this.state === 'spawning' || this.slipTimer > 0 || this.slipImmune > 0) return false;
     this.setState('chasing');
     this.staggerTimer = this.slipTimer = this.slipTotal = seconds;
     this.staggerDrag = drag;
@@ -440,25 +460,45 @@ export class Zombie {
     const p = this.position;
     const hb = this.type.hitbox;
     let rise = 0;
-    if (this.state === 'spawning') {
+    if (this.state === 'spawning' && !this.type.eldritch) {
       const left = 1 - ease(Math.min(1, this.stateTime / this.type.spawnSeconds));
       rise = this.dropHeight > 0 ? this.dropHeight * left : -this.type.height * left;
     }
     const y = p.y + rise;
-    // A zombie down on the butter lies back along its facing: the head box follows the head, the body box covers the whole body.
-    const lean = this.slipPose * SLIP_ANGLE;
-    const headMid = (hb.headBottom + hb.headTop) / 2, backX = Math.sin(this.yaw), backZ = Math.cos(this.yaw);
-    const headY = lean ? headMid * Math.cos(lean) - headMid : 0, headBack = lean ? headMid * Math.sin(lean) : 0;
-    this.hitboxes[0].box.min.set(p.x + backX * headBack - hb.headHalfSize, y + hb.headBottom + headY, p.z + backZ * headBack - hb.headHalfSize);
-    this.hitboxes[0].box.max.set(p.x + backX * headBack + hb.headHalfSize, y + hb.headTop + headY, p.z + backZ * headBack + hb.headHalfSize);
-    const reach = hb.bodyTop * Math.sin(lean);
-    this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth + Math.min(0, backX * reach), y, p.z - hb.bodyHalfWidth + Math.min(0, backZ * reach));
-    this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth + Math.max(0, backX * reach), y + Math.max(hb.bodyHalfWidth * 2, hb.bodyTop * Math.cos(lean)), p.z + hb.bodyHalfWidth + Math.max(0, backZ * reach));
+    // A zombie down on the butter lies back along its facing; Murray's authored sideways slip lies across his left hip.
+    const downSide = this.janitorDownPose ?? 0;
+    if (downSide > 0) {
+      const sideSign = this.janitorFallSide ?? 1;
+      // Local -X in -Z facing frame is (-cos(yaw), sin(yaw)) in world XZ.
+      const sx = -Math.cos(this.yaw) * sideSign;
+      const sz = Math.sin(this.yaw) * sideSign;
+      const tilt = downSide * (Math.PI * 0.46);
+      const headMid = (hb.headBottom + hb.headTop) / 2;
+      const headOut = headMid * Math.sin(tilt);
+      const headY = headMid * Math.cos(tilt) + downSide * 0.22;
+      this.hitboxes[0].box.min.set(p.x + sx * headOut - hb.headHalfSize, y + Math.max(0.08, headY - hb.headHalfSize), p.z + sz * headOut - hb.headHalfSize);
+      this.hitboxes[0].box.max.set(p.x + sx * headOut + hb.headHalfSize, y + headY + hb.headHalfSize, p.z + sz * headOut + hb.headHalfSize);
+      const reach = hb.bodyTop * Math.sin(tilt);
+      const bodyBottom = hb.bodyBottom ?? 0;
+      this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth + Math.min(0, sx * reach), y + bodyBottom, p.z - hb.bodyHalfWidth + Math.min(0, sz * reach));
+      this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth + Math.max(0, sx * reach), y + Math.max(bodyBottom + hb.bodyHalfWidth * 2.2, hb.bodyTop * Math.cos(tilt) + downSide * 0.25), p.z + hb.bodyHalfWidth + Math.max(0, sz * reach));
+    } else {
+      const lean = this.slipPose * SLIP_ANGLE;
+      const headMid = (hb.headBottom + hb.headTop) / 2, backX = Math.sin(this.yaw), backZ = Math.cos(this.yaw);
+      const headY = lean ? headMid * Math.cos(lean) - headMid : 0, headBack = lean ? headMid * Math.sin(lean) : 0;
+      this.hitboxes[0].box.min.set(p.x + backX * headBack - hb.headHalfSize, y + hb.headBottom + headY, p.z + backZ * headBack - hb.headHalfSize);
+      this.hitboxes[0].box.max.set(p.x + backX * headBack + hb.headHalfSize, y + hb.headTop + headY, p.z + backZ * headBack + hb.headHalfSize);
+      const reach = hb.bodyTop * Math.sin(lean);
+      const bodyBottom = hb.bodyBottom ?? 0;
+      this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth + Math.min(0, backX * reach), y + bodyBottom, p.z - hb.bodyHalfWidth + Math.min(0, backZ * reach));
+      this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth + Math.max(0, backX * reach), y + Math.max(bodyBottom + hb.bodyHalfWidth * 2, hb.bodyTop * Math.cos(lean)), p.z + hb.bodyHalfWidth + Math.max(0, backZ * reach));
+    }
     if (this.type.cartHitbox) {
       // Slid onto its back: the cart stays upright (on the model's root) and the body is flat, so no leaned cart boxes.
       if (this.slipPose > 0) this.hitboxes[2].box.copy(this.hitboxes[1].box);
       else applyCartHitboxes(this, y); // the Cart Pusher leans: its boxes follow the pose
     }
+    this.updateExtraHitboxes?.(y);
   }
 
   // --- Tick ----------------------------------------------------------------------
@@ -521,6 +561,24 @@ export class Zombie {
         return;
       }
     }
+    // Boss Rush Grand Entrance & external Phase 2 transition beats always gate custom control hooks.
+    if (this.isAlive && (this.introTimer > 0 || this.phaseShiftTimer > 0)) {
+      if (this.introTimer > 0) {
+        this.introTimer = Math.max(0, this.introTimer - dt);
+        if (this.state === 'spawning' && this.stateTime >= this.type.spawnSeconds) this.setState('chasing');
+      } else {
+        this.phaseShiftTimer = Math.max(0, this.phaseShiftTimer - dt);
+        if (this.state === 'windup' || this.state === 'swing' || this.state === 'chargeTelegraph' || this.state === 'charging') {
+          this.chargeLeft = 0;
+          this.setState('chasing');
+        }
+      }
+      if (!this.type.eldritch) this.standStill(dt, ctx);
+      this.faceToward(ctx.player.position, dt);
+      if (!ctx.deferHitboxes) this.updateHitboxes();
+      return;
+    }
+
     if (this.isAlive && this.state !== 'spawning' && this.control?.(dt, ctx)) {
       if (!ctx.deferHitboxes) this.updateHitboxes();
       return;
@@ -564,7 +622,7 @@ export class Zombie {
         if (this.mascotWantsHelmet) this.mascotSeek = 0; // (updateReclaim gives up at once if the helmet has gone)
         else this.speed = this.type.mascot.exposedSpeed;
       }
-      this.standStill(dt, ctx);
+      if (!this.type.eldritch) this.standStill(dt, ctx);
       this.faceToward(ctx.player.position, dt);
       if (!ctx.deferHitboxes) this.updateHitboxes();
       return;
@@ -588,8 +646,8 @@ export class Zombie {
       const hitstopScale = this.hitstopTimer > 0 ? 0.15 : 1;
       this.chase(dt, ctx, this.windedSpeedScale() * hitstopScale);
       this.chaseSounds(dt, ctx);
-      // Starts swinging on the way in (no stopping first), unless a wall is in the way.
-      if (ctx.canAttack && this.attackCooldown <= 0 && this.inReach(ctx.player, attack.startRange) &&
+      // Starts swinging on the way in (no stopping first), unless a wall is in the way or customMelee owns attacks.
+      if (!this.skipGenericMelee && ctx.canAttack && this.attackCooldown <= 0 && this.inReach(ctx.player, attack.startRange) &&
           !this.wallBetween(ctx.player, ctx.colliders)) {
         this.setState('windup');
         this.playSound(this.type.sounds?.windup ?? zombieSoundCues.windup, ctx); // (the arms go up: heard from behind too)
@@ -617,7 +675,7 @@ export class Zombie {
     } else if (this.state === 'charging') {
       this.updateCharge(dt, ctx);
     } else if (this.state === 'chargeRecover') {
-      this.standStill(dt, ctx);
+      if (!this.type.eldritch) this.standStill(dt, ctx);
       this.faceToward(ctx.player.position, dt);
       if (this.stateTime >= charge.hitRecoverSeconds) this.endCharge();
     } else if (this.state === 'crashed') {

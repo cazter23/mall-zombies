@@ -35,9 +35,10 @@ export function createAnnouncements({ show, hide, schedule = setTimeout, cancel 
       if (!current) { start(entry); return true; }
       if (next.ifQuiet) return false;
       if (next.text === current.message.text || queue.some((item) => item.message.text === next.text)) return true;
-      if (next.priority > current.message.priority) {
+      if (next.priority > current.message.priority || (next.replace && next.priority >= current.message.priority)) {
         cancel(timer);
         if (current.message.keep) queue.unshift(current); // cut off mid-read: it is shown again afterwards
+        if (next.replace) queue = queue.filter((item) => item.message.keep || item.message.priority > next.priority);
         start(entry);
         return true;
       }

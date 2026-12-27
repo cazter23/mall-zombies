@@ -394,6 +394,11 @@ settingDefs.push({
   apply: () => {},
 });
 settingDefs.push({
+  // Whether Boss Rush was the mode last confirmed on the chooser (ui/runStart.js).
+  id: 'bossRushChoice', tab: null, label: 'Boss Rush', type: 'toggle', default: false,
+  apply: () => {},
+});
+settingDefs.push({
   // The corner minimap, shown or hidden with a tap of the minimap button (ui/minimap.js). Hidden until asked for.
   id: 'minimap', tab: null, label: 'Corner map', type: 'toggle', default: false,
   apply: (v, ctx) => ctx.hud?.minimap?.setCornerOn(v),

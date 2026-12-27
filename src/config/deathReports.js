@@ -64,11 +64,11 @@ export const deathReports = {
   bosses: {
     janitor: {
       cause: 'Heavy janitorial mop impact following wet-floor entanglement',
-      tip: 'Associate Tip: Murray mops as he runs; circle wide instead of backing through his trail. The stairs stay dry.',
+      tip: 'Associate Tip: Aim high past his braced mop, bait his rush through a yellow Wet Floor sign, or flank his backpack tank; jump his foam wall in phase two.',
     },
     guard: {
       cause: 'Excessive corporate security intervention and unauthorized detention',
-      tip: 'Associate Tip: Sidestep his taser charge; during an alarm or lockdown, gun headshots break his radio for good.',
+      tip: 'Associate Tip: Shoot his glowing taser capacitor mid-aim to short-circuit him, sidestep his whistle lunge, and smash his flashing shoulder radio or security pylon during lockdown.',
     },
     manager: {
       cause: 'Mandatory all-hands performance intervention resulting in terminal downsizing',
@@ -81,6 +81,10 @@ export const deathReports = {
     lastCustomer: {
       cause: 'Terminal customer service escalation after advertised closing hours',
       tip: 'Associate Tip: Once she is Speechless, stamp her hand or use Return to Sender before she recovers.',
+    },
+    anchorTenant: {
+      cause: 'Permanent employment absorption by Broadcast Authority Channel 86',
+      tip: 'Associate Tip: Move out of magenta floor rifts, duck behind Atrium pillars during the sweeping gaze beam, and aim for the central CRT eye.',
     },
   },
 

@@ -20,8 +20,17 @@
 //   runStart.clearPending()       discards any unconfirmed selection (e.g. returning to Title or Continue)
 // =============================================================================
 
-export function createRunStart({ game, screens, settings, play, setArena = (id) => { game.arena = id; }, onStart = null }) {
-  screens.setRunMode(settings.get('closingMode'));
+export function createRunStart({
+  game,
+  screens,
+  settings,
+  play,
+  setArena = (id) => { game.arena = id; },
+  setMode = null,
+  onStart = null,
+}) {
+  const savedBossRush = settings.get('bossRushChoice') === true;
+  screens.setRunMode(savedBossRush ? 'bossRush' : settings.get('closingMode'));
   const savedArena = settings.get('arenaChoice');
   screens.setArenaChoice?.(savedArena === 'none' ? null : savedArena);
 
@@ -29,9 +38,18 @@ export function createRunStart({ game, screens, settings, play, setArena = (id) 
 
   function applyPending() {
     if (!pending) return false;
-    const { arena } = pending;
+    const { mode, arena } = pending;
     pending = null;
-    setArena(arena);
+    if (arena) {
+      if (setMode) setMode('arena', { arena });
+      else setArena(arena);
+    } else if (mode === 'bossRush') {
+      if (setMode) setMode('bossRush');
+      else setArena(null);
+    } else {
+      if (setMode) setMode('standard');
+      else setArena(null);
+    }
     onStart?.();
     return true;
   }
@@ -39,10 +57,17 @@ export function createRunStart({ game, screens, settings, play, setArena = (id) 
   screens.on('startRun', ({ mode, arena = null, pad }) => {
     if (arena) {
       settings.set('arenaChoice', arena);
+      settings.set('bossRushChoice', false);
       screens.setArenaChoice?.(arena);
+    } else if (mode === 'bossRush') {
+      settings.set('bossRushChoice', true);
+      settings.set('arenaChoice', 'none');
+      screens.setRunMode('bossRush');
+      screens.setArenaChoice?.(null);
     } else {
       game.closingMode = mode;
       settings.set('closingMode', mode);
+      settings.set('bossRushChoice', false);
       settings.set('arenaChoice', 'none');
       screens.setRunMode(mode);
       screens.setArenaChoice?.(null);

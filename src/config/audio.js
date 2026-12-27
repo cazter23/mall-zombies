@@ -661,6 +661,103 @@ export const audio = {
         { type: 'noise', filter: 'bandpass', freq: 460, q: 1.7, gain: 0.55, attack: 0.006, decay: 0.42, delay: 0.24 },
       ],
     },
+    // Murray's Mop Lunge telegraph: rising rubber-sole squeak + bucket rattle.
+    mopWindup: {
+      volume: 0.58,
+      layers: [
+        { type: 'tone', wave: 'triangle', freq: 340, freqEnd: 780, gain: 0.42, attack: 0.02, decay: 0.32 },
+        { type: 'noise', filter: 'bandpass', freq: 1450, q: 2.6, gain: 0.34, attack: 0.015, decay: 0.28, delay: 0.04 },
+      ],
+    },
+    // Murray's rush commitment: crisp metal bucket clack + sole plant.
+    murrayLock: {
+      volume: 0.72,
+      layers: [
+        { type: 'metal', freq: 920, ratios: [1, 1.48, 2.1], partialDecay: 0.55, gain: 0.48, attack: 0.002, decay: 0.16 },
+        { type: 'tone', wave: 'triangle', freq: 240, freqEnd: 120, gain: 0.45, attack: 0.003, decay: 0.12 },
+      ],
+    },
+    // Murray's bucket hoist windup: sloshing bucket + handle clank at windup start.
+    murrayBucketWindup: {
+      volume: 0.58,
+      layers: [
+        { type: 'metal', freq: 680, ratios: [1, 1.52, 2.2], partialDecay: 0.45, gain: 0.34, attack: 0.004, decay: 0.14 },
+        { type: 'noise', filter: 'bandpass', freq: 640, q: 1.8, gain: 0.44, attack: 0.03, decay: 0.32, delay: 0.04 },
+      ],
+    },
+    // Murray's bucket lob splash launch.
+    murrayBucket: {
+      volume: 0.56,
+      layers: [
+        { type: 'noise', filter: 'bandpass', freq: 980, q: 1.4, gain: 0.46, attack: 0.01, decay: 0.24 },
+        { type: 'tone', wave: 'sine', freq: 260, freqEnd: 480, gain: 0.32, attack: 0.01, decay: 0.18 },
+      ],
+    },
+    // Murray's slick skid: high rubber-on-wet-tile squeal.
+    murraySkid: {
+      volume: 0.68,
+      layers: [
+        { type: 'tone', wave: 'sawtooth', freq: 880, freqEnd: 520, gain: 0.24, attack: 0.01, decay: 0.32 },
+        { type: 'noise', filter: 'bandpass', freq: 2400, q: 3.2, gain: 0.44, attack: 0.01, decay: 0.36 },
+      ],
+    },
+    // Murray's heavy sideways floor thud + bucket clatter.
+    murrayFall: {
+      volume: 0.76,
+      layers: [
+        { type: 'tone', wave: 'sine', freq: 140, freqEnd: 46, gain: 0.78, attack: 0.003, decay: 0.22 },
+        { type: 'metal', freq: 640, ratios: [1, 1.62, 2.35], partialDecay: 0.5, gain: 0.34, attack: 0.004, decay: 0.2, delay: 0.03 },
+      ],
+    },
+    // Murray's close-range mop sweep windup: gritty bristle floor drag at t=0.
+    murraySweepWindup: {
+      volume: 0.52,
+      layers: [
+        { type: 'noise', filter: 'bandpass', freq: 1120, q: 2.0, gain: 0.42, attack: 0.02, decay: 0.34 },
+        { type: 'tone', wave: 'triangle', freq: 180, freqEnd: 290, gain: 0.26, attack: 0.02, decay: 0.26 },
+      ],
+    },
+    // Murray's close-range mop sweep whoosh.
+    murraySweep: {
+      volume: 0.6,
+      layers: [
+        { type: 'noise', filter: 'bandpass', freq: 720, q: 1.2, gain: 0.48, attack: 0.015, decay: 0.22 },
+        { type: 'tone', wave: 'triangle', freq: 290, freqEnd: 150, gain: 0.32, attack: 0.01, decay: 0.2 },
+      ],
+    },
+    // Murray's Bleach Tank rupture: sharp pressurized pop + fizzy foam spray.
+    tankRupture: {
+      volume: 0.82,
+      layers: [
+        { type: 'tone', wave: 'sine', freq: 210, freqEnd: 58, gain: 0.85, attack: 0.003, decay: 0.16 },
+        { type: 'metal', freq: 1120, ratios: [1, 1.54, 2.28], partialDecay: 0.65, gain: 0.36, attack: 0.002, decay: 0.22 },
+        { type: 'noise', filter: 'bandpass', freq: 2200, q: 0.9, gain: 0.58, attack: 0.01, decay: 0.52, delay: 0.02 },
+      ],
+    },
+    // Murray's Bleach Tank repressurize pump hiss.
+    murrayRefill: {
+      volume: 0.5,
+      layers: [
+        { type: 'noise', filter: 'highpass', freq: 1800, gain: 0.34, attack: 0.04, decay: 0.42 },
+        { type: 'tone', wave: 'triangle', freq: 260, freqEnd: 520, gain: 0.26, attack: 0.03, decay: 0.35 },
+      ],
+    },
+    // Murray's Phase 2 Suds Wave windup: rising pressurized detergent fizz.
+    sudsWaveWindup: {
+      volume: 0.6,
+      layers: [
+        { type: 'noise', filter: 'bandpass', freq: 1380, q: 1.6, gain: 0.44, attack: 0.05, decay: 0.65 },
+        { type: 'tone', wave: 'sine', freq: 190, freqEnd: 460, gain: 0.34, attack: 0.04, decay: 0.55 },
+      ],
+    },
+    // Murray's Phase 2 Suds Wave: foamy low-mid floor surge.
+    sudsWave: {
+      volume: 0.65,
+      layers: [
+        { type: 'tone', wave: 'sine', freq: 135, freqEnd: 62, gain: 0.55, attack: 0.01, decay: 0.34 },
+        { type: 'noise', filter: 'bandpass', freq: 960, q: 1.1, gain: 0.52, attack: 0.015, decay: 0.55, delay: 0.02 },
+      ],
+    },
 
     managerSting: {
       volume: 0.7,
@@ -842,6 +939,161 @@ export const audio = {
       { type: 'tone', wave: 'sawtooth', freq: 110, freqEnd: 46, gain: 0.22, attack: 0.05, decay: 1.4, delay: 0.85 },
       { type: 'noise', filter: 'lowpass', freq: 240, q: 0.9, gain: 0.6, attack: 0.05, decay: 1.9 },
       { type: 'noise', filter: 'bandpass', freq: 900, q: 1.5, gain: 0.45, attack: 0.002, decay: 0.09, delay: 0.62 },
+    ] },
+
+    // THE ANCHOR TENANT (Channel 86 eldritch broadcast ambush & attacks): VHS tape-stop power cut, void rifts, beam, blink.
+    broadcastHijack: { volume: 0.78, drive: 0.35, duck: { db: 5, seconds: 1.2 }, layers: [
+      { type: 'tone', wave: 'sawtooth', freq: 520, freqEnd: 42, freqTime: 0.75, gain: 0.36, attack: 0.004, decay: 1.15 },
+      { type: 'fm', freq: 210, freqEnd: 52, ratio: 3.17, index: 180, indexEnd: 40, gain: 0.34, attack: 0.008, decay: 1.25 },
+      { type: 'noise', filter: 'bandpass', freq: 2400, freqEnd: 380, q: 1.4, gain: 0.52, attack: 0.003, decay: 0.72 },
+      { type: 'tone', wave: 'sine', freq: 92, freqEnd: 30, gain: 0.55, attack: 0.01, decay: 1.45, delay: 0.16 },
+    ] },
+    voidRiftCharge: { volume: 0.44, maxVoices: 3, layers: [
+      { type: 'tone', wave: 'triangle', freq: 180, freqEnd: 640, gain: 0.28, attack: 0.04, decay: 0.95 },
+      { type: 'fm', freq: 260, freqEnd: 520, ratio: 2.41, index: 70, indexEnd: 160, gain: 0.18, attack: 0.05, decay: 0.95 },
+    ] },
+    voidRiftBurst: { volume: 0.65, drive: 0.25, maxVoices: 3, layers: [
+      { type: 'tone', wave: 'sawtooth', freq: 260, freqEnd: 48, gain: 0.38, attack: 0.003, decay: 0.48 },
+      { type: 'noise', filter: 'bandpass', freq: 1800, freqEnd: 320, q: 1.6, gain: 0.45, attack: 0.002, decay: 0.38 },
+      { type: 'metal', freq: 620, ratios: [1, 1.41, 2.23, 3.1], gain: 0.22, attack: 0.002, decay: 0.32 },
+    ] },
+    voidBlink: { volume: 0.55, maxVoices: 2, layers: [
+      { type: 'noise', filter: 'bandpass', freq: 420, freqEnd: 3200, q: 2.2, gain: 0.42, attack: 0.08, decay: 0.32 },
+      { type: 'fm', freq: 420, freqEnd: 120, ratio: 1.73, index: 140, indexEnd: 20, gain: 0.28, attack: 0.004, decay: 0.42, delay: 0.1 },
+    ] },
+    voidBeam: { volume: 0.58, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'sawtooth', freq: 140, freqEnd: 290, gain: 0.24, attack: 0.06, decay: 0.85 },
+      { type: 'fm', freq: 340, freqEnd: 190, ratio: 2.71, index: 120, indexEnd: 45, gain: 0.26, attack: 0.02, decay: 0.95 },
+      { type: 'noise', filter: 'bandpass', freq: 1900, q: 2.4, gain: 0.28, attack: 0.03, decay: 0.9 },
+    ] },
+    crtBeamCharge: { volume: 0.56, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'sawtooth', freq: 120, freqEnd: 880, freqTime: 1.15, gain: 0.22, attack: 0.04, decay: 1.15 },
+      { type: 'fm', freq: 310, freqEnd: 1240, ratio: 2.5, index: 80, indexEnd: 210, gain: 0.22, attack: 0.05, decay: 1.12 },
+      { type: 'noise', filter: 'bandpass', freq: 2600, freqEnd: 4800, q: 2.4, gain: 0.28, attack: 0.03, decay: 1.05 },
+    ] },
+    crtRelayShatter: { volume: 0.74, drive: 0.32, maxVoices: 2, layers: [
+      { type: 'noise', filter: 'highpass', freq: 3400, q: 1.1, gain: 0.62, attack: 0.001, decay: 0.34 },
+      { type: 'metal', freq: 920, freqEnd: 310, ratios: [1, 1.47, 2.28, 3.35], gain: 0.28, attack: 0.002, decay: 0.42 },
+      { type: 'fm', freq: 460, freqEnd: 74, ratio: 2.9, index: 240, indexEnd: 25, gain: 0.36, attack: 0.003, decay: 0.58 },
+      { type: 'tone', wave: 'sine', freq: 130, freqEnd: 42, gain: 0.46, attack: 0.004, decay: 0.52 },
+    ] },
+    signalCollapse: { volume: 0.72, drive: 0.28, maxVoices: 3, layers: [
+      { type: 'metal', freq: 740, freqEnd: 280, ratios: [1, 1.49, 2.31, 3.42], gain: 0.30, attack: 0.003, decay: 0.62 },
+      { type: 'fm', freq: 320, freqEnd: 92, ratio: 2.83, index: 190, indexEnd: 35, gain: 0.28, attack: 0.005, decay: 0.72 },
+      { type: 'noise', filter: 'bandpass', freq: 2800, freqEnd: 460, q: 1.8, gain: 0.44, attack: 0.004, decay: 0.55 },
+      { type: 'tone', wave: 'sine', freq: 110, freqEnd: 46, gain: 0.42, attack: 0.01, decay: 0.68 },
+    ] },
+    dawnBreak: { volume: 0.76, duck: { db: 4, seconds: 1.4 }, layers: [
+      { type: 'tone', wave: 'sine', freq: 110, freqEnd: 55, gain: 0.45, attack: 0.008, decay: 1.9 },
+      { type: 'noise', filter: 'highpass', freq: 4200, q: 0.7, gain: 0.16, attack: 0.02, decay: 1.6 },
+      { type: 'tone', wave: 'triangle', freq: 293.66, gain: 0.20, attack: 0.04, decay: 2.5, delay: 0.06 },
+      { type: 'tone', wave: 'triangle', freq: 369.99, gain: 0.18, attack: 0.05, decay: 2.5, delay: 0.12 },
+      { type: 'tone', wave: 'triangle', freq: 440.00, gain: 0.18, attack: 0.06, decay: 2.6, delay: 0.18 },
+      { type: 'tone', wave: 'sine', freq: 587.33, gain: 0.16, attack: 0.08, decay: 2.8, delay: 0.24 },
+      { type: 'tone', wave: 'sine', freq: 659.25, gain: 0.14, attack: 0.10, decay: 2.9, delay: 0.30 },
+    ] },
+    // Officer Doug Kettle (Loss Prevention): security pea-whistle, taser capacitor whine/fire/short-circuit, and radio squelch.
+    guardWhistle: { volume: 0.58, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'sine', freq: 2780, freqEnd: 2920, gain: 0.34, attack: 0.015, decay: 0.32 },
+      { type: 'tone', wave: 'sine', freq: 2845, freqEnd: 2960, gain: 0.26, attack: 0.02, decay: 0.30 },
+      { type: 'fm', freq: 2800, freqEnd: 2900, ratio: 0.015, index: 120, gain: 0.22, attack: 0.02, decay: 0.34 },
+      { type: 'noise', filter: 'bandpass', freq: 3400, q: 4.5, gain: 0.18, attack: 0.01, decay: 0.28 },
+    ] },
+    guardTaserCharge: { volume: 0.52, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'sawtooth', freq: 260, freqEnd: 1480, freqTime: 0.78, gain: 0.22, attack: 0.03, decay: 0.82 },
+      { type: 'fm', freq: 420, freqEnd: 1620, ratio: 2.3, index: 90, indexEnd: 220, gain: 0.20, attack: 0.04, decay: 0.80 },
+      { type: 'noise', filter: 'highpass', freq: 4600, q: 1.2, gain: 0.24, attack: 0.02, decay: 0.72 },
+    ] },
+    guardTaserFire: { volume: 0.62, drive: 0.22, maxVoices: 3, layers: [
+      { type: 'tone', wave: 'square', freq: 1420, freqEnd: 180, gain: 0.34, attack: 0.002, decay: 0.22 },
+      { type: 'noise', filter: 'bandpass', freq: 3600, freqEnd: 900, q: 2.0, gain: 0.52, attack: 0.001, decay: 0.18 },
+    ] },
+    guardShortCircuit: { volume: 0.72, drive: 0.30, maxVoices: 2, layers: [
+      { type: 'noise', filter: 'bandpass', freq: 3200, freqEnd: 420, q: 1.5, gain: 0.65, attack: 0.002, decay: 0.42 },
+      { type: 'fm', freq: 520, freqEnd: 88, ratio: 3.1, index: 260, indexEnd: 30, gain: 0.38, attack: 0.003, decay: 0.56 },
+      { type: 'tone', wave: 'sawtooth', freq: 160, freqEnd: 52, gain: 0.34, attack: 0.005, decay: 0.48 },
+      { type: 'metal', freq: 880, ratios: [1, 1.52, 2.38], gain: 0.22, attack: 0.002, decay: 0.26, delay: 0.04 },
+    ] },
+    guardRadioSquelch: { volume: 0.54, maxVoices: 2, layers: [
+      { type: 'noise', filter: 'bandpass', freq: 2400, q: 2.4, gain: 0.46, attack: 0.002, decay: 0.16 },
+      { type: 'tone', wave: 'square', freq: 1180, gain: 0.20, attack: 0.002, decay: 0.07, delay: 0.08 },
+      { type: 'tone', wave: 'square', freq: 1520, gain: 0.20, attack: 0.002, decay: 0.09, delay: 0.16 },
+      { type: 'noise', filter: 'bandpass', freq: 2200, q: 2.2, gain: 0.38, attack: 0.002, decay: 0.14, delay: 0.25 },
+    ] },
+    // Dennis Fairweather (General Manager): meeting chime, whiteboard KPI hinges & shatter, E.O.Q. tether & morale shock, memo volley.
+    managerMeetingCall: { volume: 0.56, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'sine', freq: 880, gain: 0.34, attack: 0.004, decay: 0.26 },
+      { type: 'tone', wave: 'sine', freq: 1175, gain: 0.32, attack: 0.004, decay: 0.36, delay: 0.14 },
+      { type: 'noise', filter: 'bandpass', freq: 2400, q: 3.5, gain: 0.20, attack: 0.01, decay: 0.14 },
+    ] },
+    managerHingeSnap: { volume: 0.60, maxVoices: 3, layers: [
+      { type: 'metal', freq: 1240, ratios: [1, 1.58, 2.42], gain: 0.48, attack: 0.002, decay: 0.20 },
+      { type: 'noise', filter: 'highpass', freq: 2600, q: 1.2, gain: 0.42, attack: 0.001, decay: 0.08 },
+    ] },
+    managerBoardShatter: { volume: 0.72, drive: 0.26, maxVoices: 2, layers: [
+      { type: 'metal', freq: 520, freqEnd: 240, ratios: [1, 1.62, 2.38, 3.15], gain: 0.52, attack: 0.002, decay: 0.48 },
+      { type: 'noise', filter: 'bandpass', freq: 1400, freqEnd: 420, q: 1.3, gain: 0.58, attack: 0.002, decay: 0.38 },
+      { type: 'tone', wave: 'triangle', freq: 160, freqEnd: 48, gain: 0.55, attack: 0.002, decay: 0.28 },
+    ] },
+    managerTetherLink: { volume: 0.46, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'triangle', freq: 660, freqEnd: 990, gain: 0.36, attack: 0.006, decay: 0.24 },
+      { type: 'tone', wave: 'sine', freq: 1320, gain: 0.26, attack: 0.006, decay: 0.30, delay: 0.08 },
+    ] },
+    managerMoraleShock: { volume: 0.62, drive: 0.20, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'sawtooth', freq: 440, freqEnd: 130, gain: 0.34, attack: 0.004, decay: 0.36 },
+      { type: 'metal', freq: 920, freqEnd: 380, ratios: [1, 1.41, 2.1], gain: 0.32, attack: 0.002, decay: 0.28 },
+      { type: 'noise', filter: 'bandpass', freq: 2200, q: 1.8, gain: 0.35, attack: 0.002, decay: 0.16 },
+    ] },
+    managerMemoWindup: { volume: 0.42, maxVoices: 2, layers: [
+      { type: 'noise', filter: 'highpass', freq: 2800, q: 0.9, gain: 0.42, attack: 0.01, decay: 0.10 },
+      { type: 'noise', filter: 'highpass', freq: 3400, q: 1.1, gain: 0.36, attack: 0.01, decay: 0.10, delay: 0.10 },
+      { type: 'tone', wave: 'triangle', freq: 520, freqEnd: 840, gain: 0.22, attack: 0.02, decay: 0.26 },
+    ] },
+    managerMemoThrow: { volume: 0.54, maxVoices: 3, layers: [
+      { type: 'noise', filter: 'bandpass', freq: 3200, freqEnd: 1100, q: 1.8, gain: 0.56, attack: 0.002, decay: 0.18 },
+      { type: 'tone', wave: 'triangle', freq: 780, freqEnd: 310, gain: 0.28, attack: 0.002, decay: 0.16 },
+    ] },
+    // Skylar Sparkle (Content Creator): camera drones & ring-light shutter flash.
+    influencerDroneLaunch: { volume: 0.46, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'triangle', freq: 320, freqEnd: 920, gain: 0.28, attack: 0.02, decay: 0.26 },
+      { type: 'noise', filter: 'bandpass', freq: 2400, q: 2.0, gain: 0.26, attack: 0.01, decay: 0.22 },
+    ] },
+    influencerDronePop: { volume: 0.68, drive: 0.25, maxVoices: 2, layers: [
+      { type: 'noise', filter: 'bandpass', freq: 2600, freqEnd: 380, q: 1.4, gain: 0.60, attack: 0.002, decay: 0.34 },
+      { type: 'fm', freq: 580, freqEnd: 110, ratio: 2.7, index: 220, indexEnd: 25, gain: 0.34, attack: 0.003, decay: 0.42 },
+      { type: 'metal', freq: 960, ratios: [1, 1.47, 2.29], gain: 0.20, attack: 0.002, decay: 0.24, delay: 0.03 },
+    ] },
+    influencerFlashCharge: { volume: 0.48, maxVoices: 2, layers: [
+      { type: 'tone', wave: 'sine', freq: 620, freqEnd: 3400, freqTime: 0.95, gain: 0.26, attack: 0.04, decay: 1.05 },
+      { type: 'tone', wave: 'triangle', freq: 1240, freqEnd: 4600, freqTime: 0.95, gain: 0.14, attack: 0.06, decay: 1.0 },
+    ] },
+    influencerFlashSnap: { volume: 0.62, maxVoices: 2, layers: [
+      { type: 'click', shape: 'noise', ms: 16, filter: 'highpass', freq: 2200, q: 1.0, gain: 0.72 },
+      { type: 'noise', filter: 'bandpass', freq: 3200, q: 1.6, gain: 0.42, attack: 0.001, decay: 0.14 },
+      { type: 'tone', wave: 'triangle', freq: 1850, freqEnd: 420, gain: 0.24, attack: 0.002, decay: 0.16 },
+    ] },
+    // Lorraine Pruitt (The Last Customer): Express Lane charge, matador cart crash, Price Check Purse Slam, Speechless beacon.
+    lorraineChargeLane: { volume: 0.34, layers: [
+      { type: 'metal', freq: 620, ratios: [1, 1.48, 2.2], gain: 0.45, attack: 0.004, decay: 0.24 },
+      { type: 'noise', filter: 'bandpass', freq: 1400, freqEnd: 2400, q: 2.2, gain: 0.4, attack: 0.02, decay: 0.28 },
+    ] },
+    lorraineCartCrash: { volume: 0.46, drive: 0.35, layers: [
+      { type: 'metal', freq: 340, ratios: [1, 1.63, 2.41, 3.3], gain: 0.7, attack: 0.002, decay: 0.45 },
+      { type: 'noise', filter: 'bandpass', freq: 950, freqEnd: 380, q: 1.1, gain: 0.65, attack: 0.002, decay: 0.35 },
+      { type: 'tone', wave: 'triangle', freq: 160, freqEnd: 48, gain: 0.75, attack: 0.002, decay: 0.28 },
+    ] },
+    lorrainePurseWindup: { volume: 0.32, layers: [
+      { type: 'tone', wave: 'triangle', freq: 320, freqEnd: 880, gain: 0.45, attack: 0.05, decay: 0.45 },
+      { type: 'metal', freq: 1120, ratios: [1, 1.5], gain: 0.3, attack: 0.02, decay: 0.25, delay: 0.12 },
+    ] },
+    lorrainePurseSlam: { volume: 0.48, drive: 0.3, layers: [
+      { type: 'tone', wave: 'sine', freq: 190, freqEnd: 42, freqTime: 0.08, gain: 0.85, attack: 0.002, decay: 0.38 },
+      { type: 'noise', filter: 'lowpass', freq: 1400, freqEnd: 260, gain: 0.65, attack: 0.002, decay: 0.32 },
+      { type: 'metal', freq: 780, ratios: [1, 2.02], gain: 0.35, attack: 0.003, decay: 0.28 },
+    ] },
+    lorraineSpeechless: { volume: 0.36, layers: [
+      { type: 'tone', wave: 'sine', freq: 880, freqEnd: 520, gain: 0.5, attack: 0.01, decay: 0.42 },
+      { type: 'metal', freq: 1320, ratios: [1, 1.25, 1.5], gain: 0.4, attack: 0.005, decay: 0.45, delay: 0.06 },
     ] },
     ...gunSounds, // (the overhaul's new gun recipes replace the old ones of the same name)
   },

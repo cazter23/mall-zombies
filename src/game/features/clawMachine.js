@@ -439,7 +439,10 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
       const lucky = cfg.pityGrabs > 0 && dryStreak >= cfg.pityGrabs ? ' · Rare capsule guaranteed' : '';
       return `Three capsules · You choose when to drop · ${stock} left here${lucky}`;
     },
-    get blocked() { return phase === 'closed' ? 'Out of service · Back next round' : null; },
+    get blocked() {
+      if (state?.machineLockdown) return 'Locked down by Loss Prevention';
+      return phase === 'closed' ? 'Out of service · Back next round' : null;
+    },
     verb: 'play',
     kind: 'claw', // (the only claw step with a price: the drop and the take are free 'clawAction's)
     id: 'grab',

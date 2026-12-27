@@ -114,7 +114,7 @@ export class Weapon {
   refill() {
     this.cancelFire();
     this.magazine = this.def.magazineSize;
-    this.reserve = Math.max(this.reserve, this.refillReserve);
+    this.reserve = Math.max(Number.isFinite(this.reserve) ? this.reserve : 0, this.refillReserve);
     this.reloadTimer = 0;
     this.reloadPhase = null;
     resetFuel(this.fuel);
@@ -132,7 +132,7 @@ export class Weapon {
   // Stockroom Delivery: reserve ammo, with a small ready-magazine top-up.
   // Never bypass a running reload or the Cannon's individual shell loading.
   restock(magazineFraction = 0) {
-    this.reserve = Math.max(this.reserve, this.refillReserve);
+    this.reserve = Math.max(Number.isFinite(this.reserve) ? this.reserve : 0, this.refillReserve);
     if (!this.isReloading && !this.isShellReload) {
       this.magazine = Math.max(this.magazine, Math.ceil(this.def.magazineSize * magazineFraction));
     }

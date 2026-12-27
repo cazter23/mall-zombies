@@ -26,8 +26,8 @@ function memoryStorage() {
 
 // A game sharing `storage` (the map is built before anything random is seeded: see CLAUDE.md).
 function game(t, storage, options = {}) {
-  const run = headlessGame({ saveStorage: storage, ...options });
-  t.after(() => run.g.map.dispose());
+  let run = headlessGame({ saveStorage: storage, ...options });
+  t.after(() => { run?.g.map.dispose(); run = null; });
   return run;
 }
 
