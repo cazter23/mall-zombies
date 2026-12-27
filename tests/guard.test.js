@@ -38,7 +38,7 @@ test('lockdown finds every area, closes only surrounding shutters, spends backup
     for (const d of doors) assert.ok(['closing','closed'].includes(d.barrier.state), `${zone}/${d.id}`);
     assert.equal(g.rounds.remainingToSpawn, remaining - cfg.lockdown.backup);
     assert.deepEqual(ownership(g), before);
-    z.takeHit({ damage: z.health, part: 'body' });
+    z.takeHit({ damage: z.health, part: 'head' });
     for (const d of doors) assert.ok(['opening','open'].includes(d.barrier.state));
     assert.deepEqual(ownership(g), before);
     g.bosses.reset(); g.zombies.clear(); tick(120);
@@ -68,7 +68,7 @@ test('boss death, player death, discard, vanished boss and Play again release a 
   for (const exit of ['boss','player','discard','vanish','reset']) {
     const { g, tick } = fixture(t);
     const before = ownership(g); const z = summon(g); lock(z,tick);
-    if (exit === 'boss') z.takeHit({ damage: z.health, part: 'body' });
+    if (exit === 'boss') z.takeHit({ damage: z.health, part: 'head' });
     if (exit === 'player') { g.health.invulnerable = false; g.health.takeDamage(g.stats.maxHealth); }
     if (exit === 'discard') g.rounds.jumpTo(10);
     if (exit === 'vanish') { g.zombies.clearBosses(); tick(); }
@@ -140,7 +140,7 @@ test('in a sealed arena with no open barriers, Officer Kettle skips lockdown PA 
     lock(z, tick);
     assert.ok(!phases.includes('alarm'), 'no alarm PA when zero open barriers exist');
     assert.ok(!phases.includes('lockdown'), 'no lockdown PA when zero open barriers exist');
-    z.takeHit({ damage: z.health, part: 'body' });
+    z.takeHit({ damage: z.health, part: 'head' });
     assert.ok(!phases.includes('released'), 'no released PA when lockdown was never announced');
   } finally {
     g.map.barriersAround = orig;
@@ -155,4 +155,69 @@ test('Signed Approval voucher converts to points in a sealed arena without Custo
   assert.equal(g.pricing.voucher, null);
   assert.equal(g.wallet.points, before + bossVouchers.signedApproval.pointsInstead);
   g.setArena(null);
+});
+
+test('Overcharged Taser capacitor interrupt cancels the shot, deals burst chunk, stuns Kettle, and keeps boss bar text empty', t => {
+  const { g, tick } = fixture(t);
+  g.player.teleport({ position: new THREE.Vector3(0, 0, 10), yaw: 0 });
+  tick();
+  const z = summon(g);
+  z.speed = 0.01; // keep Kettle at 9 m (inside taserShot 5.5-16.5 m range) while initialCooldown ticks down
+  z.position.set(0, 0, 1);
+  z.prevPosition.copy(z.position);
+  z.chargeCooldown = Infinity;
+  // Advance until taserWindup starts and exposes the capacitor weakpoint hitbox.
+  let capHb = null;
+  for (let i = 0; i < 400; i++) {
+    z.position.set(0, 0, 1);
+    tick();
+    capHb = z.hitboxes.find((h) => h.part === 'weakpoint' && h.kind === 'capacitor');
+    if (capHb) break;
+  }
+  assert.ok(capHb, 'charging taser exposes capacitor weakpoint hitbox');
+  assert.equal(z.bossBarState?.notice, '', 'no instructional hint text above Kettle boss bar');
+  const hitPoint = capHb.box.getCenter(new THREE.Vector3());
+  const hpBefore = z.health;
+  const breakDmg = Math.ceil(z.maxHealth * cfg.taserShot.interrupt.healthFraction) + 5;
+  const res = z.takeHit({ damage: breakDmg, part: 'weakpoint', source: 'gun', point: hitPoint });
+  assert.equal(res.feedback, 'weakpoint');
+  const expectedMinDrop = breakDmg + z.maxHealth * cfg.taserShot.interrupt.chunkFraction;
+  assert.ok(hpBefore - z.health >= expectedMinDrop - 1, 'short-circuit deals instant chunk damage');
+  assert.equal(z.guardPoseState, 'shortCircuit');
+  assert.equal(z.guardExposed, true);
+  assert.equal(z.bossBarState?.tone, 'exposed');
+  // Exposed stun amplifies subsequent body hits.
+  const hpStun = z.health;
+  const follow = z.takeHit({ damage: 100, part: 'body', source: 'gun' });
+  assert.equal(follow.feedback, 'exposed');
+  assert.ok(Math.abs((hpStun - z.health) - 100 * cfg.taserShot.interrupt.damageMultiplier) < 1e-5);
+});
+
+test('Diegetic lockdown sabotage: shooting shoulder radio breaks lockdown & staggers, and headshots pop his cap/aviators', t => {
+  const { g, tick } = fixture(t);
+  const z = summon(g);
+  // Pop headgear after configured headshots.
+  assert.ok(!z.guardHatPopped);
+  for (let i = 0; i < cfg.hatPop.headshots; i++) {
+    g.events.emit('hit', { target: z, killed: false, headshot: true, melee: false });
+  }
+  assert.equal(z.guardHatPopped, true, 'headshots knock Kettle cap and aviators flying');
+
+  // Trigger lockdown: body spray is softened (guarded) while radio weakpoint breaks lockdown & staggers.
+  lock(z, tick);
+  const hpGuardBefore = z.health;
+  const guardHit = z.takeHit({ damage: 100, part: 'body', source: 'gun' });
+  assert.equal(guardHit.feedback, 'guarded');
+  assert.ok(Math.abs((hpGuardBefore - z.health) - 100 * cfg.lockdown.bodyDamageMultiplier) < 1e-5);
+  const radHb = z.hitboxes.find((h) => h.part === 'weakpoint' && h.kind === 'radio');
+  assert.ok(radHb, 'lockdown exposes shoulder radio weakpoint hitbox');
+  const door = g.map.doors.find(d => d.id === 'startShutter');
+  assert.ok(['closing', 'closed'].includes(door.barrier.state));
+  const hpBefore = z.health;
+  const radPoint = radHb.box.getCenter(new THREE.Vector3());
+  z.takeHit({ damage: Math.ceil(z.maxHealth * 0.05), part: 'weakpoint', source: 'gun', point: radPoint });
+  assert.equal(z.guardRadioBroken, true);
+  assert.equal(z.guardPoseState, 'sabotageStun');
+  assert.ok(['opening', 'open'].includes(door.barrier.state), 'radio sabotage immediately lifts lockdown');
+  assert.ok(hpBefore - z.health >= z.maxHealth * cfg.lockdown.sabotageChunkFraction, 'radio sabotage deals burst chunk');
 });
