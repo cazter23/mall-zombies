@@ -18,7 +18,6 @@ From docs/archive/balance-review.md (judged for a human player; G1-G10 and P1-P6
 - The Build-A-Blaster price: proposal B of the economy report (the report itself has been deleted; re-measure with `npm run sim:economy`).
 
 ## Features
-- **Murray rework (implemented; human playtest/browser readability audits pending):** spill → committed rush → slick slip → punish loop, encounter coordination, and T01–T20 automated suite per [docs/murray-rework/README.md](murray-rework/README.md).
 - **Kiosk Kevin** (docs/archive/kiosk-kevin-plan.md, "Later"): Prize Counter equipment for tickets; a "Utility Belt" Wardrobe
   accessory (+1 charge in each pocket); a decoy. (A site in the Parking lot already exists beside the family van.)
 - **Bosses** (docs/archive/boss-zombies-plan.md, "Later"): Food Court Karen and Santa.
