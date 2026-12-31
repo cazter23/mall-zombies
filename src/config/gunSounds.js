@@ -2,7 +2,7 @@
 // GUN SOUNDS
 // Every gun's sounds (fire, its own dry fire, each reload step, its impacts), the box cutter, the Kiosk Sentry and the hit
 // feedback, all synthesized (the format: the top of config/audio.js). config/audio.js merges these over its own sounds,
-// so the names config/weapons.js uses stay the same.
+// so the names config/weapons.ts uses stay the same.
 //
 // Each fire sound is built from named PARTS, the same four for every gun so upgrades can work on them by name:
 //   crack  the attack: a few ms of shaped noise or an impulse (what makes a shot feel loud)

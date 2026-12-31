@@ -4,7 +4,7 @@ import { createAnnouncements, announcementSeconds } from '../src/ui/announcement
 import { ui } from '../src/config/ui.js';
 import { headlessGame } from './helpers/headlessGame.js';
 import { featuresOf } from '../src/game/features/index.js';
-import { economy } from '../src/config/economy.js';
+import { economy } from '../src/config/economy.ts';
 import { withAttachment } from '../src/weapons/upgrades.js';
 
 function notices() {

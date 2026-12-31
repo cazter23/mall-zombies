@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { workshopStuffings, workshopHearts, workshopRitual } from '../src/config/workshop.js';
-import { economy, zombieHealthForRound } from '../src/config/economy.js';
+import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { zombieConfusion } from '../src/config/zombies.ts';
 import { gunPower } from '../src/weapons/gunStats.ts';
 

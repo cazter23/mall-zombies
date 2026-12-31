@@ -78,7 +78,7 @@ export const debug = {
   dummies: {
     respawnSeconds: 2.5, // how long a "killed" dummy stays down before popping back up
     fallSeconds: 0.3, // how long it takes to tip over / stand back up
-    // Health uses the round-1 zombie health from economy.js, so kills feel like the real thing.
+    // Health uses the round-1 zombie health from economy.ts, so kills feel like the real thing.
   },
 
   // THE SHOOTING GALLERY (maps/testRange/gallery.js): a hall through the test range's north wall. Targets at these distances (metres from

@@ -1,12 +1,12 @@
-// The Tennis Ball Launcher (config/weapons.js tennisBallLauncher: claw-only, throws a bouncing ball), in the real headless game through real input.
+// The Tennis Ball Launcher (config/weapons.ts tennisBallLauncher: claw-only, throws a bouncing ball), in the real headless game through real input.
 // The ball itself has its own test (ballistics.test.js); this checks the gun: no wall sells it, one throw is one shot, each zombie the ball touches is a
 // hit that pays, and the ROLE: a lone zombie in the open is one hit a ball, a clump or a wall makes it many.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { weapons } from '../src/config/weapons.js';
-import { economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { economy } from '../src/config/economy.ts';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withAttachment, attachmentFits } from '../src/weapons/upgrades.js';

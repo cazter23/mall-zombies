@@ -1,5 +1,5 @@
 // Lorraine Pruitt, the Last Customer: her Sunday-best twinset and the trolley of returns she pushes into Customer Parking.
-// Visual only (zombies/bosses/lastCustomerModel.js): her hitboxes stay the standing ones in config/bosses.js, so every
+// Visual only (zombies/bosses/lastCustomerModel.js): her hitboxes stay the standing ones in config/bosses.ts, so every
 // lean below is kept small (a lean moves the drawn head, not the head box). Meters in the stock zombie skeleton's space.
 export const lastCustomerLook = {
   colors: {

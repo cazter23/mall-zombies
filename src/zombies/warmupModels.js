@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Zombie } from './zombie.js';
 import { zombieTypes, mascotTypes, mascotGoldTypes } from '../config/zombies.ts';
-import { bossTypes } from '../config/bosses.js';
+import { bossTypes } from '../config/bosses.ts';
 
 /** Every type a zombie can be: the roster, each Mascot costume plain and gold, each boss. */
 export function warmupTypes() {

@@ -6,7 +6,7 @@ import './helpers/headlessGame.js'; // (first: it stubs the browser globals sett
 import { menuDom } from './helpers/menuDom.js';
 import { challengeBoard as cfg } from '../src/config/challengeBoard.js';
 import { skins, closingRewards, challengeText, locker as lockerWords } from '../src/config/skins.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { settingDefs } from '../src/config/settings.js';
 import { createEvents } from '../src/game/events.ts';
 import { createSkinSave } from '../src/game/skinSave.js';

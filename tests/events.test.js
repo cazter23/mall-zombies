@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createEvents } from '../src/game/events.ts';
 import { headlessGame } from './helpers/headlessGame.js';
-import { economy } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 
 const KILL = economy.killValues.shopper;
 const HIT = economy.payouts.nonLethalHit;

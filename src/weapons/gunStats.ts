@@ -2,7 +2,7 @@
 // GUN STATS: the one place gun numbers are combined
 //
 // Layers, in order (upgrades plug into layer 2, the wardrobe and other player stats into layer 3):
-//   1. BASE      the gun's entry in config/weapons.js (never modified at runtime)
+//   1. BASE      the gun's entry in config/weapons.ts (never modified at runtime)
 //   2. MODS      per-gun upgrades (warranty tiers, attachments, Build-A-Blaster): resolveGun(base, mods)
 //                returns the gun's EFFECTIVE stats as a copy of the base with the mods applied.
 //                Gameplay (weapon.js, aim.js, playerGun.js) reads only that resolved copy.
@@ -25,7 +25,7 @@
 // =============================================================================
 
 import { blastFalloff } from './blast.js';
-import { zombieHealthForRound } from '../config/economy.js';
+import { zombieHealthForRound } from '../config/economy.ts';
 
 export type WeaponFireMode = 'semi' | 'auto' | 'burst' | 'charge';
 export type WeaponWeight = 'light' | 'medium' | 'heavy' | 'veryHeavy';
@@ -104,6 +104,8 @@ export interface WeaponProjectile {
   startDrop?: number;
   zeroDistance?: number;
   bounceSound?: string;
+  trailSeconds?: number;
+  trail?: Record<string, unknown>;
   look?: Record<string, unknown>;
   homing?: Record<string, unknown>;
 }

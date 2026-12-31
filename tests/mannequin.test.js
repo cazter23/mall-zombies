@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { Zombie } from '../src/zombies/zombie.js';
 import { zombieTypes } from '../src/config/zombies.ts';
-import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound, zombieCountForRound } from '../src/config/economy.js';
+import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound, zombieCountForRound } from '../src/config/economy.ts';
 import { isObserved } from '../src/zombies/observation.js';
 import { createRounds } from '../src/game/rounds.js';
 import { workshopStuffings } from '../src/config/workshop.js';

@@ -10,11 +10,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import * as arenas from '../src/config/arenas.js';
-import * as bosses from '../src/config/bosses.js';
+import * as bosses from '../src/config/bosses.ts';
 import * as bossRush from '../src/config/bossRush.ts';
 import * as clawMachine from '../src/config/clawMachine.js';
 import * as closingTime from '../src/config/closingTime.js';
-import * as economy from '../src/config/economy.js';
+import * as economy from '../src/config/economy.ts';
 import * as feel from '../src/config/feel.js';
 import * as guide from '../src/config/guide.js';
 import * as kiosk from '../src/config/kiosk.js';

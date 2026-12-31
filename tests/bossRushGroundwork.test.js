@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
 import { menuDom } from './helpers/menuDom.js';
 import { DEFAULT_RUN_RULES, resolveRunRules, isDefaultRunRules, runRulesEqual } from '../src/game/runRules.ts';
-import { bossTypes } from '../src/config/bosses.js';
-import { economy, zombieHealthFor } from '../src/config/economy.js';
+import { bossTypes } from '../src/config/bosses.ts';
+import { economy, zombieHealthFor } from '../src/config/economy.ts';
 import { save as saveConfig } from '../src/config/save.js';
 
 function memoryStorage() {

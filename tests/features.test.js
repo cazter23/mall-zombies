@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { buildFeatures, featuresOf, FEATURE_KINDS } from '../src/game/features/index.js';
-import { weapons } from '../src/config/weapons.js';
-import { economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { economy } from '../src/config/economy.ts';
 
 test('the mall lists its wall buys, the ammo cache, the upgrade desk and the attachment counters as features, each fully described', () => {
   const { g } = headlessGame();

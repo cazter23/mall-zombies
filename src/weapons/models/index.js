@@ -1,6 +1,6 @@
 // =============================================================================
 // WEAPON MODEL REGISTRY
-// First-person models by name (weapons.<id>.viewmodel.model in config/weapons.js).
+// First-person models by name (weapons.<id>.viewmodel.model in config/weapons.ts).
 // A new gun = a new file here that exports a model builder and a display builder,
 // plus one line below.
 //

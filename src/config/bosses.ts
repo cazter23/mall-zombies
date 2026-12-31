@@ -1,23 +1,772 @@
 import { zombieTypes } from './zombies.ts';
+import type {
+  ZombieAttackConfig,
+  ZombieBannerConfig,
+  ZombieCartAnimationConfig,
+  ZombieCartConfig,
+  ZombieChargeConfig,
+  ZombieSoundsConfig,
+  ZombieTypeConfig,
+} from './zombies.ts';
 import { influencerLook } from './influencerLook.js';
 import { lastCustomerLook } from './lastCustomerLook.js';
 
-const { shopper } = zombieTypes;
-export const bossComfort = { dimPhoneFlash: false };
+export type BossId = 'janitor' | 'guard' | 'manager' | 'influencer' | 'lastCustomer' | 'anchorTenant';
 
-export const bossSpectacle = {
+export type BossVoucherId = 'discountCode' | 'masterKey' | 'signedApproval';
+
+export type BossRewardId = BossVoucherId | 'spillCleanup';
+
+export interface BossPaLine {
+  kicker: string;
+  text: string;
+}
+
+export interface BossEncoreBannerConfig {
+  kicker: string;
+  lines: string[];
+}
+
+export interface BossComfortConfig {
+  dimPhoneFlash: boolean;
+}
+
+export interface BossSpectacleDeathConfig {
+  count: number;
+  speed: number;
+  size: number;
+  colors: number[];
+}
+
+export interface BossSpectaclePoseConfig {
+  pointingArm: number;
+  pointingElbow: number;
+  radioArm: number;
+  radioElbow: number;
+}
+
+export interface BossSpectacleConfig {
+  death: BossSpectacleDeathConfig;
+  pose: BossSpectaclePoseConfig;
+}
+
+export interface BossEncoresConfig {
+  fromRound: number;
+  everyRounds: number;
+}
+
+export interface BossTimingConfig {
+  waveFraction: number;
+  retrySeconds: number;
+  introPriority: number;
+  encores: BossEncoresConfig;
+}
+
+export interface BossVoucherConfig {
+  name: string;
+  category?: string;
+  ids?: string[];
+  fraction: number;
+  maxSaving?: number;
+  excludedCategories?: string[];
+  pointsInstead: number;
+  color: number;
+  icon: string;
+  sound: string;
+  pa: BossPaLine;
+}
+
+export type BossVouchersConfig = Record<BossVoucherId, BossVoucherConfig>;
+
+export interface BossEnrageConfig {
+  threshold: number;
+  speedMultiplier: number;
+  cooldownRate: number;
+  windupMultiplier?: number | null;
+  minWindupSeconds?: number;
+  localPhaseShift?: boolean;
+  phaseShiftSeconds?: number;
+  followerRateMultiplier?: number;
+  relocateMultiplier?: number;
+  colors: number[];
+}
+
+export interface BossPhasesConfig {
+  [phase: string]: ZombieBannerConfig;
+}
+
+export interface BossBaseConfig extends ZombieTypeConfig {
+  id: BossId;
+  boss: true;
+  name: string;
+  title: string;
+  barNotice: string | null;
+  barSymbol?: string;
+  firstRounds?: number[];
+  healthMultiplier: number;
+  bossRushHealthScale?: number;
+  slowStrength: number;
+  encore?: boolean;
+  eldritch?: boolean;
+  reward?: BossRewardId;
+  introBanner: ZombieBannerConfig;
+  encoreBanner?: BossEncoreBannerConfig;
+  introSound: string;
+  defeatBanner: ZombieBannerConfig;
+  enrage: BossEnrageConfig;
+  phases: BossPhasesConfig;
+  spawnMarker?: string;
+}
+
+export interface BossFilmingConfig {
+  minRange: number;
+  maxRange: number;
+  preferredRange: number;
+  relocateSeconds: number;
+  minRelocate: number;
+  arriveMeters: number;
+  floorTolerance: number;
+  lookAhead: number;
+  sightHeight: number;
+  upperMinY: number;
+  upperBonus: number;
+}
+
+export interface BossFollowersConfig {
+  perSecond: number;
+  hit: number;
+  headshot: number;
+  hitPauseSeconds: number;
+  maxFansForGain: number;
+  thresholds: number[];
+  viral: number;
+  resetTo: number;
+}
+
+export interface BossFansConfig {
+  type: string;
+  healthFraction: number;
+  perThreshold: number;
+  viralCount: number;
+  maxPending: number;
+  leaveSeconds: number;
+}
+
+export interface BossFlashConfig {
+  range: number;
+  windupSeconds: number;
+  cooldownSeconds: number;
+  seconds: number;
+  opacity: number;
+  dimOpacity: number;
+  gazeDotThreshold: number;
+  caughtFanCount: number;
+}
+
+export interface BossDronesConfig {
+  maxActive: number;
+  maxActiveEnraged: number;
+  initialDelaySeconds: number;
+  respawnSeconds: number;
+  healthFraction: number;
+  orbitRadius: number;
+  orbitHeight: number;
+  orbitSpeed: number;
+  bobAmplitude: number;
+  bobSpeed: number;
+  hitboxHalfExtent: number;
+  followerPerSecond: number;
+  bodyDamageMultiplier: number;
+  feedDropChunkFraction: number;
+  staggerSeconds: number;
+  exposedDamageMultiplier: number;
+  spotlightColor: number;
+  rimColor: number;
+  burstColors: number[];
+}
+
+export interface BossTrailConfig {
+  intervalSeconds: number;
+  lifeSeconds: number;
+  maxSegments: number;
+  minSpeed: number;
+}
+
+export interface InfluencerBossConfig extends BossBaseConfig {
+  id: 'influencer';
+  walkAnimation: ZombieTypeConfig['walkAnimation'];
+  enrage: BossEnrageConfig & {
+    followerRateMultiplier: number;
+    relocateMultiplier: number;
+  };
+  filming: BossFilmingConfig;
+  followers: BossFollowersConfig;
+  fans: BossFansConfig;
+  flash: BossFlashConfig;
+  drones: BossDronesConfig;
+  trail: BossTrailConfig;
+  introBanner: ZombieBannerConfig;
+  encoreBanner: BossEncoreBannerConfig;
+  reward: 'discountCode';
+  appearance: typeof influencerLook;
+}
+
+export interface BossInterruptConfig {
+  healthFraction: number;
+  chunkFraction: number;
+  stunSeconds: number;
+  damageMultiplier: number;
+  hitboxSize: number[];
+  hitboxOffset: number[];
+  burstColors: number[];
+}
+
+export interface GuardTaserSlowConfig {
+  seconds: number;
+  speed: number;
+}
+
+export interface GuardTaserShotConfig {
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  windupSeconds: number;
+  minRange: number;
+  maxRange: number;
+  speed: number;
+  hitRadius: number;
+  maxSeconds: number;
+  damage: number;
+  color: number;
+  coreColor: number;
+  interrupt: BossInterruptConfig;
+}
+
+export interface GuardLockdownPylonConfig {
+  healthFraction: number;
+  height: number;
+  width: number;
+  depth: number;
+  pulseRadius: number;
+}
+
+export interface GuardLockdownConfig {
+  thresholds: number[];
+  alarmSeconds: number;
+  seconds: number;
+  arenaSeconds: number;
+  headshots: number;
+  backup: number;
+  arenaBackup: number;
+  backupType: string;
+  chargeCooldownScale: number;
+  bodyDamageMultiplier: number;
+  sabotageChunkFraction: number;
+  sabotageStunSeconds: number;
+  radioHitboxSize: number[];
+  radioHitboxOffset: number[];
+  pylon: GuardLockdownPylonConfig;
+}
+
+export interface BossSoundCueSetConfig {
+  telegraph?: { name: string; maxDistance?: number; profile?: string };
+  [slot: string]: { name: string; maxDistance?: number; profile?: string } | undefined;
+}
+
+export interface GuardBossConfig extends BossBaseConfig {
+  id: 'guard';
+  attack: ZombieAttackConfig;
+  charge: ZombieChargeConfig;
+  taserSlow: GuardTaserSlowConfig;
+  taserShot: GuardTaserShotConfig;
+  sounds: BossSoundCueSetConfig;
+  lockdown: GuardLockdownConfig;
+  hatPop: { headshots: number };
+  encoreBanner: BossEncoreBannerConfig;
+  reward: 'masterKey';
+}
+
+export interface ManagerReportConfig {
+  interval: number;
+  radius: number;
+  maxTargets: number;
+  seconds: number;
+  speed: number;
+}
+
+export interface ManagerWhiteboardCoverConfig {
+  frontDistance: number;
+  frontalCos: number;
+  frontalBodyMultiplier: number;
+  hingeHealthFraction: number;
+  hingeHitboxSize: number[];
+  shatterChunkFraction: number;
+  stunDamageMultiplier: number;
+  demoralizeSeconds: number;
+  demoralizeSlowFraction: number;
+  demoralizeStunSeconds: number;
+}
+
+export interface ManagerMeetingConfig {
+  thresholds: number[];
+  seconds: number;
+  radius: number;
+  damageTaken: number;
+  cancelFraction: number;
+  stunSeconds: number;
+  buffSeconds: number;
+  speed: number;
+  damage: number;
+  arenaInterns: number;
+  internSpeed: number;
+  internBuffSeconds: number;
+  whiteboardCover: ManagerWhiteboardCoverConfig;
+}
+
+export interface ManagerTetherConfig {
+  maxMarked: number;
+  seconds: number;
+  armorBodyMultiplier: number;
+  killChunkFraction: number;
+  shockSeconds: number;
+  clipboardOffset: number[];
+}
+
+export interface ManagerMemoVolleyConfig {
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  windupSeconds: number;
+  count: number;
+  enragedCount: number;
+  spreadRadians: number;
+  speed: number;
+  hitRadius: number;
+  maxSeconds: number;
+  damage: number;
+  minRange: number;
+  maxRange: number;
+}
+
+export interface ManagerBossConfig extends BossBaseConfig {
+  id: 'manager';
+  attack: ZombieAttackConfig;
+  encoreBanner: BossEncoreBannerConfig;
+  reward: 'signedApproval';
+  report: ManagerReportConfig;
+  meeting: ManagerMeetingConfig;
+  tether: ManagerTetherConfig;
+  memoVolley: ManagerMemoVolleyConfig;
+}
+
+export interface JanitorGuardConfig {
+  frontalCos: number;
+  bodyMultiplier: number;
+  splashColors: number[];
+}
+
+export interface JanitorTankConfig {
+  healthFraction: number;
+  weakpointMultiplier: number;
+  ruptureChunkFraction: number;
+  ruptureStaggerSeconds: number;
+  ruptureSpawnsSlick: boolean;
+  refillSeconds: number;
+  size: number[];
+  offset: number[];
+  burstColors: number[];
+  burstCount: number;
+}
+
+export interface JanitorRushConfig {
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  retrySeconds: number;
+  minRange: number;
+  maxRange: number;
+  trackSeconds: number;
+  firstTrackSeconds: number;
+  trackTurnRate: number;
+  lockSeconds: number;
+  firstLockSeconds: number;
+  maxLockSeconds: number;
+  speed: number;
+  overshootMeters: number;
+  maxTravelMeters: number;
+  mopReach: number;
+  halfWidth: number;
+  damage: number;
+  skidMaxSeconds: number;
+  skidMaxMeters: number;
+  dryRecoverSeconds: number;
+  abortRecoverSeconds: number;
+  downFallSeconds: number;
+  downStableSeconds: number;
+  downGetUpSeconds: number;
+  downDamageMultiplier: number;
+  slipCrashFraction: number;
+  reactionAllowanceSeconds: number;
+  accelMarginSeconds: number;
+  escapeMargin: number;
+  floorTolerance: number;
+  trackColor: number;
+  lockedColor: number;
+  borderColor: number;
+  skidColor: number;
+  safeExitColor: number;
+}
+
+export interface JanitorSweepConfig {
+  windupSeconds: number;
+  lockFinalSeconds: number;
+  activeSeconds: number;
+  recoverSeconds: number;
+  cooldownSeconds: number;
+  startRange: number;
+  reach: number;
+  arcDegrees: number;
+  damage: number;
+  floorTolerance: number;
+  trackColor: number;
+  lockedColor: number;
+}
+
+export interface JanitorWetFloorConfig {
+  maxPatches: number;
+  phase2MaxPatches: number;
+  seconds: number;
+  pinAllowanceSeconds: number;
+  speedFraction: number;
+  radius: number;
+  minRadius: number;
+  radiusStep: number;
+  coneHeight: number;
+  floorTolerance: number;
+  clearanceHeight: number;
+  surfaceOffset: number;
+  color: number;
+  rim: number;
+  outerRim: number;
+  opacity: number;
+  rimOpacity: number;
+  rimWidth: number;
+  segments: number;
+}
+
+export interface JanitorBucketTossConfig {
+  windupSeconds: number;
+  firstWindupSeconds: number;
+  flightSeconds: number;
+  followThroughSeconds: number;
+  cooldownSeconds: number;
+  phase2CooldownSeconds: number;
+  initialCooldownSeconds: number;
+  retrySeconds: number;
+  minRange: number;
+  maxRange: number;
+  idealMinDist: number;
+  idealMaxDist: number;
+  leadSeconds: number;
+  arcHeight: number;
+  splashColors: number[];
+  splashCount: number;
+}
+
+export interface JanitorSudsWaveConfig {
+  enrageOnly: boolean;
+  windupSeconds: number;
+  startRadius: number;
+  maxRadius: number;
+  speed: number;
+  ringWidth: number;
+  crestHeight: number;
+  jumpClearanceY: number;
+  damage: number;
+  recoverSeconds: number;
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  retrySeconds: number;
+  minHeadroom: number;
+  minPlayerRange: number;
+  sectors: number;
+  floorTolerance: number;
+  color: number;
+  rimColor: number;
+  soundName: string;
+}
+
+export interface JanitorNoticesConfig {
+  approach: string;
+  bucket: string;
+  rushTrack: string;
+  rushLocked: string;
+  skidding: string;
+  down: string;
+  sweep: string;
+  wave: string;
+  refill: string;
+  phaseShift: string;
+}
+
+export interface JanitorUniformPieceConfig {
+  color: number;
+  size: number[];
+  at: number[];
+  tilt?: number;
+}
+
+export interface JanitorBossConfig extends BossBaseConfig {
+  id: 'janitor';
+  guard: JanitorGuardConfig;
+  attack: ZombieAttackConfig;
+  encoreBanner: BossEncoreBannerConfig;
+  notices: JanitorNoticesConfig;
+  reward: 'spillCleanup';
+  tank: JanitorTankConfig;
+  rush: JanitorRushConfig;
+  sweep: JanitorSweepConfig;
+  wetFloor: JanitorWetFloorConfig;
+  bucketToss: JanitorBucketTossConfig;
+  sudsWave: JanitorSudsWaveConfig;
+  uniform: JanitorUniformPieceConfig[];
+  cap: JanitorUniformPieceConfig[];
+  mop: JanitorUniformPieceConfig[];
+}
+
+export interface LastCustomerCartArmorConfig {
+  frontalCos: number;
+  bodyMultiplier: number;
+  sparkColors: number[];
+}
+
+export interface LastCustomerWallCrashConfig {
+  punishSeconds: number;
+  damageMultiplier: number;
+  chunkFraction: number;
+  spillCount: number;
+  spillColors: number[];
+}
+
+export interface LastCustomerPurseSlamConfig {
+  windupSeconds: number;
+  recoverSeconds: number;
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  minRange: number;
+  maxRange: number;
+  startRadius: number;
+  maxRadius: number;
+  speed: number;
+  ringWidth: number;
+  jumpClearanceY: number;
+  floorTolerance: number;
+  damage: number;
+  pushSpeed: number;
+  liftSpeed: number;
+  colors: number[];
+  count: number;
+}
+
+export interface LastCustomerShockwaveConfig {
+  radius: number;
+  damage: number;
+  pushSpeed: number;
+  liftSpeed: number;
+  colors: number[];
+  count: number;
+}
+
+export interface LastCustomerSpeechlessRushConfig {
+  speed: number;
+  extraGuards: number;
+}
+
+export interface LastCustomerHandReturnConfig {
+  holdSeconds: number;
+  height: number;
+  priority: number;
+  label: string;
+  verb: string;
+  priceLabel: string;
+}
+
+export interface LastCustomerBackupConfig {
+  thresholds: number[];
+  count: number;
+  type: string;
+  zone: string;
+}
+
+export interface LastCustomerBalanceConfig {
+  rounds: number[];
+  range: number;
+}
+
+export interface LastCustomerBossConfig extends Omit<BossBaseConfig, 'cart'> {
+  id: 'lastCustomer';
+  encore: false;
+  attack: ZombieAttackConfig;
+  charge: ZombieChargeConfig;
+  cart: typeof lastCustomerLook.trolley & { heap: typeof lastCustomerLook.heap };
+  cartAnimation: ZombieCartAnimationConfig;
+  cartArmor: LastCustomerCartArmorConfig;
+  wallCrash: LastCustomerWallCrashConfig;
+  purseSlam: LastCustomerPurseSlamConfig;
+  shockwave: LastCustomerShockwaveConfig;
+  speechlessRush: LastCustomerSpeechlessRushConfig;
+  sounds: ZombieSoundsConfig;
+  returnRequired: boolean;
+  damageFloor: number;
+  returnToSenderFraction: number;
+  speechlessSeconds: number;
+  recoverHealthFraction: number;
+  speechlessNotice: string;
+  handReturn: LastCustomerHandReturnConfig;
+  backup: LastCustomerBackupConfig;
+  balance: LastCustomerBalanceConfig;
+}
+
+export interface AnchorTenantHoverConfig {
+  minRange: number;
+  maxRange: number;
+  preferredRange: number;
+  orbitSpeed: number;
+  chaseSpeed: number;
+}
+
+export interface AnchorTenantThresholdsConfig {
+  phase2: number;
+  phase3: number;
+}
+
+export interface AnchorTenantPhaseNoticesConfig {
+  1: string;
+  2: string;
+  3: string;
+}
+
+export interface AnchorTenantRiftsConfig {
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  chargeSeconds: number;
+  phase3ChargeSeconds: number;
+  eruptSeconds: number;
+  radius: number;
+  damage: number;
+  liftSpeed: number;
+  countByPhase: number[];
+  leadSeconds: number;
+  color: number;
+  coreColor: number;
+}
+
+export interface AnchorTenantBoltsConfig {
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  windupSeconds: number;
+  speed: number;
+  hitRadius: number;
+  maxSeconds: number;
+  damage: number;
+  countByPhase: number[];
+  spreadRadians: number;
+  color: number;
+  coreColor: number;
+}
+
+export interface AnchorTenantBeamConfig {
+  minPhase: number;
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  telegraphSeconds: number;
+  dualRailTelegraphSeconds: number;
+  sweepSeconds: number;
+  sweepRate: number;
+  range: number;
+  hitRadius: number;
+  tickSeconds: number;
+  damage: number;
+  color: number;
+  telegraphColor: number;
+}
+
+export interface AnchorTenantBlinkConfig {
+  minPhase: number;
+  cooldownSeconds: number;
+  initialCooldownSeconds: number;
+  telegraphSeconds: number;
+  novaStartRadius: number;
+  novaRadius: number;
+  novaSpeed: number;
+  novaRingWidth: number;
+  novaJumpClearanceY: number;
+  novaDamage: number;
+  novaPushSpeed: number;
+  color: number;
+  spots: number[][];
+}
+
+export interface AnchorTenantRelaysConfig {
+  count: number;
+  minPhase: number;
+  orbitSpeed: number;
+  verticalSpread: number;
+  hitboxHalfSize: number[];
+  healthFraction: number;
+  respawnSeconds: number;
+  overloadWindowSeconds: number;
+  overloadCooldownSeconds: number;
+  backlashChunkFraction: number;
+  backlashSeconds: number;
+  backlashDamageMultiplier: number;
+  weakpointDamageMultiplier: number;
+}
+
+export interface AnchorTenantSummonsConfig {
+  type: string;
+  phase2Count: number;
+  phase3Count: number;
+}
+
+export interface AnchorTenantBossConfig extends BossBaseConfig {
+  id: 'anchorTenant';
+  encore: false;
+  eldritch: true;
+  hover: AnchorTenantHoverConfig;
+  thresholds: AnchorTenantThresholdsConfig;
+  phaseShiftSeconds: number;
+  phaseNotices: AnchorTenantPhaseNoticesConfig;
+  rifts: AnchorTenantRiftsConfig;
+  bolts: AnchorTenantBoltsConfig;
+  beam: AnchorTenantBeamConfig;
+  blink: AnchorTenantBlinkConfig;
+  relays: AnchorTenantRelaysConfig;
+  summons: AnchorTenantSummonsConfig;
+}
+
+export interface BossTypesConfig {
+  influencer: InfluencerBossConfig;
+  guard: GuardBossConfig;
+  manager: ManagerBossConfig;
+  janitor: JanitorBossConfig;
+  lastCustomer: LastCustomerBossConfig;
+  anchorTenant: AnchorTenantBossConfig;
+}
+
+const { shopper } = zombieTypes;
+export const bossComfort: BossComfortConfig = { dimPhoneFlash: false };
+
+export const bossSpectacle: BossSpectacleConfig = {
   death: { count: 100, speed: 5.5, size: 0.08, colors: [0xffc95b, 0x63d9d0, 0xf284ca, 0xffefc9] },
   pose: { pointingArm: 0.35, pointingElbow: -0.2, radioArm: 0.8, radioElbow: -1.4 },
 };
 
-export const bossTiming = {
+export const bossTiming: BossTimingConfig = {
   waveFraction: 1 / 3, // after this share of regular spawns, without spending any of their quota
   retrySeconds: 0.3,
   introPriority: 3,
   encores: { fromRound: 20, everyRounds: 4 },
 };
 
-export const bossVouchers = {
+export const bossVouchers: BossVouchersConfig = {
   discountCode: {
     name: 'Discount Code', fraction: 0.5, maxSaving: 2000, excludedCategories: ['clawMachine', 'claw'], pointsInstead: 1500,
     color: 0xe7a3ed, icon: 'ticket', sound: 'incentiveRestock',
@@ -35,7 +784,7 @@ export const bossVouchers = {
   },
 };
 
-export const bossTypes = {
+export const bossTypes: BossTypesConfig = {
   influencer: {
     ...shopper, id: 'influencer', boss: true, name: 'Skylar Sparkle', title: 'Content Creator',
     barNotice: null, barSymbol: '●', firstRounds: [15, 17], healthMultiplier: 14, slowStrength: 0.5,
@@ -94,7 +843,7 @@ export const bossTypes = {
     enrage: { threshold: 0.5, speedMultiplier: 1.18, cooldownRate: 1.35, windupMultiplier: 0.85, minWindupSeconds: 0.4,
       colors: [0xff5d6c, 0x8ef7ff, 0xffd23f] },
     attack: { ...shopper.attack, damage: 45, windupSeconds: 0.5, minWindupSeconds: 0.5, windupShrinkPerRound: 0, moveSpeedFraction: 0.78 },
-    charge: { ...zombieTypes.cartPusher.charge, minRange: 3, maxRange: 12, laneHalfWidth: 0.45,
+    charge: { ...zombieTypes.cartPusher.charge!, minRange: 3, maxRange: 12, laneHalfWidth: 0.45,
       telegraphSeconds: 0.70, speed: 12.5, maxMeters: 11, overshootMeters: 1.5, noseReach: 0.45,
       hitHalfWidth: 0.38, damage: 45, knockback: 0, crashSeconds: 1.5, crashDamageTakenMultiplier: 1.5, cooldownSeconds: 3.8 },
     taserSlow: { seconds: 1.4, speed: 0.55 },
@@ -434,7 +1183,7 @@ export const bossTypes = {
     enrage: { threshold: 0.5, speedMultiplier: 1.18, cooldownRate: 1.35, windupMultiplier: 0.85, minWindupSeconds: 0.4,
       colors: [0xffbe55, 0xb48bc4, 0xfff3c4] },
     attack: { ...shopper.attack, damage: 60, windupSeconds: 0.5, minWindupSeconds: 0.5, windupShrinkPerRound: 0, moveSpeedFraction: 0.78 },
-    charge: { ...zombieTypes.cartPusher.charge, speed: 12.5, telegraphSeconds: 0.65, cooldownSeconds: 4.0,
+    charge: { ...zombieTypes.cartPusher.charge!, speed: 12.5, telegraphSeconds: 0.65, cooldownSeconds: 4.0,
       crashSeconds: 1.3, crashDamageTakenMultiplier: 1.3 },
     cartArmor: {
       frontalCos: 0.35,

@@ -33,7 +33,7 @@ import { haptics } from './haptics.js';
 import { gamepad, aimAssist } from './controls.js';
 import { atmosphere } from './environment.js';
 import { look } from './look.js';
-import { bossComfort } from './bosses.js';
+import { bossComfort } from './bosses.ts';
 import { idle } from './idle.js';
 import { closingTime } from './closingTime.js';
 import { spatialAudio } from './spatialAudio.js';

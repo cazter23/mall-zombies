@@ -41,9 +41,9 @@ src/                    The game. Everything the browser loads starts at boot.js
     audio.js            Master volume and chain (compressor, `limiter`, `softClip`), `voices` caps, `reverb` + `rooms` (presets by kind of room) + `roomOf`
                         (grade zone -> room), and every non-gun sound recipe. THE RECIPE FORMAT is described at its top (layers or named parts; vary, drive,
                         send, maxVoices, duck...). Merges config/gunSounds.js over its sounds.
-    bosses.js           The bosses: debut windows (none for the booked-only Last Customer), parking markers, wave timing (bossTiming, encores), combat and
+    bosses.ts           The bosses: debut windows (none for the booked-only Last Customer), parking markers, wave timing (bossTiming, encores), combat and
                         control tuning, bossComfort, PA lines (introBanner, encoreBanner pools, phases, defeatBanner), bossSpectacle, the Janitor's Wet Floor,
-                        the Last Customer's `cart`. Kill values and health: economy.js.
+                        the Last Customer's `cart`. Kill values and health: economy.ts.
     bossRush.ts         BOSS RUSH MODE: tuning, menu/HUD/receipt/PA copy, per-run `rules` preset (5-boss gauntlet + secret Round 6 Anchor Tenant ambush, boss HP
                         round curve, +1,500 clear bonus, guaranteed `stockroomDelivery` drop, Round 7+ double-boss Overtime), and the Grand Atrium `stage` layout built by maps/mall/arenas.js.
     careerStats.js      Career schema versions, recent-run limit and accuracy record threshold.
@@ -84,7 +84,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         the price is in economy.doors.
     departmentStoreDetails.js HOFFMAN'S detail pass as data (maps/mall/departmentStoreDetails.js) and `seam` (maps/mall/seamDetails.js). The two shelving runs
                         are its only colliders (solid to 2.2 m).
-    economy.js          Points, payouts, kill values, door prices keyed by DESTINATION area (economy.doors), wall buys, ammoCache, upgrades, wardrobe,
+    economy.ts          Points, payouts, kill values, door prices keyed by DESTINATION area (economy.doors), wall buys, ammoCache, upgrades, wardrobe,
                         wearOMatic, kiosk, claw, hazards, secondChance, closing, flashSales, rounds (incl. clockIn), waves, and the helpers
                         zombieHealthForRound, zombieHealthFor(typeId, round), zombieCountForRound, spawnDelayForRound, maxAliveForRound,
                         zombieTypeForRound(round). zombieMix: each special type's fromRound and shareByRound (the Mall Walker: summon-only). PA pools for the
@@ -125,7 +125,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         Glitter Bomb, SPIN-O-MATIC Sentry: charges, effect numbers, projectile, sounds, look.model), `bubbleWrap` (the armour) and `bagDrops`.
                         productOf(id), stockFor(round), pickFor(round) (Kevin's Pick). Prices: economy.kiosk.
     lastCustomerLook.js Lorraine Pruitt, the Last Customer: twinset, pearls, perm, cat-eye glasses, the agape mouth, her trolley's colours and heap of returns,
-                        the pushing and Speechless poses. Visual only: every lean is small because her hitboxes stay the standing ones (config/bosses.js).
+                        the pushing and Speechless poses. Visual only: every lean is small because her hitboxes stay the standing ones (config/bosses.ts).
     look.js             Art direction, "Grand Opening, Forever": palette, per-area looks, zone grading, zombieRim, metalSheen, print glow, detailDistance, the
                         horror layer, set pieces.
     lostFound.js        LOST AND FOUND: the eleven items (id, name, zone, area, spot `at`, tag line, cue sound, model parts), the tag's look, the cue and pickup
@@ -183,7 +183,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         gripTape | wristband, magazine jumboPack | speedLoader); `melee` (Sharpened Blade, Box Cutter Pro); claimPa. Prices: economy.upgrades.
     wardrobe.js         Apparel items, four slots, stat multipliers, joke line, signature colour, icon id, `lines` (the words for each upside / downside) and
                         `pulse` trigger per item, `statBetter`, rack locations, showpieces (motifRange), fitting-room placards and the picker's close distance.
-    weapons.js          Every gun: stapleGun (start pistol), the wall buys (priceGun, nailGun, foamDartBlaster, confettiCannon, rivetRifle, coilNailer,
+    weapons.ts          Every gun: stapleGun (start pistol), the wall buys (priceGun, nailGun, foamDartBlaster, confettiCannon, rivetRifle, coilNailer,
                         barcodeScanner), returnToSender (the quest's wonder weapon) and the claw-only leafBlower, tennisBallLauncher, stargazer, bottleRocket,
                         balloonLauncher, bogo. Each gun's ROLE is written above it. Per gun: fireMode ('semi' | 'auto' | 'burst' | 'charge'), damage, headshot,
                         magazine, reserve, fire interval, reload (or shellReload), spread, ADS, recoil, muzzleFlash, sounds, viewmodel (model, offsets, reload
@@ -245,7 +245,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     wardrobeAppearance.js Browser side: equip and reset wiring for the Wardrobe's look on the body and the first-person arms (config/wardrobe.js wardrobeLook).
                         Tags the active sleeve style across all models and makes the cable-knit texture; the styler's add(root) styles a model added later (a
                         skinned gun built on first use).
-  weapons/              Guns and the box cutter. Numbers in config/weapons.js; COMBINED only in gunStats.ts.
+  weapons/              Guns and the box cutter. Numbers in config/weapons.ts; COMBINED only in gunStats.ts.
     aim.js              createAim(): ADS state (eased 0..1; blocks sprint, sprint cancels it) and hip-fire spread (base + moving + airborne + per-shot bloom).
                         applySpread(), applyConeSpread() (pellets), pelletSpreadDegrees(), update(dt, allowAim), reset(). One aim per carried gun; onShot()
                         never lowers ADS.
@@ -309,7 +309,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         (real rate = fireInterval). refill(), isFull; `fuel` for a fuel gun.
     models/             First-person weapon models, one file per gun + shared parts. Each model returns the MODEL INTERFACE ({ root, muzzle, mounts (barrel /
                         top / side / grip / magazine / sticker / build: where upgrade parts go), animate({ sinceFire, reloadProgress, reloadWeight, loaded, time
-                        }), leftHandVisible }); reload animation keys come from config/weapons.js viewmodel.reload. New gun = new file + 1 line in index.js (+
+                        }), leftHandVisible }); reload animation keys come from config/weapons.ts viewmodel.reload. New gun = new file + 1 line in index.js (+
                         its mounts).
       index.js          The registry (viewmodel.model -> { model, display } builders) and the model interface; buildWeaponDisplay(def) = the gun alone (wall
                         buys, the locker). After a build it applies the skin (skinPattern.js, skinBadge.js, skinTreatments.js). Optional pair hooks for akimbo
@@ -350,8 +350,8 @@ src/                    The game. Everything the browser loads starts at boot.js
                         to its tip).
       warrantyTrim.js   The Extended Warranty on the gun: the barrel collar (chunkier by tier, studs for Renewals) and a swinging grip tag. Sizes and metals:
                         config/gunStyle.js.
-  zombies/              Zombies: behaviour, crowd, navigation, models. Types and tuning: config/zombies.ts; health and mix: config/economy.js.
-    bosses/             One behaviour + look per boss (config/bosses.js; game/bossDirector.js schedules them). A behaviour is created with the zombie and
+  zombies/              Zombies: behaviour, crowd, navigation, models. Types and tuning: config/zombies.ts; health and mix: config/economy.ts.
+    bosses/             One behaviour + look per boss (config/bosses.ts; game/bossDirector.js schedules them). A behaviour is created with the zombie and
                         reports phases (onPhase); the shared zombie.js charge, buffs, holds and control hook do the rest.
       anchorTenant.js   createAnchorTenantBehavior(...): THE ANCHOR TENANT (secret Boss Rush Round 6 eldritch boss): hovering orbit, Clearance Rifts,
                         Dead-Channel Bolts, Phase 2+ Broadcast Beam & Spatial Blink + Signal Nova, and 3-phase Mannequin manifestations.
@@ -638,7 +638,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         need-weighted types, per-round caps, 'powerUpMeter' for the HUD, guaranteedDrop kills (Employee of the Month), boss voucher rewards
                         waiting for the pickup slot. Owns incentiveEffects.js. serialize / restore, stripEffectModifiers(), reset / dispose; debugDrop(id, at)
                         marks the run assisted.
-    pricing.js          createPricing(): priceOf(category, id) = the economy.js base price with category and per-item discounts (setDiscount /
+    pricing.js          createPricing(): priceOf(category, id) = the economy.ts base price with category and per-item discounts (setDiscount /
                         setItemDiscount(category, id, 0..1), discountOf / itemDiscountOf), rounded to economy.discountRoundTo, then coupons and boss vouchers
                         (sale, coupon, voucher, in that order). The categories: PRICE_CATEGORIES; an unknown category or id throws. update(), serialize /
                         restore, reset().

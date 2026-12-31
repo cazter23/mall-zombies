@@ -3,8 +3,8 @@
 // with perfect recoil compensation. No perks, drops, movement or purchases.
 import * as THREE from 'three';
 import { headlessGame } from './headlessGame.js';
-import { weapons } from '../../src/config/weapons.js';
-import { zombieHealthFor } from '../../src/config/economy.js';
+import { weapons } from '../../src/config/weapons.ts';
+import { zombieHealthFor } from '../../src/config/economy.ts';
 import { withTier } from '../../src/weapons/upgrades.js';
 import { seededRandom } from '../../src/world/textures.js';
 

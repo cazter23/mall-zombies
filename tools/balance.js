@@ -1,5 +1,5 @@
 // =============================================================================
-// BALANCE ANALYSIS (pure maths over config/weapons.js; no rendering, no game loop)
+// BALANCE ANALYSIS (pure maths over config/weapons.ts; no rendering, no game loop)
 // Used by `npm run balance` (tools/gunReport.mjs prints it) and tests/balance.test.js
 // (role checks that must survive retunes and future upgrades / Build-A-Blaster mods).
 //

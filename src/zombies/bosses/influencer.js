@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { feel } from '../../config/feel.js';
 import { moveAndCollide } from '../../world/collision.js';
-import { maxAliveForRound } from '../../config/economy.js';
+import { maxAliveForRound } from '../../config/economy.ts';
 import { chooseFilmingSpot } from './filmingSpots.js';
 import { createBossEnrage } from './enrage.js';
 import {

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { economy } from '../src/config/economy.js';
+import { economy } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.js';
 import { arenas } from '../src/config/arenas.js';
 import { wardrobeItems, wardrobeSlots } from '../src/config/wardrobe.js';

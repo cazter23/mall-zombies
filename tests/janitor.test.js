@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
-import { bossTypes } from '../src/config/bosses.js';
+import { bossTypes } from '../src/config/bosses.ts';
 import { powerUps } from '../src/config/powerUps.js';
 import { workshopHearts, workshopStuffings } from '../src/config/workshop.js';
 import { feel } from '../src/config/feel.js';

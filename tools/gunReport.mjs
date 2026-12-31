@@ -5,12 +5,12 @@
 // Confetti Cannon's blast damage by range. Run it before and after any weapon retune.
 // =============================================================================
 
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual, workshopStuffings, workshopHearts } from '../src/config/workshop.js';
 import { hitDamage, resolveGun, gunPower, roundDamageScale } from '../src/weapons/gunStats.ts';
-import { economy, zombieHealthForRound, zombieHealthFor, zombieCountForRound } from '../src/config/economy.js';
+import { economy, zombieHealthForRound, zombieHealthFor, zombieCountForRound } from '../src/config/economy.ts';
 import { withTier } from '../src/weapons/upgrades.js';
-import { bossTypes, bossVouchers } from '../src/config/bosses.js';
+import { bossTypes, bossVouchers } from '../src/config/bosses.ts';
 import {
   cycleSeconds, magazineSeconds, reloadSeconds, expectedShotDamage, burstDps, sustainedDps, shotsToKill, killsPerSecond, hitChance,
 } from './balance.js';

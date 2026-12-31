@@ -1,6 +1,6 @@
 // =============================================================================
 // KIOSK KEVIN CONFIG: Kevin's five carts and the move rule, his stock and the equipment in your pockets.
-// Prices live in config/economy.js and are applied by g.pricing.
+// Prices live in config/economy.ts and are applied by g.pricing.
 //
 // Every equipment damage is multiplied by ONE number, equipmentPower(round) (game/equipment/equipmentDamage.js):
 //   (zombieHealthForRound(round) / power.baseHealth) ^ power.exponent

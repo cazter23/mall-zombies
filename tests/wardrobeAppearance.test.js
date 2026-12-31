@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { feel } from '../src/config/feel.js';
 import { wardrobeLook } from '../src/config/wardrobe.js';
-import { weapons, melee } from '../src/config/weapons.js';
+import { weapons, melee } from '../src/config/weapons.ts';
 import { workshopStuffings, workshopHearts } from '../src/config/workshop.js';
 import { createPlayerBody } from '../src/player/body.js';
 import { connectWardrobeAppearance } from '../src/player/wardrobeAppearance.js';

@@ -4,9 +4,9 @@
 // with the carried gun in the real game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
-import { economy, zombieHealthForRound } from '../src/config/economy.js';
+import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { resolveGun, damageFalloff } from '../src/weapons/gunStats.ts';
 import {
   TIER_IDS, tierOf, nextTier, attachmentsOf, attachmentFits, withTier, withAttachment,

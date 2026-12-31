@@ -22,8 +22,8 @@
 // `plan` (optional) = the buy order a sensible buyer would follow UNDER that proposal.
 // =============================================================================
 
-import { economy } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { workshopRitual } from '../src/config/workshop.js';
 import { clawMachine } from '../src/config/clawMachine.js';

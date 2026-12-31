@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { PlayerController } from '../src/player/controller.js';
 import { createPlayerStats } from '../src/player/stats.js';
 import { createAim } from '../src/weapons/aim.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.js';
 import { settingDefs, settingPresets } from '../src/config/settings.js';
 

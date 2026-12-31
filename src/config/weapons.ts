@@ -22,6 +22,8 @@
 // (gunStats.ts resolveGun). Check the effect of any change with `npm run balance`.
 // =============================================================================
 
+import type { WeaponDefinition, WeaponWeight } from '../weapons/gunStats.ts';
+
 export const weapons = {
   // Starting pistol. Hitscan: the shot lands instantly where the crosshair points.
   // ROLE: the free starter, a close-to-mid range pistol. The weakest gun at every range (staples lose
@@ -1577,7 +1579,9 @@ export const weapons = {
       },
     },
   },
-};
+} satisfies Record<string, WeaponDefinition>;
+
+export type WeaponId = keyof typeof weapons;
 
 // The melee weapon: a box cutter from the employee's pocket (COD knife equivalent).
 // GUN WEIGHT (weapons/playerGun.js): a light gun comes up fast when you switch to it and fires the moment you stop sprinting; a
@@ -1585,12 +1589,44 @@ export const weapons = {
 //   raiseSeconds      switching TO this gun: how long it takes to come up, ready to fire (the old gun's drop is feel.weaponSwitch)
 //   sprintOutSeconds  firing from a full sprint: the delay before the first shot (scaled by how fast you were going)
 // 'medium' is what every gun had before (15 November 2026). The wardrobe's switch speed still divides the raise.
-export const gunWeights = {
+export interface GunWeightSpec {
+  raiseSeconds: number;
+  sprintOutSeconds: number;
+}
+
+export const gunWeights: Record<WeaponWeight, GunWeightSpec> = {
   light: { raiseSeconds: 0.25, sprintOutSeconds: 0.05 },
   medium: { raiseSeconds: 0.32, sprintOutSeconds: 0.08 },
   heavy: { raiseSeconds: 0.4, sprintOutSeconds: 0.11 },
   veryHeavy: { raiseSeconds: 0.45, sprintOutSeconds: 0.14 },
 };
+
+export interface MeleeConfig {
+  id: string;
+  name: string;
+  sounds: { swing: string };
+  damage: number;
+  range: number;
+  hitHalfAngleDegrees: number;
+  hitAtSeconds: number;
+  hitRecoverySeconds: number;
+  missRecoverySeconds: number;
+  impactProgress: number;
+  commitTurnDegrees: number;
+  lungeRange: number;
+  lungeSpeed: number;
+  lungeMaxSeconds: number;
+  lungeStopFraction: number;
+  impactJoltDegrees: number;
+  splatCount: number;
+  impact: {
+    flinch: number;
+    knockback: number;
+    hitstopSeconds: number;
+    deathImpulse: number;
+  };
+  colors: { handle: number; blade: number; grip: number };
+}
 
 export const melee = {
   boxCutter: {
@@ -1619,10 +1655,16 @@ export const melee = {
     },
     colors: { handle: 0xffd23f, blade: 0xdfe6ee, grip: 0x2b2b2b },
   },
-};
+} satisfies Record<string, MeleeConfig>;
 
 // Defaults for the player-side weapon multipliers in the stats object.
-export const weaponStatDefaults = {
+export interface WeaponStatDefaults {
+  damageMultiplier: number;
+  meleeDamageMultiplier: number;
+  reloadSpeed: number;
+}
+
+export const weaponStatDefaults: WeaponStatDefaults = {
   damageMultiplier: 1, // all gun damage is multiplied by this
   meleeDamageMultiplier: 1, // box cutter damage is multiplied by this
   reloadSpeed: 1, // reload time is divided by this (2 = twice as fast)

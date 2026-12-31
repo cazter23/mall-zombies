@@ -2,7 +2,7 @@
 // ROUNDS (waves)
 // COD-style round flow, on the fixed tick:
 //   active -> zombies spawn one at a time (count, pace and max-alive from
-//             economy.js) until the round's quota is out; when every zombie
+//             economy.ts) until the round's quota is out; when every zombie
 //             is dead the round is over
 //   break  -> the round number goes up IMMEDIATELY (banner + counter), a pause
 //             (the shopping window: economy.rounds.breakSeconds), then the new round's zombies
@@ -21,7 +21,7 @@ import {
   spawnDelayForRound,
   maxAliveForRound,
   zombieTypeForRound,
-} from '../config/economy.js';
+} from '../config/economy.ts';
 import { mascotDebutIn } from '../zombies/mascotVariants.js';
 import { DEFAULT_RUN_RULES } from './runRules.ts';
 

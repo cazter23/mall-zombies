@@ -1,4 +1,4 @@
-import { bossVouchers } from '../config/bosses.js';
+import { bossVouchers } from '../config/bosses.ts';
 import { nextTier } from '../weapons/upgrades.js';
 
 // Eligibility is checked each live tick, at drop time (map eligibility), and immediately at pickup. Prices and consumption stay in pricing.

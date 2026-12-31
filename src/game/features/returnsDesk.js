@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { closingTime } from '../../config/closingTime.js';
 import { returnQuest as questCfg } from '../../config/returnQuest.js';
-import { weapons } from '../../config/weapons.js';
+import { weapons } from '../../config/weapons.ts';
 import { gunBusyReason } from '../interactions.js';
 
 const box = new THREE.BoxGeometry(1, 1, 1);

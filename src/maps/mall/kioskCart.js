@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { cartArtwork, cartPrint, paintShutter, paintShutterSlats } from './kioskArt.js';
 import { kiosk, productOf } from '../../config/kiosk.js';
-import { economy } from '../../config/economy.js';
+import { economy } from '../../config/economy.ts';
 import { look } from '../../config/look.js';
 import { createBeacon } from '../../fx/beacon.js';
 import { drawType } from '../../world/typeKit.js';

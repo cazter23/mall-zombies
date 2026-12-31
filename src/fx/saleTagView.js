@@ -15,7 +15,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from 'three';
-import { economy } from '../config/economy.js';
+import { economy } from '../config/economy.ts';
 import { collectSaleSpots } from '../game/flashSales.js';
 import { drawType } from '../world/typeKit.js';
 import { createBeacon } from './beacon.js';

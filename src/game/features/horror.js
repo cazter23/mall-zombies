@@ -20,7 +20,7 @@
 //               userData.animated so static batching keeps it, and its glow follows the mean level of the area's lamps)
 // =============================================================================
 
-import { bossComfort } from '../../config/bosses.js';
+import { bossComfort } from '../../config/bosses.ts';
 import { look } from '../../config/look.js';
 import { powerUps } from '../../config/powerUps.js';
 import { gradeZoneAt } from '../../fx/zoneGrading.js';

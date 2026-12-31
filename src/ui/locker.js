@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { skins, gunSkin, challengeText, locker as cfg } from '../config/skins.js';
 import { look } from '../config/look.js';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 import { buildWeaponDisplay } from '../weapons/models/index.js';
 import { sheenEnvironment, applyMetalSheen } from '../fx/metalSheen.js';
 import { padBook } from './menuFocus.js';

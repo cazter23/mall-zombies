@@ -1,4 +1,4 @@
-// The Bottle Rocket Bazooka (config/weapons.js bottleRocket: claw-only, the rocket launcher), in the real headless game through real input. The blast itself
+// The Bottle Rocket Bazooka (config/weapons.ts bottleRocket: claw-only, the rocket launcher), in the real headless game through real input. The blast itself
 // has its own test (blast.test.js); this checks the gun: no wall sells it, one pull is one rocket and one shot, the rocket bursts on what it touches and
 // hurts every zombie around it (+10 each), your own burst hurts you (capped, never a one-shot from full; nothing in the blast-proof item; the death
 // receipt names it), a rocket in the air when you die, or at Play again, is gone without a burst, and the reload as the model shows it.
@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { weapons } from '../src/config/weapons.js';
-import { economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { economy } from '../src/config/economy.ts';
 import { clawMachine } from '../src/config/clawMachine.js';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { getDeathReport, deathReports } from '../src/config/deathReports.js';

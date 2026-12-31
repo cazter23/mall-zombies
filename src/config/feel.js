@@ -76,7 +76,7 @@ export const feel = {
     minForwardInput: 0.5, // ...at least this much (matters for a controller stick; keys are 1)
     // Shooting while sprinting drops you to a walk: the gun comes up out of the running pose first
     // (sprint-out), then the shot goes off. Sprint resumes shortly after you stop shooting.
-    // (the delay before that first shot from a full sprint is the gun's weight: config/weapons.js gunWeights sprintOutSeconds)
+    // (the delay before that first shot from a full sprint is the gun's weight: config/weapons.ts gunWeights sprintOutSeconds)
     fireBlocksSprintSeconds: 0.3, // no sprinting until this long after the last trigger pull / shot
   },
 
@@ -175,7 +175,7 @@ export const feel = {
     maxPitchDegrees: 89, // how far you can look up/down
     invertY: false,
     // Weapon recoil and hit jolts move the view, then spring back (core/spring.js). The amounts
-    // per shot are in config/weapons.js -> recoil.
+    // per shot are in config/weapons.ts -> recoil.
     recoilFrequency: 4.5, // Hz: how fast the view settles back (higher = faster)
     recoilDamping: 1, // 1 = settles without dipping past where you were aiming (keeps aim honest)
     recoilRollFrequency: 3.5, // the visual-only roll settles at this rate...
@@ -221,7 +221,7 @@ export const feel = {
   // No shooting or aiming until it's up. Switching cancels a reload.
   weaponSwitch: {
     lowerSeconds: 0.18, // old gun drops away...
-    // ...then the new one comes up: how long that takes is the gun's weight (config/weapons.js gunWeights)
+    // ...then the new one comes up: how long that takes is the gun's weight (config/weapons.ts gunWeights)
     dropMeters: 0.22, // how far it drops out of view
     tiltDegrees: 35, // muzzle tips down as it drops
   },
@@ -314,7 +314,7 @@ export const feel = {
       { t: 0.94, pos: [0.004, -0.009, 0], rot: [-2, -1, 2] },
       { t: 1 },
     ],
-    // (Per-gun placement, recoil and reload animation are in config/weapons.js -> viewmodel / recoil.)
+    // (Per-gun placement, recoil and reload animation are in config/weapons.ts -> viewmodel / recoil.)
     fov: 75, // the gun is drawn with its own fixed FOV so ADS zoom doesn't enlarge it
     reloadBlendOutSeconds: 0.15, // a cancelled reload (box cutter) eases back instead of snapping
     dryFireKick: 0.12, // squeezing an empty gun: this fraction of a real shot's muzzle flip

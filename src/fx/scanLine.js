@@ -2,7 +2,7 @@
 // SCAN LINE (browser side: the Barcode Scanner's scan, while the trigger is held and the charge fills)
 // A thin red laser from the gun's window to whatever you aim at, and a red bar sweeping up and down across it (a checkout scanner
 // reading a barcode), both brightening as the scan fills. On a zombie the bar is as wide as config says; on a wall it is a small
-// dot-sized line. Hidden the moment you stop scanning. Numbers: config/weapons.js barcodeScanner.scanLine. The game runs without this.
+// dot-sized line. Hidden the moment you stop scanning. Numbers: config/weapons.ts barcodeScanner.scanLine. The game runs without this.
 // =============================================================================
 
 import * as THREE from 'three';

@@ -9,7 +9,7 @@
 // =============================================================================
 
 import { minimap as config } from '../config/minimap.js';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 import { zoneForRoom } from '../maps/areaBarriers.js';
 import { collectSaleSpots } from './flashSales.js';
 

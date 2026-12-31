@@ -10,7 +10,7 @@
 
 import { createSound } from '../src/audio/sound.js';
 import { audio } from '../src/config/audio.js';
-import { weapons, melee } from '../src/config/weapons.js';
+import { weapons, melee } from '../src/config/weapons.ts';
 import { workshopStuffings } from '../src/config/workshop.js';
 import { Weapon } from '../src/weapons/weapon.js';
 import { legacySounds } from './auditionLegacy.js';

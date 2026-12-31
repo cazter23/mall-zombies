@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
 import { look } from '../src/config/look.js';
 import { powerUps } from '../src/config/powerUps.js';
-import { bossComfort } from '../src/config/bosses.js';
+import { bossComfort } from '../src/config/bosses.ts';
 
 const neonsOf = (g) => Object.values(g.map.horror.neons);
 const failedParts = (g) => neonsOf(g).reduce((n, neon) => n + neon.flickers.filter((p) => p.failed).length, 0);

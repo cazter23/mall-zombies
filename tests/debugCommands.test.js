@@ -8,8 +8,8 @@ import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs th
 import { menuDom } from './helpers/menuDom.js';
 import { debug, keyLabel } from '../src/config/debug.js';
 import { bindings } from '../src/config/controls.js';
-import { economy } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { attachmentsOf, withAttachment } from '../src/weapons/upgrades.js';

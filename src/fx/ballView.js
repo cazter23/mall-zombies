@@ -2,11 +2,11 @@
 // BALL VIEW (browser side: draws the Tennis Ball Launcher's balls)
 // Reads `balls.list` (weapons/ballistics.js; the game runs without this) and shows each ball as a fuzzy yellow-green sphere with a seam stripe, between its last
 // tick's position and this tick's (the render's `alpha`), so a fast ball moves smoothly at any frame rate. One small pool of meshes, built once; a mesh is hidden when
-// its ball is gone. The ball's look is config/weapons.js tennisBallLauncher.projectile.look.
+// its ball is gone. The ball's look is config/weapons.ts tennisBallLauncher.projectile.look.
 // =============================================================================
 
 import * as THREE from 'three';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 
 export function createBallView(scene, balls) {
   const look = weapons.tennisBallLauncher.projectile.look;

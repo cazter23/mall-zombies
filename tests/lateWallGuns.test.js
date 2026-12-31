@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { featuresOf } from '../src/game/features/index.js';
-import { economy } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 
 const UPPER_Y = LAYOUT.hallway.height + 0.3;

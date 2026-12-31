@@ -17,7 +17,7 @@
 //   spawnPoints   [{ name, zone, position }]      zombie spawns, tagged by zone
 //   features      [{ kind, name, zone, position, normal, ...that kind's fields }]  everything (besides doors)
 //                 the player interacts with; built by kind in game/features/ (an unknown kind is an error).
-//                 Kinds now: 'wallBuy' (+ weapon: a config/weapons.js id), 'ammoCache'
+//                 Kinds now: 'wallBuy' (+ weapon: a config/weapons.ts id), 'ammoCache'
 //   playerSpawn   { position, yaw }
 //   titleShots    [{ from, to, lookFrom, lookTo }]   the main menu's camera flyover (ui/titleCamera.js)
 //   benchmarkShots [{ name, from, to, lookFrom, lookTo }]  optional: the timed camera route of the benchmark (fx/benchmark.js)

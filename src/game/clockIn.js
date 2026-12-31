@@ -9,7 +9,7 @@
 // Inspect still inspects the gun). Once per break; announced as 'clockIn' on the event bus.
 // =============================================================================
 
-import { economy } from '../config/economy.js';
+import { economy } from '../config/economy.ts';
 import { bossRush } from '../config/bossRush.ts';
 
 /**

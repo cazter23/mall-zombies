@@ -1,5 +1,5 @@
 // Shared visual construction; finishes are cosmetic, keyed by the existing door IDs.
-// Prices, zones and opening speed still belong to economy.js / feel.js.
+// Prices, zones and opening speed still belong to economy.ts / feel.js.
 // `opening` is the buy moment (game/doorOpenings.js announces it; world/shutter.js, game/shutterSounds.js,
 // fx/doorOpenView.js, core/haptics.js and the PA show it). All cosmetic: the real roll (feel.world.shutterOpenSeconds)
 // and the tick the doorway's collider goes are untouched.

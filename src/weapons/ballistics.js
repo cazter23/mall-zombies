@@ -6,7 +6,7 @@
 // fixed 60 Hz by createGame.js, so it runs in the headless tests; the browser side only draws what `balls.list` holds (fx/ballView.js).
 //
 //   balls.launch({ position, direction, projectile, damageOf, onHit, onBounce, onEnd })   throw one ball
-//     projectile (the gun's `projectile` block, config/weapons.js):
+//     projectile (the gun's `projectile` block, config/weapons.ts):
 //       speed          m/s at the muzzle
 //       gravity        m/s^2 (the lob)
 //       restitution    how much speed a bounce keeps (0..1)

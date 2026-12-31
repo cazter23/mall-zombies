@@ -4,6 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bossRush } from '../src/config/bossRush.ts';
+import { bossTypes } from '../src/config/bosses.ts';
+import { economy, zombieHealthFor } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
+import type { WeaponId } from '../src/config/weapons.ts';
+import { mascotTypes, zombieTypes } from '../src/config/zombies.ts';
 import { createEvents } from '../src/game/events.ts';
 import type { EventBus } from '../src/game/events.ts';
 import type { HapticsEvents } from '../src/core/haptics.ts';
@@ -86,4 +91,13 @@ test('Phase 1 TypeScript modules interoperate with strict types at compile and r
 
   const nav = createMenuNav();
   assert.equal(nav.read({}, 1 / 60).x, 0);
+
+  // Phase 2 config schemas
+  const starterId: WeaponId = 'stapleGun';
+  assert.equal(weapons[starterId].id, 'stapleGun');
+  assert.ok(zombieHealthFor('janitor', 1) > zombieHealthFor('shopper', 1));
+  assert.equal(bossTypes.anchorTenant.id, 'anchorTenant');
+  assert.equal(mascotTypes.scoops.variant, 'scoops');
+  assert.equal(zombieTypes.shopper.id, 'shopper');
+  assert.ok(economy.startingPoints > 0);
 });

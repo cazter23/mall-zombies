@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual as cfg, workshopStuffings } from '../src/config/workshop.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { buildModifiers } from '../src/weapons/upgrades.js';

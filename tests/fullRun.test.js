@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
-import { economy } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { toggleDoors } from '../src/world/door.js';
 import { tierOf } from '../src/weapons/upgrades.js';
 

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { INSTANT_KILL_DAMAGE } from '../weapons/gunStats.ts';
 import { PRICE_CATEGORIES } from './pricing.js';
-import { zombieCountForRound } from '../config/economy.js';
+import { zombieCountForRound } from '../config/economy.ts';
 
 /** Store-Wide Clearance's one flat credit in `round`: bonus.perRoundZombie x that round's wave size, rounded to bonus.roundTo. */
 export function clearanceBonus(round, def) {

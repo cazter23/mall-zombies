@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRounds } from '../src/game/rounds.js';
-import { zombieCountForRound, economy } from '../src/config/economy.js';
+import { zombieCountForRound, economy } from '../src/config/economy.ts';
 import { menuDom } from './helpers/menuDom.js';
 import { headlessGame } from './helpers/headlessGame.js';
 import { hasStatNumber } from '../src/config/effectWords.js';

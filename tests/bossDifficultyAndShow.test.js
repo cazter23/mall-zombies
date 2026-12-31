@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { bossRush } from '../src/config/bossRush.ts';
-import { bossComfort, bossTypes } from '../src/config/bosses.js';
+import { bossComfort, bossTypes } from '../src/config/bosses.ts';
 import { bossTrackId, selectScoreTrack } from '../src/audio/scoreSelect.ts';
 import { createAnnouncements } from '../src/ui/announcements.js';
 import { createBossRushShow } from '../src/fx/bossRushShow.js';

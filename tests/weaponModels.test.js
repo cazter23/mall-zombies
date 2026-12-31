@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
 import { upgrades } from '../src/config/upgrades.js';

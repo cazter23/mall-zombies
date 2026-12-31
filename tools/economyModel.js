@@ -11,8 +11,8 @@
 // Damage is tools/balance.js's: a still Shopper's chest at 5 m, aimed. Compare with it; don't stopwatch with it.
 // =============================================================================
 
-import { economy, zombieHealthFor, zombieCountForRound } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy, zombieHealthFor, zombieCountForRound } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { workshopRitual, workshopStuffings, qualityById } from '../src/config/workshop.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';

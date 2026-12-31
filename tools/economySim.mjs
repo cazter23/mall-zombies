@@ -22,8 +22,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { cpus } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { economy, zombieHealthForRound, zombieCountForRound } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy, zombieHealthForRound, zombieCountForRound } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { PLANS, PROPOSALS, applyOverrides, withProposal } from './economyPlans.js';
 import { loadoutGun, gunDps, roundIncome, pointsPerZombie, upgradeLadder, healthGrowth } from './economyModel.js';

@@ -32,7 +32,7 @@ import { dressManager, poseManager } from './bosses/managerModel.js';
 import { dressEmployee } from './bosses/employeeModel.js';
 import { dressInfluencer, poseInfluencer } from './bosses/influencerModel.js';
 import { dressLastCustomer, poseLastCustomer } from './bosses/lastCustomerModel.js';
-import { bossSpectacle } from '../config/bosses.js';
+import { bossSpectacle } from '../config/bosses.ts';
 import { cartLean } from './cartPose.js';
 import { statusGlow } from './statusTint.js';
 import { workshopStuffings } from '../config/workshop.js';

@@ -2,11 +2,11 @@
 // RUNG UP VIEW (browser side: the Barcode Scanner's mark, game/rungUp.js)
 // A red price tag, with its punched hole and a bit of string, floats, spins and bobs over the head of every zombie that is RUNG UP
 // (zombie.isRungUp). It shrinks away over the mark's last half second. One small pool of tags, built once; the game runs without this.
-// Its size and colours are config/weapons.js barcodeScanner.rungUp.tag.
+// Its size and colours are config/weapons.ts barcodeScanner.rungUp.tag.
 // =============================================================================
 
 import * as THREE from 'three';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 
 export function createRungUpView(scene, zombies) {
   const tag = weapons.barcodeScanner.rungUp.tag;

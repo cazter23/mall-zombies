@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { hazards } from '../src/config/hazards.js';
 import { audio } from '../src/config/audio.js';
-import { economy } from '../src/config/economy.js';
+import { economy } from '../src/config/economy.ts';
 import { hasStatNumber } from '../src/config/effectWords.js';
 
 const cfg = hazards.fountain;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createZombieManager } from '../src/zombies/zombieManager.js';
 import { createRounds } from '../src/game/rounds.js';
 import { zombieCrowd, zombieFailsafe, zombieSpawn, zombieTypes } from '../src/config/zombies.ts';
-import { economy, zombieCountForRound } from '../src/config/economy.js';
+import { economy, zombieCountForRound } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.js';
 import { buildMall } from '../src/maps/mall/mall.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';

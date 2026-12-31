@@ -7,8 +7,8 @@ import { ammoCacheItem, ammoScreenText, buildAmmoCache } from '../src/game/featu
 import { featuresOf } from '../src/game/features/index.js';
 import { createInteractions } from '../src/game/interactions.js';
 import { Weapon } from '../src/weapons/weapon.js';
-import { weapons } from '../src/config/weapons.js';
-import { economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { economy } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.js';
 import { overlapsSolid } from '../src/world/collision.js';
 import { createNavigation } from '../src/zombies/navigation.js';

@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual as cfg, buildOf, qualityFor } from '../src/config/workshop.js';
-import { economy, zombieCountForRound } from '../src/config/economy.js';
+import { economy, zombieCountForRound } from '../src/config/economy.ts';
 import { withTier } from '../src/weapons/upgrades.js';
 
 const Y = LAYOUT.hallway.height + .3;

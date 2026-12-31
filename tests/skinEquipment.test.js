@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { createSkinSave } from '../src/game/skinSave.js';
 import { skins, skinStorage, skinContrast, locker } from '../src/config/skins.js';
-import { weapons, melee } from '../src/config/weapons.js';
+import { weapons, melee } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { gunStyle } from '../src/config/gunStyle.js';
 import { workshopStuffings, workshopRitual } from '../src/config/workshop.js';

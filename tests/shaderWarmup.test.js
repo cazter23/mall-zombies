@@ -8,7 +8,7 @@ import './helpers/headlessGame.js'; // (the canvas stand-in zombie models need)
 import { createShaderWarmup, createFirstFrameGate, keepPrograms, releasePrograms, drawOnce, WARM_LAYER } from '../src/fx/shaderWarmup.js';
 import { buildWarmupZombies, warmupTypes } from '../src/zombies/warmupModels.js';
 import { zombieTypes, mascotTypes, mascotGoldTypes } from '../src/config/zombies.ts';
-import { bossTypes } from '../src/config/bosses.js';
+import { bossTypes } from '../src/config/bosses.ts';
 
 /** A renderer that records what it was asked to draw, with three's program list (info.programs: { usedTimes, destroy }). */
 function fakeRenderer() {

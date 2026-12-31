@@ -3,7 +3,7 @@
 // in ONE part of the mall. Each arena: its zones (only these are open; every exit is sealed), where you start, the spawn
 // markers it adds, and the fixtures it adds (map data, built by maps/mall/arenas.js, game/features/ by kind). Nothing here
 // exists in a normal run.
-//   list order = the menu's order. Prices come from g.pricing like everything else (economy.js), never from here.
+//   list order = the menu's order. Prices come from g.pricing like everything else (economy.ts), never from here.
 //   playerSpawn  { at: [x, y, z], yaw } (yaw 0 faces -Z, Math.PI faces +Z)
 //   spawns       extra zombie markers, ONLY in this arena: [{ id, at: [x, y, z] }] (named spawn_arena_<arena>_<id>)
 //   restock      an arena-only RESTOCK-O-MATIC on a wall that runs along X: { x (its centre), wallZ, facing (+1/-1 along Z), floorY }

@@ -1,6 +1,6 @@
 // =============================================================================
 // PRICING: the one place a price is decided (createGame makes one: g.pricing).
-// Base prices live in config/economy.js; this applies any active discount on top (Flash Sales:
+// Base prices live in config/economy.ts; this applies any active discount on top (Flash Sales:
 // "25-50% off one category"), so every buyable shows and charges the same, current price.
 //
 //   priceOf('door', areaId)        economy.doors[areaId] (destination, independent of entrance)
@@ -13,7 +13,7 @@
 //   priceOf('attachment', id)     economy.upgrades.attachments[id]
 //   priceOf('wardrobe', id)      economy.wardrobe[id]
 //   priceOf('wearOMatic', id)    economy.wardrobe[id] x economy.wearOMatic.markup (the arenas' WEAR-O-MATIC)
-//   priceOf('claw', 'grab')        economy.claw.grab (GRAB-A-GUN; the Discount Code excludes this category: config/bosses.js)
+//   priceOf('claw', 'grab')        economy.claw.grab (GRAB-A-GUN; the Discount Code excludes this category: config/bosses.ts)
 //   priceOf('closing', id)       economy.closing[id] (closing duties)
 //   basePriceOf(category, id)      original shelf price before a discount (same validation/source)
 //   setDiscount(category, 0.25)    25% off everything in that category (0 = none); rounded to the nearest
@@ -25,7 +25,7 @@
 // An unknown category or id is an error (a typo shouldn't make something free).
 // =============================================================================
 
-import { economy } from '../config/economy.js';
+import { economy } from '../config/economy.ts';
 import { upgrades } from '../config/upgrades.js';
 
 const BASE = {

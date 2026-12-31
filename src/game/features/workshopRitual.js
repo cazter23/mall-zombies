@@ -21,7 +21,7 @@
 
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { buildModifiers } from '../../weapons/upgrades.js';
-import { weapons } from '../../config/weapons.js';
+import { weapons } from '../../config/weapons.ts';
 import { workshopRitual as cfg, workshopStuffings, workshopHearts, heartBlockReason, workshopNames, todayCount, buildOf, comboName, qualityFor, nextQualityFor, stageFor, paLine } from '../../config/workshop.js';
 import * as THREE from 'three';
 import { createOrderForm } from './workshopOrderForm.js';

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { bossTiming, bossTypes } from '../config/bosses.js';
+import { bossTiming, bossTypes } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
-import { economy, maxAliveForRound, zombieCountForRound } from '../config/economy.js';
+import { economy, maxAliveForRound, zombieCountForRound } from '../config/economy.ts';
 import { createJanitorBehavior } from '../zombies/bosses/janitor.js';
 import { createManagerBehavior } from '../zombies/bosses/manager.js';
 import { createGuardBehavior } from '../zombies/bosses/guard.js';

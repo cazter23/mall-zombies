@@ -32,7 +32,7 @@
 // setFade(0..1): a black fade over the title flyover (between camera shots).
 // =============================================================================
 
-import { economy } from '../config/economy.js';
+import { economy } from '../config/economy.ts';
 import { gunSkin, locker as lockerCfg } from '../config/skins.js';
 import { challengeBoard as boardCfg } from '../config/challengeBoard.js';
 import { guide as guideCfg } from '../config/guide.js';

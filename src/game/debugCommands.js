@@ -18,9 +18,9 @@
 import { debug } from '../config/debug.js';
 import { kiosk } from '../config/kiosk.js';
 import { gunSkin, skins, skinDebug, challengeDebug } from '../config/skins.js';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 import { mascotTypes, zombieTypes } from '../config/zombies.ts';
-import { bossTypes } from '../config/bosses.js';
+import { bossTypes } from '../config/bosses.ts';
 import { MASCOT_VARIANT_IDS } from '../zombies/mascotVariants.js';
 import { armourDefaults } from '../player/stats.js';
 import { toggleDoors } from '../world/door.js';

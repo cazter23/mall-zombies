@@ -1,5 +1,5 @@
 // =============================================================================
-// FLASH SALES & DOORBUSTERS (config/economy.js):
+// FLASH SALES & DOORBUSTERS (config/economy.ts):
 //   - Category Flash Sales discount one group of prices ("25-50% off"), teased `teaserSeconds` ahead on the PA.
 //   - Doorbusters discount ONE specific unowned item you can get to in time steeply ("65-75% off") for a short burst.
 //     BUYING it sells it out (the sale ends, 'sold') and brings a small rush of extra zombies from open-zone spawn
@@ -13,8 +13,8 @@
 //   'flashSaleEnd'   { kind, id, label, reason: 'expired' | 'sold' | 'reset' | 'cancelled', pa }
 // =============================================================================
 
-import { economy } from '../config/economy.js';
-import { weapons } from '../config/weapons.js';
+import { economy } from '../config/economy.ts';
+import { weapons } from '../config/weapons.ts';
 import { upgrades } from '../config/upgrades.js';
 import { wardrobeItems } from '../config/wardrobe.js';
 import { kiosk as kioskConfig } from '../config/kiosk.js';
@@ -67,7 +67,7 @@ const fitsCarriedGun = (gun, id) => [gun?.def, gun?.inactiveSlot?.def].some((def
 export function saleEligibility({ map, gun, warranty, wardrobe, kiosk, features = null }) {
   // ...and it must mark something you can walk up to and buy right now: the very spots the sale's tags will mark
   // (collectSaleSpots). A sale on nothing is 45 seconds of PA for no one. GRAB-A-GUN is the stated exception
-  // (config/economy.js); Kevin's cart has its own rule below.
+  // (config/economy.ts); Kevin's cart has its own rule below.
   return (group) => worthIt(group) && (group.id === 'claw' || group.id === 'kiosk'
     || collectSaleSpots({ map, features, gun, warranty, wardrobe }, { categories: group.categories }).length > 0);
   function worthIt(group) {

@@ -1,6 +1,6 @@
 // A small employee punch card ("Employee of the hour"), plus the incentive currently on the floor / active benefits.
 import { powerUps } from '../config/powerUps.js';
-import { bossVouchers } from '../config/bosses.js';
+import { bossVouchers } from '../config/bosses.ts';
 
 // What is lying on the floor: an incentive, or a boss's voucher (Master Key, Signed Approval, Discount Code), which
 // is not in powerUps.types. An id neither knows is shown as itself rather than throwing inside render (a throw there

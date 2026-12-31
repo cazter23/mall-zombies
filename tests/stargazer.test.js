@@ -1,12 +1,12 @@
-// The Stargazer 3000 (config/weapons.js stargazer: claw-only, the sniper), in the real headless game through real input. The scope itself has its own
+// The Stargazer 3000 (config/weapons.ts stargazer: claw-only, the sniper), in the real headless game through real input. The scope itself has its own
 // test (scope.test.js); this checks the gun: no wall sells it, a bearing hits harder the further it flies and goes through a line, and the scope in play
 // (the eyepiece fills the view, the view sways and gets back exactly where it was, firing keeps you in the scope), and the reload as the model shows it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { weapons } from '../src/config/weapons.js';
-import { economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { economy } from '../src/config/economy.ts';
 import { clawMachine } from '../src/config/clawMachine.js';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { scopeOverlay } from '../src/weapons/scope.js';

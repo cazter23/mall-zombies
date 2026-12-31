@@ -16,8 +16,8 @@
 
 import * as THREE from 'three';
 import { zombieTypes, mascotVariants } from '../../config/zombies.ts';
-import { bossTypes } from '../../config/bosses.js';
-import { economy } from '../../config/economy.js';
+import { bossTypes } from '../../config/bosses.ts';
+import { economy } from '../../config/economy.ts';
 import { createBenchForm } from './benchForm.js';
 
 const HOLD_SECONDS = 0.3; // a held zombie's hold, refreshed every tick while Stand still is on

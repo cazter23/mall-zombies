@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { damageFalloff, hitDamage, resolveGun } from '../src/weapons/gunStats.ts';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 
 const stats = (damageMultiplier = 1) => ({ damageMultiplier });
 

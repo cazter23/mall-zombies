@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { runBot, gunWorth } from '../tools/economyBot.js';
 import { PLANS, PROPOSALS, applyOverrides, withProposal, valueAt } from '../tools/economyPlans.js';
 import { zombieMixFor, loadoutGun, roundIncome, upgradeLadder, roundsOfHealth, gunDps } from '../tools/economyModel.js';
-import { economy, zombieCountForRound, zombieHealthForRound } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy, zombieCountForRound, zombieHealthForRound } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 
 const sum = (list, fn) => list.reduce((total, x) => total + fn(x), 0);

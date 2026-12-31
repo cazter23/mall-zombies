@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createImpactMarks } from '../src/fx/impactMarks.js';
 import { impacts } from '../src/config/impacts.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { castShot } from '../src/weapons/hitscan.js';
 import { seededRandom } from '../src/world/textures.js';
 import { buildMall } from '../src/maps/mall/mall.js';

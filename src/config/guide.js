@@ -8,9 +8,9 @@
 // No page pays anything: the guide is a record, not a perk.
 // =============================================================================
 import { zombieTypes, mascotTypes, mascotGoldTypes, mascotVariants, mascotGold } from './zombies.ts';
-import { bossTypes, bossVouchers } from './bosses.js';
+import { bossTypes, bossVouchers } from './bosses.ts';
 import { powerUps } from './powerUps.js';
-import { economy } from './economy.js';
+import { economy } from './economy.ts';
 import { feel } from './feel.js';
 
 export const guideStorage = { key: 'sunsetGalleria.guide', version: 1 };

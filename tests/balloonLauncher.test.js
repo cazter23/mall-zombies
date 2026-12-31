@@ -1,4 +1,4 @@
-// The Balloon Launcher (config/weapons.js balloonLauncher: claw-only, homing balloons that pop), in the real headless game through real input. Homing
+// The Balloon Launcher (config/weapons.ts balloonLauncher: claw-only, homing balloons that pop), in the real headless game through real input. Homing
 // itself has its own tests (ballistics.test.js) and so does the pop (blast.test.js); this checks the gun: no wall sells it, one pull is one balloon and
 // one shot, THE ROLE (fired well wide of a zombie it still finds it, where the same shot from the Bottle Rocket Bazooka misses), the pop never hurts
 // you, Play again leaves no balloon in the air, and the reload as the model shows it.
@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { weapons } from '../src/config/weapons.js';
-import { economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { economy } from '../src/config/economy.ts';
 import { clawMachine } from '../src/config/clawMachine.js';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { buildWeaponModel } from '../src/weapons/models/index.js';

@@ -9,8 +9,8 @@ import { attachmentFits } from '../src/weapons/upgrades.js';
 import { createEvents } from '../src/game/events.ts';
 import { createPricing } from '../src/game/pricing.js';
 import { createSaleTagView } from '../src/fx/saleTagView.js';
-import { economy, maxAliveForRound } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy, maxAliveForRound } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 
 // A tiny config so the numbers are easy to follow.

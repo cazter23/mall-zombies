@@ -1,8 +1,8 @@
 // =============================================================================
 // ZOMBIES CONFIG
 // Per-type zombie stats and looks (shopper, mallWalker), plus crowd, spawning and pathfinding settings.
-// Which types spawn in which rounds (and their health) is in economy.js -> zombieMix.
-// Health is NOT here: it comes from economy.js (zombieHealthForRound) so it
+// Which types spawn in which rounds (and their health) is in economy.ts -> zombieMix.
+// Health is NOT here: it comes from economy.ts (zombieHealthForRound) so it
 // scales with the round. Logic in src/zombies/ reads these; never hardcode.
 // =============================================================================
 

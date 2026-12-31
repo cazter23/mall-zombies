@@ -30,7 +30,7 @@ import { buildMovementCourse } from './movementCourse.js';
 import { createMoveTracker } from './moveTracker.js';
 import { BACK_OF_HOUSE, blockWallMaterial, worldUVs, dressInterior } from './backOfHouse.js';
 import { debug } from '../../config/debug.js';
-import { zombieHealthForRound } from '../../config/economy.js';
+import { zombieHealthForRound } from '../../config/economy.ts';
 
 const ARENA = {
   center: { x: 0, z: -100 }, // far south of the mall, out of sight behind its walls

@@ -2,12 +2,12 @@
 // RUN RULES: per-run simulation rule overrides, kept as plain JSON-serializable data so Save & Quit
 // can snapshot and restore them without mutating any module-level config/* singleton.
 //
-// Vanilla runs use DEFAULT_RUN_RULES (every field is a no-op relative to config/economy.js and
-// config/bosses.js). Alternate modes (Boss Rush, Custom Mutations) pass an override object into
+// Vanilla runs use DEFAULT_RUN_RULES (every field is a no-op relative to config/economy.ts and
+// config/bosses.ts). Alternate modes (Boss Rush, Custom Mutations) pass an override object into
 // g.setRunRules(overrides), which resolves and validates it once and resets the run.
 // =============================================================================
 
-import { bossTypes } from '../config/bosses.js';
+import { bossTypes } from '../config/bosses.ts';
 
 export type BossScheduleMode = 'standard' | 'gauntlet';
 

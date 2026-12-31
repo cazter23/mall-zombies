@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { createNavigation } from '../src/zombies/navigation.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { overlapsSolid } from '../src/world/collision.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { clawMachine as clawCfg } from '../src/config/clawMachine.js';
 
 function memoryStorage() {

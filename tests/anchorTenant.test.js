@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { bossRush } from '../src/config/bossRush.ts';
-import { bossTypes } from '../src/config/bosses.js';
+import { bossTypes } from '../src/config/bosses.ts';
 import { createBossRushShow } from '../src/fx/bossRushShow.js';
 import { getDeathReport } from '../src/config/deathReports.js';
 import { boutCardEmblemSvg } from '../src/ui/boutCardArt.js';

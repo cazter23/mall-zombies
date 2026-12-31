@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (first: it stubs the browser globals the gun models' canvases need)
 import { mergeByMaterial } from '../src/world/wallBuy.js';
 import { buildWeaponDisplay } from '../src/weapons/models/index.js';
-import { weapons } from '../src/config/weapons.js';
-import { economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { economy } from '../src/config/economy.ts';
 
 const meshes = (root) => { const out = []; root.traverse((o) => { if (o.isMesh) out.push(o); }); return out; };
 const bounds = (root) => { root.updateMatrixWorld(true); return new THREE.Box3().setFromObject(root, true); }; // (precise: rotated parts measured by their vertices)

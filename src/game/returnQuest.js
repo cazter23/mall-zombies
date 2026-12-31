@@ -5,7 +5,7 @@
 // The signs (game/features/refundSign.js) and the desk (game/features/returnsDesk.js) are the only things that drive it;
 // they read `stage`, `signDown`, `served`, `nextLabel` and call `shootSign`, `pullTicket`, `collect`, `cycleLabel`.
 import { returnQuest as cfg, returnLabel } from '../config/returnQuest.js';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 import { isReturnable } from '../weapons/gunStats.ts';
 import { returnToSender } from '../weapons/returnToSender.js';
 

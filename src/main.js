@@ -29,7 +29,7 @@ import { createRadioTicker } from './ui/radioTicker.js';
 import { tapeWear } from './audio/mallMusic.js';
 import { buildMinimapPlan, minimapState } from './game/minimapPlan.js';
 import { createDamageIndicatorQueue } from './ui/damageDirection.js';
-import { weapons, melee as meleeWeapons } from './config/weapons.js';
+import { weapons, melee as meleeWeapons } from './config/weapons.ts';
 import { createViewmodel } from './weapons/viewmodel.js';
 import { scopeOverlay } from './weapons/scope.js';
 import { createPlayerBody } from './player/body.js';

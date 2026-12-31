@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (stubs <canvas>)
 import { audio } from '../src/config/audio.js';
 import { gunSounds, soundUpgrades } from '../src/config/gunSounds.js';
-import { weapons, melee } from '../src/config/weapons.js';
+import { weapons, melee } from '../src/config/weapons.ts';
 import { kiosk } from '../src/config/kiosk.js';
 import { upgrades } from '../src/config/upgrades.js';
 import { workshopStuffings } from '../src/config/workshop.js';

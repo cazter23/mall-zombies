@@ -157,7 +157,7 @@ export const showpieces = {
 // The fitting-room picker (game/features/fittingRoomPicker.js): it closes by itself once you are this far from the mirror (metres).
 export const fittingRoomPicker = { closeDistance: 3 };
 
-// The WEAR-O-MATIC (arena survival only; where: config/arenas.js wardrobeMachine; the fee: economy.js wearOMatic): every item in
+// The WEAR-O-MATIC (arena survival only; where: config/arenas.js wardrobeMachine; the fee: economy.ts wearOMatic): every item in
 // one vending machine, for the arenas that have no racks or fitting rooms. It opens the fitting-room picker in shop mode: buy anything,
 // or change into anything you own, free (game/features/wardrobeFixtures.js buildWardrobeMachine).
 export const wardrobeMachine = {

@@ -13,7 +13,7 @@
 // =============================================================================
 
 import { kiosk } from '../../config/kiosk.js';
-import { zombieHealthForRound } from '../../config/economy.js';
+import { zombieHealthForRound } from '../../config/economy.ts';
 
 export function equipmentPower(round, power = kiosk.power) {
   return Math.pow(zombieHealthForRound(Math.max(1, round)) / power.baseHealth, power.exponent);

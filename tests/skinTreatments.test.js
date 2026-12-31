@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { skins, skinTreatments } from '../src/config/skins.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { peakGlow, roleColors } from '../src/weapons/models/skinTreatments.js';
 

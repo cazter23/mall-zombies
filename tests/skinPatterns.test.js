@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { skins, skinPatterns } from '../src/config/skins.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { printedSide, blankUv, sideUv, keepOuts } from '../src/weapons/models/skinPattern.js';
 import { resolveGunColors } from '../src/weapons/skinPalette.js';

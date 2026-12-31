@@ -141,7 +141,7 @@ function buildMeleeArm(meleeColors) {
 }
 
 /**
- * @param weaponDefs every gun the player can hold (config/weapons.js entries); a model is built for each
+ * @param weaponDefs every gun the player can hold (config/weapons.ts entries); a model is built for each
  * @param meleeDef   the box cutter
  * @param options.skinFor the base coat a gun wears (checked when it becomes active). A skinned model is built the first
  *                        time its gun is held in that skin, not at start-up: only the default looks are built up front.

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { parkingLot as config } from '../../config/parkingLot.js';
 import { closingTime } from '../../config/closingTime.js';
-import { economy } from '../../config/economy.js';
+import { economy } from '../../config/economy.ts';
 import { seededRandom } from '../../world/textures.js';
 import { buildParkingSurroundings } from './parkingSurroundings.js';
 import { buildParkingStreetDetails } from './parkingStreetDetails.js';

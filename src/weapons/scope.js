@@ -1,5 +1,5 @@
 // =============================================================================
-// SCOPE: a real telescopic sight for a gun with `scope` in config/weapons.js (the Stargazer 3000).
+// SCOPE: a real telescopic sight for a gun with `scope` in config/weapons.ts (the Stargazer 3000).
 // Three small pieces, each pure or nearly so, so they run headless and are tested alone (tests/scope.test.js):
 //
 //   scopeOverlay(scope, aimAmount)   0..1: how far the eyepiece fills the view. 0 below scope.overlayFrom, 1 when fully

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { parkingLot } from '../src/config/parkingLot.js';
-import { economy } from '../src/config/economy.js';
+import { economy } from '../src/config/economy.ts';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
 import { createRoomCulling } from '../src/fx/roomCulling.js';
 import { batchStatic } from '../src/world/staticBatch.js';

@@ -5,7 +5,7 @@ import { PlayerController } from '../src/player/controller.js';
 import { createPlayerStats } from '../src/player/stats.js';
 import { createMelee } from '../src/weapons/melee.js';
 import { createPlayerGun } from '../src/weapons/playerGun.js';
-import { weapons, melee as meleeDefs } from '../src/config/weapons.js';
+import { weapons, melee as meleeDefs } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.js';
 import { overlapsSolid } from '../src/world/collision.js';
 

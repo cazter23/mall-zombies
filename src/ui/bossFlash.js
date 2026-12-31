@@ -1,4 +1,4 @@
-import { bossComfort } from '../config/bosses.js';
+import { bossComfort } from '../config/bosses.ts';
 import { powerUps } from '../config/powerUps.js';
 
 export function flashPresentation(flash) {

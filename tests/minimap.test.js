@@ -220,9 +220,9 @@ test('minimapState and directory draw markers during a teaser, live sale, and Do
   assert.equal(minimapState(plan, g).sales.length, 0, 'no sale markers when idle');
 
   // Teaser for doors marks reachable adjacent shutter(s) as `soon: true`.
-  const groups = g.flashSales ? (await import('../src/config/economy.js')).economy.flashSales.groups : [];
+  const groups = g.flashSales ? (await import('../src/config/economy.ts')).economy.flashSales.groups : [];
   const origGroups = groups.slice();
-  const { economy } = await import('../src/config/economy.js');
+  const { economy } = await import('../src/config/economy.ts');
   economy.flashSales.groups = origGroups.filter((grp) => grp.id === 'doors');
   try {
     assert.equal(g.flashSales.teaseNow('category'), true);
@@ -237,7 +237,7 @@ test('minimapState and directory draw markers during a teaser, live sale, and Do
 
   // Doorbuster marks only that one open/reachable target with `doorbuster: true`, and removes it once bought.
   g.wallet.earn(10_000);
-  g.gun.give((await import('../src/config/weapons.js')).weapons.stapleGun);
+  g.gun.give((await import('../src/config/weapons.ts')).weapons.stapleGun);
   t.tick(30); // (a Doorbuster only goes to an item in reach, by the zombies' route field to you, which a tick draws)
   assert.equal(g.flashSales.startNow('doorbuster'), true);
   const dbState = minimapState(plan, g);

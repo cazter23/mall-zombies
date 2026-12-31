@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { feel } from '../src/config/feel.js';
 import { closingTime } from '../src/config/closingTime.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { TIER_IDS, withTier } from '../src/weapons/upgrades.js';
 import { save as saveConfig } from '../src/config/save.js';
 import { createCareerStats } from '../src/game/careerStats.js';

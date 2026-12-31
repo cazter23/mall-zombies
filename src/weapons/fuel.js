@@ -6,7 +6,7 @@
 // is new: the tank REFILLS BY ITSELF a moment after you stop blowing, and running it dry LOCKS the trigger until it has built up a little fuel
 // again (so an empty blower doesn't sputter one pulse a time).
 //
-// The numbers are the gun's `fuel` block in config/weapons.js:
+// The numbers are the gun's `fuel` block in config/weapons.ts:
 //   regenDelay      seconds after the last pulse before the tank starts to refill
 //   regenPerSecond  units per second while it refills
 //   restartAt       after running dry, the trigger stays locked until the tank holds this much

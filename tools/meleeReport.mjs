@@ -6,9 +6,9 @@
 // melee bonus on top (stats.meleeDamageMultiplier). Run it before and after retuning a tier.
 // =============================================================================
 
-import { melee } from '../src/config/weapons.js';
+import { melee } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
-import { economy, zombieHealthFor } from '../src/config/economy.js';
+import { economy, zombieHealthFor } from '../src/config/economy.ts';
 
 const def = melee.boxCutter;
 const ROUNDS = [1, 5, 10, 15, 20];

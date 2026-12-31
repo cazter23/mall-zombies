@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { bossTypes, bossVouchers } from '../src/config/bosses.js';
+import { bossTypes, bossVouchers } from '../src/config/bosses.ts';
 import { tierOf, withTier } from '../src/weapons/upgrades.js';
 import { dressManager, poseManager } from '../src/zombies/bosses/managerModel.js';
 import { createWhiteboardTexture, createMemoTexture, createEmployeeBadgeTexture } from '../src/zombies/bosses/managerArt.js';

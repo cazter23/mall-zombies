@@ -9,15 +9,15 @@ import { upgrades } from '../src/config/upgrades.js';
 import { wardrobeItems } from '../src/config/wardrobe.js';
 import { orderForm, workshopStuffings, workshopHearts, stuffingBlurb } from '../src/config/workshop.js';
 import { powerUps } from '../src/config/powerUps.js';
-import { economy } from '../src/config/economy.js';
-import { bossVouchers, bossTypes } from '../src/config/bosses.js';
+import { economy } from '../src/config/economy.ts';
+import { bossVouchers, bossTypes } from '../src/config/bosses.ts';
 import { attachmentCounterItem } from '../src/game/features/attachmentCounter.js';
 import { upgradeDeskItem } from '../src/game/features/upgradeDesk.js';
 import { TIER_IDS, attachmentLines, tierLines, renewalLines } from '../src/weapons/upgrades.js';
 import { ui } from '../src/config/ui.js';
 import * as THREE from 'three';
 import { clawMachine } from '../src/config/clawMachine.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { dt } from './helpers/headlessGame.js';
 
 const clean = (text, where) => {

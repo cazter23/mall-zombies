@@ -8,9 +8,9 @@
 // =============================================================================
 
 import { kiosk } from '../src/config/kiosk.js';
-import { economy, zombieHealthFor, zombieHealthForRound } from '../src/config/economy.js';
+import { economy, zombieHealthFor, zombieHealthForRound } from '../src/config/economy.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.js';
 import {
   ROUND_INCOME, TYPES, CROWD, products, price, charges, crowdFalloff, sodaBomb, sparklerCake, sentry, hitsToDeath, wrapShare,

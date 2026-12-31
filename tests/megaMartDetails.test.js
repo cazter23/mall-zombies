@@ -5,7 +5,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { createMapKit } from '../src/world/mapKit.js';
 import { buildMegaMartDetails, MART_FIXTURES } from '../src/maps/mall/megaMartDetails.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { economy } from '../src/config/economy.js';
+import { economy } from '../src/config/economy.ts';
 
 const bounds = (a, b) => new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b));
 

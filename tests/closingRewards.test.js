@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it gives Node the window the UI modules expect)
 import { skins, closingRewards, skinBadges, skinNotices, skinPatterns, skinTreatments, skinStorage, locker } from '../src/config/skins.js';
 import { challengeBoard as boardCfg } from '../src/config/challengeBoard.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createSkinSave } from '../src/game/skinSave.js';
 import { createChallenges } from '../src/game/challenges.js';

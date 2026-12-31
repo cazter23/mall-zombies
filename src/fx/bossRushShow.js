@@ -20,7 +20,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { bossComfort } from '../config/bosses.js';
+import { bossComfort } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
 import { look } from '../config/look.js';
 import { fontFor } from '../world/typeKit.js';

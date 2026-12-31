@@ -30,16 +30,16 @@ import { audio } from '../config/audio.js';
 import { checkColliderGrid } from '../world/colliderGrid.js';
 import { Vector3 } from 'three';
 import { powerUps as incentiveConfig } from '../config/powerUps.js';
-import { economy, maxAliveForRound } from '../config/economy.js';
+import { economy, maxAliveForRound } from '../config/economy.ts';
 import { upgrades } from '../config/upgrades.js';
-import { bossTiming, bossTypes } from '../config/bosses.js';
+import { bossTiming, bossTypes } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
 import { createBossDirector } from './bossDirector.js';
 import { configureBossVouchers } from './bossVouchers.js';
 import { createShutterSounds } from './shutterSounds.js';
 import { createDoorOpenings } from './doorOpenings.js';
 import { mascotGold, zombieSoundCues } from '../config/zombies.ts';
-import { weapons, melee as meleeWeapons } from '../config/weapons.js';
+import { weapons, melee as meleeWeapons } from '../config/weapons.ts';
 import { loadMap } from '../maps/index.js';
 import { createPlayerStats, resetPlayerStats } from '../player/stats.js';
 import { PlayerController } from '../player/controller.js';
@@ -153,7 +153,7 @@ export function createGame({
   // Per-run rule overrides (Boss Rush, Custom Mutations): plain JSON-serializable data, vanilla by default (game/runRules.ts).
   let runRules = DEFAULT_RUN_RULES;
   const getRules = () => runRules;
-  // Every price the player pays goes through here (base price from config/economy.js + any discount).
+  // Every price the player pays goes through here (base price from config/economy.ts + any discount).
   const pricing = createPricing({ getPriceMultiplier: () => runRules.priceMultiplier });
   // Points. Every gain/spend shows a "+60" / "-500" pop-up by the counter.
   const wallet = createWallet({

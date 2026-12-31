@@ -1,5 +1,5 @@
 // =============================================================================
-// BLAST: the explosion of a gun with `blast` in config/weapons.js (the Bottle Rocket Bazooka). Every other gun hits what its ray or ball touches;
+// BLAST: the explosion of a gun with `blast` in config/weapons.ts (the Bottle Rocket Bazooka). Every other gun hits what its ray or ball touches;
 // a blast hurts everything around a POINT. DOM-free and pure (tests/blast.test.js), so it runs headless; playerGun.js applies what it finds.
 //
 //   blastFalloff(distance, blast)       1 at the centre, blast.edgeFraction at blast.radius, 0 beyond (a straight line in between)

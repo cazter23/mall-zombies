@@ -22,7 +22,7 @@
 import { returnToSender } from './returnToSender.js';
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
-import { gunWeights } from '../config/weapons.js';
+import { gunWeights } from '../config/weapons.ts';
 import { Weapon } from './weapon.js';
 import { buildOf } from '../config/workshop.js';
 import { castShot } from './hitscan.js';
@@ -130,7 +130,7 @@ export function createPlayerGun({
   let switching = null;
 
   const ws = feel.weaponSwitch;
-  // How a gun handles (config/weapons.js gunWeights): its raise time and sprint-out time.
+  // How a gun handles (config/weapons.ts gunWeights): its raise time and sprint-out time.
   const weightOf = (def) => gunWeights[def.weight] ?? gunWeights.medium;
 
   function startSwitch(toIndex, fromSlot = slots[current]) {
@@ -819,7 +819,7 @@ export function createPlayerGun({
     },
 
     // Save & Quit (game/saveGame.js): each carried gun (and one away at Build-A-Blaster) as its config id, its mods (plain
-    // data) and its ammo. restore(data, defs) rebuilds them from `defs` (config/weapons.js), in hand, with no switch.
+    // data) and its ammo. restore(data, defs) rebuilds them from `defs` (config/weapons.ts), in hand, with no switch.
     serialize() {
       const slotData = (s) => ({
         id: s.base.id, loanerName: s.loaner ? s.base.name : null, mods: structuredClone(s.mods),

@@ -36,7 +36,7 @@ import { createMallProps } from './props.js';
 import { COLORS } from './palette.js';
 import { debug } from '../../config/debug.js';
 import { feel } from '../../config/feel.js';
-import { economy } from '../../config/economy.js';
+import { economy } from '../../config/economy.ts';
 import { lostFound } from '../../config/lostFound.js';
 import { returnQuest } from '../../config/returnQuest.js';
 import { wardrobeItems, wardrobeAnchor } from '../../config/wardrobe.js';
@@ -1055,14 +1055,14 @@ export function buildMall(scene, colliders) {
     })(),
   ];
   // Where weapons are bought off the wall (map features of kind 'wallBuy', game/features/wallBuy.js).
-  // `normal` points out of the wall; `weapon` is a config/weapons.js id. Prices live in economy.js.
+  // `normal` points out of the wall; `weapon` is a config/weapons.ts id. Prices live in economy.ts.
   const wallBuys = [
     // Cheap full-auto pistol in the going-out-of-business store
     { name: 'wallbuy_startRoom', zone: 'startRoom', weapon: 'priceGun', position: new THREE.Vector3(R.maxX - 0.02, 1.5, 10), normal: new THREE.Vector3(-1, 0, 0) },
     // The first real upgrade, on the hallway's south wall (east of the Food Court door): available as
     // soon as the start shutter is open, like it was in the old concourse.
     { name: 'wallbuy_hallway', zone: 'hallway', weapon: 'nailGun', position: new THREE.Vector3(11, 1.5, H.minZ + 0.02), normal: new THREE.Vector3(0, 0, 1) },
-    // The Mega Mart toy section. (A wall buy for a gun that isn't in config/weapons.js + economy.wallBuys
+    // The Mega Mart toy section. (A wall buy for a gun that isn't in config/weapons.ts + economy.wallBuys
     // is inert: game/features/wallBuy.js skips it.)
     { name: 'wallbuy_megaMart', zone: 'megaMart', weapon: 'foamDartBlaster', position: new THREE.Vector3(31.5, 1.5, M.maxZ - 0.02), normal: new THREE.Vector3(0, 0, -1) },
     // The Service Corridor's west wall near its dead end (between the lockers and the crates).

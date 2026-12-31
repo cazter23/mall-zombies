@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { bossTypes } from '../src/config/bosses.js';
+import { bossTypes } from '../src/config/bosses.ts';
 import { Zombie } from '../src/zombies/zombie.js';
 import { castShot } from '../src/weapons/hitscan.js';
 import { ANATOMY_GEOMETRIES } from '../src/zombies/zombieModel.js';

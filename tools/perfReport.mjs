@@ -81,7 +81,7 @@ function summariseProfile(profile) {
 
 // ---- The measured scenario -----------------------------------------------------------------------------------------
 const { headlessGame, dt } = await import(pathToFileURL(join(root, 'tests/helpers/headlessGame.js')).href);
-const { weapons } = await import(pathToFileURL(join(root, 'src/config/weapons.js')).href);
+const { weapons } = await import(pathToFileURL(join(root, 'src/config/weapons.ts')).href);
 
 const seconds = option('seconds', 20);
 const round = option('round', 28);

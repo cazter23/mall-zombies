@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { bossTypes, bossVouchers } from '../src/config/bosses.js';
-import { economy, zombieCountForRound } from '../src/config/economy.js';
+import { bossTypes, bossVouchers } from '../src/config/bosses.ts';
+import { economy, zombieCountForRound } from '../src/config/economy.ts';
 
 const cfg = bossTypes.guard;
 function fixture(t) {

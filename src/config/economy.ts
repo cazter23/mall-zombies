@@ -4,9 +4,344 @@
 // game/rounds.js, the zombie manager, and buyable things (doors, wall buys).
 // =============================================================================
 
-import { bossTypes } from './bosses.js';
+import { bossTypes } from './bosses.ts';
+import type { BossId } from './bosses.ts';
+import type { ZombieTypeId } from './zombies.ts';
 
-export const economy = {
+export type KillValueTypeId = ZombieTypeId | BossId;
+
+export type ZombieMixTypeId = 'shoplifter' | 'mallWalker' | 'cartPusher' | 'mannequin' | 'mascot';
+
+export interface EconomyPayoutsConfig {
+  nonLethalHit: number;
+  headshotKillBonus: number;
+  meleeKillBonus: number;
+  helmetPopBonus: number;
+}
+
+export type KillValuesConfig = Record<KillValueTypeId, number>;
+
+export interface ZombieMixShareRow {
+  fromRound: number;
+  share: number;
+}
+
+export interface ZombieMixEntryConfig {
+  fromRound?: number;
+  shareByRound?: ZombieMixShareRow[];
+  healthMultiplier: number;
+  introSpawnIndex?: number;
+  maxAlive?: number;
+}
+
+export interface ZombieMixConfig {
+  shoplifter: ZombieMixEntryConfig;
+  mallWalker: ZombieMixEntryConfig;
+  cartPusher: ZombieMixEntryConfig;
+  mannequin: ZombieMixEntryConfig;
+  mascot: ZombieMixEntryConfig;
+}
+
+export interface DoorsConfig {
+  parkingLot: number;
+  hallway: number;
+  megaMart: number;
+  foodCourt: number;
+  serviceCorridor: number;
+  departmentStore: number;
+  atrium: number;
+  upstairs: number;
+  cinema: number;
+}
+
+export interface WallBuyConfig {
+  weapon: number;
+  ammo: number;
+}
+
+export interface WallBuysConfig {
+  priceGun: WallBuyConfig;
+  nailGun: WallBuyConfig;
+  foamDartBlaster: WallBuyConfig;
+  confettiCannon: WallBuyConfig;
+  rivetRifle: WallBuyConfig;
+  coilNailer: WallBuyConfig;
+  barcodeScanner: WallBuyConfig;
+}
+
+export interface ClawPriceConfig {
+  grab: number;
+}
+
+export interface WorkshopUpgradesConfig {
+  ritual: number;
+  restuff: number;
+}
+
+export interface TierUpgradesConfig {
+  deluxe: number;
+  premium: number;
+  platinum: number;
+}
+
+export interface AttachmentUpgradesConfig {
+  extendedNozzle: number;
+  sawnOff: number;
+  laserPointer: number;
+  zoomLens: number;
+  gripTape: number;
+  wristband: number;
+  jumboPack: number;
+  speedLoader: number;
+}
+
+export interface UpgradesConfig {
+  workshop: WorkshopUpgradesConfig;
+  tiers: TierUpgradesConfig;
+  renewals: number[];
+  attachments: AttachmentUpgradesConfig;
+}
+
+export interface WardrobePricesConfig {
+  paperHat: number;
+  aviators: number;
+  glasses: number;
+  cardigan: number;
+  sandwichBoard: number;
+  hiVisVest: number;
+  lightUpSneakers: number;
+  orthopedicWalkers: number;
+  wheelieSneakers: number;
+  fannyPack: number;
+  foamFinger: number;
+  goldCard: number;
+}
+
+export interface WearOMaticConfig {
+  markup: number;
+}
+
+export interface AmmoCacheConfig {
+  price: number;
+  markup: number;
+}
+
+export interface SecondChanceConfig {
+  price: number;
+}
+
+export interface KioskPricesConfig {
+  sodaBomb: number;
+  bubbleWrap: number;
+  airHorn: number;
+  sparklerCake: number;
+  glitterBomb: number;
+  sentry: number;
+}
+
+export interface ClosingPricesConfig {
+  nightSafe: number;
+  validation: number;
+  returnsDesk: number;
+  returnsAmmo: number;
+}
+
+export interface HazardPricesConfig {
+  fountain: number;
+  fryer: number;
+  sprinklers: number;
+  paLure: number;
+  projector: number;
+}
+
+export interface FlashSaleGapConfig {
+  min: number;
+  max: number;
+}
+
+export interface FlashSaleDiscountRange {
+  min: number;
+  max: number;
+  step: number;
+}
+
+export interface FlashSaleLinesPaConfig {
+  kicker: string;
+  lines: string[];
+}
+
+export interface FlashSaleTextPaConfig {
+  kicker: string;
+  text: string;
+}
+
+export interface FlashSaleDoorbusterRushConfig {
+  baseCount: number;
+  perRound: number;
+  maxCount: number;
+  nearestMarkers: number;
+  maxMarkerDistance: number;
+  spawnIntervalSeconds: number;
+  retrySeconds: number;
+}
+
+export interface FlashSaleDoorbusterConfig {
+  enabled: boolean;
+  weight: number;
+  fromRound: number;
+  durationSeconds: number;
+  discounts: FlashSaleDiscountRange;
+  teaser: FlashSaleTextPaConfig;
+  start: FlashSaleTextPaConfig;
+  end: FlashSaleTextPaConfig;
+  sold: FlashSaleTextPaConfig;
+  reachShareOfWindow: number;
+  rush: FlashSaleDoorbusterRushConfig;
+}
+
+export interface FlashSaleWorldTagColorsConfig {
+  soonBg: string;
+  soonBorder: string;
+  soonInk: string;
+  saleBg: string;
+  saleBorder: string;
+  saleInk: string;
+  doorbusterBg: string;
+  doorbusterBorder: string;
+  doorbusterInk: string;
+}
+
+export interface FlashSaleWorldTagConfig {
+  maxNormal: number;
+  maxDoorbuster: number;
+  hoverY: number;
+  wallOffset: number;
+  doorOffset: number;
+  doorProbe: number;
+  beaconFloorDrop: number;
+  syncIntervalSeconds: number;
+  bobAmplitude: number;
+  bobSpeed: number;
+  spinSpeed: number;
+  doorbusterSpinSpeed: number;
+  doorbusterPulseSpeed: number;
+  doorbusterPulseAmplitude: number;
+  tagWidth: number;
+  tagHeight: number;
+  doorbusterWidth: number;
+  doorbusterHeight: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  fontSize: number;
+  minFontSize: number;
+  colors: FlashSaleWorldTagColorsConfig;
+}
+
+export interface FlashSaleGroupConfig {
+  id: string;
+  label: string;
+  categories: string[];
+  weight: number;
+  start: FlashSaleTextPaConfig;
+  end: FlashSaleTextPaConfig;
+}
+
+export interface FlashSalesConfig {
+  enabled: boolean;
+  firstDelaySeconds: number;
+  gapSeconds: FlashSaleGapConfig;
+  teaserSeconds: number;
+  durationSeconds: number;
+  retrySeconds: number;
+  discounts: FlashSaleDiscountRange;
+  teaser: FlashSaleLinesPaConfig;
+  doorbuster: FlashSaleDoorbusterConfig;
+  worldTag: FlashSaleWorldTagConfig;
+  groups: FlashSaleGroupConfig[];
+}
+
+export interface RoundClockInConfig {
+  action: string;
+  holdSeconds: number;
+  leadSeconds: number;
+  pa: FlashSaleLinesPaConfig;
+  fromRound: number;
+}
+
+export interface RoundLastShoppersPaConfig {
+  kicker: string;
+  priority: number;
+  lines: string[];
+}
+
+export interface RoundLastShoppersConfig {
+  count: number;
+  speedUp: boolean;
+  pa: RoundLastShoppersPaConfig;
+}
+
+export interface RoundsConfig {
+  firstRoundDelay: number;
+  breakSeconds: number;
+  clockIn: RoundClockInConfig;
+  spawnRetrySeconds: number;
+  lastShoppers: RoundLastShoppersConfig;
+}
+
+export interface WavesHealthConfig {
+  roundOne: number;
+  perRoundIncrease: number;
+  linearUntilRound: number;
+  multiplierAfter: number;
+}
+
+export interface WavesCountConfig {
+  base: number;
+  perRound: number;
+}
+
+export interface WavesSpawnDelayConfig {
+  earlyRounds: number[];
+  base: number;
+  decayPerRound: number;
+  minimum: number;
+}
+
+export interface WaveMaxAliveTierConfig {
+  fromRound: number;
+  max: number;
+}
+
+export interface WavesConfig {
+  health: WavesHealthConfig;
+  count: WavesCountConfig;
+  spawnDelay: WavesSpawnDelayConfig;
+  maxAlive: WaveMaxAliveTierConfig[];
+}
+
+export interface EconomyConfig {
+  startingPoints: number;
+  payouts: EconomyPayoutsConfig;
+  killValues: KillValuesConfig;
+  zombieMix: ZombieMixConfig;
+  doors: DoorsConfig;
+  wallBuys: WallBuysConfig;
+  claw: ClawPriceConfig;
+  discountRoundTo: number;
+  upgrades: UpgradesConfig;
+  wardrobe: WardrobePricesConfig;
+  wearOMatic: WearOMaticConfig;
+  ammoCache: AmmoCacheConfig;
+  secondChance: SecondChanceConfig;
+  kiosk: KioskPricesConfig;
+  closing: ClosingPricesConfig;
+  hazards: HazardPricesConfig;
+  flashSales: FlashSalesConfig;
+  rounds: RoundsConfig;
+  waves: WavesConfig;
+}
+
+export const economy: EconomyConfig = {
   startingPoints: 500,
 
   // Points earned from combat
@@ -55,7 +390,7 @@ export const economy = {
       maxAlive: 3,
     },
     // SUMMON ONLY (no fromRound / shareByRound: never in a wave): the Mall Walker is the bosses' backup now (Skylar's fans, Kettle's
-    // lockdown, the Last Customer: config/bosses.js). It was in the waves from round 4 at up to 30%, outrunning your walk: rounds
+    // lockdown, the Last Customer: config/bosses.ts). It was in the waves from round 4 at up to 30%, outrunning your walk: rounds
     // turned into running away (playtest, 13 November 2026).
     mallWalker: {
       healthMultiplier: 0.65,
@@ -395,7 +730,7 @@ export const economy = {
 
 // --- Helpers that turn the wave data above into numbers for a given round ---
 
-export function zombieHealthForRound(round) {
+export function zombieHealthForRound(round: number): number {
   const h = economy.waves.health;
   const linearRound = Math.min(round, h.linearUntilRound);
   const linearHealth = h.roundOne + h.perRoundIncrease * (linearRound - 1);
@@ -404,15 +739,21 @@ export function zombieHealthForRound(round) {
 }
 
 // Health of one zombie of `typeId` in `round` (special types scale the round's health; see zombieMix).
-export function zombieHealthFor(typeId, round) {
-  const multiplier = economy.zombieMix[typeId]?.healthMultiplier ?? bossTypes[typeId]?.healthMultiplier ?? 1;
+export function zombieHealthFor(typeId: string, round: number): number {
+  const mix = Object.hasOwn(economy.zombieMix, typeId)
+    ? economy.zombieMix[typeId as ZombieMixTypeId]
+    : undefined;
+  const boss = Object.hasOwn(bossTypes, typeId)
+    ? bossTypes[typeId as BossId]
+    : undefined;
+  const multiplier = mix?.healthMultiplier ?? boss?.healthMultiplier ?? 1;
   return Math.round(zombieHealthForRound(round) * multiplier);
 }
 
 // Which type the next spawn in `round` is, from zombieMix (`roll` 0..1, random by default).
-export function zombieTypeForRound(round, roll = Math.random()) {
-  for (const [typeId, mix] of Object.entries(economy.zombieMix)) {
-    if (!mix.shareByRound || round < mix.fromRound) continue; // (a summon-only type, the Mall Walker, is never rolled)
+export function zombieTypeForRound(round: number, roll: number = Math.random()): ZombieTypeId {
+  for (const [typeId, mix] of Object.entries(economy.zombieMix) as [ZombieMixTypeId, ZombieMixEntryConfig][]) {
+    if (!mix.shareByRound || round < mix.fromRound!) continue; // (a summon-only type, the Mall Walker, is never rolled)
     let share = 0;
     for (const row of mix.shareByRound) if (round >= row.fromRound) share = row.share;
     if (roll < share) return typeId;
@@ -421,18 +762,18 @@ export function zombieTypeForRound(round, roll = Math.random()) {
   return 'shopper';
 }
 
-export function zombieCountForRound(round) {
+export function zombieCountForRound(round: number): number {
   const c = economy.waves.count;
   return Math.round(c.base + c.perRound * (round - 1));
 }
 
-export function spawnDelayForRound(round) {
+export function spawnDelayForRound(round: number): number {
   const s = economy.waves.spawnDelay;
   if (round <= s.earlyRounds.length) return s.earlyRounds[round - 1];
   return Math.max(s.minimum, s.base * Math.pow(s.decayPerRound, round - 1));
 }
 
-export function maxAliveForRound(round) {
+export function maxAliveForRound(round: number): number {
   let max = economy.waves.maxAlive[0].max;
   for (const tier of economy.waves.maxAlive) {
     if (round >= tier.fromRound) max = tier.max;

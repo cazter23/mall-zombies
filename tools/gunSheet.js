@@ -1,8 +1,8 @@
 // Contact sheet for gun upgrade looks: `npm run dev`, then open /tools/gunSheet.html?gun=nailGun&view=left
 // One gun in eight states: plain, the three Extended Warranty tiers (+ Renewals), a Regular and an Overstuffed build, all four attachments, and everything at once.
-// gun = any id in config/weapons.js; view = left | right | front | top; stuffing = a stuffing id (the build's colour); heart = a Heart id (its badge).
+// gun = any id in config/weapons.ts; view = left | right | front | top; stuffing = a stuffing id (the build's colour); heart = a Heart id (its badge).
 import * as THREE from 'three';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { buildWeaponModel } from '../src/weapons/models/index.js';
 import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
 import { workshopStuffings } from '../src/config/workshop.js';

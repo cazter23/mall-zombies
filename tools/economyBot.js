@@ -25,7 +25,7 @@ import { headlessGame } from '../tests/helpers/headlessGame.js';
 import { tierOf, renewalsOf } from '../src/weapons/upgrades.js';
 import { buildOf } from '../src/config/workshop.js';
 import { productOf } from '../src/config/kiosk.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { sustainedDps } from './balance.js';
 import { closingTimeSim } from '../src/config/closingTimeSim.js';
 

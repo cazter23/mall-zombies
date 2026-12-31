@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { skins, skinStorage, skinNotices, gunSkin } from '../src/config/skins.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createSkinSave } from '../src/game/skinSave.js';
 import { createChallenges } from '../src/game/challenges.js';

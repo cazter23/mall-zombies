@@ -2,14 +2,14 @@
 // WALL BUY (map feature kind 'wallBuy'): a gun on the wall (chalk outline + the gun on pegs).
 // Hold interact to buy the gun, or (once you own it) to refill its ammo. Prices come from
 // g.pricing ('weapon' / 'ammo'). Only in an opened area, and hidden when you own it with full ammo.
-// A marker for a gun that doesn't exist yet in config/weapons.js (or has no price) is inert, and so is one for a `clawOnly` gun.
+// A marker for a gun that doesn't exist yet in config/weapons.ts (or has no price) is inert, and so is one for a `clawOnly` gun.
 //
-// feature: { kind: 'wallBuy', name, zone, weapon (config/weapons.js id), position, normal (out of the wall) }
+// feature: { kind: 'wallBuy', name, zone, weapon (config/weapons.ts id), position, normal (out of the wall) }
 // =============================================================================
 
 import { feel } from '../../config/feel.js';
-import { weapons } from '../../config/weapons.js';
-import { economy } from '../../config/economy.js';
+import { weapons } from '../../config/weapons.ts';
+import { economy } from '../../config/economy.ts';
 import { ui } from '../../config/ui.js';
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { createWallBuyDisplay } from '../../world/wallBuy.js';

@@ -1,6 +1,6 @@
 // Earned dynamic drops. No DOM/WebGL: the optional view only receives state.
 import { powerUps as defaults } from '../config/powerUps.js';
-import { bossVouchers } from '../config/bosses.js';
+import { bossVouchers } from '../config/bosses.ts';
 import { createFloorPickups } from './floorPickups.js';
 import { createIncentiveEffects } from './incentiveEffects.js';
 import { DEFAULT_RUN_RULES } from './runRules.ts';

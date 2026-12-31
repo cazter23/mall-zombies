@@ -6,7 +6,7 @@
 //   blowAway    what the blast does to one zombie: shove it back, and lay it down if it is close (the zombies' own stagger / slip, so no new state)
 //   createBlastPay  how often a zombie that keeps being blown pays the +10 for a hit (a stream must not pay +10 every pulse)
 //
-// The numbers are the gun's `cone` block in config/weapons.js; playerGun.js calls these once per pulse.
+// The numbers are the gun's `cone` block in config/weapons.ts; playerGun.js calls these once per pulse.
 // A target is anything shootable: { isAlive, hitboxes: [{ box, part }] } (and, for blowAway, a zombie's staggerAway / applySlip).
 // =============================================================================
 

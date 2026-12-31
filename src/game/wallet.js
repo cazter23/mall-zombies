@@ -4,7 +4,7 @@
 // weapons. Every change can notify a listener (the HUD shows "+60" pop-ups).
 // =============================================================================
 
-import { economy } from '../config/economy.js';
+import { economy } from '../config/economy.ts';
 
 export function createWallet({ onChange = null, getMultiplier = null, getStartingPoints = () => economy.startingPoints } = {}) {
   return {

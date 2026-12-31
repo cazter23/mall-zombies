@@ -38,7 +38,7 @@
 //          wobbling the tone by `index`: a falling index = a twang or a boing; a high one = a rattle or a buzz
 // Each layer rises to gain over `attack`, then fades exponentially over `decay`, starting `delay` after the play.
 //
-// Weapons refer to sounds by name (config/weapons.js -> sounds, reload events); so do zombie types
+// Weapons refer to sounds by name (config/weapons.ts -> sounds, reload events); so do zombie types
 // (config/zombies.js -> sounds) and the PA chime.
 // =============================================================================
 

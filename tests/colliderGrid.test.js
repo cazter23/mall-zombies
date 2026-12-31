@@ -9,7 +9,7 @@ import { moveAndCollide, overlapsSolid, hasHeadroom, markCollidersChanged } from
 import { cellFor, checkColliderGrid, boxesAtXZ, raycastColliders } from '../src/world/colliderGrid.js';
 import { castShot } from '../src/weapons/hitscan.js';
 import { perf } from '../src/config/performance.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 
 // A small seeded generator (never Math.random: three makes object ids with it while the map is built).
 function seeded(seed) {

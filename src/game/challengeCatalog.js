@@ -4,7 +4,7 @@
 // where ctx = { save, challenges, guideSave }: the skins' permanent record, the run's live counters, and the Survival Guide's record (which
 // holds lost property). `id` is what game/challengePins.js stores. An entry must cope with a ctx that lacks the record it reads.
 import { skins, gunSkin, closingRewards, challengeText, locker as lockerWords } from '../config/skins.js';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 import { challengeBoard as cfg } from '../config/challengeBoard.js';
 import { lostFoundProgress } from './lostFound.js';
 import { lostFound } from '../config/lostFound.js';

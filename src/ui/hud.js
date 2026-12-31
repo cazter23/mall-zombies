@@ -21,7 +21,7 @@ import { tierById, tierOf } from '../weapons/upgrades.js';
 import { createAnnouncements } from './announcements.js';
 import { ui } from '../config/ui.js';
 import { gunSkin, skinNotices } from '../config/skins.js';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 import { upgrades } from '../config/upgrades.js';
 import { iconSvg } from './outfitIcons.js';
 import { wardrobeLook } from '../config/wardrobe.js';

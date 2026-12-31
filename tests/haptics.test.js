@@ -6,7 +6,7 @@ import { createHaptics } from '../src/core/haptics.ts';
 import { createGamepad } from '../src/core/gamepad.ts';
 import { haptics as defaults } from '../src/config/haptics.js';
 import { settingDefs } from '../src/config/settings.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { Input } from '../src/core/input.ts';
 
 function fixture(actuator) {

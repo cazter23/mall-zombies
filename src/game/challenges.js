@@ -7,7 +7,7 @@
 // round has already earned (it travels with the save, in the skin record's `replay`), `replayed` is this attempt's count.
 // Only what an attempt earns beyond `credited` is new. A new round, or a run that never loaded a save, starts both empty.
 import { skins, gunSkin, skinNotices, challengeDebug } from '../config/skins.js';
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 
 // A kill counter: the gun named by the kill's weaponId (never the gun in hand), never a noRewards fan, and `test`.
 const killsWhere = test => ({ gunId, skin, advance }) => ({

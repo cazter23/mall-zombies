@@ -16,7 +16,7 @@ export class Weapon {
     this.justStartedCharging = false; // true on the tick a charge begins (triggers charge sound)
     this.reloadPhase = null; // shell-by-shell guns: 'start' (open up) -> 'shell' (one per cycle) -> 'end' (close up)
     this.reloadQueued = false; // a reload press during a burst waits for its last dart
-    this.def = def; // entry from config/weapons.js
+    this.def = def; // entry from config/weapons.ts
     this.stats = stats; // player stats (damageMultiplier, reloadSpeed)
     this.magazine = def.magazineSize;
     this.reserve = this.reserveCap;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { economy } from '../src/config/economy.js';
+import { economy } from '../src/config/economy.ts';
 import { createAreaUnlocks } from '../src/world/areaUnlocks.js';
 import { shutters } from '../src/config/shutters.js';
 

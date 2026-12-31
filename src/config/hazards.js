@@ -1,7 +1,7 @@
 // =============================================================================
 // ENVIRONMENTAL HAZARDS (docs/archive/hazards-plan.md): pay-to-trigger mall traps with cooldowns.
 // Every tunable number and player-facing prompt string for hazards lives here; base prices
-// live in config/economy.js (`economy.hazards`) and are read through `g.pricing.priceOf('hazard', id)`.
+// live in config/economy.ts (`economy.hazards`) and are read through `g.pricing.priceOf('hazard', id)`.
 // Switch models: game/features/hazardSwitches.js (one style per hazard, `switchStyle` below).
 // =============================================================================
 

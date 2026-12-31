@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { headlessGame } from './helpers/headlessGame.js';
-import { economy } from '../src/config/economy.js';
+import { economy } from '../src/config/economy.ts';
 import { kiosk } from '../src/config/kiosk.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import {

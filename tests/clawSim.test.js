@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POOL, MODES, simulate, clawCostPerGun, wallRouteCost, CLAW_ENTRY, seeded } from '../tools/clawOdds.js';
 import { clawMachine as cfg } from '../src/config/clawMachine.js';
-import { economy } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 
 const GRABS = 60_000;
 

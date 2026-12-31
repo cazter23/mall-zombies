@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
 import { createSkinSave } from '../src/game/skinSave.js';
 import { skins, challengeText, locker as cfg, skinStorage } from '../src/config/skins.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { createLocker, createLockerPreview } from '../src/ui/locker.js';
 import { padInput } from './helpers/padInput.js';
 

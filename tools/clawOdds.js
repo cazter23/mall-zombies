@@ -17,8 +17,8 @@
 // =============================================================================
 
 import { clawMachine as cfg } from '../src/config/clawMachine.js';
-import { economy } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { rollCapsules, prizePool, plushChanceFor, sweepSeconds, sweepPosition, laneAt } from '../src/game/features/clawMachine.js';
 
 export const TIMED_ERROR_SECONDS = 0.12;

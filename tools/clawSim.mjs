@@ -6,8 +6,8 @@
 // =============================================================================
 
 import { clawMachine as cfg } from '../src/config/clawMachine.js';
-import { economy } from '../src/config/economy.js';
-import { weapons } from '../src/config/weapons.js';
+import { economy } from '../src/config/economy.ts';
+import { weapons } from '../src/config/weapons.ts';
 import { MODES, POOL, TIMED_ERROR_SECONDS, CLAW_ENTRY, simulate, clawCostPerGun, wallRouteCost, wallPrice } from './clawOdds.js';
 
 const GRABS = 400_000;

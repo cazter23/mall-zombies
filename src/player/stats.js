@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { feel } from '../config/feel.js';
-import { weaponStatDefaults } from '../config/weapons.js';
+import { weaponStatDefaults } from '../config/weapons.ts';
 import { kiosk } from '../config/kiosk.js';
 
 // Bubble Wrap (Kiosk Kevin): its numbers are in config/kiosk.js bubbleWrap.

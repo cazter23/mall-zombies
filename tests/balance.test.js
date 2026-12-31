@@ -4,8 +4,8 @@
 // Pellet guns are measured from the hip, everything else aimed down sights; Shopper target, chest aim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weapons } from '../src/config/weapons.js';
-import { zombieHealthForRound, zombieCountForRound, economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { zombieHealthForRound, zombieCountForRound, economy } from '../src/config/economy.ts';
 import { sustainedDps, expectedShotDamage, shotsToKill, killsPerSecond, hitChance, magazineSeconds, reloadSeconds } from '../tools/balance.js';
 import { seededRandom } from '../src/world/textures.js';
 import { hitDamage } from '../src/weapons/gunStats.ts';

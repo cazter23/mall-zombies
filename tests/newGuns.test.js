@@ -6,10 +6,10 @@ import { createPlayerGun } from '../src/weapons/playerGun.js';
 import { withTier } from '../src/weapons/upgrades.js';
 import { damageFalloff as pelletDamageFalloff } from '../src/weapons/gunStats.ts';
 import { pelletSpreadDegrees } from '../src/weapons/aim.js';
-import { weapons, gunWeights } from '../src/config/weapons.js';
+import { weapons, gunWeights } from '../src/config/weapons.ts';
 import { audio } from '../src/config/audio.js';
 import { feel } from '../src/config/feel.js';
-import { economy, zombieHealthForRound } from '../src/config/economy.js';
+import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { createPlayerStats } from '../src/player/stats.js';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { createRunStats } from '../src/game/runStats.js';
@@ -519,7 +519,7 @@ test('upgrades stay through an ammo buy, and go with the gun (replaced) or the r
   assert.equal(f.gun.def.damage, weapons.stapleGun.damage);
 });
 
-test('gun weight: a light gun comes up and fires out of a sprint sooner than a heavy one (config/weapons.js gunWeights)', () => {
+test('gun weight: a light gun comes up and fires out of a sprint sooner than a heavy one (config/weapons.ts gunWeights)', () => {
   assert.equal(weapons.stapleGun.weight, 'light'); assert.equal(weapons.rivetRifle.weight, 'heavy'); assert.equal(weapons.stargazer.weight, 'veryHeavy');
   for (const [id, def] of Object.entries(weapons)) assert.ok(gunWeights[def.weight], `${id} has a known weight`);
   const order = ['light', 'medium', 'heavy', 'veryHeavy'].map((w) => gunWeights[w]);

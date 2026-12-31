@@ -1,5 +1,5 @@
 // =============================================================================
-// GUN UPGRADES CONFIG: Extended Warranty tiers + store attachments (prices: economy.js `upgrades`).
+// GUN UPGRADES CONFIG: Extended Warranty tiers + store attachments (prices: economy.ts `upgrades`).
 // Separate from Build-A-Blaster (the one special mod per gun, later). Upgrades belong to the CARRIED gun:
 // they stay through ammo buys and go when the gun is replaced or the run ends.
 //
@@ -42,7 +42,7 @@ export const upgrades = {
       lines: [{ effect: 'damage', text: '{Size} more damage' }, { effect: 'magazine', text: '{Size} bigger magazine' }, { effect: 'reload', text: 'Reloads {size} faster' }, { text: 'Run dry? Ammo replaced free, once a round' }] },
   ],
 
-  // WARRANTY RENEWALS: past Platinum, bought again and again at the Customer Service desk (prices: economy.js upgrades.renewals). Each one multiplies
+  // WARRANTY RENEWALS: past Platinum, bought again and again at the Customer Service desk (prices: economy.ts upgrades.renewals). Each one multiplies
   // the gun's damage and magazine a little more, so points still matter late in a run.
   renewals: { max: 10, effects: { damage: 1.09, magazine: 1.03 }, color: 0xd9885a, // (damage was 1.06: less than one round of zombie health growth, x1.075)
     lines: [{ effect: 'damage', text: '{Size} more damage' }, { effect: 'magazine', text: '{Size} bigger magazine' }] },

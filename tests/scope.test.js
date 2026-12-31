@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scopeOverlay, scopeSwayOffset, createScopeSway } from '../src/weapons/scope.js';
 import { createAim } from '../src/weapons/aim.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 
 const DEG = Math.PI / 180;
 const dt = 1 / 60;

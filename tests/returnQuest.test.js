@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { returnQuest as cfg, returnLabel } from '../src/config/returnQuest.js';
 import { closingTime } from '../src/config/closingTime.js';
 import { clawMachine } from '../src/config/clawMachine.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.js';
 import { audio } from '../src/config/audio.js';
 import { createEvents } from '../src/game/events.ts';

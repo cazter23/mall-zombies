@@ -57,7 +57,7 @@ export function mergeByMaterial(model) {
  * @param normal    unit vector pointing out of the wall
  * @param name      weapon name for the chalk label
  * @param gunModel  the gun (no hands), pointing down its -Z; it's hung sideways along the wall
- * @param cfg       { width, height, gunScale, standOff } (config/weapons.js -> wallBuyDisplay)
+ * @param cfg       { width, height, gunScale, standOff } (config/weapons.ts -> wallBuyDisplay)
  */
 export function createWallBuyDisplay({ position, normal, name, gunModel, cfg }) {
   const group = new THREE.Group();

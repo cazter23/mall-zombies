@@ -1,12 +1,12 @@
-// The Leaf Blower (config/weapons.js leafBlower: claw-only, a cone of wind on a fuel tank), in the real headless game through real input.
+// The Leaf Blower (config/weapons.ts leafBlower: claw-only, a cone of wind on a fuel tank), in the real headless game through real input.
 // Its engine pieces have their own tests (fuel.test.js, coneBlast.test.js); this checks the gun: no wall sells it, the stream pushes and drops
 // zombies and tickles them, the tank drains and refills, it pays points sensibly, and a new run puts everything back.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { weapons } from '../src/config/weapons.js';
-import { economy } from '../src/config/economy.js';
+import { weapons } from '../src/config/weapons.ts';
+import { economy } from '../src/config/economy.ts';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { upgrades } from '../src/config/upgrades.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';

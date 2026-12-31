@@ -1,5 +1,5 @@
 // =============================================================================
-// RUNG UP: the Barcode Scanner's mark (config/weapons.js barcodeScanner.rungUp).
+// RUNG UP: the Barcode Scanner's mark (config/weapons.ts barcodeScanner.rungUp).
 // Every zombie its beam hits and doesn't kill is RUNG UP for rungUp.seconds: it takes rungUp.damageTaken x damage from
 // everything (zombie.takeHit) and a kill while it is marked pays rungUp.killBonus on top of the kill's own pay. A new
 // beam restarts the clock. The mark lives on the zombie (zombie.applyRungUp / rungUpTimer); this system only listens:
@@ -9,7 +9,7 @@
 // fx/rungUpView.js draws the price tag over marked zombies (browser only). DOM-free: runs headless in tests.
 // =============================================================================
 
-import { weapons } from '../config/weapons.js';
+import { weapons } from '../config/weapons.ts';
 
 export function createRungUp({ events, wallet, runFrozen = () => false }) {
   const markOf = (weaponId) => weapons[weaponId]?.rungUp ?? null;

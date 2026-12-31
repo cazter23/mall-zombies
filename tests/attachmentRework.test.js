@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
 import { attachmentCounterItem } from '../src/game/features/attachmentCounter.js';
-import { weapons } from '../src/config/weapons.js';
+import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { attachmentFits, attachmentLines, withAttachment, withTier } from '../src/weapons/upgrades.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { Weapon } from '../src/weapons/weapon.js';
-import { economy } from '../src/config/economy.js';
+import { economy } from '../src/config/economy.ts';
 
 test('attachment Flash Sales stop being offered once every run unlock is owned', () => {
   const groups = economy.flashSales.groups;
