@@ -15,7 +15,7 @@ import {
   makeBoxMesh,
   makeFacetedLimbMesh,
   buildDeformedBoxGeometry,
-} from '../../player/body.js';
+} from '../../player/body.ts';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 

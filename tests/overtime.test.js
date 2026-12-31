@@ -8,7 +8,7 @@ import { headlessGame, snapshot } from './helpers/headlessGame.js';
 import { closingTime } from '../src/config/closingTime.js';
 import { bossTypes } from '../src/config/bosses.ts';
 import { zombieHealthFor } from '../src/config/economy.ts';
-import { pointsForHit } from '../src/game/wallet.js';
+import { pointsForHit } from '../src/game/wallet.ts';
 
 const { healthPerRound, killPay } = closingTime.overtime;
 const bossIds = Object.keys(closingTime.lines);

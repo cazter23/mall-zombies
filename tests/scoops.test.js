@@ -1,5 +1,5 @@
 // Scoops (config/zombies.js mascotVariants.scoops.melt, game/meltTrail.js) and the surface-slow collector
-// (game/surfaceSlows.js). Checked: puddles every dropEvery while he walks (twice as often bare-headed, none piled up
+// (game/surfaceSlows.ts). Checked: puddles every dropEvery while he walks (twice as often bare-headed, none piled up
 // while he stands); a player standing in one is slowed, outside or as a zombie nothing; with the Janitor's wet floor
 // the lowest factor wins; the pool never grows; and round end, death and Play again clear it.
 import test from 'node:test';
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { bossTypes } from '../src/config/bosses.ts';
 import { mascotTypes, mascotVariants } from '../src/config/zombies.ts';
-import { createSurfaceSlows } from '../src/game/surfaceSlows.js';
+import { createSurfaceSlows } from '../src/game/surfaceSlows.ts';
 
 const type = mascotTypes.scoops;
 const melt = type.mascot.melt;

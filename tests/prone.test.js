@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { PlayerController } from '../src/player/controller.js';
-import { createPlayerStats } from '../src/player/stats.js';
+import { PlayerController } from '../src/player/controller.ts';
+import { createPlayerStats } from '../src/player/stats.ts';
 import { feel } from '../src/config/feel.js';
 import { overlapsSolid } from '../src/world/collision.js';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { Zombie } from '../src/zombies/zombie.js';
-import { createPlayerBody } from '../src/player/body.js';
+import { createPlayerBody } from '../src/player/body.ts';
 import { createGamepad } from '../src/core/gamepad.ts';
 import { Input } from '../src/core/input.ts';
 

@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { samplePose } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.js';
-import { buildDeformedBoxGeometry } from '../../player/body.js';
+import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.js';
 import { drawType } from '../../world/typeKit.js';
 

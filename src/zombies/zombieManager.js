@@ -4,7 +4,7 @@
 // navigation, handing out surround slots near the player, ticking each zombie,
 // keeping zombies from overlapping each other or the player (never through
 // walls), adding/removing them from the shootables list, and death effects.
-// Waves (how many, how often, which type) are decided by game/rounds.js, which calls spawn(typeId).
+// Waves (how many, how often, which type) are decided by game/rounds.ts, which calls spawn(typeId).
 // =============================================================================
 
 import * as THREE from 'three';

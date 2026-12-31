@@ -415,7 +415,7 @@ test('Boss Rush PA discipline: silences mall chatter, replaces stale boss lines 
   timerCb?.();
   assert.equal(shown.length, beforeEnd, 'no queued backlog plays after the live boss line finishes');
 
-  // rounds.js never emits waveEnding during a Boss Rush wave, and stragglers stays inactive.
+  // rounds.ts never emits waveEnding during a Boss Rush wave, and stragglers stays inactive.
   let waveEnded = 0;
   g.events.on('waveEnding', () => { waveEnded += 1; });
   g.rounds.endBreak(0);

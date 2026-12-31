@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { kiosk } from '../src/config/kiosk.js';
 import { equipmentPower } from '../src/game/equipment/equipmentDamage.js';
-import { pointsForHit } from '../src/game/wallet.js';
+import { pointsForHit } from '../src/game/wallet.ts';
 import { hasStatNumber } from '../src/config/effectWords.js';
 
 const glitter = kiosk.products.glitterBomb;

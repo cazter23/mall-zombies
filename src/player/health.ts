@@ -8,17 +8,65 @@
 // =============================================================================
 
 import { feel } from '../config/feel.js';
-import { armourDefaults } from './stats.js';
+import { armourDefaults } from './stats.ts';
+import type { PlayerStats } from './stats.ts';
 
-export function createPlayerHealth({ stats, onDeath, onRegenStart = null }) {
+/** The stats fields health reads and writes. */
+export type PlayerHealthStats = Pick<PlayerStats, 'health' | 'maxHealth' | 'regenDelay' | 'regenRate'> & Partial<Pick<PlayerStats, 'maxArmourLayers' | 'armourLayerStrength'>>;
+
+/** What killed the player (read by the death receipt: config/deathReports.js). */
+export interface PlayerDeathSource {
+  type?: string;
+  id?: string;
+  variant?: string;
+  boss?: string | null;
+  fall?: boolean;
+  weaponId?: string;
+  [key: string]: unknown;
+}
+
+/** Result of letting Bubble Wrap absorb part of a hit. */
+export interface ArmourAbsorbResult {
+  damage: number;
+  popped: number;
+}
+
+/** Options supplied to createPlayerHealth. */
+export interface PlayerHealthOptions {
+  stats: PlayerHealthStats;
+  onDeath: (source: PlayerDeathSource | null) => void;
+  onRegenStart?: (() => void) | null;
+}
+
+/** The player's health, regeneration, death state and Bubble Wrap layers. */
+export interface PlayerHealth {
+  readonly regenWaitFraction: number | null;
+  invulnerable: boolean;
+  readonly isReviveProtected: boolean;
+  readonly armour: number[];
+  readonly maxArmourLayers: number;
+  addArmour(count?: number): number;
+  restoreArmour(layers: readonly number[]): void;
+  absorb(amount: number): ArmourAbsorbResult;
+  readonly isDead: boolean;
+  readonly killedBy: PlayerDeathSource | null;
+  readonly fraction: number;
+  takeDamage(amount: number, source?: PlayerDeathSource | null): void;
+  update(dt: number): void;
+  readonly overlay: number;
+  revive(seconds: number): void;
+  reset(): void;
+}
+
+export function createPlayerHealth({ stats, onDeath, onRegenStart = null }: PlayerHealthOptions): PlayerHealth {
   let sinceHit = Infinity; // seconds since the last hit (regen waits for stats.regenDelay)
   let regenerating = false; // health is climbing back (onRegenStart fires once each time that begins)
   let flash = 0; // seconds left on the red hit flash
   let time = 0; // for the low-health pulse
   let dead = false;
-  let killedBy = null; // source of the lethal blow ({ type, id, variant, boss, fall })
+  let killedBy: PlayerDeathSource | null = null; // source of the lethal blow ({ type, id, variant, boss, fall })
   let reviveProtection = 0;
-  const armour = [];
+  const armour: number[] = [];
 
   return {
     get regenWaitFraction() {

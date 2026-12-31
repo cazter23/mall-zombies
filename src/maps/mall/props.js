@@ -777,7 +777,7 @@ export function createMallProps(kit) {
   /**
    * A glass balustrade standing on a floor at `floorY`, filling x0..x1 / z0..z1 (thin along one axis): solid to walking
    * (1.5m: taller than a jump peaks), see-through, and bullets pass (ignoreShots). Used round escalator wells and balconies.
-   * `ledge`: a jump at it climbs over and drops to the floor below (player/vault.js), if there is open floor to land on.
+   * `ledge`: a jump at it climbs over and drops to the floor below (player/vault.ts), if there is open floor to land on.
    */
   function railing(x0, z0, x1, z1, floorY) {
     const collider = addCollider(x0, floorY, z0, x1, floorY + 1.5, z1);

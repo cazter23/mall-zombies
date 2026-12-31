@@ -1,7 +1,7 @@
 // =============================================================================
 // ECONOMY CONFIG
-// Points, prices, round timing and wave scaling. Read by game/wallet.js,
-// game/rounds.js, the zombie manager, and buyable things (doors, wall buys).
+// Points, prices, round timing and wave scaling. Read by game/wallet.ts,
+// game/rounds.ts, the zombie manager, and buyable things (doors, wall buys).
 // =============================================================================
 
 import { bossTypes } from './bosses.ts';
@@ -446,7 +446,7 @@ export const economy: EconomyConfig = {
   // won 1.52x that: docs/economy-report.md, D).
   claw: { grab: 1500 },
 
-  // Discounted prices (Flash Sales, game/pricing.js) are rounded to the nearest multiple of this.
+  // Discounted prices (Flash Sales, game/pricing.ts) are rounded to the nearest multiple of this.
   discountRoundTo: 10,
 
   // Gun upgrades (what they do: config/upgrades.js). Tiers are bought one at a time for the gun in your hand;
@@ -497,7 +497,7 @@ export const economy: EconomyConfig = {
   },
 
   // FLASH SALES (game/flashSales.js): the mall PA announces a discount on one group of prices for a while. Times are
-  // play time (not while paused or dead). `groups`: id, label, categories (pricing categories, game/pricing.js),
+  // play time (not while paused or dead). `groups`: id, label, categories (pricing categories, game/pricing.ts),
   // weight (how likely), and the PA lines ({pct} = the discount). A sale is a PRICE, so it is the one place a percentage is still shown (the words-only rule covers what upgrades DO: config/effectWords.js). A group is skipped when it would be useless right
   // now (every door already open, every wall gun owned, every gun already Platinum).
   flashSales: {

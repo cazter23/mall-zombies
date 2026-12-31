@@ -1,34 +1,270 @@
 // Earned dynamic drops. No DOM/WebGL: the optional view only receives state.
+import * as THREE from 'three';
 import { powerUps as defaults } from '../config/powerUps.js';
 import { bossVouchers } from '../config/bosses.ts';
+import type { BossRewardId, BossVoucherConfig, BossVoucherId } from '../config/bosses.ts';
 import { createFloorPickups } from './floorPickups.js';
 import { createIncentiveEffects } from './incentiveEffects.js';
 import { DEFAULT_RUN_RULES } from './runRules.ts';
+import type { RunRules } from './runRules.ts';
+import type { EventBus, PaAnnouncement, ZombieLike } from './events.ts';
+import type { PlayerStats } from '../player/stats.ts';
+import type { Wallet } from './wallet.ts';
+import type { Pricing } from './pricing.ts';
+import type { ColliderList } from '../player/vault.ts';
+
+/** Every incentive id in config/powerUps.js. */
+export type PowerUpId = keyof typeof defaults.types;
+
+/** A pickup's id: an incentive or a boss's reward (voucher / spill cleanup). */
+export type PowerUpPickupId = PowerUpId | BossRewardId;
+
+/** An incentive's tier. */
+export type PowerUpTier = 'common' | 'jackpot';
+
+/** A per-type need curve (need-weighted common selection). */
+export interface PowerUpNeedConfig {
+  startBelowFraction?: number;
+  maxAtFraction?: number;
+  maxMultiplier?: number;
+  minRatio?: number;
+  idealRatio?: number;
+  maxRatio?: number;
+  excludeKinds?: readonly string[];
+}
+
+/** A PA announcement attached to an incentive. */
+export interface PowerUpPaLine {
+  kicker: string;
+  text: string;
+}
+
+/** One incentive's config entry. */
+export interface PowerUpTypeDef {
+  tier: string;
+  name: string;
+  weight: number;
+  sound: string;
+  pa: PowerUpPaLine;
+  magazineFraction?: number;
+  need?: PowerUpNeedConfig;
+  [key: string]: unknown;
+}
+
+/** The incentive config (config/powerUps.js). */
+export type PowerUpConfig = typeof defaults;
+
+/** A dropped incentive/voucher waiting on clear floor. */
+export interface PowerUpPickup {
+  id: PowerUpPickupId;
+  position: THREE.Vector3;
+  remaining: number;
+  age: number;
+  bossReward?: boolean;
+}
+
+/** A queued reward outside the meter (a boss's or an Employee of the Month's). */
+export interface PowerUpOwedReward {
+  id: PowerUpPickupId;
+  position: THREE.Vector3;
+}
+
+/** An active temporary benefit or target mark (from game/incentiveEffects.js). */
+export interface PowerUpEffect {
+  id: string;
+  position: THREE.Vector3;
+  remaining: number;
+  elapsed: number;
+  charges?: number;
+  radius?: number;
+  bossReward?: boolean;
+  modifiers?: Record<string, number>;
+  healing?: number;
+  targets?: ZombieLike[];
+  held?: boolean;
+  pulse?: number;
+  [key: string]: unknown;
+}
+
+/** The Employee of the Hour meter snapshot emitted on 'powerUpMeter'. */
+export interface PowerUpMeterState {
+  progress: number;
+  round: number;
+  unlocked: boolean;
+  available: boolean;
+  capped: boolean;
+  nearFull: boolean;
+  dropped: number;
+  maxPerRound: number;
+  silent: boolean;
+}
+
+/** Options for a meter snapshot (silent = no near-full chime). */
+export interface PowerUpMeterOptions {
+  silent?: boolean;
+}
+
+/** Plain-data power-up state saved by Save & Quit. */
+export interface PowerUpsSnapshot {
+  round: number;
+  earned: number;
+  threshold: number;
+  dropped: number;
+  lastType: string | null;
+  lastWasJackpot: boolean;
+  rotation: string[];
+  jackpotRotation: string[];
+  owed: { id: PowerUpPickupId; position: number[] }[];
+}
+
+/** The floor pickup helpers powerUps uses. */
+export interface FloorPickupApi {
+  findPosition(at: THREE.Vector3): THREE.Vector3 | null;
+  clearLine(a: THREE.Vector3, b: THREE.Vector3): boolean;
+  reached(player: PowerUpPlayer, position: THREE.Vector3): boolean;
+}
+
+/** The incentive benefit controller powerUps owns. */
+export interface PowerUpBenefits {
+  readonly active: PowerUpEffect[];
+  useful(id: string): boolean;
+  start(id: string, position: THREE.Vector3, bossReward?: boolean): boolean;
+  detonateClearance(position: THREE.Vector3): void;
+  stripModifiers<T extends object>(targetStats: T): T;
+  cleanSpill(position: THREE.Vector3): boolean;
+  clearBossRewards(): void;
+  update(dt: number): void;
+  reset(reason?: string): void;
+  dispose(): void;
+}
+
+export interface PowerUpPlayer {
+  position: THREE.Vector3;
+  prevPosition?: THREE.Vector3 | null;
+  yaw?: number;
+  isSprinting?: boolean;
+}
+
+export interface PowerUpWeapon {
+  def: { magazineSize: number };
+  readonly reserveCap: number;
+  magazine: number;
+  reserve: number;
+  readonly isReloading: boolean;
+  readonly isShellReload: boolean;
+}
+
+export interface PowerUpGun {
+  readonly slots: readonly string[];
+  readonly weapon: PowerUpWeapon;
+  weaponFor(slotId: string): PowerUpWeapon;
+  restock(magazineFraction: number): void;
+}
+
+export interface PowerUpZombies {
+  zombies: readonly ZombieLike[];
+}
+
+export interface PowerUpRunState {
+  over: boolean;
+  mode?: string | null;
+  assisted?: boolean;
+  [key: string]: unknown;
+}
+
+export interface PowerUpBuyable {
+  kind: string;
+  cost: number;
+}
+
+export interface PowerUpInteractions {
+  buyables?(): readonly PowerUpBuyable[];
+}
+
+export interface PowerUpView {
+  update(pickup: PowerUpPickup | null, dt?: number, effects?: readonly PowerUpEffect[]): void;
+  dispose(): void;
+}
+
+/** Options supplied to createPowerUps. */
+export interface PowerUpsOptions {
+  events: EventBus;
+  player: PowerUpPlayer;
+  gun: PowerUpGun;
+  zombies: PowerUpZombies;
+  colliders: ColliderList;
+  state: PowerUpRunState;
+  stats: PlayerStats;
+  pricing?: Pricing | null;
+  wallet?: Pick<Wallet, 'points' | 'earn'> | null;
+  interactions?: PowerUpInteractions | null;
+  config?: PowerUpConfig;
+  random?: () => number;
+  view?: PowerUpView | null;
+  areaAt?: ((point: THREE.Vector3) => string | null) | null;
+  getRules?: () => Readonly<RunRules>;
+}
+
+/** The power-up controller returned by createPowerUps. */
+export interface PowerUpsController {
+  readonly pickup: PowerUpPickup | null;
+  readonly effects: PowerUpEffect[];
+  readonly progress: number;
+  readonly dropsThisRound: number;
+  readonly round: number;
+  readonly available: boolean;
+  readonly lastWasJackpot: boolean;
+  cleanSpill(position: THREE.Vector3): void;
+  stripEffectModifiers<T extends object>(targetStats: T): T;
+  debugDrop(id: string, at?: THREE.Vector3): boolean;
+  update(dt: number): void;
+  serialize(): PowerUpsSnapshot;
+  restore(data: PowerUpsSnapshot): void;
+  reset(): void;
+  dispose(): void;
+}
 
 // `areaAt(point)`: the map's area at a point (map.areaAt), for Store-Wide Clearance; null without one (it then uses its radius).
-export function createPowerUps({ events, player, gun, zombies, colliders, state, stats, pricing, wallet, interactions = null, config = defaults, random = Math.random, view = null, areaAt = null, getRules = () => DEFAULT_RUN_RULES }) {
+export function createPowerUps({
+  events,
+  player,
+  gun,
+  zombies,
+  colliders,
+  state,
+  stats,
+  pricing,
+  wallet,
+  interactions = null,
+  config = defaults,
+  random = Math.random,
+  view = null,
+  areaAt = null,
+  getRules = (): Readonly<RunRules> => DEFAULT_RUN_RULES,
+}: PowerUpsOptions): PowerUpsController {
   let round = 0;
   let earned = 0;
-  let threshold;
+  let threshold: number;
   let dropped = 0;
-  let lastType = null;
+  let lastType: string | null = null;
   let lastWasJackpot = false;
-  let pickup = null;
+  let pickup: PowerUpPickup | null = null;
   let clock = 0;
   let lastKillAt = -Infinity;
-  let pendingPosition = null;
-  const bossRewards = []; // rewards outside the meter, waiting for clear floor: a boss's, an Employee of the Month's
-  let seen = new WeakSet();
-  let rotation = [];
-  let jackpotRotation = [];
-  const allIds = () => Object.keys(config.types);
-  const commonIds = () => allIds().filter(id => config.types[id].tier !== 'jackpot');
-  const jackpotIds = () => allIds().filter(id => config.types[id].tier === 'jackpot');
-  const { findPosition, clearLine, reached } = createFloorPickups(colliders, config);
-  const nextThreshold = () => config.threshold.min + random() * (config.threshold.max - config.threshold.min);
+  let pendingPosition: THREE.Vector3 | null = null;
+  const bossRewards: PowerUpOwedReward[] = []; // rewards outside the meter, waiting for clear floor: a boss's, an Employee of the Month's
+  let seen = new WeakSet<ZombieLike>();
+  let rotation: string[] = [];
+  let jackpotRotation: string[] = [];
+  const types: Record<string, PowerUpTypeDef> = config.types;
+  const allIds = (): string[] => Object.keys(types);
+  const commonIds = (): string[] => allIds().filter(id => types[id].tier !== 'jackpot');
+  const jackpotIds = (): string[] => allIds().filter(id => types[id].tier === 'jackpot');
+  const { findPosition, clearLine, reached } = createFloorPickups(colliders, config) as FloorPickupApi;
+  const nextThreshold = (): number => config.threshold.min + random() * (config.threshold.max - config.threshold.min);
   threshold = nextThreshold();
 
-  function totalAmmoFraction() {
+  function totalAmmoFraction(): number {
     let held = 0, cap = 0;
     for (const slotId of gun.slots) {
       const w = gun.weaponFor(slotId);
@@ -39,14 +275,16 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
     return cap > 0 ? held / cap : 1;
   }
 
-  function deficitFactor(fraction, need) {
-    const span = need.startBelowFraction - need.maxAtFraction;
-    if (span <= 0) return fraction <= need.maxAtFraction ? need.maxMultiplier : 1;
-    const t = Math.max(0, Math.min(1, (need.startBelowFraction - fraction) / span));
-    return 1 + t * (need.maxMultiplier - 1);
+  function deficitFactor(fraction: number, need: PowerUpNeedConfig): number {
+    const startBelow = need.startBelowFraction!;
+    const maxAt = need.maxAtFraction!;
+    const span = startBelow - maxAt;
+    if (span <= 0) return fraction <= maxAt ? need.maxMultiplier! : 1;
+    const t = Math.max(0, Math.min(1, (startBelow - fraction) / span));
+    return 1 + t * (need.maxMultiplier! - 1);
   }
 
-  function proximityFactor(need) {
+  function proximityFactor(need: PowerUpNeedConfig): number {
     const points = wallet?.points ?? 0;
     const buyables = interactions?.buyables?.() ?? [];
     if (points <= 0 || !buyables.length) return 1;
@@ -54,60 +292,63 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
     for (const item of buyables) {
       if (need.excludeKinds?.includes(item.kind) || item.cost <= 0) continue;
       const ratio = points / item.cost;
-      if (ratio <= need.minRatio || ratio >= need.maxRatio) continue;
-      const t = ratio <= need.idealRatio
-        ? (ratio - need.minRatio) / Math.max(1e-6, need.idealRatio - need.minRatio)
-        : (need.maxRatio - ratio) / Math.max(1e-6, need.maxRatio - need.idealRatio);
+      const minRatio = need.minRatio!;
+      const idealRatio = need.idealRatio!;
+      const maxRatio = need.maxRatio!;
+      if (ratio <= minRatio || ratio >= maxRatio) continue;
+      const t = ratio <= idealRatio
+        ? (ratio - minRatio) / Math.max(1e-6, idealRatio - minRatio)
+        : (maxRatio - ratio) / Math.max(1e-6, maxRatio - idealRatio);
       if (t > best) best = t;
     }
-    return 1 + best * (need.maxMultiplier - 1);
+    return 1 + best * (need.maxMultiplier! - 1);
   }
 
-  const NEED_EVALUATORS = {
+  const NEED_EVALUATORS: Record<string, (need: PowerUpNeedConfig) => number> = {
     paidBreak: (need) => deficitFactor(stats.maxHealth > 0 ? stats.health / stats.maxHealth : 1, need),
     stockroomDelivery: (need) => deficitFactor(totalAmmoFraction(), need),
     employeeDiscount: (need) => proximityFactor(need),
   };
 
-  function effectiveWeight(id) {
-    const def = config.types[id];
+  function effectiveWeight(id: string): number {
+    const def = types[id];
     if (def.tier === 'jackpot') return def.weight; // need weights never increase jackpot odds
     const evaluate = def.need && NEED_EVALUATORS[id];
     if (!evaluate) return def.weight;
     const { minFactor, maxFactor } = config.needWeight;
-    return def.weight * Math.max(minFactor, Math.min(maxFactor, evaluate(def.need)));
+    return def.weight * Math.max(minFactor, Math.min(maxFactor, evaluate(def.need!)));
   }
 
-  function weightedPick(pool) {
+  function weightedPick(pool: readonly string[]): string | null {
     if (!pool.length) return null;
-    let pick = random() * pool.reduce((sum, id) => sum + effectiveWeight(id), 0);
+    let pick = random() * pool.reduce((sum: number, id: string) => sum + effectiveWeight(id), 0);
     for (const id of pool) {
       pick -= effectiveWeight(id);
       if (pick <= 0) return id;
     }
-    return pool.at(-1);
+    return pool.at(-1)!;
   }
 
-  function useful(id) {
+  function useful(id: string): boolean {
     if (!benefits.useful(id)) return false;
     if (id !== 'stockroomDelivery') return true;
     return gun.slots.some((slotId) => {
       const w = gun.weaponFor(slotId);
       const max = w.def.magazineSize + w.reserveCap;
       const canAdd = w.reserve < w.reserveCap || (w === gun.weapon && !w.isReloading && !w.isShellReload
-        && w.magazine < Math.ceil(w.def.magazineSize * config.types.stockroomDelivery.magazineFraction));
+        && w.magazine < Math.ceil(w.def.magazineSize * types.stockroomDelivery.magazineFraction!));
       return canAdd && w.magazine + w.reserve < max * config.nearFullFraction;
     });
   }
 
-  function nextInBag(bag, allOfTier, eligible) {
+  function nextInBag(bag: string[], allOfTier: readonly string[], eligible: readonly string[]): string | null {
     // A weighted shuffled bag: finish eligible entries before replenishing it so
     // newly useful rewards join the next cycle rather than starving the others.
-    if (!bag.some(id => eligible.includes(id) && id !== lastType)) {
+    if (!bag.some((id: string) => eligible.includes(id) && id !== lastType)) {
       bag.length = 0;
       bag.push(...allOfTier);
     }
-    const pool = bag.filter(id => eligible.includes(id) && id !== lastType);
+    const pool = bag.filter((id: string) => eligible.includes(id) && id !== lastType);
     const id = weightedPick(pool);
     if (!id) return null;
     const idx = bag.indexOf(id);
@@ -115,15 +356,15 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
     return id;
   }
 
-  function canRollJackpot() {
+  function canRollJackpot(): boolean {
     const jp = config.jackpot;
     if (!jp || round < jp.firstRound || lastWasJackpot) return false;
     return jackpotIds().some(useful);
   }
 
-  function chooseType() {
+  function chooseType(): string | null {
     const jackpots = canRollJackpot() ? jackpotIds().filter(useful) : [];
-    if (jackpots.length && random() < config.jackpot.chance) {
+    if (jackpots.length && random() < config.jackpot!.chance) {
       return nextInBag(jackpotRotation, jackpotIds(), jackpots);
     }
     const commons = commonIds().filter(useful);
@@ -133,11 +374,11 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
 
   // A reward outside the meter (an Employee of the Month's): weighted choice respecting the
   // jackpot round gate and no-consecutive-jackpot rule, without disturbing the meter's bag.
-  function chooseRewardType() {
-    const queuedJackpot = bossRewards.some(r => config.types[r.id]?.tier === 'jackpot')
-      || config.types[pickup?.id]?.tier === 'jackpot';
+  function chooseRewardType(): string | null {
+    const queuedJackpot = bossRewards.some(r => types[r.id]?.tier === 'jackpot')
+      || (pickup ? types[pickup.id]?.tier === 'jackpot' : false);
     const jackpots = !queuedJackpot && canRollJackpot() ? jackpotIds().filter(useful) : [];
-    if (jackpots.length && random() < config.jackpot.chance) {
+    if (jackpots.length && random() < config.jackpot!.chance) {
       return weightedPick(jackpots);
     }
     // A drop is promised, so with no common useful right now any common will do (an active one restarts). Never fall back
@@ -146,30 +387,30 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
     return weightedPick(commons.length ? commons : commonIds());
   }
 
-  const benefits = createIncentiveEffects({ events, player, gun, zombies, stats, pricing, wallet, state, config, clearLine, findPosition, areaAt, getRound: () => round });
+  const benefits = createIncentiveEffects({ events, player, gun, zombies, stats, pricing, wallet, state, config, clearLine, findPosition, areaAt: areaAt as null, getRound: () => round }) as PowerUpBenefits;
 
-  function isVoucherMapEligible(id) {
-    const voucher = bossVouchers[id];
+  function isVoucherMapEligible(id: string): boolean {
+    const voucher = bossVouchers[id as BossVoucherId];
     if (!voucher || !pricing?.isVoucherMapEligible) return true;
     return pricing.isVoucherMapEligible(voucher);
   }
 
-  function collect() {
-    const item = pickup;
-    const voucher = bossVouchers[item.id];
-    const def = voucher ?? config.types[item.id];
-    if (voucher && !pricing.setVoucher(voucher)) return; // keep the pickup while the previous voucher is held
+  function collect(): void {
+    const item = pickup!;
+    const voucher: BossVoucherConfig | undefined = bossVouchers[item.id as BossVoucherId];
+    const def = voucher ?? types[item.id];
+    if (voucher && !pricing!.setVoucher(voucher)) return; // keep the pickup while the previous voucher is held
     pickup = null; // remove first: listeners cannot collect the same reward twice
-    if (item.id === 'stockroomDelivery') gun.restock(def.magazineFraction);
+    if (item.id === 'stockroomDelivery') gun.restock(types.stockroomDelivery.magazineFraction!);
     else if (item.id === 'storeWideClearance') benefits.detonateClearance(item.position);
     else if (!voucher && !benefits.start(item.id, item.position, item.bossReward)) {
       events.emit('powerUpExpire', { id: item.id });
       return;
     }
-    events.emit('powerUpCollect', { id: item.id, name: def.name, pa: def.pa, sound: def.sound });
+    events.emit('powerUpCollect', { id: item.id, name: def.name, pa: def.pa as PaAnnouncement, sound: def.sound });
   }
 
-  function meterSnapshot({ silent = false } = {}) {
+  function meterSnapshot({ silent = false }: PowerUpMeterOptions = {}): PowerUpMeterState {
     const unlocked = round >= config.firstRound;
     const available = unlocked && dropped < config.maxPerRound;
     const capped = unlocked && !available;
@@ -177,7 +418,7 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
     const nearFull = available && progress >= (config.meter?.nearFullFraction ?? 0.8);
     return { progress, round, unlocked, available, capped, nearFull, dropped, maxPerRound: config.maxPerRound, silent };
   }
-  const emitMeter = (opts) => events.emit('powerUpMeter', meterSnapshot(opts));
+  const emitMeter = (opts?: PowerUpMeterOptions): void => events.emit('powerUpMeter', meterSnapshot(opts));
 
   const off = [
     events.on('roundStart', (event) => {
@@ -205,27 +446,28 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
     events.on('bossDefeated', ({ zombie, round: defeatedRound }) => {
       const rules = getRules();
       const ambushNext = Boolean(rules.bossAmbushRounds?.includes((defeatedRound ?? round) + 1));
-      if (zombie.type.reward) {
-        const rewardId = zombie.type.reward;
+      const reward = zombie.type!.reward as BossRewardId | undefined;
+      if (reward) {
+        const rewardId = reward;
         if (isVoucherMapEligible(rewardId)) {
           bossRewards.push({ id: rewardId, position: zombie.position.clone() });
         } else if (state?.mode !== 'bossRush' && !state?.over) {
           // Sealed Arena Survival (no bossClearBonus): silently award pointsInstead without spawning a useless pickup or PA line.
-          const voucher = bossVouchers[rewardId];
-          if (voucher?.pointsInstead > 0) wallet.earn(voucher.pointsInstead);
+          const voucher = bossVouchers[rewardId as BossVoucherId];
+          if (voucher && voucher.pointsInstead > 0) wallet!.earn(voucher.pointsInstead);
         }
         // In Boss Rush, skip map-ineligible vouchers (e.g. Kettle's Master Key) cleanly: Boss Rush already pays bossClearBonus + guaranteed stockroomDelivery.
       }
       if (rules.bossAmmoDrop) {
-        const drop = { id: 'stockroomDelivery', position: zombie.position.clone() };
+        const drop: PowerUpOwedReward = { id: 'stockroomDelivery', position: zombie.position.clone() };
         if (ambushNext) {
           // Entering a zero-break ambush round: clear any stale uncollected floor pickup (refunding a voucher)
           // and prioritize stockroomDelivery so the player is never starved behind an older drop.
           if (pickup && pickup.id !== 'stockroomDelivery') {
             const staleId = pickup.id;
             pickup = null;
-            const voucher = bossVouchers[staleId];
-            if (voucher && !state.over) wallet.earn(voucher.pointsInstead);
+            const voucher = bossVouchers[staleId as BossVoucherId];
+            if (voucher && !state.over) wallet!.earn(voucher.pointsInstead);
             events.emit('powerUpExpire', { id: staleId, pointsInstead: voucher?.pointsInstead ?? 0 });
           }
           bossRewards.unshift(drop);
@@ -239,9 +481,9 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
     events.on('kill', ({ zombie }) => {
       if (state.over || !zombie?.type?.guaranteedDrop || zombie.noRewards) return;
       const id = chooseRewardType();
-      if (id) bossRewards.push({ id, position: zombie.position.clone() });
+      if (id) bossRewards.push({ id: id as PowerUpPickupId, position: zombie.position.clone() });
     }),
-    events.on('roundDiscard', ({ reason } = {}) => {
+    events.on('roundDiscard', ({ reason }: { reason?: string } = {}) => {
       // Stay for overtime discards the wave, not what a boss already paid out: its uncollected reward stays on the floor
       // (and one still waiting for clear floor stays queued). It is picked up, or it expires and a voucher pays its
       // pointsInstead, as always. A debug skip deletes it and pays nothing, as before.
@@ -254,7 +496,7 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
     }),
   ];
 
-  const api = {
+  const api: PowerUpsController = {
     get pickup() { return pickup; },
     get effects() { return benefits.active; },
     get progress() { return Math.min(1, earned / threshold); },
@@ -273,12 +515,12 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
 
     // Explicit testing hook; cannot silently create a career-record-eligible run.
     debugDrop(id, at = player.position) {
-      if (!Object.hasOwn(config.types, id)) throw new Error(`Unknown incentive: ${id}`);
+      if (!Object.hasOwn(types, id)) throw new Error(`Unknown incentive: ${id}`);
       if (state.over) return false;
       const position = findPosition(at);
       if (!position) return false;
       state.assisted = true;
-      pickup = { id, position, remaining: config.lifetime, age: 0 };
+      pickup = { id: id as PowerUpPickupId, position, remaining: config.lifetime, age: 0 };
       pendingPosition = null;
       return true;
     },
@@ -297,7 +539,7 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
         if (!position) break;
         bossRewards.shift();
         pickup = { id: reward.id, position, remaining: config.lifetime, age: 0, bossReward: true };
-        lastWasJackpot = config.types[reward.id]?.tier === 'jackpot';
+        lastWasJackpot = types[reward.id]?.tier === 'jackpot';
         events.emit('powerUpDrop', { id: reward.id, position: position.clone(), seconds: config.lifetime });
       }
       if (pendingPosition && !pickup && !bossRewards.length) {
@@ -305,12 +547,12 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
         const id = chooseType();
         pendingPosition = null;
         if (position && id) {
-          pickup = { id, position, remaining: config.lifetime, age: 0 };
+          pickup = { id: id as PowerUpPickupId, position, remaining: config.lifetime, age: 0 };
           earned = 0;
           threshold = nextThreshold();
           dropped += 1;
           lastType = id;
-          lastWasJackpot = config.types[id]?.tier === 'jackpot';
+          lastWasJackpot = types[id]?.tier === 'jackpot';
           emitMeter();
           events.emit('powerUpDrop', { id, position: position.clone(), seconds: config.lifetime });
         }
@@ -322,8 +564,8 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
           const id = pickup.id;
           pickup = null;
           // A boss voucher left on the floor because you were still holding another one: it pays its points instead of vanishing.
-          const voucher = bossVouchers[id];
-          if (voucher && !state.over) wallet.earn(voucher.pointsInstead);
+          const voucher = bossVouchers[id as BossVoucherId];
+          if (voucher && !state.over) wallet!.earn(voucher.pointsInstead);
           events.emit('powerUpExpire', { id, pointsInstead: voucher?.pointsInstead ?? 0 });
         } else if (reached(player, pickup.position)) {
           collect();
@@ -369,7 +611,7 @@ export function createPowerUps({ events, player, gun, zombies, colliders, state,
       pickup = null;
       pendingPosition = null;
       bossRewards.length = 0;
-      seen = new WeakSet();
+      seen = new WeakSet<ZombieLike>();
       view?.update(null, 0);
       emitMeter({ silent: true });
     },

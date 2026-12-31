@@ -28,9 +28,9 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
 import { gunSkin } from '../config/skins.js';
-import { makeBoxMesh, buildDeformedBoxGeometry } from '../player/body.js';
+import { makeBoxMesh, buildDeformedBoxGeometry } from '../player/body.ts';
 import { wardrobeLook, wardrobeItems } from '../config/wardrobe.js';
-import { createSleeveStyler } from '../player/wardrobeAppearance.js';
+import { createSleeveStyler } from '../player/wardrobeAppearance.ts';
 import { buildCuffedArmSegment } from './models/arms.js';
 import { createSpring, createSpring3 } from '../core/spring.ts';
 import { samplePose } from '../core/keyframes.ts';

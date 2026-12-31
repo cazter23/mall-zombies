@@ -10,7 +10,7 @@ import { clawMachine as cfg } from '../src/config/clawMachine.js';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { bossVouchers } from '../src/config/bosses.ts';
-import { createWallet } from '../src/game/wallet.js';
+import { createWallet } from '../src/game/wallet.ts';
 import { createFlashSales } from '../src/game/flashSales.js';
 import { overlapsSolid } from '../src/world/collision.js';
 import { createNavigation } from '../src/zombies/navigation.js';

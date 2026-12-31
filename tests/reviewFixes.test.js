@@ -13,7 +13,7 @@ import { powerUps as incentiveConfig } from '../src/config/powerUps.js';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { withTier } from '../src/weapons/upgrades.js';
-import { createPricing } from '../src/game/pricing.js';
+import { createPricing } from '../src/game/pricing.ts';
 
 function openMall() {
   const t = headlessGame();

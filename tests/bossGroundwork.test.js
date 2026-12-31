@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { createPricing } from '../src/game/pricing.js';
+import { createPricing } from '../src/game/pricing.ts';
 
 test('independent zombie buffs expire and multiply attack damage; bosses refuse them', t => {
   const { g, tick } = headlessGame();

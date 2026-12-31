@@ -1,6 +1,6 @@
 // =============================================================================
 // SHOPPING BAGS: a zombie carrying a shopping bag sometimes drops it, with one thing from Kiosk Kevin's cart inside (numbers:
-// config/kiosk.js bagDrops). A charge of a product goes in its pocket (game/equipment.js); Bubble Wrap is one more layer (player/health.js).
+// config/kiosk.js bagDrops). A charge of a product goes in its pocket (game/equipment.js); Bubble Wrap is one more layer (player/health.ts).
 // The bag sits on the floor for a while: walk over it to take it. Only something you have ROOM for is ever in a bag, so it never
 // replaces what you carry; if you no longer have room when you get there (you bought something else), it waits until it runs out.
 // One bag at a time. Built and ticked by game/createGame.js (g.bagDrops); DOM-free. reset() takes the bag away.

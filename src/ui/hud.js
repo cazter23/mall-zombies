@@ -145,7 +145,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   const prompt = el('div', 'prompt');
   hud.append(prompt);
 
-  // "[Space] Vault": shown when pressing jump now would vault (feel.vault; player/vault.js preview()).
+  // "[Space] Vault": shown when pressing jump now would vault (feel.vault; player/vault.ts preview()).
   const vaultPrompt = el('div', 'vault-prompt');
   hud.append(vaultPrompt);
   let lastVaultKey = '';

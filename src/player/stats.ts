@@ -9,12 +9,66 @@
 
 import { feel } from '../config/feel.js';
 import { weaponStatDefaults } from '../config/weapons.ts';
+import type { WeaponStatDefaults } from '../config/weapons.ts';
 import { kiosk } from '../config/kiosk.js';
 
-// Bubble Wrap (Kiosk Kevin): its numbers are in config/kiosk.js bubbleWrap.
-export const armourDefaults = { maxArmourLayers: kiosk.bubbleWrap.maxLayers, armourLayerStrength: kiosk.bubbleWrap.layerStrength };
+/** Bubble Wrap's starting armour numbers (from config/kiosk.js). */
+export interface ArmourDefaults {
+  maxArmourLayers: number;
+  armourLayerStrength: number;
+}
 
-export function createPlayerStats() {
+/** Every stat on the single player stats object. */
+export interface PlayerStats extends Pick<WeaponStatDefaults, 'damageMultiplier' | 'meleeDamageMultiplier' | 'reloadSpeed'> {
+  damageTakenMultiplier: number;
+  knockbackMultiplier: number;
+  maxHealth: number;
+  health: number;
+  maxArmourLayers: number;
+  armourLayerStrength: number;
+  regenDelay: number;
+  regenRate: number;
+
+  walkSpeed: number;
+  sprintSpeed: number;
+  surfaceSpeed: number;
+  jumpVelocity: number;
+
+  crouchSpeed: number;
+  proneSpeed: number;
+  slideSpeed: number;
+  slideDuration: number;
+  slideCooldown: number;
+
+  fallDamageScale: number;
+  ownBlastDamage: number;
+  vaultMaxHeight: number;
+  vaultMomentumRetention: number;
+  meleeLungeMomentumRetention: number;
+
+  sprintDuration: number;
+  sprintRefillDelay: number;
+  sprintRefillRate: number;
+
+  adsMoveSpeed: number;
+  backpedalSpeed: number;
+  strafeSpeed: number;
+
+  switchSpeed: number;
+  adsTimeMultiplier: number;
+  aimAssistMultiplier: number;
+  headshotDamageMultiplier: number;
+  reserveMultiplier: number;
+  killPayMultiplier: number;
+  pointsMultiplier: number;
+  instantKill: boolean;
+  bossDamageMultiplier: number;
+}
+
+// Bubble Wrap (Kiosk Kevin): its numbers are in config/kiosk.js bubbleWrap.
+export const armourDefaults: ArmourDefaults = { maxArmourLayers: kiosk.bubbleWrap.maxLayers, armourLayerStrength: kiosk.bubbleWrap.layerStrength };
+
+export function createPlayerStats(): PlayerStats {
   return {
     damageTakenMultiplier: 1,
     knockbackMultiplier: 1,
@@ -69,8 +123,8 @@ export function createPlayerStats() {
  * stat (a perk's own counter, say) removed. Same object (the player, guns and health all hold it).
  * A new stat must be declared in createPlayerStats() with its default.
  */
-export function resetPlayerStats(stats) {
+export function resetPlayerStats(stats: PlayerStats): void {
   const fresh = createPlayerStats();
-  for (const key of Object.keys(stats)) if (!(key in fresh)) delete stats[key];
+  for (const key of Object.keys(stats)) if (!(key in fresh)) Reflect.deleteProperty(stats, key);
   Object.assign(stats, fresh);
 }

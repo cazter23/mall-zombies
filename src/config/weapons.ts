@@ -2,7 +2,7 @@
 // WEAPONS CONFIG
 // Stats for every weapon. Logic in src/weapons/ reads these; never hardcode
 // weapon numbers anywhere else. Player-side multipliers (perks, wardrobe) live
-// in the stats object (src/player/stats.js), not here.
+// in the stats object (src/player/stats.ts), not here.
 //
 // Damage per hit = damage x headshotMultiplier (head) x falloff (distance) x pierce falloff
 // (2nd/3rd zombie) x player stats; ONE function computes it: weapons/gunStats.ts hitDamage().

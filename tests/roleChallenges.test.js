@@ -317,7 +317,7 @@ test('the real game: a Nail Gun magazine in progress is saved at the round start
   t.tick();
   for (let i = 0; i < 4000 && g.rounds.state !== 'active'; i++) t.tick();
   for (let left = 9; left >= 4; left--) nail(left); // six clean nails
-  g.saveGame.markRoundStart(); // (what rounds.js does as a round begins: the save's snapshot is taken on the next tick)
+  g.saveGame.markRoundStart(); // (what rounds.ts does as a round begins: the save's snapshot is taken on the next tick)
   t.tick();
   const run = () => g.challenges.snapshot().run['nailGun/measure-twice'];
   assert.deepEqual(g.saveGame.snapshot.data.challenges.run['nailGun/measure-twice'], { left: 4, shots: 6, clean: true });

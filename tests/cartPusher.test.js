@@ -11,8 +11,8 @@ import { Zombie } from '../src/zombies/zombie.js';
 import { createZombieModel } from '../src/zombies/zombieModel.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } from '../src/config/economy.ts';
-import { createRounds } from '../src/game/rounds.js';
-import { pointsForHit } from '../src/game/wallet.js';
+import { createRounds } from '../src/game/rounds.ts';
+import { pointsForHit } from '../src/game/wallet.ts';
 import { feel } from '../src/config/feel.js';
 import { audio } from '../src/config/audio.js';
 

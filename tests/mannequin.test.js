@@ -6,7 +6,7 @@ import { Zombie } from '../src/zombies/zombie.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound, zombieCountForRound } from '../src/config/economy.ts';
 import { isObserved } from '../src/zombies/observation.js';
-import { createRounds } from '../src/game/rounds.js';
+import { createRounds } from '../src/game/rounds.ts';
 import { workshopStuffings } from '../src/config/workshop.js';
 import { feel } from '../src/config/feel.js';
 import { createEffects } from '../src/fx/effects.js';

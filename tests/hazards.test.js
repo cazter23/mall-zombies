@@ -315,7 +315,7 @@ test('player standing in the active fountain takes shock damage and is slowed, t
   assert.ok(g.stats.health >= healthOutside, 'no shock damage while outside the ring');
 });
 
-test('a hazard slows the player through game/surfaceSlows.js: it never overwrites or wipes another source\'s slow (a boss wet floor, a melt)', (t) => {
+test('a hazard slows the player through game/surfaceSlows.ts: it never overwrites or wipes another source\'s slow (a boss wet floor, a melt)', (t) => {
   const game = headlessGame();
   t.after(() => game.g.map.dispose());
   const { g } = game;

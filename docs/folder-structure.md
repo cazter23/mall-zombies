@@ -223,26 +223,26 @@ src/                    The game. Everything the browser loads starts at boot.js
     spring.ts           createSpring / createSpring3: damped springs back to 0 (exact solution, frame-rate independent). kick(peak) (an impulse sized to peak at
                         `peak`), displace(), update(dt).
   player/               The player: movement, stats, health, the first-person body.
-    body.js             createPlayerBody(): first-person legs + lower torso in the world scene (visual only): tapered faceted waist/pelvis, thighs/shins,
+    body.ts             createPlayerBody(): first-person legs + lower torso in the world scene (visual only): tapered faceted waist/pelvis, thighs/shins,
                         faceted sneakers. Hip height follows eye height; feet posed for walk cycle / slide / air tuck, knees solved with two-bone IK. Exports
                         placeLimb(), makeBoxMesh(), makeFacetedLimbMesh(), buildDeformedBoxGeometry() (also used for the arms).
-    controller.js       PlayerController: movement (jump buffer + coyote time, sprint meter, stance: stand | crouch | slide | prone, gravity), mouse look,
+    controller.ts       PlayerController: movement (jump buffer + coyote time, sprint meter, stance: stand | crouch | slide | prone, gravity), mouse look,
                         camera interpolation (syncCamera), teleport({ position, yaw }), getAim() (eye + direction including view kick), trackFall (feel.fall
                         damage; onFall is wired to health), dropVelocity (a rail drop). View recoil: kickSpring (pitch, part of the aim), rollSpring (visual),
                         yawKickSpring; addRecoil(pitch, roll, yaw), addViewKick(); updateView(dt) at the END of each tick.
-    health.js           createPlayerHealth(): takeDamage(amount, source) (the final amount; source feeds config/deathReports.js), regen after a delay, `overlay`
+    health.ts           createPlayerHealth(): takeDamage(amount, source) (the final amount; source feeds config/deathReports.js), regen after a delay, `overlay`
                         (the hurt edges), onDeath exactly once, onRegenStart. revive(seconds) (full health and that long immune, `isReviveProtected`):
                         game/secondChance.js calls it inside onDeath. `invulnerable` = god mode.
-    stats.js            createPlayerStats(): THE single stats object (health, damage taken, speeds incl. surfaceSpeed, stances, fall and blast damage, vault,
+    stats.ts            createPlayerStats(): THE single stats object (health, damage taken, speeds incl. surfaceSpeed, stances, fall and blast damage, vault,
                         sprint, ADS, damage / headshot / melee multipliers, the box cutter tier, reload / switch speed, reserve, kill pay and points
                         multipliers, instantKill, bossDamageMultiplier; armourDefaults for Bubble Wrap). resetPlayerStats(stats) restores every stat (same
                         object) and DELETES anything not declared in createPlayerStats(), so a new stat must be declared there.
-    vault.js            The low-obstacle vault and the balcony-rail climb (feel.vault): it goes where you LOOK, only over an obstacle you face; a held jump (the
+    vault.ts            The low-obstacle vault and the balcony-rail climb (feel.vault): it goes where you LOOK, only over an obstacle you face; a held jump (the
                         magnet) only vaults the obstacle it was pressed at (ahead(), tryStart({ magnet }), preview() for the prompt). Path, headroom and landing
                         are checked for the whole body, live shootables included (blocksVault(body): unless flagged ignoreVault, like Sunny); a crowd shove
                         interrupts. Balcony rails (collider.ledge) are climbed straight over, then a drop with no steering (chooseDrop picks a clear landing).
                         Background: docs/archive/vault-notes.md.
-    wardrobeAppearance.js Browser side: equip and reset wiring for the Wardrobe's look on the body and the first-person arms (config/wardrobe.js wardrobeLook).
+    wardrobeAppearance.ts Browser side: equip and reset wiring for the Wardrobe's look on the body and the first-person arms (config/wardrobe.js wardrobeLook).
                         Tags the active sleeve style across all models and makes the cable-knit texture; the styler's add(root) styles a model added later (a
                         skinned gun built on first use).
   weapons/              Guns and the box cutter. Numbers in config/weapons.ts; COMBINED only in gunStats.ts.
@@ -471,9 +471,9 @@ src/                    The game. Everything the browser loads starts at boot.js
                         gauntlet order (game/runRules.ts), spawns one or more bosses (`active`, `actives`, `bossMaxConcurrent`, `bossSpawnFallback`), holds the
                         round open while bosses are pending, owns each encounter's behaviour and emits 'bossSpawn' (encore: true for an encore), 'bossPhase',
                         'bossDefeated'. book(round, idOrIds) (saved in `schedule`), summon(id, at) (debug, the test range's pen). Each active boss's slow reports
-                        'boss:<key>' to surfaceSlows.js.
+                        'boss:<key>' to surfaceSlows.ts.
     bossVouchers.js     configureBossVouchers({ pricing, wallet, map, gun, state }): a boss's voucher reward: which carried gun / area it applies to (checked
-                        each live tick and at pickup) and its points conversion. Prices and use stay in pricing.js; powerUps.js delivers the pickup.
+                        each live tick and at pickup) and its points conversion. Prices and use stay in pricing.ts; powerUps.ts delivers the pickup.
     careerStats.js      createCareerStats({ storage }): the permanent employee record (versioned): lifetime totals, personal bests, the last 12 shifts, and
                         per-arena { best, runs } (an arena run counts in the totals, not the whole mall's bests). Assisted runs are rejected; a newer version is
                         never written over; storage failures fall back to memory. main.js records 'runEnd'.
@@ -614,7 +614,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     guideSave.js        The guide's permanent record in its own localStorage key: `seen`, `kills`, `found` (Lost and Found), `discovered` incentives and
                         `replay` (a Save & Quit round). see, add, discover / discovered / forgetIncentive, flush (merges another tab, never overwrites a newer
                         version), dirty, clear (debug).
-    incentiveEffects.js The employee benefits and Clearance (owned by powerUps.js): timers, reversible stat modifiers (Shift Bonus, Loss Prevention, Commission
+    incentiveEffects.js The employee benefits and Clearance (owned by powerUps.ts): timers, reversible stat modifiers (Shift Bonus, Loss Prevention, Commission
                         Day, Black Friday), coupons, target marks, Paid Break zones, Spill Cleanup patches (zombie.detour), melee charges, detonateClearance()
                         (every non-boss zombie in the pickup's area on its floor, source 'clearance', 'clearanceDetonated'), holdWhileQuiet ("ON HOLD" while no
                         zombie is up), stripModifiers().
@@ -634,18 +634,18 @@ src/                    The game. Everything the browser loads starts at boot.js
     outfitRail.js       g.outfitRail, the DOM-free half of the outfit rail: when a WORN item's tag pulses (each item's `pulse` trigger in config/wardrobe.js;
                         `triggers` lists them), pulse counts, 'outfitPulse', snapshot() (four slots with the worn item, its colour/icon and lines). Nothing
                         pulses once you are dead.
-    powerUps.js         createPowerUps() (g.powerUps): the employee incentives: earned pickups on clear floor with an expiry, common/jackpot rotation,
+    powerUps.ts         createPowerUps() (g.powerUps): the employee incentives: earned pickups on clear floor with an expiry, common/jackpot rotation,
                         need-weighted types, per-round caps, 'powerUpMeter' for the HUD, guaranteedDrop kills (Employee of the Month), boss voucher rewards
                         waiting for the pickup slot. Owns incentiveEffects.js. serialize / restore, stripEffectModifiers(), reset / dispose; debugDrop(id, at)
                         marks the run assisted.
-    pricing.js          createPricing(): priceOf(category, id) = the economy.ts base price with category and per-item discounts (setDiscount /
+    pricing.ts          createPricing(): priceOf(category, id) = the economy.ts base price with category and per-item discounts (setDiscount /
                         setItemDiscount(category, id, 0..1), discountOf / itemDiscountOf), rounded to economy.discountRoundTo, then coupons and boss vouchers
                         (sale, coupon, voucher, in that order). The categories: PRICE_CATEGORIES; an unknown category or id throws. update(), serialize /
                         restore, reset().
     returnQuest.js      createReturnQuest(...) (g.returnQuest, passed to features): The Return (config/returnQuest.js): `stage` ('policy' | 'damaged' | 'ticket'
                         | 'queue' | 'collect' | 'done'), shootSign, pullTicket, collect, the return labels (cycleLabel, labels, fitted, nextLabel), blastDone()
                         (once per blast), update, serialize / restore / reset, debug(step). Emits 'returnQuest' and 'returnLabel'.
-    rounds.js           createRounds(): announce(n, delay) flips the round (onRoundStart) the moment the last zombie dies, then 'break' (inBreak,
+    rounds.ts           createRounds(): announce(n, delay) flips the round (onRoundStart) the moment the last zombie dies, then 'break' (inBreak,
                         breakRemaining, endBreak(lead)) -> 'active' (the quota at spawnDelay, capped by maxAlive). Each spawn's type: zombieTypeForRound, except
                         a type's or costume's debut round forces one (introSpawnIndex); onTypeIntro / onVariantIntro. spawnBackup (a boss's reinforcements from
                         the same budget), start(), skipRound(), serialize / restore (a load starts at the round's break, no 'roundStart'), reset().
@@ -655,7 +655,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     runIntro.js         The PA's opening announcement on a run's first round ('roundStart'); modeLine() / arenaLine(): a mode's own opener (config/arenas.js).
     runRules.ts         Per-run simulation rule overrides (plain JSON data for Save & Quit, vanilla defaults in DEFAULT_RUN_RULES; resolveRunRules,
                         runRulesEqual, isDefaultRunRules, DEFAULT_GAUNTLET_ORDER) backing Boss Rush and future Custom Mutations without mutating config/*.
-    runStats.js         createRunStats(): time alive, kills, headshot/melee kills, bosses defeated, shots fired/hit, accuracy. serialize / restore.
+    runStats.ts         createRunStats(): time alive, kills, headshot/melee kills, bosses defeated, shots fired/hit, accuracy. serialize / restore.
     saltTrail.js        Twisty's salt patches: one fixed pool (oldest gives way), dropped on a helmet pop; a moving grounded player and any bare-headed Twisty
                         play a positional 'saltCrunch'. Sound only, no damage or slow.
     saveGame.js         Save & Quit, one slot (localStorage; tests pass saveStorage). Each 'roundStart' raises a flag and the snapshot (every saveSteps entry's
@@ -689,9 +689,9 @@ src/                    The game. Everything the browser loads starts at boot.js
     stragglers.js       createStragglers({ rounds, zombies, events, state }): with the Comfort setting on, when a wave's last few zombies
                         (feel.stragglers.threshold, non-boss) go delaySeconds without a kill, emits 'stragglers' { round, zombies, firstTime } (highlighted);
                         'stragglersCleared' when that stops. Transient reset step.
-    surfaceSlows.js     createSurfaceSlows(stats) (g.surfaces): the ONLY writer of stats.surfaceSpeed. Each slow floor sets / clears its own factor by source
+    surfaceSlows.ts     createSurfaceSlows(stats) (g.surfaces): the ONLY writer of stats.surfaceSpeed. Each slow floor sets / clears its own factor by source
                         id; the stat is the lowest, so two never stack. Reset on Play again.
-    wallet.js           createWallet({ getMultiplier }): points (start 500), earn / award (x getMultiplier(), e.g. Commission Day) / spend / canAfford / refund,
+    wallet.ts           createWallet({ getMultiplier }): points (start 500), earn / award (x getMultiplier(), e.g. Commission Day) / spend / canAfford / refund,
                         lose / recover (a Shoplifter's theft and its return: neither spending nor income), totalEarned, totalSpent, onChange (HUD pop-ups).
                         pointsForHit(): the COD payouts (+10 hit; kill value + head / melee bonus; zombies only).
     wardrobe.js         g.wardrobe: per-run ownership, equipped slots and reversible stat factors. buy(id), wear(id) (anything owned), ownedIn(slot), grantAll()

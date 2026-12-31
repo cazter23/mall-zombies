@@ -6,7 +6,7 @@ menuDom(); // window mock for module imports
 const { evaluatePerformance, receiptLinesFor, getDeathReport, createScreens } = await import('../src/ui/screens.js');
 const { deathReports } = await import('../src/config/deathReports.js');
 const { hasStatNumber } = await import('../src/config/effectWords.js');
-const { createPlayerHealth } = await import('../src/player/health.js');
+const { createPlayerHealth } = await import('../src/player/health.ts');
 
 test('evaluatePerformance assigns UNAUTHORIZED OVERTIME on high round or long duration', () => {
   const byRound = evaluatePerformance({ round: 8, timeAlive: 100 });

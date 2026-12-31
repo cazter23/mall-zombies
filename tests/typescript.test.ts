@@ -9,6 +9,12 @@ import { economy, zombieHealthFor } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import type { WeaponId } from '../src/config/weapons.ts';
 import { mascotTypes, zombieTypes } from '../src/config/zombies.ts';
+import { createSurfaceSlows } from '../src/game/surfaceSlows.ts';
+import { createRunStats } from '../src/game/runStats.ts';
+import { createWallet } from '../src/game/wallet.ts';
+import { createPricing } from '../src/game/pricing.ts';
+import { createPlayerStats } from '../src/player/stats.ts';
+import { createPlayerHealth } from '../src/player/health.ts';
 import { createEvents } from '../src/game/events.ts';
 import type { EventBus } from '../src/game/events.ts';
 import type { HapticsEvents } from '../src/core/haptics.ts';
@@ -100,4 +106,21 @@ test('Phase 1 TypeScript modules interoperate with strict types at compile and r
   assert.equal(mascotTypes.scoops.variant, 'scoops');
   assert.equal(zombieTypes.shopper.id, 'shopper');
   assert.ok(economy.startingPoints > 0);
+
+  // Phase 3 core simulation
+  const stats = createPlayerStats();
+  const slows = createSurfaceSlows(stats);
+  slows.set('boss', 0.7);
+  slows.set('melt', 0.5);
+  assert.equal(stats.surfaceSpeed, 0.5);
+  const wallet = createWallet();
+  assert.equal(wallet.points, economy.startingPoints);
+  const pricing = createPricing();
+  assert.ok(pricing.priceOf('door', 'hallway') > 0);
+  const runStats = createRunStats();
+  assert.equal(runStats.accuracy, 0);
+  let died = false;
+  const health = createPlayerHealth({ stats, onDeath: () => { died = true; } });
+  health.takeDamage(stats.maxHealth);
+  assert.equal(died, true);
 });

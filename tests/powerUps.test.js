@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createPowerUps } from '../src/game/powerUps.js';
+import { createPowerUps } from '../src/game/powerUps.ts';
 import { createEvents } from '../src/game/events.ts';
 import { powerUps } from '../src/config/powerUps.js';
 import { Weapon } from '../src/weapons/weapon.js';
 import { weapons } from '../src/config/weapons.ts';
-import { createPlayerStats } from '../src/player/stats.js';
+import { createPlayerStats } from '../src/player/stats.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 import { Zombie } from '../src/zombies/zombie.js';
 import { zombieTypes } from '../src/config/zombies.ts';

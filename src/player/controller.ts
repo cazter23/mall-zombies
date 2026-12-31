@@ -9,12 +9,129 @@ import * as THREE from 'three';
 import { feel } from '../config/feel.js';
 import { moveAndCollide, hasHeadroom } from '../world/collision.js';
 import { createSpring } from '../core/spring.ts';
-import { createVault } from './vault.js';
+import type { Spring } from '../core/spring.ts';
+import type { InputController } from '../core/input.ts';
+import { createVault } from './vault.ts';
+import type { ColliderList, VaultBody, VaultController } from './vault.ts';
+import type { PlayerStats } from './stats.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 
+/** The player's stance: standing, crouched, sliding or prone. */
+export type PlayerStance = 'stand' | 'crouch' | 'slide' | 'prone';
+
+/** Where teleport/respawn puts the player: a feet position and a yaw. */
+export interface PlayerTeleportTarget {
+  position: THREE.Vector3;
+  yaw: number;
+}
+
+/** The serialized player position saved with a run. */
+export interface PlayerSnapshot {
+  position: number[];
+  yaw: number;
+}
+
+/** A hard landing's drop and damage (feel.fall). */
+export interface PlayerFall {
+  drop: number;
+  damage: number;
+}
+
+export type PlayerFallHandler = (fall: PlayerFall) => void;
+
+/** Options supplied to PlayerController. */
+export interface PlayerControllerOptions {
+  camera: THREE.Camera;
+  input: InputController;
+  stats: PlayerStats;
+  colliders: ColliderList;
+  spawn: PlayerTeleportTarget;
+  getBodies?: () => readonly VaultBody[];
+}
+
 export class PlayerController {
-  constructor({ camera, input, stats, colliders, spawn, getBodies = () => [] }) {
+  declare camera: THREE.Camera;
+  declare input: InputController;
+  declare stats: PlayerStats;
+  declare colliders: ColliderList;
+  declare spawn: PlayerTeleportTarget;
+
+  declare position: THREE.Vector3; // feet position
+  declare prevPosition: THREE.Vector3; // position at the previous tick (for interpolation)
+  declare velocity: THREE.Vector3;
+  declare yaw: number; // left/right look (radians)
+  declare pitch: number; // up/down look (radians)
+  declare kickSpring: Spring;
+  declare rollSpring: Spring;
+  declare yawKickSpring: Spring;
+  declare prevViewKickYaw: number;
+  declare prevViewKick: number; // last tick's values, for smooth rendering between ticks
+  declare prevViewRoll: number;
+  // Set by the weapon each tick (see weapons/aim.js): aiming blocks sprint and slows walking.
+  declare isAiming: boolean;
+  declare aimAmount: number; // 0 = hip, 1 = fully aimed
+  declare aimMoveMultiplier: number; // optional weapon handling penalty, separate from perk/player stats
+  declare lookScale: number; // mouse sensitivity multiplier (lower while zoomed in)
+
+  declare grounded: boolean;
+  declare timeSinceGrounded: number;
+  declare jumpBuffer: number;
+  // Fall damage (feel.fall): the highest point of this unbroken fall, or the floor a ledge vault started from.
+  declare fallPeakY: number;
+  declare fallBase: number | null;
+  declare moveWish: { x: number; z: number }; // this tick's held move direction (world, unit or zero)
+  declare dropVelocity: { x: number; z: number } | null; // { x, z } while dropping from a balcony rail (set by the vault, cleared on landing)
+  declare onFall: PlayerFallHandler | null; // optional callback({ drop, damage }) when a landing hurts; the game wires it to health
+  declare moveStrength: number | null; // no movement sample yet
+
+  declare sprintMeter: number; // seconds of sprint left
+  declare timeSinceSprint: number;
+  declare isSprinting: boolean;
+  declare sprintExhausted: boolean;
+  declare sprintLatched: boolean;
+
+  // Stance: 'stand' | 'crouch' | 'slide' | 'prone'. Crouch/slide are unchanged; prone is a toggle.
+  declare stance: PlayerStance;
+  declare height: number; // current collision height (shrinks when crouched/sliding)
+  declare eyeHeight: number; // camera height; eases toward the stance's target
+  declare prevEyeHeight: number;
+  declare slideTimer: number; // seconds left in the current slide
+  declare slideCooldownTimer: number; // seconds until another slide is allowed
+  declare slideDirX: number;
+  declare slideDirZ: number;
+  // Slide on landing / chain slides: jump while sprinting or sliding, press C, and you slide when
+  // you land. C counts if it's tapped in the air, held through the landing, pressed just before a
+  // jump out of a slide, or just after landing.
+  declare airborneWithMomentum: boolean; // in the air after a sprint-jump or slide-jump (or sliding off a ledge)
+  declare slideChainQueued: boolean; // C was pressed for this jump; slide on landing
+  declare chainPressTimer: number; // > 0 right after C is pressed mid-slide (C a hair before Space)
+  declare chainGraceTimer: number; // > 0 right after landing from a momentum jump (C a hair late)
+  declare chainCount: number; // chained slides in a row (each one starts slower; see feel.slide.chainSpeed)
+  declare chainResetTimer: number; // seconds on your feet since the last slide (resets chainCount)
+  declare slideSpeedScale: number; // this slide's start-speed multiplier
+  declare sprintBlockTimer: number; // > 0: no sprinting (just fired the gun)
+  declare vaultHold: number; // > 0: a jump press is waiting to become a vault (feel.vault.magnetSeconds)
+  declare timeSinceJump: number; // seconds since the last normal jump (a vault can still catch it)
+  declare jumpFloorY: number; // floor height the last jump started from
+
+  // Melee lunge: a short forced dash toward a target (set by weapons/melee.js).
+  declare lungeTimer: number;
+  declare lungeVX: number;
+  declare lungeVZ: number;
+  declare lungeExitSpeed: number;
+  declare meleeBusy: boolean; // slash + recovery: blocks a new vault
+  declare meleeCommitted: boolean; // until impact: no new jump/slide or movement steering
+  declare meleeFacingYaw: number;
+  declare meleeTurnLimit: number;
+  declare vault: VaultController;
+
+  // Sprint effects (visual only): 0..1 blend toward "sprinting", step phase, bob strength.
+  declare sprintAmount: number;
+  declare bobPhase: number;
+  declare bobStrength: number; // meters of head bob right now
+
+  constructor({ camera, input, stats, colliders, spawn, getBodies = (): readonly VaultBody[] => [] }: PlayerControllerOptions) {
     this.camera = camera;
     this.input = input;
     this.stats = stats;
@@ -26,7 +143,7 @@ export class PlayerController {
     this.velocity = new THREE.Vector3();
     this.yaw = 0; // left/right look (radians)
     this.pitch = 0; // up/down look (radians)
-    // Recoil and hit jolts on the view, springing back to 0 (radians, core/spring.js).
+    // Recoil and hit jolts on the view, springing back to 0 (radians, core/spring.ts).
     // viewKick (pitch) is part of the aim, so shots go where the crosshair is; viewRoll is visual only.
     this.kickSpring = createSpring({ frequency: feel.look.recoilFrequency, damping: feel.look.recoilDamping });
     this.rollSpring = createSpring({ frequency: feel.look.recoilRollFrequency, damping: feel.look.recoilRollDamping });
@@ -100,12 +217,12 @@ export class PlayerController {
     this.respawn();
   }
 
-  respawn() {
+  respawn(): void {
     this.teleport(this.spawn);
   }
 
   // Instantly move to { position, yaw }, standing still and upright.
-  teleport({ position, yaw }) {
+  teleport({ position, yaw }: PlayerTeleportTarget): void {
     this.fallPeakY = -Infinity;
     this.fallBase = null;
     this.dropVelocity = null;
@@ -151,7 +268,7 @@ export class PlayerController {
   }
 
   // Dash in direction (dirX, dirZ) at `speed` for `seconds`, overriding normal movement.
-  lunge(dirX, dirZ, speed, seconds) {
+  lunge(dirX: number, dirZ: number, speed: number, seconds: number): void {
     this.lungeVX = dirX * speed;
     this.lungeVZ = dirZ * speed;
     this.lungeTimer = seconds;
@@ -161,7 +278,7 @@ export class PlayerController {
     );
   }
 
-  stopLunge() {
+  stopLunge(): void {
     if (this.lungeTimer <= 0) return;
     this.lungeTimer = 0;
     // Collision can already have stopped us: never restore speed through a wall or crowd.
@@ -172,17 +289,17 @@ export class PlayerController {
   }
 
   // 0..1, for the HUD health bar
-  get healthFraction() {
+  get healthFraction(): number {
     return this.stats.health / this.stats.maxHealth;
   }
 
   // 0..1, for the HUD sprint bar
-  get sprintFraction() {
+  get sprintFraction(): number {
     return this.sprintMeter / this.stats.sprintDuration;
   }
 
   // Mouse look is applied every rendered frame (not per tick) so it feels instant.
-  applyLook(dx, dy) {
+  applyLook(dx: number, dy: number): void {
     const look = feel.look;
     const invert = look.invertY ? -1 : 1;
     const sensitivity = look.mouseSensitivity * this.lookScale;
@@ -193,13 +310,13 @@ export class PlayerController {
 
   // Controller look, applied every rendered frame: yaw/pitch changes in radians
   // (+yaw = turn right, +pitch = look up). Scaled like the mouse by ADS zoom.
-  applyStickLook(yawDelta, pitchDelta) {
+  applyStickLook(yawDelta: number, pitchDelta: number): void {
     this.yaw -= yawDelta * this.lookScale;
     this.pitch += pitchDelta * this.lookScale;
     this.clampPitch();
   }
 
-  clampPitch() {
+  clampPitch(): void {
     const maxPitch = feel.look.maxPitchDegrees * DEG_TO_RAD;
     this.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.pitch));
     if (this.meleeCommitted) {
@@ -209,23 +326,23 @@ export class PlayerController {
   }
 
   // Upward view offset from recoil and jolts (radians). Included in the aim.
-  get viewKick() {
+  get viewKick(): number {
     return this.kickSpring.value;
   }
 
   // An instant jolt of the view (e.g. getting hit: negative = down). It springs back.
-  addViewKick(radians) {
+  addViewKick(radians: number): void {
     this.kickSpring.displace(radians);
   }
 
   // Sideways recoil offset (radians, + = left). Included in the aim.
-  get viewKickYaw() {
+  get viewKickYaw(): number {
     return this.yawKickSpring.value;
   }
 
   // A weapon shot: the view kicks up to `pitchRadians` and sideways `yawRadians` (peaks; both part
   // of the aim) and rolls `rollRadians` (visual only), then all spring back to where you were aiming.
-  addRecoil(pitchRadians, rollRadians = 0, yawRadians = 0) {
+  addRecoil(pitchRadians: number, rollRadians = 0, yawRadians = 0): void {
     this.kickSpring.kick(pitchRadians);
     this.rollSpring.kick(rollRadians);
     this.yawKickSpring.kick(yawRadians);
@@ -233,7 +350,7 @@ export class PlayerController {
 
   // Advance the recoil springs. Called at the END of each tick (after shots and hits), so a
   // kick shows on the very next frame, in sync with the gun model and the muzzle flash.
-  updateView(dt) {
+  updateView(dt: number): void {
     this.prevViewKick = this.kickSpring.value;
     this.prevViewRoll = this.rollSpring.value;
     this.prevViewKickYaw = this.yawKickSpring.value;
@@ -244,7 +361,7 @@ export class PlayerController {
 
   // Eye position and aim direction at this tick (used for hitscan shots).
   // Includes view kick, so shots go exactly where the crosshair is.
-  getAim(outOrigin, outDirection) {
+  getAim(outOrigin: THREE.Vector3, outDirection: THREE.Vector3): void {
     outOrigin.set(this.position.x, this.position.y + this.eyeHeight, this.position.z);
     const pitch = this.pitch + this.viewKick;
     const yaw = this.yaw + this.viewKickYaw;
@@ -253,12 +370,12 @@ export class PlayerController {
   }
 
   // Call while the game is paused so the camera doesn't interpolate stale motion.
-  freeze() {
+  freeze(): void {
     this.prevPosition.copy(this.position);
     this.prevEyeHeight = this.eyeHeight;
   }
 
-  update(dt) {
+  update(dt: number): void {
     const m = feel.movement;
     const input = this.input;
     const stats = this.stats;
@@ -403,7 +520,7 @@ export class PlayerController {
     this.timeSinceJump += dt;
     let vaulted = this.jumpBuffer > 0 && this.vault.tryStart();
     // Pressed jump a bit early with a vaultable obstacle on your path: wait for it instead of jumping.
-    // (ahead() remembers which obstacle; the wait only ever vaults that one: vault.js magnetBox)
+    // (ahead() remembers which obstacle; the wait only ever vaults that one: vault.ts magnetBox)
     if (!vaulted && this.jumpBuffer > 0 && canJump && this.vaultHold <= 0 && this.vault.ahead()) {
       this.vaultHold = feel.vault.magnetSeconds;
       this.jumpBuffer = 0;
@@ -474,7 +591,7 @@ export class PlayerController {
   }
 
   // Landing from a height hurts (feel.fall). Measures each unbroken stretch in the air; a landing past safeDrop calls onFall.
-  trackFall() {
+  trackFall(): void {
     if (!this.grounded) {
       this.fallPeakY = Math.max(this.fallPeakY, this.position.y);
       return;
@@ -490,7 +607,7 @@ export class PlayerController {
     if (damage > 0) this.onFall?.({ drop, damage });
   }
 
-  updateMovementEffects(dt) {
+  updateMovementEffects(dt: number): void {
     // --- Sprint effects (visual only): blend, footstep phase, head bob strength ---
     const fx = feel.sprintFx;
     const blend = Math.min(1, fx.blendSpeed * dt);
@@ -507,15 +624,15 @@ export class PlayerController {
 
   // Grow a stance only if the newly occupied space is clear. A blocked stand may
   // rise to crouch; if even that is blocked, the player keeps crawling.
-  riseFromProne(crouchOnly = false) {
-    const room = (height) => hasHeadroom(this.position, feel.player.radius,
+  riseFromProne(crouchOnly = false): void {
+    const room = (height: number): boolean => hasHeadroom(this.position, feel.player.radius,
       this.height, height, this.colliders, feel.crouch.headroomMargin);
     if (!crouchOnly && room(feel.player.height)) this.stance = 'stand';
     else if (room(feel.crouch.height)) this.stance = 'crouch';
   }
 
   // Decides stand / crouch / slide / prone, then sets collision and camera height.
-  updateStance(dt, wishX, wishZ) {
+  updateStance(dt: number, wishX: number, wishZ: number): void {
     const input = this.input;
     const stats = this.stats;
     const cPressed = input.consumeAction('crouch') && !this.meleeCommitted;
@@ -654,7 +771,7 @@ export class PlayerController {
   }
 
   // The gun is being fired: stop sprinting now and for `seconds` (you walk while shooting).
-  blockSprint(seconds) {
+  blockSprint(seconds: number): void {
     this.sprintBlockTimer = Math.max(this.sprintBlockTimer, seconds);
     this.isSprinting = false;
     this.sprintLatched = false;
@@ -663,7 +780,7 @@ export class PlayerController {
   // Slide in the direction we're moving (or want to move, if nearly stopped). `chained`: a landing
   // slide straight out of a jump/vault, which starts slower the more of them you chain in a row.
   // Refuses when stationary with no movement input so a landing chain can never trap the player in place.
-  startSlide(wishX, wishZ, chained = false) {
+  startSlide(wishX: number, wishZ: number, chained = false): boolean {
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
     const wishSpeed = Math.hypot(wishX, wishZ);
     if (speed <= 0.01 && wishSpeed <= 0.01) {
@@ -690,13 +807,13 @@ export class PlayerController {
   }
 
   // A finished slide drops into a crouch; the crouch logic stands you up if C isn't held.
-  endSlide() {
+  endSlide(): void {
     this.stance = 'crouch';
     this.slideTimer = 0;
     this.slideCooldownTimer = this.stats.slideCooldown;
   }
 
-  updateSprint(dt, wantsSprint) {
+  updateSprint(dt: number, wantsSprint: boolean): void {
     const stats = this.stats;
 
     if (this.sprintExhausted && this.sprintMeter >= feel.sprint.minToStart) {
@@ -725,7 +842,7 @@ export class PlayerController {
   }
 
   // Place the camera at the interpolated eye position.
-  syncCamera(alpha) {
+  syncCamera(alpha: number): void {
     this.camera.position.lerpVectors(this.prevPosition, this.position, alpha);
     this.camera.position.y += this.prevEyeHeight + (this.eyeHeight - this.prevEyeHeight) * alpha;
     // Head bob: dips on each footstep (twice per cycle), with a slight roll while sprinting.

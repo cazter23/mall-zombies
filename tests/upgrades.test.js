@@ -11,7 +11,7 @@ import { resolveGun, damageFalloff } from '../src/weapons/gunStats.ts';
 import {
   TIER_IDS, tierOf, nextTier, attachmentsOf, attachmentFits, withTier, withAttachment,
 } from '../src/weapons/upgrades.js';
-import { createPricing } from '../src/game/pricing.js';
+import { createPricing } from '../src/game/pricing.ts';
 import { sustainedDps } from '../tools/balance.js';
 import { headlessGame } from './helpers/headlessGame.js';
 

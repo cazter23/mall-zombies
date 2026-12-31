@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { PlayerController } from '../src/player/controller.js';
-import { createPlayerStats } from '../src/player/stats.js';
+import { PlayerController } from '../src/player/controller.ts';
+import { createPlayerStats } from '../src/player/stats.ts';
 import { createMelee } from '../src/weapons/melee.js';
 import { createPlayerGun } from '../src/weapons/playerGun.js';
 import { weapons, melee as meleeDefs } from '../src/config/weapons.ts';

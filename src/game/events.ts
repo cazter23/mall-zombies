@@ -46,7 +46,7 @@
 //   'mascotPopBlast' { zombie, position, butter, butterSeconds, flung }   Poppy Corn's pop flung `flung` zombies;
 //                                                        butter = the player was shoved too (the HUD's butter splat)
 //   'mascotGold'  { zombie }                             an Employee of the Month (a gold Mascot) spawned; its kill
-//                                                        always drops a power-up (game/powerUps.js, type.guaranteedDrop)
+//                                                        always drops a power-up (game/powerUps.ts, type.guaranteedDrop)
 //   'playerHit'   { damage, zombie, knockback, attackerPosition, hitDirection, source? }
 //                                                        a zombie's swing (or a cart charge / boss attack) landed;
 //                                                        knockback = { x, z } m/s shove or null.
@@ -63,7 +63,7 @@
 //   'kioskHawk'   { siteId, kind, line }                 Kevin shouted (game/features/kiosk.js; config/kiosk.js hawk): kind 'lines' (you're
 //                                                        near his open cart), 'duck' (a zombie sent him under it) or 'back' (he's up again);
 //                                                        his cart shows `line` in a speech bubble (presentation only)
-//   'regenStart'  {}                                     health began climbing back (once per recovery: player/health.js)
+//   'regenStart'  {}                                     health began climbing back (once per recovery: player/health.ts)
 //   'secondChance' { status }                            Second Chance changed (game/secondChance.js): 'held' = bought at Customer Service,
 //                                                        'used' = it just covered a lethal hit (the player is already back at full health,
 //                                                        protected, the shove done; no 'playerDeath' follows), 'available' = cleared by Play again.
@@ -76,7 +76,7 @@
 //   'runEnd'      { summary, previousSummary? }          final run totals, emitted once per recorded run: on death, on Clock out,
 //                                                        or when a won run is left from a menu (createGame's leaveRun)
 //   'powerUpMeter' { progress, round, unlocked, available, capped, nearFull, dropped, maxPerRound, silent? }
-//                                                        Employee of the Hour meter state changed (game/powerUps.js)
+//                                                        Employee of the Hour meter state changed (game/powerUps.ts)
 //   'powerUpDrop' { id, position, seconds }               earned incentive appeared on clear floor
 //   'powerUpCollect' { id, name, pa, sound }              walk-through collection (instant effect or benefit start)
 //   'incentiveDiscovered' { id, name, icon, tier, found, total }   first career pickup of an incentive type (game/guide.js)
@@ -87,7 +87,7 @@
 //   'clearanceDetonated' { position, area, radius, kills, bossesHit, positions, flatBonus }  (area: the map area cleared, or null and radius)
 //                                                        Store-Wide Clearance cleared its area's floor and damaged bosses
 //   'powerUpExpire' { id, pointsInstead? }               uncollected incentive timed out (a boss voucher left on the floor pays pointsInstead)
-//   'roundStart'  { round }                              the round number flipped (game/rounds.js)
+//   'roundStart'  { round }                              the round number flipped (game/rounds.ts)
 //   'clockIn'     { round, skipped }                     the player ended the break before `round` early (game/clockIn.js);
 //                                                        skipped = seconds of the break given up
 //   'waveEnding'  { round, remaining }                   no spawns left and 2 or fewer zombies alive (final clearance cue)
@@ -98,7 +98,7 @@
 //                                                        'overtime' (Stay for overtime with a wave live; an uncollected boss reward stays)
 //   'typeIntro'   { typeId, zombie }                     a zombie type's first appearance this run (zombie = that spawn)
 //   'mascotVariantIntro' { variant, zombie }             a Mascot costume's first appearance this run, after the type's
-//                                                        own intro (game/rounds.js; banner: config/zombies.js mascotVariants)
+//                                                        own intro (game/rounds.ts; banner: config/zombies.js mascotVariants)
 //   'returnQuest' { step, stage, pa? }                   a step of the hidden Return to Sender quest was completed ('policy' |
 //                                                        'damaged' | 'ticket' | 'called' | 'collect'). game/returnQuest.js
 //   'returnLabel' { labelId, fitted?, pa? }              a return label was issued by a ticked duty, or (fitted) fitted at the

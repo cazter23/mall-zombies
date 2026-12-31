@@ -66,7 +66,7 @@ export function createHazard({
   // Seconds after the switch is thrown in which the hazard spares the player (cfg.playerGraceSeconds): every switch
   // stands inside its own zone, so this is the time to step clear. Zombies are hit from the first pulse.
   let graceLeft = 0;
-  // The player's slow goes through game/surfaceSlows.js like every other floor slow (a boss's wet floor, Scoops' melt):
+  // The player's slow goes through game/surfaceSlows.ts like every other floor slow (a boss's wet floor, Scoops' melt):
   // this hazard reports its own factor under its own source name and clears it, so it never overwrites or wipes another's.
   const slowSource = `hazard:${cfg.id}`;
 

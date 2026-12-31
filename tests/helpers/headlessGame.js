@@ -23,7 +23,7 @@ globalThis.document.addEventListener ??= noop;
 globalThis.window ??= { addEventListener: noop };
 
 const { createGame } = await import('../../src/game/createGame.js');
-const { PRICE_CATEGORIES } = await import('../../src/game/pricing.js');
+const { PRICE_CATEGORIES } = await import('../../src/game/pricing.ts');
 const { Input } = await import('../../src/core/input.ts');
 
 export const dt = 1 / feel.simulation.tickRate;

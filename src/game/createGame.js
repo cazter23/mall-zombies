@@ -14,7 +14,7 @@
 //   g.resetRun()   Play again: everything back to the start of a run
 //   g.state        { forceRun, over, padPlaying, running }  (window.__mall.game)
 //   g.events       the event bus (game/events.js lists every event): systems announce, features listen
-//   g.pricing      every price the player pays (game/pricing.js): config base price + any discount
+//   g.pricing      every price the player pays (game/pricing.ts): config base price + any discount
 //   g.wardrobe     the current outfit and bag (game/wardrobe.js)
 //   g.flashSales   the mall PA's timed discounts (game/flashSales.js); .active = the sale running now (or null)
 //   g.debug        the developer shortcuts (game/debugCommands.js): run(id), resolve(key, shift), status()
@@ -41,14 +41,14 @@ import { createDoorOpenings } from './doorOpenings.js';
 import { mascotGold, zombieSoundCues } from '../config/zombies.ts';
 import { weapons, melee as meleeWeapons } from '../config/weapons.ts';
 import { loadMap } from '../maps/index.js';
-import { createPlayerStats, resetPlayerStats } from '../player/stats.js';
-import { PlayerController } from '../player/controller.js';
-import { createPlayerHealth } from '../player/health.js';
+import { createPlayerStats, resetPlayerStats } from '../player/stats.ts';
+import { PlayerController } from '../player/controller.ts';
+import { createPlayerHealth } from '../player/health.ts';
 import { createEffects } from '../fx/effects.js';
 import { createContactShadows } from '../fx/contactShadows.js';
 import { createAmbience } from './ambience.js';
 import { createSoundStage } from './soundStage.js';
-import { createPowerUps } from './powerUps.js';
+import { createPowerUps } from './powerUps.ts';
 import { closingTime } from '../config/closingTime.js';
 import { createClosingTime } from './closingTime.js';
 import { createClosingKeyView } from '../fx/closingKeyView.js';
@@ -61,9 +61,9 @@ import { createEquipment } from './equipment.js';
 import { createBagDrops } from './bagDrops.js';
 import { createZombieManager } from '../zombies/zombieManager.js';
 import { createMascotCostumes } from './mascotCostumes.js';
-import { createSurfaceSlows } from './surfaceSlows.js';
+import { createSurfaceSlows } from './surfaceSlows.ts';
 import { createEvents } from './events.ts';
-import { createPricing } from './pricing.js';
+import { createPricing } from './pricing.ts';
 import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, reachableInTime } from './flashSales.js';
 import { createAnnouncer } from './announcer.js';
 import { createDebugCommands } from './debugCommands.js';
@@ -71,7 +71,7 @@ import { createWarranty } from './warranty.js';
 import { createSecondChance } from './secondChance.js';
 import { createWardrobe } from './wardrobe.js';
 import { createOutfitRail } from './outfitRail.js';
-import { createRunStats } from './runStats.js';
+import { createRunStats } from './runStats.ts';
 import { createSkinSave } from './skinSave.js';
 import { createSkins } from './skins.js';
 import { createChallenges } from './challenges.js';
@@ -79,8 +79,8 @@ import { createGuideSave } from './guideSave.js';
 import { createGuide } from './guide.js';
 import { createLostFound } from './lostFound.js';
 import { createReturnQuest } from './returnQuest.js';
-import { createWallet, pointsForHit } from './wallet.js';
-import { createRounds } from './rounds.js';
+import { createWallet, pointsForHit } from './wallet.ts';
+import { createRounds } from './rounds.ts';
 import { createClockIn } from './clockIn.js';
 import { createStragglers } from './stragglers.js';
 import { createRungUp } from './rungUp.js';
@@ -325,7 +325,7 @@ export function createGame({
     });
   }
 
-  // THE single place the player dies (player/health.js calls it once per lethal hit). A held Second Chance covers the
+  // THE single place the player dies (player/health.ts calls it once per lethal hit). A held Second Chance covers the
   // hit instead (game/secondChance.js: full health where you stand, a shove, a grace period) and the run goes on.
   function onPlayerDeath() {
     if (state.over) return;

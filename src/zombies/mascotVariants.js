@@ -1,7 +1,7 @@
 // =============================================================================
 // MASCOT COSTUMES: which costume a Mascot spawn wears (config/zombies.js mascotVariants, resolved types in mascotTypes).
 // Rounds still decide "this spawn is a Mascot" exactly as before (economy.zombieMix.mascot); the zombie manager
-// then calls pickMascotVariant once it has chosen the spawn point, and game/rounds.js asks mascotDebutIn(round) to
+// then calls pickMascotVariant once it has chosen the spawn point, and game/rounds.ts asks mascotDebutIn(round) to
 // force a new costume's first appearance in its unlock round.
 //   pickMascotVariant(round, zone, random)   weight 1 per unlocked costume, x mascotPicking.homeWeight in a home zone.
 //                                            With only one costume unlocked nothing random is drawn (rounds 10-12

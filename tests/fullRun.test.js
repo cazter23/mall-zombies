@@ -301,7 +301,7 @@ test('round-2 combat earns a real incentive, collects it without F, and Play aga
 });
 
 test('resetPlayerStats: every stat back to base, undeclared extras removed, same object', async () => {
-  const { createPlayerStats, resetPlayerStats } = await import('../src/player/stats.js');
+  const { createPlayerStats, resetPlayerStats } = await import('../src/player/stats.ts');
   const stats = createPlayerStats();
   const same = stats;
   stats.damageMultiplier = 3;

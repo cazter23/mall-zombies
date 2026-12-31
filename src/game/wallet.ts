@@ -5,8 +5,38 @@
 // =============================================================================
 
 import { economy } from '../config/economy.ts';
+import type { KillValueTypeId } from '../config/economy.ts';
+import type { ZombieLike } from './events.ts';
 
-export function createWallet({ onChange = null, getMultiplier = null, getStartingPoints = () => economy.startingPoints } = {}) {
+/** Plain-data wallet state saved by Save & Quit. */
+export interface WalletSnapshot {
+  points: number;
+  totalEarned: number;
+  totalSpent: number;
+}
+
+/** Callbacks and defaults supplied to createWallet. */
+export interface WalletOptions {
+  onChange?: ((amount: number, points: number, style?: string | null) => void) | null;
+  getMultiplier?: (() => number) | null;
+  getStartingPoints?: () => number;
+}
+
+/** The player's points and every change to them. */
+export interface Wallet extends WalletSnapshot {
+  canAfford(cost: number): boolean;
+  earn(amount: number, style?: string | null): void;
+  award(amount: number, style?: string | null): void;
+  spend(cost: number): boolean;
+  refund(amount: number): void;
+  lose(amount: number): number;
+  recover(amount: number): void;
+  serialize(): WalletSnapshot;
+  restore(data: WalletSnapshot): void;
+  reset(): void;
+}
+
+export function createWallet({ onChange = null, getMultiplier = null, getStartingPoints = () => economy.startingPoints }: WalletOptions = {}): Wallet {
   return {
     points: getStartingPoints(),
     totalEarned: 0, // for the results screen
@@ -86,15 +116,27 @@ export function createWallet({ onChange = null, getMultiplier = null, getStartin
   };
 }
 
+/** The reward-eligible target shape pointsForHit reads (a zombie or practice dummy). */
+export type PointsTarget = Pick<ZombieLike, 'type' | 'noRewards'>;
+
+/** Input to pointsForHit (a hit or kill event, plus an optional apparel kill-pay multiplier). */
+export interface PointsForHitInput {
+  target: PointsTarget;
+  killed: boolean;
+  headshot?: boolean;
+  melee?: boolean;
+  killPayMultiplier?: number;
+}
+
 /**
  * COD-style points for one hit on a zombie: +10 for a hit that doesn't kill; a kill pays the
  * zombie's kill value plus a headshot or melee bonus. Returns 0 for non-zombies (practice dummies).
  */
-export function pointsForHit({ target, killed, headshot, melee, killPayMultiplier = 1 }) {
+export function pointsForHit({ target, killed, headshot, melee, killPayMultiplier = 1 }: PointsForHitInput): number {
   if (!target.type || target.noRewards) return 0; // only reward-eligible zombies pay, including hit bonuses
   const p = economy.payouts;
   if (!killed) return p.nonLethalHit;
-  let points = economy.killValues[target.type.id] ?? 0;
+  let points = economy.killValues[target.type.id as KillValueTypeId] ?? 0;
   // Apparel boosts base kill credit, with combat bonuses added afterward.
   if (killPayMultiplier !== 1) points = Math.round(points * killPayMultiplier / p.nonLethalHit) * p.nonLethalHit;
   if (melee) points += p.meleeKillBonus;

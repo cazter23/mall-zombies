@@ -11,8 +11,8 @@ import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { powerUps as incentives } from '../src/config/powerUps.js';
-import { createPlayerStats } from '../src/player/stats.js';
-import { createPricing } from '../src/game/pricing.js';
+import { createPlayerStats } from '../src/player/stats.ts';
+import { createPricing } from '../src/game/pricing.ts';
 import { hitDamage, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
 
 const rk = weapons.bottleRocket;

@@ -35,7 +35,7 @@
 
 import { feel } from '../config/feel.js';
 import { bindings } from '../config/controls.js';
-import { PRICE_CATEGORIES } from './pricing.js';
+import { PRICE_CATEGORIES } from './pricing.ts';
 import * as THREE from 'three';
 
 const DEG_TO_RAD = Math.PI / 180;

@@ -41,7 +41,7 @@ export function chooseBossSchedule(random = Math.random) {
   return new Map([...schedule].sort(([a], [b]) => a - b));
 }
 
-// `surfaces`: game/surfaceSlows.js. Each active boss encounter reports its own slow (`boss:<key>`: the Janitor's wet floor,
+// `surfaces`: game/surfaceSlows.ts. Each active boss encounter reports its own slow (`boss:<key>`: the Janitor's wet floor,
 // the Guard's taser) so multiple concurrent bosses never overwrite each other and Scoops' melt still takes the lowest factor.
 export function createBossDirector({ events, rounds, zombies, scene, colliders, player, health = null, surfaces, powerUps, state, map, interactions, effects, sound, soundStage = null, getRules = () => DEFAULT_RUN_RULES }) {
   let schedule = null;

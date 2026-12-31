@@ -22,7 +22,7 @@ import { weapons } from '../config/weapons.ts';
 import { mascotTypes, zombieTypes } from '../config/zombies.ts';
 import { bossTypes } from '../config/bosses.ts';
 import { MASCOT_VARIANT_IDS } from '../zombies/mascotVariants.js';
-import { armourDefaults } from '../player/stats.js';
+import { armourDefaults } from '../player/stats.ts';
 import { toggleDoors } from '../world/door.js';
 import { nextTier, withTier, tierById } from '../weapons/upgrades.js';
 

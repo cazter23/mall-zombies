@@ -6,7 +6,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { Weapon } from '../src/weapons/weapon.js';
-import { createPlayerStats } from '../src/player/stats.js';
+import { createPlayerStats } from '../src/player/stats.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.js';
 import { sustainedDps } from '../tools/balance.js';

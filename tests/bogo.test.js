@@ -11,7 +11,7 @@ import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/inde
 import { createViewmodel } from '../src/weapons/viewmodel.js';
 import { menuDom } from './helpers/menuDom.js';
 import { Weapon } from '../src/weapons/weapon.js';
-import { createPlayerStats } from '../src/player/stats.js';
+import { createPlayerStats } from '../src/player/stats.ts';
 import { createPlayerGun } from '../src/weapons/playerGun.js';
 import { Input } from '../src/core/input.ts';
 

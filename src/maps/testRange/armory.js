@@ -6,7 +6,7 @@
 //   Build        Stuffing (None = no build) · Heart · quality: a finished Build-A-Blaster build, made as the ritual makes it
 //                (game/features/workshopRitual.js collect: the quality's gun boost and the stuffing's tracer colour are real)
 //   Wardrobe     one column per slot: buy and wear (game/wardrobe.js)
-//   Equipment    the Lethal and Tactical pockets, full (game/equipment.js refill) · Bubble Wrap layers (player/health.js)
+//   Equipment    the Lethal and Tactical pockets, full (game/equipment.js refill) · Bubble Wrap layers (player/health.ts)
 // The gun in your hands changes when the form closes (the gun holds still while a menu is open).
 //
 //   const armory = createArmory({ position })   the bench's buy spot (its buy side faces north, toward the range)

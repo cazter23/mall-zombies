@@ -1094,7 +1094,7 @@ const mascotBase: Omit<ZombieTypeConfig, 'mascot'> & { mascot: MascotSharedConfi
 // THE COSTUMES. Each Mascot that spawns wears one the player has unlocked (unlockRound <= the round), picked by
 // zombies/mascotVariants.js once the spawn point is known: weight 1 each, x mascotPicking.homeWeight when the point's
 // zone is one of its homeZones. A costume's first appearance gets its own PA banner ('mascotVariantIntro'); in its
-// unlock round the first Mascot is forced to wear it (game/rounds.js). Entry fields:
+// unlock round the first Mascot is forced to wear it (game/rounds.ts). Entry fields:
 //   name, unlockRound, homeZones, introBanner, helmetPopLine (the PA line when the helmet comes off)
 //   colors   the suit: suit, trim, boot, plus any named in `uniform` and the head's decorations
 //   uniform  extra blocks on the torso ({ color, size, at, tilt }, colors by name)
@@ -1255,7 +1255,7 @@ export const mascotVariants: Record<MascotVariantId, MascotVariantConfig> = {
   },
 
   // The Atrium's soda-fountain mascot, melting. THE TWIST, on the approach: he leaves a trail of melt puddles that
-  // slow you down (game/meltTrail.js, through game/surfaceSlows.js), and drips twice as fast once his cone is off.
+  // slow you down (game/meltTrail.js, through game/surfaceSlows.ts), and drips twice as fast once his cone is off.
   scoops: {
     name: 'Scoops',
     unlockRound: 19,
@@ -1446,7 +1446,7 @@ export const mascotTypes: Record<MascotVariantId, ResolvedMascotTypeConfig> = Ob
 
 // EMPLOYEE OF THE MONTH: from fromRound each Mascot has `chance` to come as the gold version of its costume (the zombie
 // manager rolls it after the costume; never two alive at once). Tougher (healthMultiplier on top of the Mascot's 5x),
-// announced on the PA (spawnLine) and it always drops one power-up at its body: `guaranteedDrop`, which game/powerUps.js
+// announced on the PA (spawnLine) and it always drops one power-up at its body: `guaranteedDrop`, which game/powerUps.ts
 // pays through the same queue as a boss's reward, outside the drop meter.
 // The gold version of a costume: suit gold, trim and boots black, the helmet's foam gold, every other costume colour bright
 // gold if it is light (luminance >= brightAbove) or black, plus the name badge on its chest. The green zombie inside stays.

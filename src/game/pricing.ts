@@ -26,51 +26,143 @@
 // =============================================================================
 
 import { economy } from '../config/economy.ts';
+import type { WallBuyConfig } from '../config/economy.ts';
 import { upgrades } from '../config/upgrades.js';
+import type { BossVoucherConfig } from '../config/bosses.ts';
 
-const BASE = {
-  door: (id) => economy.doors[id],
-  weapon: (id) => economy.wallBuys[id]?.weapon,
-  ammo: (id) => economy.wallBuys[id]?.ammo,
-  ammoCache: (id) => (id && Object.hasOwn(economy.wallBuys, id)
-    ? Math.round((economy.wallBuys[id].ammo * economy.ammoCache.markup) / economy.discountRoundTo) * economy.discountRoundTo
-    : economy.ammoCache.price),
+export type PriceCategory =
+  | 'door'
+  | 'weapon'
+  | 'ammo'
+  | 'ammoCache'
+  | 'tier'
+  | 'workshop'
+  | 'attachment'
+  | 'wardrobe'
+  | 'wearOMatic'
+  | 'claw'
+  | 'kiosk'
+  | 'closing'
+  | 'hazard'
+  | 'secondChance';
+
+/** A category or per-item discount (fraction off, 0..1). */
+export interface PriceDiscount {
+  category: PriceCategory;
+  id?: string;
+  fraction: number;
+}
+
+/** A boss voucher applied after categories, coupons and item discounts. */
+export type PriceVoucher = Pick<BossVoucherConfig, 'fraction' | 'pointsInstead'> & Partial<Omit<BossVoucherConfig, 'fraction' | 'pointsInstead'>>;
+
+/** The Employee Discount coupon, applied after category sales. */
+export interface PriceCoupon {
+  fraction: number;
+  maxSaving: number;
+}
+
+/** Callbacks configuring how a held voucher expires and pays out. */
+export interface VoucherOptions {
+  eligible?: (voucher: PriceVoucher) => boolean;
+  onPoints?: (points: number) => void;
+}
+
+/** Options supplied to createPricing. */
+export interface PricingOptions {
+  getPriceMultiplier?: () => number;
+}
+
+/** Plain-data pricing state saved by Save & Quit. */
+export interface PricingSnapshot {
+  discounts: [string, number][];
+  itemDiscounts?: [string, [string, number][]][];
+  voucher: PriceVoucher | null;
+}
+
+/** Every price the player pays, with discounts, coupons and vouchers applied. */
+export interface Pricing {
+  readonly voucher: PriceVoucher | null;
+  isVoucherMapEligible?: (voucher: PriceVoucher) => boolean;
+  clearVoucher(): void;
+  configureVouchers(options: VoucherOptions): void;
+  setVoucher(value: PriceVoucher): boolean;
+  spendVoucher(category: string, id?: string | null, paid?: number): void;
+  update(): void;
+  basePriceOf(category: string, id?: string | null): number;
+  priceOf(category: string, id?: string | null): number;
+  setCoupon(value: PriceCoupon): void;
+  clearCoupon(): void;
+  setDiscount(category: string, fraction: number): void;
+  setItemDiscount(category: string, id: string, fraction: number): void;
+  itemDiscountOf(category: string, id?: string | null): number;
+  discountOf(category: string, id?: string | null): number;
+  serialize(): PricingSnapshot;
+  restore(data: PricingSnapshot): void;
+  reset(): void;
+}
+
+type BasePriceFn = (id: string | null | undefined) => number | undefined;
+
+function ownValue<T>(record: object, id: string | null | undefined): T | undefined {
+  if (id == null || !Object.hasOwn(record, id)) return undefined;
+  return (record as Record<string, T>)[id];
+}
+
+const BASE: Record<PriceCategory, BasePriceFn> = {
+  door: (id) => ownValue<number>(economy.doors, id),
+  weapon: (id) => ownValue<WallBuyConfig>(economy.wallBuys, id)?.weapon,
+  ammo: (id) => ownValue<WallBuyConfig>(economy.wallBuys, id)?.ammo,
+  ammoCache: (id) => {
+    const wallBuy = ownValue<WallBuyConfig>(economy.wallBuys, id);
+    return id && wallBuy
+      ? Math.round((wallBuy.ammo * economy.ammoCache.markup) / economy.discountRoundTo) * economy.discountRoundTo
+      : economy.ammoCache.price;
+  },
   // A tier ('deluxe'), a Warranty Renewal ('renewal1'..), or moving a warranty on file onto the gun in hand ('transfer:premium': a share of that tier's price).
   tier: (id) => {
-    if (Object.hasOwn(economy.upgrades.tiers, id)) return economy.upgrades.tiers[id];
-    const renewal = /^renewal(\d+)$/.exec(id);
+    const tier = ownValue<number>(economy.upgrades.tiers, id);
+    if (tier !== undefined) return tier;
+    const renewal = /^renewal(\d+)$/.exec(id ?? '');
     if (renewal) return economy.upgrades.renewals[Number(renewal[1]) - 1];
-    const transfer = /^transfer:(\w+)$/.exec(id);
-    if (transfer && Object.hasOwn(economy.upgrades.tiers, transfer[1])) return Math.round(economy.upgrades.tiers[transfer[1]] * upgrades.transfer.feeFraction);
+    const transfer = /^transfer:(\w+)$/.exec(id ?? '');
+    if (transfer) {
+      const transferTier = ownValue<number>(economy.upgrades.tiers, transfer[1]);
+      if (transferTier !== undefined) return Math.round(transferTier * upgrades.transfer.feeFraction);
+    }
     return undefined;
   },
-  workshop: (id) => (Object.hasOwn(economy.upgrades.workshop, id) ? economy.upgrades.workshop[id] : undefined),
-  attachment: (id) => (Object.hasOwn(economy.upgrades.attachments, id) ? economy.upgrades.attachments[id] : undefined),
-  wardrobe: (id) => (Object.hasOwn(economy.wardrobe, id) ? economy.wardrobe[id] : undefined),
+  workshop: (id) => ownValue<number>(economy.upgrades.workshop, id),
+  attachment: (id) => ownValue<number>(economy.upgrades.attachments, id),
+  wardrobe: (id) => ownValue<number>(economy.wardrobe, id),
   // The WEAR-O-MATIC (arena survival): the same item's shelf price plus the convenience fee.
-  wearOMatic: (id) => (Object.hasOwn(economy.wardrobe, id)
-    ? Math.round((economy.wardrobe[id] * economy.wearOMatic.markup) / economy.discountRoundTo) * economy.discountRoundTo : undefined),
-  claw: (id) => (Object.hasOwn(economy.claw, id) ? economy.claw[id] : undefined), // GRAB-A-GUN ('grab': the pay step only)
-  kiosk: (id) => (Object.hasOwn(economy.kiosk, id) ? economy.kiosk[id] : undefined),
-  closing: (id) => (Object.hasOwn(economy.closing, id) ? economy.closing[id] : undefined),
-  hazard: (id) => (Object.hasOwn(economy.hazards, id) ? economy.hazards[id] : undefined), // Environmental hazards (config/hazards.js)
+  wearOMatic: (id) => {
+    const price = ownValue<number>(economy.wardrobe, id);
+    return price !== undefined
+      ? Math.round((price * economy.wearOMatic.markup) / economy.discountRoundTo) * economy.discountRoundTo
+      : undefined;
+  },
+  claw: (id) => ownValue<number>(economy.claw, id), // GRAB-A-GUN ('grab': the pay step only)
+  kiosk: (id) => ownValue<number>(economy.kiosk, id),
+  closing: (id) => ownValue<number>(economy.closing, id),
+  hazard: (id) => ownValue<number>(economy.hazards, id), // Environmental hazards (config/hazards.js)
   secondChance: () => economy.secondChance.price,
 };
 
-export const PRICE_CATEGORIES = Object.keys(BASE);
+export const PRICE_CATEGORIES: readonly PriceCategory[] = Object.keys(BASE) as PriceCategory[];
 
-export function createPricing({ getPriceMultiplier = () => 1 } = {}) {
-  const discounts = new Map(); // category -> fraction off (0..1)
-  const itemDiscounts = new Map(); // category -> Map(id -> fraction off (0..1))
-  let voucher = null;
-  let voucherOptions = {};
-  let coupon = null; // One employee coupon, applied after category sales.
+export function createPricing({ getPriceMultiplier = () => 1 }: PricingOptions = {}): Pricing {
+  const discounts = new Map<string, number>(); // category -> fraction off (0..1)
+  const itemDiscounts = new Map<string, Map<string, number>>(); // category -> Map(id -> fraction off (0..1))
+  let voucher: PriceVoucher | null = null;
+  let voucherOptions: VoucherOptions = {};
+  let coupon: PriceCoupon | null = null; // One employee coupon, applied after category sales.
 
-  function check(category) {
+  function check(category: string): asserts category is PriceCategory {
     if (!Object.hasOwn(BASE, category)) throw new Error(`pricing: unknown category "${category}" (${PRICE_CATEGORIES.join(', ')})`);
   }
 
-  function basePriceOf(category, id) {
+  function basePriceOf(category: string, id?: string | null): number {
     check(category);
     const raw = BASE[category](id);
     if (typeof raw !== 'number') throw new Error(`pricing: no ${category} price for "${id}"`);
@@ -80,12 +172,12 @@ export function createPricing({ getPriceMultiplier = () => 1 } = {}) {
     return Math.max(0, Math.round((raw * mult) / step) * step);
   }
 
-  function applies(category, id) {
-    return voucher && !voucher.excludedCategories?.includes(category)
+  function applies(category: string, id?: string | null): boolean {
+    return Boolean(voucher && !voucher.excludedCategories?.includes(category)
       && (!voucher.category || voucher.category === category)
-      && (!voucher.ids || voucher.ids.includes(id));
+      && (!voucher.ids || (id != null && voucher.ids.includes(id))));
   }
-  function update() {
+  function update(): void {
     if (!voucher || !voucherOptions.eligible || voucherOptions.eligible(voucher)) return;
     const value = voucher;
     voucher = null;
@@ -105,7 +197,7 @@ export function createPricing({ getPriceMultiplier = () => 1 } = {}) {
     // `paid`: what the purchase cost. A free refit (paid 0) is not a discounted payment, so a part-price voucher (Discount Code)
     // survives it; a full-price-off voucher (fraction 1: Master Key, Signed Approval) is the one that makes things free.
     spendVoucher(category, id, paid = Infinity) {
-      if (applies(category, id) && (paid > 0 || voucher.fraction >= 1)) voucher = null;
+      if (voucher && applies(category, id) && (paid > 0 || voucher.fraction >= 1)) voucher = null;
       update();
     },
     update,
@@ -116,8 +208,8 @@ export function createPricing({ getPriceMultiplier = () => 1 } = {}) {
       const step = economy.discountRoundTo;
       const salePrice = off > 0 ? Math.round((base * (1 - off)) / step) * step : base;
       const couponPrice = coupon ? salePrice - Math.min(coupon.maxSaving, Math.floor(salePrice * coupon.fraction / step) * step) : salePrice;
-      return applies(category, id) ? couponPrice - Math.min(voucher.maxSaving ?? Infinity,
-        Math.floor(couponPrice * voucher.fraction / step) * step) : couponPrice;
+      return applies(category, id) ? couponPrice - Math.min(voucher!.maxSaving ?? Infinity,
+        Math.floor(couponPrice * voucher!.fraction / step) * step) : couponPrice;
     },
 
     setCoupon(value) { coupon = value; },
@@ -164,7 +256,7 @@ export function createPricing({ getPriceMultiplier = () => 1 } = {}) {
     serialize() {
       return {
         discounts: [...discounts],
-        itemDiscounts: [...itemDiscounts].map(([category, byId]) => [category, [...byId]]),
+        itemDiscounts: [...itemDiscounts].map(([category, byId]): [string, [string, number][]] => [category, [...byId]]),
         voucher,
       };
     },
@@ -178,7 +270,7 @@ export function createPricing({ getPriceMultiplier = () => 1 } = {}) {
       }
       voucher = data.voucher;
       // The coupon belongs to a running Employee Discount, and running incentives are not kept over a save
-      // (game/powerUps.js): restoring it alone would leave nothing to ever take it off again.
+      // (game/powerUps.ts): restoring it alone would leave nothing to ever take it off again.
       coupon = null;
     },
 

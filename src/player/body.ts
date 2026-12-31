@@ -13,7 +13,61 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
 import { wardrobeLook, wardrobeItems } from '../config/wardrobe.js';
-import { knitTile } from './wardrobeAppearance.js';
+import { knitTile } from './wardrobeAppearance.ts';
+
+/** A mesh with a single standard material (what the body's helpers build). */
+export type StandardMesh<TGeometry extends THREE.BufferGeometry = THREE.BufferGeometry> =
+  THREE.Mesh<TGeometry, THREE.MeshStandardMaterial>;
+
+/** Options for one rendered frame of the player body. */
+export interface PlayerBodyUpdateOptions {
+  firstPerson?: boolean;
+}
+
+/** The player fields the body animation reads each rendered frame. */
+export interface PlayerBodyUpdateState {
+  prevPosition: THREE.Vector3;
+  position: THREE.Vector3;
+  yaw: number;
+  prevEyeHeight: number;
+  eyeHeight: number;
+  velocity: THREE.Vector3;
+  grounded: boolean;
+  stance: string;
+  stats: { walkSpeed: number; sprintSpeed: number };
+  isSprinting: boolean;
+  vault: { progress: number | null } | null;
+  pitch: number;
+}
+
+/** Visual effects the body can emit (wheel sparks during a slide). */
+export interface PlayerBodyEffects {
+  confetti(position: THREE.Vector3, direction: THREE.Vector3, options: { colors: readonly number[]; count: number; speed: number; size: number }): void;
+}
+
+/** The first-person body object returned by createPlayerBody. */
+export interface PlayerBody {
+  root: THREE.Group;
+  setClothes(slot: string, item: string | null): void;
+  setShoes(item: string | null): void;
+  update(frameTime: number, player: PlayerBodyUpdateState, alpha: number, options?: PlayerBodyUpdateOptions): void;
+}
+
+export type BoxDeformFn = (x: number, y: number, z: number) => readonly [number, number, number];
+
+interface PlayerLeg {
+  side: number;
+  thigh: StandardMesh;
+  shin: StandardMesh;
+  shoe: StandardMesh;
+  sole: StandardMesh;
+  wheel: StandardMesh;
+  laces: StandardMesh[];
+  straps: StandardMesh[];
+  hip: THREE.Vector3;
+  knee: THREE.Vector3;
+  foot: THREE.Vector3;
+}
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const KNEE_POLE = new THREE.Vector3(0, 0, -1); // knees bend forward (the body faces -Z)
@@ -22,14 +76,14 @@ const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
 // 8-sided octagonal prism radius so flat top/bottom/left/right facets sit at +-0.5.
 const OCT_RADIUS = 0.5 / Math.cos(Math.PI / 8);
-const limbGeoCache = new Map();
+const limbGeoCache = new Map<string, THREE.BufferGeometry>();
 
 /**
  * Returns a unit-length (z in [-0.5, 0.5]) 8-sided faceted limb geometry whose
  * cross-section tapers from `startScale` at point `a` (z = -0.5) to `endScale`
  * at point `b` (z = +0.5), bounded within [-0.5, 0.5] when scales <= 1.
  */
-function getFacetedLimbGeometry(startScale = 1, endScale = 1) {
+function getFacetedLimbGeometry(startScale = 1, endScale = 1): THREE.BufferGeometry {
   const key = `${startScale.toFixed(3)}|${endScale.toFixed(3)}`;
   if (!limbGeoCache.has(key)) {
     const geo = new THREE.CylinderGeometry(
@@ -44,16 +98,16 @@ function getFacetedLimbGeometry(startScale = 1, endScale = 1) {
     geo.computeVertexNormals();
     limbGeoCache.set(key, geo);
   }
-  return limbGeoCache.get(key);
+  return limbGeoCache.get(key)!;
 }
 
 /**
  * Deforms a subdivided unit box in [-0.5, 0.5]^3 using `fn(x, y, z) -> [nx, ny, nz]`
  * and computes flat-shaded vertex normals.
  */
-export function buildDeformedBoxGeometry(segX, segY, segZ, fn) {
+export function buildDeformedBoxGeometry(segX: number, segY: number, segZ: number, fn: BoxDeformFn): THREE.BufferGeometry {
   const geo = new THREE.BoxGeometry(1, 1, 1, segX, segY, segZ).toNonIndexed();
-  const pos = geo.attributes.position;
+  const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const [nx, ny, nz] = fn(pos.getX(i), pos.getY(i), pos.getZ(i));
     pos.setXYZ(i, nx, ny, nz);
@@ -106,7 +160,7 @@ const unitSoleGeo = buildDeformedBoxGeometry(2, 1, 4, (x, y, z) => {
  * Stretches a unit mesh into a limb from `a` to `b` (in its parent's space).
  * `width` and `depth` are its thickness. Shared with the viewmodel arms.
  */
-export function placeLimb(mesh, a, b, width, depth = width) {
+export function placeLimb(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, width: number, depth = width): void {
   const dir = new THREE.Vector3().subVectors(b, a);
   const length = dir.length();
   mesh.position.copy(a).addScaledVector(dir, 0.5);
@@ -114,11 +168,11 @@ export function placeLimb(mesh, a, b, width, depth = width) {
   mesh.scale.set(width, depth, length);
 }
 
-export function makeBoxMesh(color) {
+export function makeBoxMesh(color: number): StandardMesh {
   return new THREE.Mesh(unitBox, new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true }));
 }
 
-export function makeFacetedLimbMesh(color, startScale = 1, endScale = 1, roughness = 0.8) {
+export function makeFacetedLimbMesh(color: number, startScale = 1, endScale = 1, roughness = 0.8): StandardMesh {
   return new THREE.Mesh(
     getFacetedLimbGeometry(startScale, endScale),
     new THREE.MeshStandardMaterial({ color, roughness, flatShading: true }),
@@ -129,7 +183,7 @@ export function makeFacetedLimbMesh(color, startScale = 1, endScale = 1, roughne
 // If the foot is out of reach, it is pulled in to full leg length. Writes knee into `outKnee`.
 const tmpDir = new THREE.Vector3();
 const tmpPole = new THREE.Vector3();
-function solveKnee(hip, foot, l1, l2, outKnee, proneAmount = 0) {
+function solveKnee(hip: THREE.Vector3, foot: THREE.Vector3, l1: number, l2: number, outKnee: THREE.Vector3, proneAmount = 0): void {
   tmpDir.subVectors(foot, hip);
   let d = tmpDir.length();
   if (d < 1e-6) {
@@ -152,7 +206,7 @@ function solveKnee(hip, foot, l1, l2, outKnee, proneAmount = 0) {
   outKnee.copy(hip).addScaledVector(tmpDir, along).addScaledVector(tmpPole, out);
 }
 
-export function createPlayerBody(scene, effects = null) {
+export function createPlayerBody(scene: THREE.Scene, effects: PlayerBodyEffects | null = null): PlayerBody {
   const b = feel.body;
   const c = b.colors;
 
@@ -197,7 +251,7 @@ export function createPlayerBody(scene, effects = null) {
   buckle.position.set(0, 0, -0.49);
   belt.add(buckle);
 
-  const addDetail = (parent, color, size, position) => {
+  const addDetail = (parent: THREE.Object3D, color: number, size: readonly [number, number, number], position: readonly [number, number, number]): StandardMesh => {
     const detail = makeBoxMesh(color);
     detail.scale.set(...size);
     detail.position.set(...position);
@@ -293,7 +347,7 @@ export function createPlayerBody(scene, effects = null) {
   const sleeves = new THREE.Group();
   sleeves.name = 'playerBodySleeves';
   upperBody.add(sleeves);
-  const sleeveMeshes = [];
+  const sleeveMeshes: StandardMesh[] = [];
   for (const side of [-1, 1]) {
     const sleeve = addDetail(sleeves, c.shirt, [.115, .18, .16], [side * .191, .338, 0]);
     sleeve.material = shirtMat;
@@ -335,8 +389,9 @@ export function createPlayerBody(scene, effects = null) {
 
   const shoeMat = new THREE.MeshStandardMaterial({ color: c.shoes, roughness: 0.72, flatShading: true });
   const accentMat = new THREE.MeshStandardMaterial({ color: c.shoeAccent ?? c.shirt, roughness: 0.65, flatShading: true });
+  const shoeLooks: Record<string, { upper: number; sole: number; accent: number; scale: number } | undefined> = wardrobeLook.shoes;
 
-  const legs = [-1, 1].map((side) => {
+  const legs: PlayerLeg[] = [-1, 1].map((side): PlayerLeg => {
     const thigh = makeFacetedLimbMesh(c.pants, 1.0, 0.84);
     const shin = makeFacetedLimbMesh(c.pants, 0.94, 0.76);
     const shoe = new THREE.Mesh(unitSneakerGeo, shoeMat);
@@ -388,16 +443,16 @@ export function createPlayerBody(scene, effects = null) {
   });
 
   // Look-down props only join the body while visible, keeping its prone bounds compact.
-  function showClothes(mesh, visible) {
+  function showClothes(mesh: THREE.Object3D, visible: boolean): void {
     if (mesh.visible === visible) return;
     mesh.visible = visible;
     if (visible) upperBody.add(mesh);
     else mesh.removeFromParent();
   }
 
-  let shoeItem = null;
-  let torsoItem = null;
-  let accessoryItem = null;
+  let shoeItem: string | null = null;
+  let torsoItem: string | null = null;
+  let accessoryItem: string | null = null;
   let sparkIn = 0;
   const sparkPoint = new THREE.Vector3();
 
@@ -415,7 +470,7 @@ export function createPlayerBody(scene, effects = null) {
   const proneFoot = new THREE.Vector3();
 
   // Hip height that follows the (smoothly easing) camera height between the stance poses.
-  function hipHeightForEye(eye) {
+  function hipHeightForEye(eye: number): number {
     const standEye = feel.player.eyeHeight;
     const crouchEye = feel.crouch.eyeHeight;
     const slideEye = feel.slide.eyeHeight;
@@ -449,12 +504,12 @@ export function createPlayerBody(scene, effects = null) {
     },
     setShoes(item) {
       shoeItem = item;
-      const style = wardrobeLook.shoes[item];
+      const style = shoeLooks[item as string];
       shoeMat.color.setHex(style?.upper ?? c.shoes);
       accentMat.color.setHex(style?.accent ?? c.shoeAccent);
       for (const { sole, wheel, laces, straps } of legs) {
         sole.material.color.setHex(style?.sole ?? c.soles);
-        sole.material.emissive.setHex(item === 'lightUpSneakers' ? style.sole : 0);
+        sole.material.emissive.setHex(item === 'lightUpSneakers' ? style!.sole : 0);
         sole.material.emissiveIntensity = wardrobeLook.shoeGlow.resting;
         wheel.visible = item === 'wheelieSneakers';
         for (const lace of laces) lace.visible = item !== 'orthopedicWalkers';
@@ -517,7 +572,7 @@ export function createPlayerBody(scene, effects = null) {
       pelvis.position.set(0, hipY - 0.01, b.backOffset);
       pelvis.scale.set(b.waistWidth - 0.01, 0.1, b.waistDepth - 0.01);
 
-      const shoeScale = wardrobeLook.shoes[shoeItem]?.scale ?? 1;
+      const shoeScale = shoeLooks[shoeItem as string]?.scale ?? 1;
       const lightUp = shoeItem === 'lightUpSneakers';
       // --- Legs ---
       for (const leg of legs) {

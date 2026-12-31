@@ -15,6 +15,7 @@
 // Mascot's introSpawnIndex, that spawn is one. A costume's first appearance after the type's own fires onVariantIntro.
 // =============================================================================
 
+import type * as THREE from 'three';
 import {
   economy,
   zombieCountForRound,
@@ -22,8 +23,94 @@ import {
   maxAliveForRound,
   zombieTypeForRound,
 } from '../config/economy.ts';
+import type { ZombieTypeId } from '../config/zombies.ts';
 import { mascotDebutIn } from '../zombies/mascotVariants.js';
 import { DEFAULT_RUN_RULES } from './runRules.ts';
+import type { RunRules } from './runRules.ts';
+import type { RoundDiscardReason, WaveEndingEvent } from './events.ts';
+
+/** A round's flow state. */
+export type RoundsState = 'idle' | 'active' | 'break';
+
+/** The parts of a spawned zombie that rounds reads. */
+export interface RoundsZombie {
+  type?: {
+    id?: ZombieTypeId;
+    variant?: string;
+    boss?: boolean;
+    [key: string]: unknown;
+  };
+  isAlive?: boolean;
+  position?: THREE.Vector3;
+  [key: string]: unknown;
+}
+
+/** Options passed through to the zombie manager's spawn(). */
+export interface RoundsSpawnOptions {
+  variant?: string | null;
+  noRewards?: boolean;
+  [key: string]: unknown;
+}
+
+/** Options for a boss's reserved backup spawn. */
+export interface RoundsBackupOptions extends RoundsSpawnOptions {
+  ignoreQuota?: boolean;
+}
+
+/** The zombie manager methods rounds uses. */
+export interface RoundsZombies {
+  readonly aliveCount: number;
+  readonly zombies: readonly RoundsZombie[];
+  spawn(typeId: ZombieTypeId, at?: THREE.Vector3 | null, options?: RoundsSpawnOptions): RoundsZombie | null | undefined;
+  clear(): void;
+  clearNonBosses?(options?: { puff?: boolean }): void;
+}
+
+/** Options supplied to createRounds. */
+export interface RoundsOptions {
+  zombies: RoundsZombies;
+  onRoundStart?: ((round: number) => void) | null;
+  onTypeIntro?: ((typeId: ZombieTypeId, zombie: RoundsZombie) => void) | null;
+  onVariantIntro?: ((variant: string, zombie: RoundsZombie) => void) | null;
+  onRoundDiscard?: ((reason: RoundDiscardReason) => void) | null;
+  onWaveEnding?: ((data: WaveEndingEvent) => void) | null;
+  getRules?: () => Readonly<RunRules>;
+}
+
+/** Options for one fixed-tick update. */
+export interface RoundsUpdateOptions {
+  allowAmbient?: boolean;
+}
+
+/** Plain-data rounds state saved by Save & Quit. */
+export interface RoundsSnapshot {
+  round: number;
+  seenTypes: readonly ZombieTypeId[];
+  seenVariants: readonly string[];
+}
+
+/** The rounds controller returned by createRounds. */
+export interface RoundsController {
+  readonly round: number;
+  readonly state: RoundsState;
+  readonly started: boolean;
+  readonly quota: number;
+  readonly remainingToSpawn: number;
+  readonly lastShoppers: boolean;
+  readonly remainingInWave: number;
+  readonly inBreak: boolean;
+  readonly breakRemaining: number;
+  spawnBackup(typeId: ZombieTypeId, options?: RoundsBackupOptions): RoundsZombie | null;
+  endBreak(lead?: number): number | null;
+  start(): void;
+  update(dt: number, canFinish?: boolean, options?: RoundsUpdateOptions): void;
+  startOvertime(): void;
+  skipRound(): void;
+  jumpTo(n: number): void;
+  serialize(): RoundsSnapshot;
+  restore(data: RoundsSnapshot): void;
+  reset(): void;
+}
 
 /**
  * @param zombies       zombie manager (spawn, aliveCount, clear)
@@ -34,49 +121,57 @@ import { DEFAULT_RUN_RULES } from './runRules.ts';
  *                                        first: that one is the type's own intro)
  * @param onWaveEnding  ({ round, remaining }) => void wave has no pending spawns and <= 2 zombies alive
  */
-export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null, onVariantIntro = null, onRoundDiscard = null, onWaveEnding = null, getRules = () => DEFAULT_RUN_RULES }) {
+export function createRounds({
+  zombies,
+  onRoundStart = null,
+  onTypeIntro = null,
+  onVariantIntro = null,
+  onRoundDiscard = null,
+  onWaveEnding = null,
+  getRules = (): Readonly<RunRules> => DEFAULT_RUN_RULES,
+}: RoundsOptions): RoundsController {
   const cfg = economy.rounds;
   let started = false;
   let round = 0;
-  let state = 'idle'; // 'idle' | 'active' | 'break'
+  let state: RoundsState = 'idle';
   let roundQuota = 0; // total regular spawns planned for this round
   let toSpawn = 0; // zombies still to spawn this round
   let spawnTimer = 0;
   let breakTimer = 0;
   let spawnedThisRound = 0;
   let waveEndingEmitted = false;
-  const seenTypes = new Set(); // zombie types that have spawned this run
-  const seenVariants = new Set(); // Mascot costumes that have spawned this run
+  const seenTypes = new Set<ZombieTypeId>(); // zombie types that have spawned this run
+  const seenVariants = new Set<string>(); // Mascot costumes that have spawned this run
 
-  function countFor(n) {
+  function countFor(n: number): number {
     const r = getRules();
     if (r.roundCountFlat !== null) return Math.max(0, Math.round(r.roundCountFlat));
     return Math.max(0, Math.round(zombieCountForRound(n) * r.roundCountScale));
   }
-  const breakDelay = () => getRules().breakSeconds ?? cfg.breakSeconds;
-  const firstDelay = () => getRules().firstRoundDelay ?? cfg.firstRoundDelay;
+  const breakDelay = (): number => getRules().breakSeconds ?? cfg.breakSeconds;
+  const firstDelay = (): number => getRules().firstRoundDelay ?? cfg.firstRoundDelay;
 
   // The costume debuting this round that hasn't appeared yet (so the round's next Mascot must wear it), or null.
-  function pendingDebut() {
-    const id = mascotDebutIn(round);
+  function pendingDebut(): string | null {
+    const id: string | null = mascotDebutIn(round);
     return id && !seenVariants.has(id) ? id : null;
   }
 
   // The type of the next spawn. In the first round a special type can appear, its
   // introSpawnIndex-th spawn is forced to be one (if none has come yet), so it always shows up.
-  function nextType() {
+  function nextType(): ZombieTypeId {
     for (const [typeId, mix] of Object.entries(economy.zombieMix)) {
-      if (!seenTypes.has(typeId) && round >= mix.fromRound && spawnedThisRound >= mix.introSpawnIndex) return typeId;
+      if (!seenTypes.has(typeId as ZombieTypeId) && round >= mix.fromRound! && spawnedThisRound >= mix.introSpawnIndex!) return typeId as ZombieTypeId;
     }
     // A costume's debut works the same way. The forced spawn still rolls its dice (and ignores them), so every
     // other spawn of the round is what it would have been: the Mascot's share is unchanged.
     const roll = Math.random();
-    if (pendingDebut() && spawnedThisRound >= economy.zombieMix.mascot.introSpawnIndex) return 'mascot';
+    if (pendingDebut() && spawnedThisRound >= economy.zombieMix.mascot.introSpawnIndex!) return 'mascot';
     return zombieTypeForRound(round, roll);
   }
 
   // Announce round n now; its zombies start spawning after `delay` seconds.
-  function announce(n, delay) {
+  function announce(n: number, delay: number): void {
     round = n;
     roundQuota = countFor(n);
     toSpawn = roundQuota;
@@ -93,8 +188,8 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
   }
 
   // reason: 'overtime' (Stay for overtime) or 'debug' (skipRound / jumpTo). Listeners that delete what a wave left
-  // behind read it (game/powerUps.js keeps an earned boss reward through the overtime transition).
-  function discardWave(reason) {
+  // behind read it (game/powerUps.ts keeps an earned boss reward through the overtime transition).
+  function discardWave(reason: RoundDiscardReason): void {
     zombies.clear();
     onRoundDiscard?.(reason);
   }
@@ -128,7 +223,7 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
     // Reserved reinforcements spend the existing wave budget unless `ignoreQuota` is set (or runRules.allowBackupOverflow).
     // Overflow/fallback spawns marked `noRewards` never steal from the regular reward-paying wave quota (`toSpawn`).
     // Failed safe spawns and a full living cap keep the request pending in the encounter.
-    spawnBackup(typeId, options = {}) {
+    spawnBackup(typeId: ZombieTypeId, options: RoundsBackupOptions = {}) {
       const { ignoreQuota = getRules().allowBackupOverflow, ...spawnOptions } = options;
       if (state !== 'active' || (!ignoreQuota && toSpawn <= 0) || zombies.aliveCount >= maxAliveForRound(round)) return null;
       const spendQuota = toSpawn > 0 && !spawnOptions.noRewards;
@@ -168,7 +263,7 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
       announce(1, firstDelay());
     },
 
-    update(dt, canFinish = true, { allowAmbient = true } = {}) {
+    update(dt: number, canFinish = true, { allowAmbient = true }: RoundsUpdateOptions = {}) {
       const rules = getRules();
       if (state === 'active') {
         spawnTimer -= dt;
@@ -186,7 +281,7 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
           // Otherwise keep a steady ambient crowd trickling in while the boss fight is live.
           const cap = rules.ambientFodderCap ?? 8;
           const maxAlive = Math.max(maxAliveForRound(round), cap + (rules.bossMaxConcurrent ?? 1) + 4);
-          const nonBossAlive = zombies.zombies.filter((z) => z.isAlive && !z.type.boss).length;
+          const nonBossAlive = zombies.zombies.filter((z) => z.isAlive && !z.type?.boss).length;
           if (allowAmbient && cap > 0 && nonBossAlive < cap && spawnTimer <= 0 && zombies.aliveCount < maxAlive) {
             let typeId = nextType();
             const debut = typeId === 'mascot' ? pendingDebut() : null;
@@ -270,7 +365,7 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
     },
 
     // Debug: clear the zombies and jump straight to round `n` (no break).
-    jumpTo(n) {
+    jumpTo(n: number) {
       if (!started) started = true;
       discardWave('debug');
       announce(Math.max(1, Math.round(n)), 0);
@@ -283,7 +378,7 @@ export function createRounds({ zombies, onRoundStart = null, onTypeIntro = null,
     serialize() {
       return { round, seenTypes: [...seenTypes], seenVariants: [...seenVariants] };
     },
-    restore(data) {
+    restore(data: RoundsSnapshot) {
       started = true;
       round = data.round;
       roundQuota = countFor(round);

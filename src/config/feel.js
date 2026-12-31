@@ -121,7 +121,7 @@ export const feel = {
     minSpeed: 1.5, // m/s; a slow walk is enough
     pushSpeed: 3.5, // crossing pace when collision has stopped a deliberate push into a counter
     maxApproachDegrees: 65, // how far off straight-on your path can cross it (steeper is running along it; every obstacle alike)
-    maxLookDegrees: 45, // the vault goes where you LOOK: at most this far between your view and the vault's direction (vault.js facing)
+    maxLookDegrees: 45, // the vault goes where you LOOK: at most this far between your view and the vault's direction (vault.ts facing)
     // ...and only over a counter you are looking at: at most this far between your view and straight over it. Without it your
     // view could be 120 degrees off (looking along a counter while drifting into it with W+D vaulted it). docs/archive/vault-notes.md
     maxFaceDegrees: 65,

@@ -1,4 +1,4 @@
-// Fall damage (feel.fall) and climbing over a balcony rail to drop to the floor below (feel.vault.ledge, player/vault.js).
+// Fall damage (feel.fall) and climbing over a balcony rail to drop to the floor below (feel.vault.ledge, player/vault.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';

@@ -14,7 +14,7 @@ import { createEvents } from '../src/game/events.ts';
 import { createReturnQuest } from '../src/game/returnQuest.js';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import { featuresOf } from '../src/game/features/index.js';
-import { PRICE_CATEGORIES } from '../src/game/pricing.js';
+import { PRICE_CATEGORIES } from '../src/game/pricing.ts';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 
 const GUN = cfg.weaponId;

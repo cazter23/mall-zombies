@@ -6,7 +6,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { economy } from '../src/config/economy.ts';
-import { createPricing } from '../src/game/pricing.js';
+import { createPricing } from '../src/game/pricing.ts';
 import { renewalsOf, tierOf, withRenewals, withTier } from '../src/weapons/upgrades.js';
 
 function fixture() {

@@ -1,7 +1,7 @@
 // =============================================================================
 // MELT TRAIL: Scoops' twist (config/zombies.js mascotVariants.scoops.melt; built and ticked by game/mascotCostumes.js).
 // Every Scoops drops a melt puddle every dropEvery seconds where it walks (exposedDropEvery once its cone is off), never
-// two on the same spot while it stands still. A player standing in one moves at slowFactor, through game/surfaceSlows.js
+// two on the same spot while it stands still. A player standing in one moves at slowFactor, through game/surfaceSlows.ts
 // (so the Janitor's wet floor and the melt never stack: the lowest wins). Zombies don't care.
 // The puddles are one fixed pool of flat discs shared by every Scoops (maxPuddles; the oldest gives way), each with its
 // own material so it can fade out on its own: a drop allocates nothing. clear() empties it (round end, death, Play again).

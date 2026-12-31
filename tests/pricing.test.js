@@ -1,7 +1,7 @@
-// game/pricing.js: every price the player pays, base (config/economy.ts) + discounts (future Flash Sales).
+// game/pricing.ts: every price the player pays, base (config/economy.ts) + discounts (future Flash Sales).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPricing, PRICE_CATEGORIES } from '../src/game/pricing.js';
+import { createPricing, PRICE_CATEGORIES } from '../src/game/pricing.ts';
 import { economy } from '../src/config/economy.ts';
 import { powerUps as incentives } from '../src/config/powerUps.js';
 import { headlessGame } from './helpers/headlessGame.js';
