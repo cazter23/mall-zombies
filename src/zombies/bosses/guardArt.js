@@ -5,6 +5,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { fontFor } from '../../world/typeKit.js';
 
 function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
   if (typeof document === 'undefined') return null;
@@ -44,16 +45,16 @@ export function createGuardPatchTexture() {
     ctx.stroke();
 
     ctx.fillStyle = '#eac65b';
-    ctx.font = 'bold 16px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 16);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('GALLERIA', w * 0.5, 42);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 15px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 15);
     ctx.fillText('SECURITY', w * 0.5, 64);
     // Small brass star
     ctx.fillStyle = '#ffd23f';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = fontFor('official', 26);
     ctx.fillText('★', w * 0.5, 92);
   });
 }
@@ -99,7 +100,7 @@ export function createGuardBadgeTexture() {
     ctx.stroke();
 
     ctx.fillStyle = '#ffe58f';
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = fontFor('official', 13);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('L.P.', cx, cy + 1);
@@ -131,12 +132,12 @@ export function createEasPylonTexture() {
     ctx.fillStyle = '#ff4d5a';
     ctx.fillRect(20, 96, w - 40, 14);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 26px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 26);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('SECURITY', w * 0.5, 48);
     ctx.fillStyle = '#ffe14d';
-    ctx.font = 'bold 18px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 18);
     ctx.fillText('LOCKDOWN NODE', w * 0.5, 78);
 
     // Vertical dark EAS RF sensor grille slots
@@ -157,10 +158,10 @@ export function createEasPylonTexture() {
     ctx.fillStyle = '#181a20';
     ctx.fillRect(24, 418, w - 48, 66);
     ctx.fillStyle = '#ff5d6c';
-    ctx.font = 'bold 20px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 20);
     ctx.fillText('AREA SECURED', w * 0.5, 444);
     ctx.fillStyle = '#dce4ef';
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = fontFor('official', 13);
     ctx.fillText('LOSS PREVENTION · 1986', w * 0.5, 468);
   });
 }

@@ -7,6 +7,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { fontFor } from '../../world/typeKit.js';
 
 function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
   if (typeof document === 'undefined') return null;
@@ -54,9 +55,9 @@ export function createReceiptBannerTexture() {
     ctx.fillStyle = '#241e26';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.font = fontFor('typewriter', 24);
     ctx.fillText('SUNSET GALLERIA', w * 0.5, 48);
-    ctx.font = 'bold 16px "Courier New", monospace';
+    ctx.font = fontFor('typewriter', 16);
     ctx.fillText('CUSTOMER RETURNS · 1986', w * 0.5, 80);
     ctx.fillText('========================', w * 0.5, 108);
 
@@ -70,7 +71,7 @@ export function createReceiptBannerTexture() {
       ['COUPON (EXP)', '-$5.00'],
       ['RESTCK FEE', 'WAIVED'],
     ];
-    ctx.font = 'bold 16px "Courier New", monospace';
+    ctx.font = fontFor('typewriter', 16);
     let rowY = 148;
     for (const [name, price] of items) {
       ctx.textAlign = 'left';
@@ -84,7 +85,7 @@ export function createReceiptBannerTexture() {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#241e26';
     ctx.fillText('------------------------', w * 0.5, rowY + 12);
-    ctx.font = 'bold 20px "Courier New", monospace';
+    ctx.font = fontFor('typewriter', 20);
     ctx.fillText('TOTAL:  $472.44', w * 0.5, rowY + 46);
 
     // Giant crimson angled rubber-stamp block: FINAL SALE · NO REFUNDS · 1986
@@ -100,12 +101,12 @@ export function createReceiptBannerTexture() {
     ctx.fillRect(-98, -100, 196, 200);
 
     ctx.fillStyle = '#c82333';
-    ctx.font = 'bold 34px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 34);
     ctx.fillText('FINAL SALE', 0, -56);
-    ctx.font = 'bold 28px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 28);
     ctx.fillText('NO REFUNDS', 0, 0);
     ctx.fillStyle = '#9c1b29';
-    ctx.font = 'bold 32px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 32);
     ctx.fillText('· 1986 ·', 0, 56);
     ctx.restore();
 
@@ -116,7 +117,7 @@ export function createReceiptBannerTexture() {
       const bw = ((x * 17) % 5) + 2;
       ctx.fillRect(x, barY, Math.min(bw, 5), 96);
     }
-    ctx.font = 'bold 14px "Courier New", monospace';
+    ctx.font = fontFor('typewriter', 14);
     ctx.fillText('0 861986 00472 4', w * 0.5, 944);
     ctx.fillText('THANK YOU FOR SHOPPING', w * 0.5, 982);
   });
@@ -187,7 +188,7 @@ export function createExpressLaneTexture() {
       ctx.stroke();
 
       ctx.fillStyle = '#fff5cc';
-      ctx.font = 'bold 20px "Arial Narrow", Impact, sans-serif';
+      ctx.font = fontFor('wayfinding', 20);
       ctx.fillText('EXPRESS LANE', w * 0.5, cy + 52);
     }
   }, { repeatY: true });
@@ -231,7 +232,7 @@ export function createClearanceRingTexture() {
 
     // Radial "CLEARANCE" stamps around the perimeter
     const stamps = 8;
-    ctx.font = 'bold 22px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 22);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < stamps; i++) {
@@ -265,7 +266,7 @@ export function createSaleBoxTexture(label = '50% OFF', accentHex = '#d92d3a') {
     ctx.strokeRect(4, 4, w - 8, h - 8);
 
     ctx.fillStyle = '#fff7d6';
-    ctx.font = 'bold 24px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 24);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, w * 0.5, 42);
@@ -279,7 +280,7 @@ export function createSaleBoxTexture(label = '50% OFF', accentHex = '#d92d3a') {
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = '#b31d2b';
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = fontFor('official', 13);
     ctx.fillText('SALE', w * 0.72, h * 0.77);
 
     // Mini barcode on bottom-left
@@ -316,10 +317,10 @@ export function createStampReturnedTexture() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#7a0f1b';
-    ctx.font = 'bold 26px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 26);
     ctx.fillText('STAMP', w * 0.5, 49);
     ctx.fillStyle = '#b81d2c';
-    ctx.font = 'bold 34px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 34);
     ctx.fillText('RETURNED', w * 0.5, 84);
   });
 }

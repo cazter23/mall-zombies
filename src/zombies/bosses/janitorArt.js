@@ -5,6 +5,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { fontFor } from '../../world/typeKit.js';
 
 function makeRng(seed = 1986) {
   let s = seed >>> 0;
@@ -177,7 +178,7 @@ export function createWetFloorSignTexture() {
     ctx.fillStyle = '#181715';
     ctx.fillRect(22, 58, w - 44, 48);
     ctx.fillStyle = '#ffe14d';
-    ctx.font = 'bold 34px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 34);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('CAUTION', w * 0.5, 84);
@@ -236,7 +237,7 @@ export function createWetFloorSignTexture() {
 
     // Bold WET FLOOR text at bottom
     ctx.fillStyle = '#181715';
-    ctx.font = 'bold 34px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 34);
     ctx.fillText('WET', w * 0.5, 304);
     ctx.fillText('FLOOR', w * 0.5, 342);
   });
@@ -457,12 +458,12 @@ export function createNameBadgeTexture() {
     ctx.fillStyle = '#1b4744';
     ctx.fillRect(6, 6, w - 12, 18);
     ctx.fillStyle = '#ffe14d';
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = fontFor('official', 11);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('NIGHT CREW', w * 0.5, 16);
     ctx.fillStyle = '#1a1b20';
-    ctx.font = 'bold 24px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 24);
     ctx.fillText('MURRAY', w * 0.5, 44);
   });
 }

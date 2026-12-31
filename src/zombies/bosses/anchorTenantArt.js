@@ -6,6 +6,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { fontFor } from '../../world/typeKit.js';
 
 function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
   if (typeof document === 'undefined') return null;
@@ -88,10 +89,10 @@ export function createSmpteBarsTexture({ label = 'CH. 86', sublabel = 'SIGNAL OV
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff0f8';
-    ctx.font = 'bold 28px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 28);
     ctx.fillText(label, w * 0.5, h * 0.34 + 24);
     ctx.fillStyle = '#ff2ea6';
-    ctx.font = 'bold 14px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 14);
     ctx.fillText(sublabel, w * 0.5, h * 0.34 + 50);
 
     drawScanlines(ctx, w, h, 4, 0.28);
@@ -143,10 +144,10 @@ export function createCrtStaticTexture() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff0f8';
-    ctx.font = 'bold 26px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 26);
     ctx.fillText('OFF AIR', w * 0.5, h * 0.38 + 22);
     ctx.fillStyle = '#3ef2ff';
-    ctx.font = 'bold 12px monospace';
+    ctx.font = fontFor('terminal', 12);
     ctx.fillText('NO SIGNAL · CH. 86', w * 0.5, h * 0.38 + 44);
 
     drawScanlines(ctx, w, h, 3, 0.34);
@@ -210,7 +211,7 @@ export function createRelayOverloadTexture() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#18061c';
-    ctx.font = 'bold 20px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 20);
     ctx.fillText('CH. 86 RELAY', cx, cy);
 
     drawScanlines(ctx, w, h, 4, 0.22);
@@ -278,10 +279,10 @@ export function createRiftSigilTexture() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff0f8';
-    ctx.font = 'bold 17px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 17);
     ctx.fillText('CH. 86', cx, cy - 7);
     ctx.fillStyle = '#3ef2ff';
-    ctx.font = 'bold 11px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 11);
     ctx.fillText('SIGNAL OVERRIDE', cx, cy + 10);
 
     drawScanlines(ctx, w, h, 4, 0.18);

@@ -1696,7 +1696,17 @@ export function createMallProps(kit) {
     return items.map((item, i) => {
       const u = uOf(i);
       // The part, big, turned side-on so it reads as "this goes on a gun".
+      // Clone shared upgradeParts materials so each map/arena kit owns and disposes its own display copies cleanly.
       const part = buildAttachmentPart(item.id, {}, { display: true });
+      const clonedMats = new Map();
+      part.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const cloneMat = (m) => {
+          if (!clonedMats.has(m)) clonedMats.set(m, m.clone());
+          return clonedMats.get(m);
+        };
+        o.material = Array.isArray(o.material) ? o.material.map(cloneMat) : cloneMat(o.material);
+      });
       part.scale.setScalar(7);
       part.rotation.y = along === 'x' ? Math.PI / 2 : 0;
       part.position.copy(along === 'x' ? new THREE.Vector3(u, floorY, d(front - 0.35)) : new THREE.Vector3(d(front - 0.35), floorY, u));

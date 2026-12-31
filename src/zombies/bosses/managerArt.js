@@ -6,6 +6,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { fontFor } from '../../world/typeKit.js';
 
 function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
   if (typeof document === 'undefined') return null;
@@ -64,14 +65,14 @@ export function createWhiteboardTexture() {
     ctx.fillStyle = '#c42838';
     ctx.fillRect(16, 14, w - 32, 46);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 28px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 28);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('MANDATORY MEETING', w * 0.5, 38);
 
     // Left panel: Q4 SALES chart
     ctx.fillStyle = '#1f2937';
-    ctx.font = 'bold 18px "Arial Narrow", sans-serif';
+    ctx.font = fontFor('wayfinding', 18);
     ctx.textAlign = 'left';
     ctx.fillText('Q4 SALES / KPI', 28, 86);
 
@@ -119,7 +120,7 @@ export function createWhiteboardTexture() {
 
     // Red down-arrows & "-42%" scribble
     ctx.fillStyle = '#c42838';
-    ctx.font = 'bold 30px Impact, sans-serif';
+    ctx.font = fontFor('clearance', 30);
     ctx.fillText('↓↓↓ -42%', 44, 308);
 
     // Vertical divider
@@ -135,7 +136,7 @@ export function createWhiteboardTexture() {
     ctx.translate(388, 102);
     ctx.rotate(-0.07);
     ctx.fillStyle = '#1d4e89';
-    ctx.font = 'bold 28px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 28);
     ctx.textAlign = 'center';
     ctx.fillText('SYNERGY!', 0, 0);
     ctx.strokeStyle = '#c42838';
@@ -148,7 +149,7 @@ export function createWhiteboardTexture() {
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#1f2937';
-    ctx.font = 'bold 17px sans-serif';
+    ctx.font = fontFor('official', 17);
     const items = [
       '• NO BREAKS',
       '• OVERTIME',
@@ -166,7 +167,7 @@ export function createWhiteboardTexture() {
     ctx.ellipse(390, 314, 82, 24, -0.05, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = '#c42838';
-    ctx.font = 'bold 20px Impact, sans-serif';
+    ctx.font = fontFor('clearance', 20);
     ctx.textAlign = 'center';
     ctx.fillText('NO EXCUSES', 390, 316);
 
@@ -196,13 +197,13 @@ export function createLapelPinTexture() {
     ctx.fillStyle = '#241a08';
     ctx.fillRect(7, 7, w - 14, 20);
     ctx.fillStyle = '#ffe580';
-    ctx.font = 'bold 10px sans-serif';
+    ctx.font = fontFor('official', 10);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('GENERAL MANAGER', w * 0.5, 17);
 
     ctx.fillStyle = '#1c160a';
-    ctx.font = 'bold 23px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 23);
     ctx.fillText('DENNIS', w * 0.5, 45);
   });
 }
@@ -234,7 +235,7 @@ export function createClipboardTexture() {
 
     // Header
     ctx.fillStyle = '#1b3b28';
-    ctx.font = 'bold 12px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 12);
     ctx.textAlign = 'center';
     ctx.fillText('E.O.Q. ROSTER', w * 0.5 + 4, 24);
 
@@ -242,7 +243,7 @@ export function createClipboardTexture() {
     for (let i = 0; i < 4; i++) {
       const y = 52 + i * 28;
       ctx.fillStyle = '#18a85a';
-      ctx.font = 'bold 18px sans-serif';
+      ctx.font = fontFor('official', 18);
       ctx.textAlign = 'left';
       ctx.fillText('✓', 28, y);
       ctx.fillStyle = '#2d3440';
@@ -275,7 +276,7 @@ export function createMemoTexture() {
     ctx.fillStyle = '#e02438';
     ctx.fillRect(10, 12, w - 20, 28);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 16);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('HR MEMO', w * 0.5, 26);
@@ -296,7 +297,7 @@ export function createMemoTexture() {
     ctx.lineWidth = 2;
     ctx.strokeRect(-49, -19, 98, 38);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 14px Impact, sans-serif';
+    ctx.font = fontFor('clearance', 14);
     ctx.fillText('FINAL', 0, -6);
     ctx.fillText('WARNING', 0, 10);
     ctx.restore();
@@ -327,13 +328,13 @@ export function createEmployeeBadgeTexture() {
     ctx.stroke();
 
     ctx.fillStyle = '#09341d';
-    ctx.font = 'bold 42px sans-serif';
+    ctx.font = fontFor('official', 42);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('★', cx, cy - 10);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 15px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 15);
     ctx.fillText('E.O.Q.', cx, cy + 28);
   });
 }

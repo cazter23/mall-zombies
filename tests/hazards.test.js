@@ -550,8 +550,11 @@ test('fryer payout, opening burst vs pulse scaling, zombie slip, boss slip immun
   lateShopper.health = 1000;
 
   // Boss standing in the grease apron: ignores applySlip and caps damage at maxHealthCap (10%).
+  // Pin maxHealth so 10% (120) is strictly below the 180 opening burst and exercises the cap regardless of boss HP tuning.
   const boss = g.zombies.spawn('janitor', new THREE.Vector3(5.75, 0, -8.5));
   boss.setState('chasing');
+  boss.maxHealth = 1200;
+  boss.health = 1200;
   const bossInitialHealth = boss.health;
 
   const pointsBefore = g.wallet.points;
@@ -1127,9 +1130,12 @@ test('paLure holds normal zombies on pulses, deals feedback pop damage (source: 
   lateShopper.maxHealth = 1000;
   lateShopper.health = 1000;
 
+  // Pin maxHealth so 10% (120) is strictly below the feedback pop base damage and exercises the cap regardless of boss HP tuning.
   const boss = g.zombies.spawn('janitor', new THREE.Vector3(-21.8, 0, -2.5));
   boss.setState('chasing');
   boss.speed = 0;
+  boss.maxHealth = 1200;
+  boss.health = 1200;
   const bossInitialHealth = boss.health;
 
   const mascot = g.zombies.spawn('mascot', new THREE.Vector3(-21.8, 0, -8.5), { gold: false });

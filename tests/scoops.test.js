@@ -122,7 +122,9 @@ test('on the Janitor\'s wet floor AND in a melt puddle the lowest factor wins, a
   boss.prevPosition.copy(boss.position);
   boss.setState('chasing');
   boss.speed = 0;
-  tick(2);
+  g.player.teleport({ position: new THREE.Vector3(0, 0, 3), yaw: 0 });
+  for (let i = 0; i < ticks(6) && g.bosses.patches.length === 0; i++) tick(1);
+  assert.ok(g.bosses.patches.length >= 1, 'Janitor placed a wet-floor slick');
   const patch = g.bosses.patches[0];
   g.player.teleport({ position: patch.position.clone(), yaw: 0 });
   boss.position.set(0, 0, 15);

@@ -6,6 +6,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { fontFor } from '../../world/typeKit.js';
 
 function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
   if (typeof document === 'undefined') return null;
@@ -61,20 +62,20 @@ export function createStreamOverlayTexture() {
     ctx.beginPath();
     ctx.arc(34, 34, 6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = 'bold 20px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 20);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('LIVE', 48, 35);
 
     // Channel 86 viewer counter
     ctx.fillStyle = '#6ef7ff';
-    ctx.font = 'bold 18px monospace';
+    ctx.font = fontFor('terminal', 18);
     ctx.textAlign = 'right';
     ctx.fillText('86.4K', w - 20, 35);
 
     // Ticker headline
     ctx.fillStyle = '#fff5fb';
-    ctx.font = 'bold 22px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 22);
     ctx.textAlign = 'left';
     ctx.fillText('@SKYLAR_SPARKLE', 18, 76);
 
@@ -88,7 +89,7 @@ export function createStreamOverlayTexture() {
 
     // Floating hearts & scrolling chat ticker
     ctx.fillStyle = '#ff8de5';
-    ctx.font = 'bold 18px sans-serif';
+    ctx.font = fontFor('official', 18);
     ctx.fillText('♥  ♥  ♥  TRENDING #1', 18, 130);
   });
 }
@@ -113,13 +114,13 @@ export function createSignalLostTexture() {
     ctx.strokeRect(10, 40, w - 20, 80);
 
     ctx.fillStyle = '#ff4d6d';
-    ctx.font = 'bold 28px "Arial Narrow", Impact, sans-serif';
+    ctx.font = fontFor('wayfinding', 28);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('SIGNAL LOST', w * 0.5, 68);
 
     ctx.fillStyle = '#6ef7ff';
-    ctx.font = 'bold 15px monospace';
+    ctx.font = fontFor('terminal', 15);
     ctx.fillText('RECONNECTING FEED...', w * 0.5, 100);
   });
 }
