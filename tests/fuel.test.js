@@ -1,9 +1,9 @@
-// The fuel tank (weapons/fuel.js, used by weapon.js for a gun with `fuel`, the Leaf Blower): pure timing first, then a Weapon running on it.
+// The fuel tank (weapons/fuel.ts, used by weapon.ts for a gun with `fuel`, the Leaf Blower): pure timing first, then a Weapon running on it.
 // It refills by itself after you stop, running dry locks the trigger until it holds `restartAt` again, and nothing here reloads.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFuel, tickFuel, resetFuel } from '../src/weapons/fuel.js';
-import { Weapon } from '../src/weapons/weapon.js';
+import { createFuel, tickFuel, resetFuel } from '../src/weapons/fuel.ts';
+import { Weapon } from '../src/weapons/weapon.ts';
 
 const dt = 1 / 60;
 const cfg = { regenDelay: 0.5, regenPerSecond: 12, restartAt: 6 };

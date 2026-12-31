@@ -7,7 +7,7 @@ import { LAYOUT } from '../src/maps/mall/mall.js';
 import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual as cfg, workshopStuffings } from '../src/config/workshop.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
-import { buildModifiers } from '../src/weapons/upgrades.js';
+import { buildModifiers } from '../src/weapons/upgrades.ts';
 import { audio } from '../src/config/audio.js';
 import { collectPointLights } from '../src/fx/lightPool.js';
 import { batchStatic } from '../src/world/staticBatch.js';

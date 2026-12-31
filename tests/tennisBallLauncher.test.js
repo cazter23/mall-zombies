@@ -9,7 +9,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
-import { withAttachment, attachmentFits } from '../src/weapons/upgrades.js';
+import { withAttachment, attachmentFits } from '../src/weapons/upgrades.ts';
 import { upgrades } from '../src/config/upgrades.js';
 
 const launcher = weapons.tennisBallLauncher;

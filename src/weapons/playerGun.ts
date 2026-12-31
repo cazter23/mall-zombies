@@ -23,20 +23,398 @@ import { returnToSender } from './returnToSender.js';
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
 import { gunWeights } from '../config/weapons.ts';
-import { Weapon } from './weapon.js';
+import { Weapon } from './weapon.ts';
+import type { WeaponSnapshot } from './weapon.ts';
 import { buildOf } from '../config/workshop.js';
-import { castShot } from './hitscan.js';
-import { createAim, applyConeSpread, pelletSpreadDegrees } from './aim.js';
+import { castShot } from './hitscan.ts';
+import type { HitscanHit, HitscanResult, HitscanWorldHit, ShootableTarget, TargetHitInput, TargetHitResult } from './hitscan.ts';
+import { createAim, applyConeSpread, pelletSpreadDegrees } from './aim.ts';
+import type { AimController, AimPlayer, AimWeaponDefinition } from './aim.ts';
 import { hitDamage, resolveGun, isReturnable } from './gunStats.ts';
-import { findInCone, blowAway, createBlastPay } from './coneBlast.js';
+import type { HitPart, HitTarget, ResolvedGunStats, WeaponDefinition, WeaponImpact, WeaponRecoil, WeaponSounds, WeaponViewmodel, WeaponWeight } from './gunStats.ts';
+import { findInCone, blowAway, createBlastPay } from './coneBlast.ts';
+import type { BlastPay } from './coneBlast.ts';
 import { createScopeSway } from './scope.js';
-import { findInBlast, selfBlastDamage } from './blast.js';
+import { findInBlast, selfBlastDamage } from './blast.ts';
 import { impacts } from '../config/impacts.js';
-import { soundVariantOf } from './upgrades.js';
+import { soundVariantOf } from './upgrades.ts';
+import type { UpgradeMod } from './upgrades.ts';
 import { soundUpgrades } from '../config/gunSounds.js';
+import type { ActionName, InputController } from '../core/input.ts';
+import type { PlayerStats } from '../player/stats.ts';
+import type { PlayerStance } from '../player/controller.ts';
+import type { ColliderList } from '../player/vault.ts';
+import type { AimAssistController } from './aimAssist.ts';
+import type { BallisticsController, BallisticsProjectile } from './ballistics.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 const MAX_SLOTS = 2;
+
+/** A target the player's gun can hit. */
+export interface PlayerGunTarget extends ShootableTarget, HitTarget {
+  takeHit(hit: TargetHitInput): TargetHitResult;
+  splatColors: readonly number[];
+  position: THREE.Vector3;
+  type?: (NonNullable<HitTarget['type']> & { id?: string; [key: string]: unknown }) | null;
+  state?: string | null;
+  maxHealth?: number;
+  round?: number;
+  isAttacking?: boolean;
+  slipTimer?: number;
+  ignoreAimAssist?: boolean;
+  applyVulnerable?: (seconds: number, multiplier: number) => void;
+  staggerAway?: (origin: THREE.Vector3, tuning: { seconds: number; knockback: number; drag: number }) => boolean;
+  applySlip?: (seconds: number, drag: number) => boolean;
+}
+
+/** One hit on a target from a player shot. */
+export interface PlayerGunHit extends HitscanHit {
+  target: PlayerGunTarget;
+  interrupted?: boolean;
+}
+
+/** A hitscan result with the player-gun target shape. */
+export type PlayerGunHitscanResult = Omit<HitscanResult, 'target' | 'hits'> & {
+  target: PlayerGunTarget | null;
+  hits: PlayerGunHit[];
+};
+
+/** A gun definition resolved for the player's loadout. */
+export type PlayerGunDefinition = ResolvedGunStats & AimWeaponDefinition & {
+  weight: WeaponWeight;
+  magazineSize: number;
+  startingReserve: number;
+  fireInterval: number;
+  fireBuffer: number;
+  reloadTime: number;
+  range: number;
+  recoil: WeaponRecoil;
+  impact: WeaponImpact;
+  viewmodel: WeaponViewmodel;
+  sounds: WeaponSounds;
+};
+
+/** A base config gun entry (optionally flagged as the Courtesy Loaner). */
+export interface PlayerGunBaseDefinition extends WeaponDefinition {
+  loaner?: boolean;
+}
+
+/** The shot object emitted by the player gun. */
+export interface PlayerGunShot {
+  origin?: THREE.Vector3;
+  end: THREE.Vector3;
+  endNormal: THREE.Vector3;
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  distance: number;
+  target: PlayerGunTarget | null;
+  part: HitPart | null;
+  hits: PlayerGunHit[];
+  worldHit: HitscanWorldHit | null;
+  weaponId?: string;
+  magazineLeft?: number;
+  cone?: boolean;
+  projectile?: boolean;
+  blast?: boolean;
+  pellets?: PlayerGunHitscanResult[];
+  chargeRatio?: number;
+}
+
+/** The hit announcement from a player shot. */
+export interface PlayerGunHitEvent {
+  target: PlayerGunTarget;
+  killed: boolean;
+  headshot: boolean;
+  melee: boolean;
+  weaponId?: string;
+}
+
+/** A projectile impact event (bouncing balls and rockets). */
+export interface PlayerGunProjectileImpact {
+  weaponId: string;
+  magazineLeft: number;
+  target: PlayerGunTarget | null;
+  part: HitPart | null;
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  first: boolean;
+  end: boolean;
+}
+
+/** One target hit by a rocket burst. */
+export interface PlayerGunBlastHit {
+  target: PlayerGunTarget;
+  part: HitPart;
+  killed: boolean;
+  distance: number;
+}
+
+/** The rocket burst event. */
+export interface PlayerGunBlastEvent {
+  weaponId: string;
+  position: THREE.Vector3;
+  radius: number;
+  hits: PlayerGunBlastHit[];
+  selfDamage: number;
+  magazineLeft: number;
+}
+
+/** Options for a splatter burst. */
+export interface PlayerGunSplatOptions {
+  flesh?: boolean;
+  speedScale?: number;
+  direction?: THREE.Vector3;
+}
+
+/** The visual effects playerGun calls. */
+export interface PlayerGunEffects {
+  tracer(from: THREE.Vector3, to: THREE.Vector3, color: number | undefined, beam?: unknown): void;
+  splat(point: THREE.Vector3, normal: THREE.Vector3, colors: readonly number[] | undefined, count: number, options?: PlayerGunSplatOptions): void;
+  puff(point: THREE.Vector3, normal: THREE.Vector3): void;
+  confetti(position: THREE.Vector3, direction: THREE.Vector3, look?: unknown): void;
+  flash(position: THREE.Vector3, color: number, options: { size: number; seconds: number }): void;
+  smoke?(position: THREE.Vector3, direction: THREE.Vector3, color: number, options: { size?: number; seconds?: number; opacity?: number }): void;
+  impact?(weaponId: string, origin: THREE.Vector3, worldHit: HitscanWorldHit): void;
+}
+
+/** The HUD feedback playerGun calls. */
+export interface PlayerGunHud {
+  showHitMarker(marker: { headshot: boolean; killed: boolean; feedback?: string }): void;
+}
+
+/** Option bag for a sound play. */
+export interface PlayerGunSoundOptions {
+  variant?: { tier: string; renewals: number; stuffing: string | null; lowAmmo?: boolean; [key: string]: unknown };
+  side?: 'left' | 'right' | null;
+  step?: number;
+  position?: THREE.Vector3;
+  def?: { profile: string; maxDistance: number };
+  [key: string]: unknown;
+}
+
+/** A sound's returned voice (charge whine). */
+export interface PlayerGunSoundHandle {
+  stop?(): void;
+}
+
+/** The sound system playerGun calls. */
+export interface PlayerGunSound {
+  play(sound: string | undefined, options?: PlayerGunSoundOptions): PlayerGunSoundHandle | null;
+}
+
+/** The 3D sound stage playerGun calls. */
+export interface PlayerGunSoundStage {
+  play(sound: string | undefined, options: { position: THREE.Vector3; def: { profile: string; maxDistance: number }; step?: number }): void;
+}
+
+/** The viewmodel methods playerGun calls. */
+export interface PlayerGunViewmodel {
+  fire(ads: number, def: PlayerGunDefinition, side: 'left' | 'right' | null): void;
+  dryFire(def: PlayerGunDefinition): void;
+  jolt(jolt: { back?: number; up?: number; pitchDegrees?: number; rollDegrees?: number }): void;
+  getMuzzleWorldPosition(out: THREE.Vector3): THREE.Vector3;
+}
+
+/** The input actions playerGun reads. */
+export type PlayerGunInput = Pick<InputController, 'consumeAction' | 'actionDown' | 'actionPressed' | 'moveAxis'>
+  & Partial<Pick<InputController, 'actionDownOn' | 'actionPressedOn'>>;
+
+/** The player fields playerGun reads and writes. */
+export interface PlayerGunPlayer extends AimPlayer {
+  position: THREE.Vector3;
+  yaw: number;
+  pitch: number;
+  stance: PlayerStance;
+  isSprinting: boolean;
+  sprintAmount: number;
+  stats: PlayerStats;
+  getAim(origin: THREE.Vector3, direction: THREE.Vector3): void;
+  addRecoil(pitch: number, roll?: number, yaw?: number): void;
+  blockSprint(seconds: number): void;
+  clampPitch?(): void;
+}
+
+/** Options supplied to createPlayerGun. */
+export interface PlayerGunOptions {
+  def: WeaponDefinition;
+  stats: PlayerStats;
+  player: PlayerGunPlayer;
+  input: PlayerGunInput;
+  colliders: ColliderList;
+  shootables: readonly PlayerGunTarget[];
+  effects: PlayerGunEffects;
+  viewmodel: PlayerGunViewmodel;
+  hud: PlayerGunHud;
+  sound?: PlayerGunSound | null;
+  soundStage?: PlayerGunSoundStage | null;
+  onShot?: ((shot: PlayerGunShot) => void) | null;
+  onHit?: ((hit: PlayerGunHitEvent) => void) | null;
+  onReload?: ((event: { weaponId: string }) => void) | null;
+  aimAssist?: AimAssistController | null;
+  balls?: BallisticsController | null;
+  onProjectileHit?: (() => void) | null;
+  onProjectileImpact?: ((impact: PlayerGunProjectileImpact) => void) | null;
+  rockets?: BallisticsController | null;
+  onBlast?: ((blast: PlayerGunBlastEvent) => void) | null;
+}
+
+/** One carried gun slot's saved state. */
+export interface PlayerGunSlotSnapshot extends WeaponSnapshot {
+  id: string;
+  loanerName: string | null;
+  mods: UpgradeMod[];
+}
+
+/** The loadout snapshot saved by Save & Quit. */
+export interface PlayerGunSnapshot {
+  slots: PlayerGunSlotSnapshot[];
+  current: number;
+  away: PlayerGunSlotSnapshot | null;
+}
+
+/** One Build-A-Blaster build carried on a gun. */
+export interface NamedBuild {
+  name?: string;
+  combo?: string;
+  confirmed?: number;
+  [key: string]: unknown;
+}
+
+/** An akimbo pair's per-hand trigger state. */
+export interface AkimboState {
+  cooldown: [number, number];
+  request: [number, number];
+  last: number;
+}
+
+/** One carried gun slot. */
+export interface PlayerGunSlot {
+  base: PlayerGunBaseDefinition;
+  mods: UpgradeMod[];
+  def: PlayerGunDefinition;
+  weapon: Weapon;
+  aim: AimController;
+  akimbo?: AkimboState;
+  loaner?: boolean;
+}
+
+/** What akimboTriggers reports. */
+export interface AkimboTriggerResult {
+  side: number | null;
+  anyHeld: boolean;
+  trigger: boolean;
+  triggerHeld: boolean;
+}
+
+/** The scope sway controller from weapons/scope.js. */
+export interface ScopeSwayController {
+  update(dt: number, scope: unknown, aimAmount: number, crouched?: boolean): { yaw: number; pitch: number };
+  readonly offset: { yaw: number; pitch: number };
+  reset(): void;
+}
+
+/** A gun's `cone` block with the fields the player gun reads. */
+export type PlayerGunCone = NonNullable<WeaponDefinition['cone']> & {
+  range: number;
+  halfAngleDegrees: number;
+  targetRadius: number;
+  knockback: number;
+  farFraction: number;
+  staggerSeconds: number;
+  drag: number;
+  mascotScale: number;
+  knockdownRange: number;
+  knockdownSeconds: number;
+  knockdownDrag: number;
+  payEverySeconds: number;
+};
+
+/** A gun's `projectile` block with every field the ball launcher reads. */
+export type PlayerGunProjectile = BallisticsProjectile & {
+  startOffset: number;
+  startDrop: number;
+  zeroDistance?: number;
+  bounceSound?: string;
+};
+
+/** A gun's `flight` block with every field the rocket/balloon burst reads. */
+export type PlayerGunFlight = WeaponDefinition['flight'] & {
+  speed: number;
+  gravity: number;
+  lifeSeconds: number;
+  radius: number;
+  startOffset: number;
+  startDrop: number;
+};
+
+/** What returnToSender accepts. */
+type ReturnToSender = (
+  target: PlayerGunTarget,
+  options: {
+    effects: PlayerGunEffects;
+    sound: PlayerGunSound | null;
+    point?: THREE.Vector3;
+    normal?: THREE.Vector3;
+    part?: HitPart;
+    direction?: THREE.Vector3 | null;
+    impact?: unknown;
+    distance?: number | null;
+  },
+) => TargetHitResult;
+
+const sendReturn = returnToSender as ReturnToSender;
+
+/** The feedback collected for one target during a multi-pellet shot. */
+interface TargetFeedback {
+  hit: PlayerGunHit;
+  killed: boolean;
+  returned: boolean;
+  feedback: string;
+  headshot: boolean;
+}
+
+/** One resolved target pulse from a cone gun. */
+interface ConeResolved {
+  hit: PlayerGunHit;
+  killed: boolean;
+  returned: boolean;
+  paid: boolean;
+}
+
+/** The loaded-gun controller returned by createPlayerGun. */
+export interface PlayerGun {
+  lastShot: PlayerGunShot | null;
+  readonly weapon: Weapon;
+  readonly aim: AimController;
+  readonly def: PlayerGunDefinition;
+  readonly slots: string[];
+  readonly inactiveSlot: { def: PlayerGunDefinition; mods: UpgradeMod[]; weapon: Weapon; index: number } | null;
+  spreadDegreesForDisplay(aimAmount?: number): number;
+  readonly shownDef: PlayerGunDefinition;
+  readonly switchLower: number;
+  readonly isSwitching: boolean;
+  owns(id: string): boolean;
+  defOf(id: string): PlayerGunDefinition | null;
+  weaponFor(id: string): Weapon | null;
+  restock(magazineFraction?: number): void;
+  modsFor(id: string): UpgradeMod[] | null;
+  setMods(id: string, mods: UpgradeMod[]): boolean;
+  readonly isLoaner: boolean;
+  readonly away: { def: PlayerGunDefinition; mods: UpgradeMod[] } | null;
+  handOver(loanerDef: WeaponDefinition): boolean;
+  collect(withBuild?: (mods: UpgradeMod[]) => UpgradeMod[]): boolean;
+  readonly namedBuilds: NamedBuild[];
+  readonly hasLoaner: boolean;
+  readonly collectReplaces: string | null;
+  give(newDef: WeaponDefinition): void;
+  update(dt: number, blocked?: boolean, reloadPaused?: boolean): void;
+  readonly inspectProgress: number | null;
+  requestReload(): void;
+  serialize(): PlayerGunSnapshot;
+  restore(data: PlayerGunSnapshot, defs: Record<string, PlayerGunBaseDefinition>): void;
+  stopCharge(): void;
+  reset(): void;
+}
 
 export function createPlayerGun({
   def, // the starting gun
@@ -53,28 +431,28 @@ export function createPlayerGun({
   onShot = null,
   onHit = null, // ({ target, killed, headshot, melee }) after any hit on a shootable (points)
   onReload = null, // ({ weaponId }) a reload just began
-  aimAssist = null, // optional (weapons/aimAssist.js): controller aim help, applied before each shot
-  balls = null, // optional (weapons/ballistics.js): the bouncing balls of a gun with a `projectile` (the Tennis Ball Launcher)
+  aimAssist = null, // optional (weapons/aimAssist.ts): controller aim help, applied before each shot
+  balls = null, // optional (weapons/ballistics.ts): the bouncing balls of a gun with a `projectile` (the Tennis Ball Launcher)
   onProjectileHit = null, // () a ball touched its first zombie (run accuracy: the throw was a shot, this makes it a hit)
   onProjectileImpact = null, // ({ weaponId, magazineLeft, target, part, point, normal, first, end }) a bouncing projectile hit something or ended (Build-A-Blaster Hearts)
-  rockets = null, // optional (weapons/ballistics.js, zombies 'bounce'): the rockets of a gun with `blast` (the Bottle Rocket Bazooka) in the air
+  rockets = null, // optional (weapons/ballistics.ts, zombies 'bounce'): the rockets of a gun with `blast` (the Bottle Rocket Bazooka) in the air
   onBlast = null, // ({ weaponId, position, radius, hits, selfDamage }) a rocket burst; selfDamage = what it does to you (createGame applies it)
-}) {
+}: PlayerGunOptions): PlayerGun {
   const startDef = def;
   const origin = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const muzzle = new THREE.Vector3();
-  let lastReloadProgress = null; // for spotting reload events as the clock passes them
+  let lastReloadProgress: number | null = null; // for spotting reload events as the clock passes them
   let reloadRequested = false; // set by requestReload() (e.g. a controller X tap next to a buyable)
   let inspectTimer = 0;
   const INSPECT_DURATION = 1.8;
-  let shotSide = null; // while a shot is being fired: 'left' / 'right' for an akimbo gun (which gun of the pair fires), else null
+  let shotSide: 'left' | 'right' | null = null; // while a shot is being fired: 'left' / 'right' for an akimbo gun (which gun of the pair fires), else null
 
   // A slot = one carried gun: its config entry (`base`), its upgrades (`mods`), the resolved gun those
   // make (`def`, what gameplay reads), its ammo/cooldown state and its own aim (ADS/spread) settings.
-  const makeSlot = (base, mods = []) => {
-    const d = resolveGun(base, mods);
-    const slot = { base, mods, def: d, weapon: new Weapon(d, stats), aim: createAim({ def: d, input, player }) };
+  const makeSlot = (base: PlayerGunBaseDefinition, mods: UpgradeMod[] = []): PlayerGunSlot => {
+    const d = resolveGun(base, mods) as PlayerGunDefinition;
+    const slot: PlayerGunSlot = { base, mods, def: d, weapon: new Weapon(d, stats), aim: createAim({ def: d, input, player }) };
     if (d.akimbo) slot.akimbo = { cooldown: [0, 0], request: [0, 0], last: 1 }; // [left gun, right gun]; `last` = the gun that fired last
     return slot;
   };
@@ -84,11 +462,11 @@ export function createPlayerGun({
   // 'fire' and 'aim' actions swap sides between the devices). Each gun fires at most every 2 x fireInterval, so one trigger
   // gives half the pair's rate and both together alternate at the full fireInterval. Returns this tick's trigger for the
   // Weapon (only when a gun is ready, so a held trigger can't fire its gun faster) and the side that would fire.
-  function akimboTriggers(slot, dt) {
-    const a = slot.akimbo;
+  function akimboTriggers(slot: PlayerGunSlot, dt: number): AkimboTriggerResult {
+    const a = slot.akimbo!;
     // (An input without per-device questions, e.g. a test's stand-in: 'fire' is the left gun and 'aim' the right.)
-    const downOn = (action, pad) => (input.actionDownOn ? input.actionDownOn(action, pad) : !pad && input.actionDown(action));
-    const pressedOn = (action, pad) => (input.actionPressedOn ? input.actionPressedOn(action, pad) : !pad && input.actionPressed(action));
+    const downOn = (action: ActionName, pad: boolean): boolean => (input.actionDownOn ? input.actionDownOn(action, pad) : !pad && input.actionDown(action));
+    const pressedOn = (action: ActionName, pad: boolean): boolean => (input.actionPressedOn ? input.actionPressedOn(action, pad) : !pad && input.actionPressed(action));
     const held = [downOn('fire', false) || downOn('aim', true), downOn('aim', false) || downOn('fire', true)];
     const pressed = [pressedOn('fire', false) || pressedOn('aim', true), pressedOn('aim', false) || pressedOn('fire', true)];
     input.consumeAction('fire');
@@ -97,7 +475,7 @@ export function createPlayerGun({
       a.cooldown[i] = a.cooldown[i] > 0 ? a.cooldown[i] - dt : 0;
       a.request[i] = pressed[i] ? slot.def.fireBuffer : Math.max(0, a.request[i] - dt);
     }
-    const wants = (i) => held[i] || a.request[i] > 0;
+    const wants = (i: number): boolean => held[i] || a.request[i] > 0;
     // The gun that didn't fire last goes first, so with both triggers held they take turns.
     const order = [1 - a.last, a.last];
     const side = order.find((i) => wants(i) && a.cooldown[i] <= 0) ?? null;
@@ -108,32 +486,32 @@ export function createPlayerGun({
       triggerHeld: side !== null,
     };
   }
-  function akimboFired(slot, side) {
-    const a = slot.akimbo;
+  function akimboFired(slot: PlayerGunSlot, side: number): void {
+    const a = slot.akimbo!;
     a.cooldown[side] += 2 * slot.def.fireInterval; // (carries the leftover, like Weapon's cooldown)
     a.request[side] = 0;
     a.last = side;
   }
-  let slots = [makeSlot(startDef)];
+  let slots: PlayerGunSlot[] = [makeSlot(startDef)];
   let current = 0; // index of the gun in hand
-  let chargeVoice = null; // the charge sound playing (the Barcode Scanner's whine), so a cancelled scan can stop it
-  function stopChargeVoice() {
+  let chargeVoice: PlayerGunSoundHandle | null = null; // the charge sound playing (the Barcode Scanner's whine), so a cancelled scan can stop it
+  function stopChargeVoice(): void {
     chargeVoice?.stop?.();
     chargeVoice = null;
   }
 
   // A gun handed over at Build-A-Blaster: out of the loadout until collect() brings it back. Keeps its own ammo.
-  let away = null;
+  let away: PlayerGunSlot | null = null;
 
   // Switching: null, or { from: slot shown while it drops away, timer: seconds since the switch started }.
   // (`from` can be a slot that was just replaced by a bought gun: it still drops away visibly.)
-  let switching = null;
+  let switching: { from: PlayerGunSlot; timer: number } | null = null;
 
   const ws = feel.weaponSwitch;
   // How a gun handles (config/weapons.ts gunWeights): its raise time and sprint-out time.
-  const weightOf = (def) => gunWeights[def.weight] ?? gunWeights.medium;
+  const weightOf = (def: PlayerGunDefinition) => gunWeights[def.weight] ?? gunWeights.medium;
 
-  function startSwitch(toIndex, fromSlot = slots[current]) {
+  function startSwitch(toIndex: number, fromSlot: PlayerGunSlot = slots[current]): void {
     if (toIndex === current && fromSlot === slots[current]) return;
     fromSlot.weapon.cancelFire();
     slots[current].weapon.cancelReload();
@@ -148,7 +526,7 @@ export function createPlayerGun({
 
   // Where a gun coming back from Build-A-Blaster goes: over a copy of itself bought meanwhile, over the loaner, into a free
   // slot, or, with two guns of your own, over the gun in your hand (like buying a gun with a full loadout).
-  function collectSlot(id) {
+  function collectSlot(id: string): number {
     const copy = slots.findIndex((s) => s.def.id === id && !s.loaner);
     if (copy !== -1) return copy;
     const loan = slots.findIndex((s) => s.loaner);
@@ -158,7 +536,7 @@ export function createPlayerGun({
 
   // The feedback every shot shares: camera recoil (moves the crosshair, springs back), the gun model's kick and muzzle flash, and the sound.
   // Uses the aim from before the kick. `kickScale`: a charged shot kicks harder the longer it was charged. Returns the ADS amount.
-  function kick(d, aim, kickScale = 1) {
+  function kick(d: PlayerGunDefinition, aim: AimController, kickScale = 1): number {
     const r = d.recoil;
     const ads = aim.amount;
     const cameraScale = (1 + (r.adsMultiplier - 1) * ads) * kickScale;
@@ -183,30 +561,32 @@ export function createPlayerGun({
   // ones laid down), takes the gun's damage, and the gust flies. Points: a zombie that keeps being blown pays the hit +10 only now and then
   // (createBlastPay). A cone gun with `instantKill` (Return to Sender) RETURNS every returnable zombie within cone.killRange (the same path as its
   // old beam: weapons/returnToSender.js) and only shoves the ones beyond it; bosses and Mascots within killRange take its big hit.
-  const blastPay = new Map(); // gun id -> its pulse ledger
-  const scopeSway = createScopeSway(); // the scoped gun's drift (weapons/scope.js), applied in update()
-  function fireCone(slot) {
+  const blastPay = new Map<string, BlastPay>(); // gun id -> its pulse ledger
+  const scopeSway: ScopeSwayController = createScopeSway(); // the scoped gun's drift (weapons/scope.js), applied in update()
+  function fireCone(slot: PlayerGunSlot): PlayerGunShot {
     const { def: d, aim, weapon } = slot;
-    const cone = d.cone;
+    const cone = d.cone! as PlayerGunCone;
     player.getAim(origin, direction);
     aim.onShot();
     kick(d, aim);
-    const pay = blastPay.get(d.id) ?? blastPay.set(d.id, createBlastPay(Math.max(1, Math.ceil(cone.payEverySeconds / d.fireInterval)))).get(d.id);
+    const pay = (blastPay.get(d.id) ?? blastPay.set(d.id, createBlastPay(Math.max(1, Math.ceil(cone.payEverySeconds / d.fireInterval)))).get(d.id))!;
     pay.pulse();
     const found = findInCone(origin, direction, cone, colliders, shootables);
-    const hits = [];
-    const resolved = [];
+    const hits: PlayerGunHit[] = [];
+    const resolved: ConeResolved[] = [];
     const killRange = cone.killRange ?? cone.range;
-    for (const { target, distance, point } of found) {
+    for (const foundTarget of found) {
+      const target = foundTarget.target as PlayerGunTarget;
+      const { distance, point } = foundTarget;
       if (!target.isAlive) continue; // (killed earlier this pulse by a kill listener)
-      const hit = { target, part: 'body', point: point.clone(), normal: direction.clone().negate(), distance };
+      const hit: PlayerGunHit = { target, part: 'body', point: point.clone(), normal: direction.clone().negate(), distance };
       hits.push(hit);
       const attacking = target.isAttacking === true; // (before the gust: the shove is what stops it)
       const inReach = distance <= killRange;
       const returned = !!d.instantKill && isReturnable(target);
       let killed = false;
       if (returned) {
-        if (inReach) ({ killed } = returnToSender(target, { effects, sound, point: hit.point, normal: hit.normal, part: 'body', direction, impact: d.impact, distance }));
+        if (inReach) ({ killed } = sendReturn(target, { effects, sound, point: hit.point, normal: hit.normal, part: 'body', direction, impact: d.impact, distance }));
       } else if (inReach) {
         ({ killed } = target.takeHit({ damage: hitDamage(d, hit, 0, stats, 1, target), part: 'body', point: hit.point, direction, impact: d.impact, weaponId: d.id, distance }));
       }
@@ -215,7 +595,7 @@ export function createPlayerGun({
       hit.interrupted = attacking && blown?.pushed === true;
       resolved.push({ hit, killed, returned: returned && killed, paid: killed || pay.take(target) });
     }
-    const wall = castShot(origin, direction, cone.range, colliders, []);
+    const wall = castShot(origin, direction, cone.range, colliders, []) as PlayerGunHitscanResult;
     const end = wall.worldHit ? wall.end.clone() : origin.clone().addScaledVector(direction, cone.range);
     const endNormal = wall.worldHit ? wall.endNormal.clone() : direction.clone().negate();
     const gust = cone.gust;
@@ -237,7 +617,7 @@ export function createPlayerGun({
       hud.showHitMarker({ headshot: false, killed: anyKilled });
       if (sound) { sound.play('hitBody'); if (anyKilled) sound.play('killConfirm'); }
     }
-    const shot = { origin: origin.clone(), end, endNormal, point: end.clone(), normal: endNormal.clone(), distance: wall.worldHit ? wall.distance : cone.range,
+    const shot: PlayerGunShot = { origin: origin.clone(), end, endNormal, point: end.clone(), normal: endNormal.clone(), distance: wall.worldHit ? wall.distance : cone.range,
       target: hits[0]?.target ?? null, part: hits[0] ? 'body' : null, hits, worldHit: wall.worldHit, cone: true };
     shot.weaponId = d.id;
     shot.magazineLeft = weapon.magazine;
@@ -245,12 +625,12 @@ export function createPlayerGun({
     return shot;
   }
 
-  // A gun with a projectile (the Tennis Ball Launcher): the trigger THROWS a ball (weapons/ballistics.js) that flies, bounces and hits later: each
+  // A gun with a projectile (the Tennis Ball Launcher): the trigger THROWS a ball (weapons/ballistics.ts) that flies, bounces and hits later: each
   // zombie it touches is a hit (+10, hit marker, splat, and a kill pays as usual). The throw is the shot (one pulse, one shot counted); the ball's first
   // hit on a zombie makes it a hit for the run's accuracy (onProjectileHit).
-  function fireProjectile(slot) {
+  function fireProjectile(slot: PlayerGunSlot): PlayerGunShot {
     const { def: d, aim, weapon } = slot;
-    const projectile = d.projectile;
+    const projectile = d.projectile! as PlayerGunProjectile;
     player.getAim(origin, direction);
     const throwDirection = direction.clone();
     aim.applySpread(throwDirection);
@@ -264,10 +644,10 @@ export function createPlayerGun({
     const toStart = start.clone().sub(origin);
     const reach = toStart.length();
     toStart.divideScalar(reach);
-    const wall = castShot(origin, toStart, reach + projectile.radius, colliders, []);
+    const wall = castShot(origin, toStart, reach + projectile.radius, colliders, []) as PlayerGunHitscanResult;
     if (wall.distance < reach + projectile.radius) start.copy(origin).addScaledVector(toStart, Math.max(0, wall.distance - projectile.radius * 2));
     // Zeroed: angle the throw so the ball crosses the crosshair line `zeroDistance` out (it leaves below the eye and falls), lifted by the drop
-    // gravity gives it over that flight, as the ball does when it seeks its next zombie (weapons/ballistics.js).
+    // gravity gives it over that flight, as the ball does when it seeks its next zombie (weapons/ballistics.ts).
     if (projectile.zeroDistance) {
       const zero = origin.clone().addScaledVector(throwDirection, projectile.zeroDistance).sub(start);
       const flight = zero.length() / projectile.speed;
@@ -276,18 +656,19 @@ export function createPlayerGun({
     }
     const ahead = start.clone().addScaledVector(throwDirection, 6);
     const magazineLeft = weapon.magazine;
-    const shot = { origin: start.clone(), end: ahead, endNormal: throwDirection.clone().negate(), point: ahead.clone(), normal: throwDirection.clone().negate(),
+    const shot: PlayerGunShot = { origin: start.clone(), end: ahead, endNormal: throwDirection.clone().negate(), point: ahead.clone(), normal: throwDirection.clone().negate(),
       distance: 6, target: null, part: null, hits: [], worldHit: null, projectile: true, weaponId: d.id, magazineLeft };
     let counted = false;
     let impactSent = false;
-    balls.launch({
+    balls!.launch({
       weaponId: d.id,
       position: start,
       direction: throwDirection,
       projectile,
       impact: d.impact,
-      damageOf: ({ part, distance, target }) => hitDamage(d, { part, distance }, 0, stats, 1, target),
-      onHit({ target, part, point, normal, killed, feedback = 'normal', direction: hitDirection }) {
+      damageOf: ({ part, distance, target }) => hitDamage(d, { part, distance }, 0, stats, 1, target as PlayerGunTarget),
+      onHit({ target: hitTarget, part, point, normal, killed, feedback = 'normal', direction: hitDirection }) {
+        const target = hitTarget as PlayerGunTarget;
         const headshot = part === 'head';
         const guarded = feedback === 'guarded';
         const weakpoint = feedback === 'weakpoint' || feedback === 'exposed';
@@ -328,13 +709,13 @@ export function createPlayerGun({
     return shot;
   }
 
-  // A gun with a blast (the Bottle Rocket Bazooka): the trigger launches a ROCKET (weapons/ballistics.js, the `rockets` instance, which bounces off zombies
-  // without hurting them) that bursts on the first thing it touches, or in the air at the end of its life. The burst (weapons/blast.js) hits every zombie
+  // A gun with a blast (the Bottle Rocket Bazooka): the trigger launches a ROCKET (weapons/ballistics.ts, the `rockets` instance, which bounces off zombies
+  // without hurting them) that bursts on the first thing it touches, or in the air at the end of its life. The burst (weapons/blast.ts) hits every zombie
   // in its radius and in sight of it (+10 each, a kill pays as usual) and reports what it does to you (onBlast: createGame takes it off your health).
   // The launch is the shot; the burst's first zombie makes it a hit for the run's accuracy (onProjectileHit).
-  function fireRocket(slot) {
+  function fireRocket(slot: PlayerGunSlot): PlayerGunShot {
     const { def: d, aim, weapon } = slot;
-    const r = d.flight;
+    const r = d.flight! as PlayerGunFlight;
     player.getAim(origin, direction);
     const flight = direction.clone();
     aim.applySpread(flight);
@@ -344,7 +725,7 @@ export function createPlayerGun({
     start.y += r.startDrop;
     const ahead = start.clone().addScaledVector(flight, 6);
     // (blast: true tells Build-A-Blaster's shot Hearts to wait for the burst, 'gunBlast', which carries magazineLeft and the hits)
-    const shot = { origin: start.clone(), end: ahead, endNormal: flight.clone().negate(), point: ahead.clone(), normal: flight.clone().negate(),
+    const shot: PlayerGunShot = { origin: start.clone(), end: ahead, endNormal: flight.clone().negate(), point: ahead.clone(), normal: flight.clone().negate(),
       distance: 6, target: null, part: null, hits: [], worldHit: null, projectile: true, blast: true, weaponId: d.id, magazineLeft: weapon.magazine };
     const fired = origin.clone();
     const magazineLeft = weapon.magazine;
@@ -353,14 +734,14 @@ export function createPlayerGun({
     const toStart = start.clone().sub(origin);
     const reach = toStart.length();
     toStart.divideScalar(reach);
-    const blocker = castShot(origin, toStart, reach + r.radius, colliders, shootables);
+    const blocker = castShot(origin, toStart, reach + r.radius, colliders, shootables) as PlayerGunHitscanResult;
     if (blocker.distance < reach + r.radius) {
       const centre = origin.clone().addScaledVector(toStart, Math.max(0, blocker.distance - r.radius));
       if (onShot) onShot(shot);
       explode(d, centre, fired, magazineLeft);
       return shot;
     }
-    rockets.launch({
+    rockets!.launch({
       weaponId: d.id,
       position: start,
       direction: flight,
@@ -372,11 +753,14 @@ export function createPlayerGun({
   }
 
   // A rocket burst at `centre`: every zombie caught takes the blast damage (gunStats.hitDamage with blastDistance), then what it does to you.
-  function explode(d, centre, firedFrom, magazineLeft) {
-    const found = findInBlast(centre, d.blast, colliders, shootables); // (snapshot first: a kill listener can change the list)
-    const hits = [];
+  function explode(d: PlayerGunDefinition, centre: THREE.Vector3, firedFrom: THREE.Vector3, magazineLeft: number): void {
+    const blast = d.blast!;
+    const found = findInBlast(centre, blast, colliders, shootables); // (snapshot first: a kill listener can change the list)
+    const hits: PlayerGunBlastHit[] = [];
     let anyKilled = false;
-    for (const { target, distance } of found) {
+    for (const foundTarget of found) {
+      const target = foundTarget.target as PlayerGunTarget;
+      const { distance } = foundTarget;
       if (!target.isAlive) continue; // (killed by an earlier kill's listener: no hits on corpses)
       const away = new THREE.Vector3(target.position.x - centre.x, 0, target.position.z - centre.z);
       if (away.lengthSq() < 1e-6) away.set(0, 0, 1);
@@ -389,8 +773,9 @@ export function createPlayerGun({
       effects.splat(point, away, target.splatColors, feel.effects.splatCount, { flesh: true, speedScale: 1.4, direction: away });
       if (onHit) onHit({ target, killed, headshot: false, melee: false, weaponId: d.id });
     }
-    effects.confetti(centre, new THREE.Vector3(0, 1, 0), d.blast.look);
-    effects.flash(centre, d.blast.flash.color, { size: d.blast.flash.size, seconds: d.blast.flash.seconds });
+    effects.confetti(centre, new THREE.Vector3(0, 1, 0), blast.look);
+    const flash = blast.flash!;
+    effects.flash(centre, flash.color, { size: flash.size, seconds: flash.seconds });
     if (soundStage) soundStage.play(d.sounds.burst, { position: centre, def: { profile: 'cue', maxDistance: 45 } });
     else if (sound) sound.play(d.sounds.burst);
     if (hits.length) {
@@ -400,35 +785,35 @@ export function createPlayerGun({
     }
     const eye = new THREE.Vector3();
     player.getAim(eye, new THREE.Vector3());
-    const selfDamage = selfBlastDamage({ eye, feetY: player.position.y }, centre, d.blast, colliders, stats.maxHealth, stats.ownBlastDamage ?? 1);
-    onBlast?.({ weaponId: d.id, position: centre.clone(), radius: d.blast.radius, hits, selfDamage, magazineLeft });
+    const selfDamage = selfBlastDamage({ eye, feetY: player.position.y }, centre, blast, colliders, stats.maxHealth, stats.ownBlastDamage ?? 1);
+    onBlast?.({ weaponId: d.id, position: centre.clone(), radius: blast.radius, hits, selfDamage, magazineLeft });
   }
 
-  function fire(slot) {
+  function fire(slot: PlayerGunSlot): PlayerGunShot {
     if (slot.def.blast && rockets) return fireRocket(slot);
     if (slot.def.projectile && balls) return fireProjectile(slot);
     if (slot.def.cone) return fireCone(slot);
     const { def: d, aim, weapon } = slot;
     player.getAim(origin, direction);
-    // (A charged gun, the Barcode Scanner, only fires when its scan completes: every shot is a full one, weapons/weapon.js.)
+    // (A charged gun, the Barcode Scanner, only fires when its scan completes: every shot is a full one, weapons/weapon.ts.)
     const chargeRatio = d.charge ? (weapon.lastChargeRatio ?? 1) : 1;
     const chargeScale = 1;
     const pierce = d.pierce ?? null;
     const maxTargets = pierce ? pierce.maxTargets : 1;
-    const rays = [];
+    const rays: PlayerGunHitscanResult[] = [];
     const pelletCone = pelletSpreadDegrees(d, aim.amount);
     // Resolve all rays before damage: a killed front zombie still stops this blast's other pellets.
     for (let i = 0; i < (d.pellets?.count ?? 1); i++) {
       const rayDirection = direction.clone();
       aim.applySpread(rayDirection);
       applyConeSpread(rayDirection, pelletCone);
-      rays.push(castShot(origin, rayDirection, d.range, colliders, shootables, maxTargets));
+      rays.push(castShot(origin, rayDirection, d.range, colliders, shootables, maxTargets) as PlayerGunHitscanResult);
     }
     aim.onShot(); // once per blast, once per dart
     const hits = rays.flatMap((ray) => ray.hits);
     const firstHit = hits[0];
     // One shot for run accuracy even if only a later pellet connected.
-    const shot = d.pellets
+    const shot: PlayerGunShot = d.pellets
       ? { ...rays[0], ...(firstHit ?? {}), hits, pellets: rays }
       : rays[0];
     if (d.charge) shot.chargeRatio = chargeRatio;
@@ -438,7 +823,7 @@ export function createPlayerGun({
     kick(d, aim, d.charge ? 0.55 + 0.45 * chargeRatio : 1);
     const muzzlePosition = viewmodel.getMuzzleWorldPosition(muzzle);
     effects.smoke?.(muzzlePosition, direction, 0xddd8d2, { size: 0.17, seconds: 0.22, opacity: 0.14 });
-    const targets = new Map();
+    const targets = new Map<PlayerGunTarget, TargetFeedback>();
     let puffs = 0;
     let marks = 0;
     for (const [rayIndex, ray] of rays.entries()) {
@@ -453,7 +838,7 @@ export function createPlayerGun({
         // Headshot x distance falloff x pass-through (pierce) falloff x player stats: gunStats.ts.
         const damage = hitDamage(d, hit, i, stats, chargeScale, hit.target);
         const returned = !!d.instantKill && isReturnable(hit.target);
-        const { killed, feedback = 'normal' } = returned ? returnToSender(hit.target, { effects, sound, point: hit.point, normal: hit.normal, part: hit.part, direction, impact: d.impact, distance: hit.distance }) : hit.target.takeHit({
+        const { killed, feedback = 'normal' } = returned ? sendReturn(hit.target, { effects, sound, point: hit.point, normal: hit.normal, part: hit.part, direction, impact: d.impact, distance: hit.distance }) : hit.target.takeHit({
           damage,
           part: hit.part,
           point: hit.point,
@@ -464,7 +849,7 @@ export function createPlayerGun({
         });
         const previous = targets.get(hit.target);
         // Priority for multi-pellet feedback on one target: weakpoint/exposed > normal > guarded.
-        const rank = (f) => (f === 'weakpoint' || f === 'exposed' ? 2 : f === 'guarded' ? 0 : 1);
+        const rank = (f: string) => (f === 'weakpoint' || f === 'exposed' ? 2 : f === 'guarded' ? 0 : 1);
         const bestFeedback = !previous || rank(feedback) >= rank(previous.feedback) ? feedback : previous.feedback;
         // On a kill, ONLY the killing pellet decides the headshot bonus.
         targets.set(hit.target, {
@@ -485,8 +870,8 @@ export function createPlayerGun({
     }
     let anyKilled = false;
     let anyHeadshot = false;
-    let bestFeedback = null;
-    const feedbackRank = (f) => (f === 'weakpoint' || f === 'exposed' ? 2 : f === 'guarded' ? 0 : 1);
+    let bestFeedback: string | null = null;
+    const feedbackRank = (f: string) => (f === 'weakpoint' || f === 'exposed' ? 2 : f === 'guarded' ? 0 : 1);
     const baseImpulse = Math.sqrt(Math.max(1, d.impact?.deathImpulse ?? 1));
     for (const [target, result] of targets) {
       const { hit, killed, headshot, feedback = 'normal' } = result;
@@ -522,7 +907,7 @@ export function createPlayerGun({
   }
 
   // Sounds and bumps placed along the reload (config: viewmodel.reload.events).
-  function runReloadEvents(slot) {
+  function runReloadEvents(slot: PlayerGunSlot): void {
     const progress = slot.weapon.reloadProgress;
     if (progress !== null) {
       const from = lastReloadProgress ?? -1; // a reload that just started counts from before 0
@@ -535,7 +920,7 @@ export function createPlayerGun({
     lastReloadProgress = progress;
   }
 
-  return {
+  const api: PlayerGun = {
     lastShot: null, // most recent shot result (handy for debugging)
 
     // The gun in hand.
@@ -616,7 +1001,7 @@ export function createPlayerGun({
       const slot = slots.find((s) => s.def.id === id);
       if (!slot) return false;
       slot.mods = mods;
-      slot.def = resolveGun(slot.base, mods);
+      slot.def = resolveGun(slot.base, mods) as PlayerGunDefinition;
       slot.weapon.setDef(slot.def);
       slot.aim.setDef(slot.def);
       return true;
@@ -664,7 +1049,7 @@ export function createPlayerGun({
       const slot = away;
       away = null;
       slot.mods = withBuild(slot.mods);
-      slot.def = resolveGun(slot.base, slot.mods);
+      slot.def = resolveGun(slot.base, slot.mods) as PlayerGunDefinition;
       slot.weapon.setDef(slot.def);
       slot.aim.setDef(slot.def);
       slot.weapon.refill(); // (a build's bigger magazine comes loaded, and the reserve is topped up)
@@ -691,7 +1076,7 @@ export function createPlayerGun({
     get collectReplaces() {
       if (!away) return null;
       const replaced = slots[collectSlot(away.def.id)];
-      return replaced && !replaced.loaner ? replaced.def.name : null;
+      return replaced && !replaced.loaner ? (replaced.def.name ?? null) : null;
     },
 
     /**
@@ -734,7 +1119,7 @@ export function createPlayerGun({
       }
 
       const slot = slots[current];
-      // The gun on your hip is not frozen in time: its fire delay runs out and a tank refills by itself (weapons/fuel.js).
+      // The gun on your hip is not frozen in time: its fire delay runs out and a tank refills by itself (weapons/fuel.ts).
       // Hands off it: nothing fires, and a reload neither starts nor carries on.
       for (const other of slots) {
         if (other !== slot) other.weapon.update(dt, { triggerPressed: false, reloadPressed: false, blocked: true, reloadPaused: true });
@@ -795,13 +1180,13 @@ export function createPlayerGun({
       if (result === 'fire') chargeVoice = null;
       if (result === 'fire') {
         player.blockSprint(feel.sprint.fireBlocksSprintSeconds);
-        if (pair) akimboFired(slot, pair.side);
+        if (pair && pair.side !== null) akimboFired(slot, pair.side);
         shotSide = pair ? (pair.side === 0 ? 'left' : 'right') : null;
         this.lastShot = fire(slot);
         shotSide = null;
       } else if (result === 'empty') {
         // Dry click on an empty mag (the weapon starts reloading by itself).
-        if (pair && pair.side !== null) slot.akimbo.request[pair.side] = 0;
+        if (pair && pair.side !== null && slot.akimbo) slot.akimbo.request[pair.side] = 0;
         viewmodel.dryFire(slot.def);
         if (sound) sound.play(slot.def.sounds.dryFire);
       }
@@ -821,16 +1206,16 @@ export function createPlayerGun({
     // Save & Quit (game/saveGame.js): each carried gun (and one away at Build-A-Blaster) as its config id, its mods (plain
     // data) and its ammo. restore(data, defs) rebuilds them from `defs` (config/weapons.ts), in hand, with no switch.
     serialize() {
-      const slotData = (s) => ({
-        id: s.base.id, loanerName: s.loaner ? s.base.name : null, mods: structuredClone(s.mods),
+      const slotData = (s: PlayerGunSlot): PlayerGunSlotSnapshot => ({
+        id: s.base.id, loanerName: s.loaner ? (s.base.name ?? null) : null, mods: structuredClone(s.mods),
         magazine: s.weapon.magazine, reserve: s.weapon.reserve,
         unloaded: s.weapon.unloaded, peakMagazineSize: s.weapon.peakMagazineSize,
       });
       return { slots: slots.map(slotData), current, away: away ? slotData(away) : null };
     },
     restore(data, defs) {
-      const slotFrom = (d) => {
-        const base = d.loanerName ? { ...defs[d.id], name: d.loanerName, loaner: true } : defs[d.id];
+      const slotFrom = (d: PlayerGunSlotSnapshot): PlayerGunSlot => {
+        const base: PlayerGunBaseDefinition = d.loanerName ? { ...defs[d.id], name: d.loanerName, loaner: true } : defs[d.id];
         const slot = makeSlot(base, structuredClone(d.mods ?? []));
         if (d.loanerName) slot.loaner = true;
         if (Number.isFinite(d.magazine)) slot.weapon.magazine = d.magazine;
@@ -863,4 +1248,5 @@ export function createPlayerGun({
       scopeSway.reset(); // (the player's view is reset with the run too)
     },
   };
+  return api;
 }

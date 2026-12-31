@@ -12,11 +12,11 @@
 //   pierce:  { maxTargets, damageFalloff: [1, 0.8, ...] }  a shot/pellet goes through zombies
 //   pellets: { count, spreadDegrees, adsMultiplier }      several rays per trigger pull (shotgun)
 //   clawOnly: true  never sold on a wall (the wall-buy feature refuses it); it only comes out of GRAB-A-GUN (game/features/clawMachine.js)
-//   fuel:  { regenDelay, regenPerSecond, restartAt }  a tank instead of a reload: `magazineSize` is the tank (weapons/fuel.js)
-//   cone:  { range, halfAngleDegrees, ... }  a wide push instead of a ray (weapons/coneBlast.js; playerGun.js fires it)
+//   fuel:  { regenDelay, regenPerSecond, restartAt }  a tank instead of a reload: `magazineSize` is the tank (weapons/fuel.ts)
+//   cone:  { range, halfAngleDegrees, ... }  a wide push instead of a ray (weapons/coneBlast.ts; playerGun.ts fires it)
 //   instantKill: { bigFraction, box }  kills any zombie outright; bosses and Mascots take bigFraction of their max health instead (weapons/gunStats.ts hitDamage)
-//   refillFraction: 0.5  a refill (RESTOCK-O-MATIC, Refurbished) fills only this share of the reserve (weapon.js)
-//   projectile: { speed, gravity, restitution, maxBounces, ... }  a lobbed, bouncing ball instead of a ray (weapons/ballistics.js; each zombie it touches is a hit)
+//   refillFraction: 0.5  a refill (RESTOCK-O-MATIC, Refurbished) fills only this share of the reserve (weapon.ts)
+//   projectile: { speed, gravity, restitution, maxBounces, ... }  a lobbed, bouncing ball instead of a ray (weapons/ballistics.ts; each zombie it touches is a hit)
 // Every gun has a `weight` ('light' | 'medium' | 'heavy' | 'veryHeavy'): how fast it comes up and fires out of a sprint (gunWeights below).
 // Upgrades (Build-A-Blaster...) never edit these entries: they are applied on top as data
 // (gunStats.ts resolveGun). Check the effect of any change with `npm run balance`.
@@ -794,7 +794,7 @@ export const weapons = {
   barcodeScanner: {
     id: 'barcodeScanner', name: 'Barcode Scanner', fireMode: 'charge',
     weight: 'light', // how it handles: gunWeights below
-    charge: { seconds: 0.45, sound: 'scannerCharge' }, // the scan; it fires itself when complete (weapons/weapon.js)
+    charge: { seconds: 0.45, sound: 'scannerCharge' }, // the scan; it fires itself when complete (weapons/weapon.ts)
     damage: 420, headshotMultiplier: 2,
     pierce: { maxTargets: 4, damageFalloff: [1, 0.85, 0.7, 0.55] },
     // The mark (game/rungUp.js; fx/rungUpView.js draws the tag). seconds: how long it lasts (a new beam restarts it); damageTaken: x damage from
@@ -877,7 +877,7 @@ export const weapons = {
   // ROLE: crowd control, not damage. A wide cone of wind that shoves everything in it back and lays the close ones flat, for a corridor or a
   // doorway. Next to nothing in damage (the weakest gun at every range, tests/balance.test.js), and it only reaches a few metres.
   // It runs on a FUEL TANK, not a magazine: hold the trigger and it pulses (each pulse costs a unit of fuel); let go and the tank refills by
-  // itself; run it dry and the trigger stays locked until it holds a little again. No reload. (weapons/fuel.js, weapons/coneBlast.js)
+  // itself; run it dry and the trigger stays locked until it holds a little again. No reload. (weapons/fuel.ts, weapons/coneBlast.ts)
   // `magazineSize` = the tank (the HUD, refills and Build-A-Blaster read it as the magazine); `startingReserve` is 0 (nothing to reload from).
   leafBlower: {
     id: 'leafBlower', name: 'Leaf Blower', fireMode: 'auto', clawOnly: true,
@@ -933,7 +933,7 @@ export const weapons = {
     },
   },
   // CLAW-ONLY (GRAB-A-GUN, phase 9): no wall sells it (clawOnly), it only comes out of the machine. Purple capsule.
-  // ROLE: the corridor gun. It THROWS a ball (weapons/ballistics.js) instead of firing a ray: the ball bounces off walls, the floor and every zombie it
+  // ROLE: the corridor gun. It THROWS a ball (weapons/ballistics.ts) instead of firing a ray: the ball bounces off walls, the floor and every zombie it
   // hits, and each zombie it touches is a hit; after a zombie it is sent on at the nearest other zombie in view. In the open it is one hit a shot:
   // decent, a little under the Price Gun in the early rounds. In a tight space, the Service Corridor or the cinema stairs, one ball hits two or three
   // zombies, and that is where it beats the guns of the wall.
@@ -1016,7 +1016,7 @@ export const weapons = {
     },
   },
   // THE WONDER WEAPON (GRAB-A-GUN, phase 10): clawOnly, a RAINBOW capsule, the rarest prize in the machine, a mall joke you cannot buy anywhere.
-  // RETURN TO SENDER: a returns-desk pneumatic tube cannon. One pull fires a RETURN BLAST, a wide cone of packing wind (`cone`, weapons/coneBlast.js, the
+  // RETURN TO SENDER: a returns-desk pneumatic tube cannon. One pull fires a RETURN BLAST, a wide cone of packing wind (`cone`, weapons/coneBlast.ts, the
   // same cone the Leaf Blower uses): every zombie inside cone.killRange is BOXED and sent back to the manufacturer, an INSTANT KILL whatever the round (a
   // round-30 Shopper has 3,400 HP), and the boxes are flung away; the ones further out, to cone.range, are blown off their feet. The instant kill
   // (weapons/gunStats.ts hitDamage, `instantKill`) skips bosses and Mascots: they can't be returned, so they take a big fixed hit instead (`bigFraction`
@@ -1036,7 +1036,7 @@ export const weapons = {
     magazineSize: 2, startingReserve: 10, // two blasts in the tube, twelve in all
     refillFraction: 0.5, // a refill (RESTOCK-O-MATIC, a Refurbished grab) fills the magazine and only HALF the reserve: it stays special
     fireInterval: 0.9, fireBuffer: 0.12, reloadTime: 3.0, range: 12,
-    // The blast (weapons/coneBlast.js findInCone / blowAway; playerGun.js fireCone). Everything in `range` and inside the angle, with no wall between, is
+    // The blast (weapons/coneBlast.ts findInCone / blowAway; playerGun.ts fireCone). Everything in `range` and inside the angle, with no wall between, is
     // caught: a returnable zombie within killRange is returned; past it, it is shoved and laid down. A boss or Mascot within killRange takes the big hit
     // (and a Mascot is shoved at mascotScale; bosses are never moved). knockback is m/s at the muzzle, falling to farFraction of it at `range`.
     // payEverySeconds 0: every zombie caught pays its +10, every blast. gust: the cardboard and packing peanuts it throws.
@@ -1257,8 +1257,8 @@ export const weapons = {
     },
   },
   // CLAW-ONLY (GRAB-A-GUN): the BOTTLE ROCKET BAZOOKA, from the fireworks stand. A striped cardboard launch tube that fires one oversized bottle rocket.
-  // Gold capsule. ROLE: the only gun that hurts everything around a POINT. The rocket flies (weapons/ballistics.js: fast, a slight drop, it ends on the
-  // first thing it touches, wall, floor or zombie, or at the end of its life) and BURSTS there (weapons/blast.js): every zombie within blast.radius and in
+  // Gold capsule. ROLE: the only gun that hurts everything around a POINT. The rocket flies (weapons/ballistics.ts: fast, a slight drop, it ends on the
+  // first thing it touches, wall, floor or zombie, or at the end of its life) and BURSTS there (weapons/blast.ts): every zombie within blast.radius and in
   // sight of it takes `damage` x the blast falloff (weapons/gunStats.ts hitDamage with blastDistance). One rocket in the tube and a slow reload, so it is a
   // poor duellist (below the Price Gun on one zombie, tests/balance.test.js) and the best clump-breaker there is.
   // IT HURTS YOU TOO: inside the radius your own blast takes blast.self.share of your max health (with the falloff), never more than maxShare, so it can't
@@ -1278,7 +1278,7 @@ export const weapons = {
     },
     magazineSize: 1, startingReserve: 12,
     fireInterval: 1, fireBuffer: 0.15, reloadTime: 2.4, range: 60, // (fireInterval: Build-A-Blaster scales its stuffings from damage / fireInterval, so it is not shorter than a real cycle needs)
-    // The rocket in the air (weapons/ballistics.js, a `zombies: 'bounce'` instance: it bursts on the first thing it touches). speed m/s, gravity m/s^2 (a slight
+    // The rocket in the air (weapons/ballistics.ts, a `zombies: 'bounce'` instance: it bursts on the first thing it touches). speed m/s, gravity m/s^2 (a slight
     // drop), lifeSeconds (it bursts in the air at the end), radius m, startOffset / startDrop: where it leaves, in front of and below the eye. trailSeconds: a puff of
     // sparks behind it this often. look: fx/rocketView.js.
     flight: {
@@ -1372,12 +1372,12 @@ export const weapons = {
     },
   },
   // CLAW-ONLY (GRAB-A-GUN): the BALLOON LAUNCHER, from the party store. A helium-tank blaster that inflates a balloon on its nozzle and lets it go.
-  // Purple capsule. ROLE: the gun that hits what you DON'T aim at. A balloon drifts out slowly and HOMES (weapons/ballistics.js `homing`): it turns
-  // toward the nearest zombie ahead of it and in sight, and pops on what it touches with a small confetti blast (weapons/blast.js, no harm to you).
+  // Purple capsule. ROLE: the gun that hits what you DON'T aim at. A balloon drifts out slowly and HOMES (weapons/ballistics.ts `homing`): it turns
+  // toward the nearest zombie ahead of it and in sight, and pops on what it touches with a small confetti blast (weapons/blast.ts, no harm to you).
   // So you can keep firing while you back away from a crowd, or at its edge, without lining anything up (it finds what is within 55 degrees of where
   // it is flying, never behind). Weak on one zombie you are aiming at (below the Price Gun:
   // tests/balance.test.js), slow enough that a balloon fired at a sprinting Mall Walker takes a moment to catch up.
-  // It uses the same flying-and-bursting path as the Bottle Rocket Bazooka (playerGun.js fires anything with `blast` + `flight` on g.rockets).
+  // It uses the same flying-and-bursting path as the Bottle Rocket Bazooka (playerGun.ts fires anything with `blast` + `flight` on g.rockets).
   balloonLauncher: {
     id: 'balloonLauncher', name: 'Balloon Launcher', fireMode: 'semi', clawOnly: true,
     weight: 'medium', // how it handles: gunWeights below
@@ -1396,7 +1396,7 @@ export const weapons = {
     fireInterval: 0.3, fireBuffer: 0.12, reloadTime: 2.6, range: 40,
     // The balloon in the air (on g.rockets, like a rocket: it pops on the first thing it touches, or at the end of its life). Slow, and it rises a
     // little (gravity below 0: helium). homing: it steers for the nearest zombie within `range`, inside coneDegrees of its flight and in sight, turning
-    // at most turnDegreesPerSecond (weapons/ballistics.js). look: fx/rocketView.js (model 'balloon', one of `colors` each, with a string).
+    // at most turnDegreesPerSecond (weapons/ballistics.ts). look: fx/rocketView.js (model 'balloon', one of `colors` each, with a string).
     flight: {
       speed: 9, gravity: -0.4, lifeSeconds: 3.5, radius: 0.15, startOffset: 0.6, startDrop: -0.05, trailSeconds: 0,
       homing: { range: 16, coneDegrees: 55, turnDegreesPerSecond: 140, retargetSeconds: 0.25 },
@@ -1507,7 +1507,7 @@ export const weapons = {
   bogo: {
     id: 'bogo', name: 'BOGO', fireMode: 'auto', clawOnly: true,
     weight: 'light', // how it handles: gunWeights below
-    // Akimbo: a trigger per hand and no ADS (weapons/playerGun.js). Left mouse / LT fires the left gun, right mouse / RT the right one.
+    // Akimbo: a trigger per hand and no ADS (weapons/playerGun.ts). Left mouse / LT fires the left gun, right mouse / RT the right one.
     // Each gun fires every 2 x fireInterval, so ONE trigger is half the rate below; hold both and they take turns at the full rate.
     akimbo: true,
     damage: 60, headshotMultiplier: 1.4, // round 1 (150 HP): 3 body / 2 head; ~18 shots a second (~680 sustained up close, with Coil; under 300 at 15 m)
@@ -1584,7 +1584,7 @@ export const weapons = {
 export type WeaponId = keyof typeof weapons;
 
 // The melee weapon: a box cutter from the employee's pocket (COD knife equivalent).
-// GUN WEIGHT (weapons/playerGun.js): a light gun comes up fast when you switch to it and fires the moment you stop sprinting; a
+// GUN WEIGHT (weapons/playerGun.ts): a light gun comes up fast when you switch to it and fires the moment you stop sprinting; a
 // heavy one takes a beat longer. (Aiming in and moving while aiming are per gun already: each gun's `ads`.)
 //   raiseSeconds      switching TO this gun: how long it takes to come up, ready to fire (the old gun's drop is feel.weaponSwitch)
 //   sprintOutSeconds  firing from a full sprint: the delay before the first shot (scaled by how fast you were going)

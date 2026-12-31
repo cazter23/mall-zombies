@@ -13,15 +13,152 @@ import { setBakedGeometryCacheLimit, flushBakedGeometryCache } from './shopperBa
 import { perf } from '../config/performance.js';
 import { feel } from '../config/feel.js';
 import { mascotGold, mascotGoldTypes, mascotTypes, zombieTypes, zombieCrowd, zombieFailsafe, zombieSpawn } from '../config/zombies.ts';
-import { pickMascotVariant } from './mascotVariants.js';
+import type { MascotVariantId, ZombieSoundConfig } from '../config/zombies.ts';
+import { pickMascotVariant as pickMascotVariantImpl } from './mascotVariants.js';
 import { bossTypes, bossSpectacle } from '../config/bosses.ts';
+import type { BossId } from '../config/bosses.ts';
 import { economy, zombieHealthFor, maxAliveForRound } from '../config/economy.ts';
+import type { ZombieMixTypeId } from '../config/economy.ts';
 import { createNavigation } from './navigation.js';
 import { overlapsSolid } from '../world/collision.js';
-import { castShot } from '../weapons/hitscan.js';
-import { Zombie } from './zombie.js';
+import { castShot } from '../weapons/hitscan.ts';
+import type { ShootableTarget } from '../weapons/hitscan.ts';
+import type { ColliderList } from '../player/vault.ts';
+import { Zombie } from './zombie.ts';
+import type {
+  MascotHelmet,
+  ZombieBody,
+  ZombieNavigation,
+  ZombiePlayerTarget,
+  ZombiePoint2,
+  ZombieSoundEmitter,
+  ZombieStaggerTuning,
+  ZombieType,
+  ZombieUpdateContext,
+} from './zombie.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const pickMascotVariant = pickMascotVariantImpl as (round: number, zone?: string | null) => MascotVariantId;
+
+/** A spawn marker from the map: its zone decides when it is open. */
+export interface ZombieSpawnPoint {
+  name?: string;
+  zone: string;
+  position: THREE.Vector3;
+}
+
+/** The player fields the manager reads. */
+export interface ZombieManagerPlayer extends ZombiePlayerTarget {
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  height: number;
+}
+
+/** Optional splatter tweaks. */
+export interface ZombieSplatOptions {
+  flesh?: boolean;
+  speedScale?: number;
+  direction?: { x: number; y: number; z: number } | null;
+}
+
+/** The visual effects the manager calls (fx/effects.js). */
+export interface ZombieManagerEffects {
+  splat(position: THREE.Vector3, normal: THREE.Vector3, colors: readonly number[] | undefined, count?: number, options?: ZombieSplatOptions): void;
+  pool(x: number, z: number, y: number): void;
+  confetti(position: THREE.Vector3, normal: THREE.Vector3, spec: unknown): void;
+}
+
+/** Multi-floor navigation settings from the map. */
+export interface ZombieManagerNavigationOptions {
+  floors?: readonly number[];
+  links?: readonly unknown[];
+  queue?: string;
+}
+
+/** Options for one spawn. */
+export interface ZombieSpawnOptions {
+  variant?: MascotVariantId | null;
+  gold?: boolean | null;
+  nearest?: boolean;
+  fanOwner?: Zombie | null;
+  noRewards?: boolean;
+  healthMultiplier?: number;
+  spawnPoints?: readonly ZombieSpawnPoint[] | null;
+}
+
+/** Options supplied to createZombieManager. */
+export interface ZombieManagerOptions {
+  scene: THREE.Scene;
+  colliders: ColliderList;
+  player: ZombieManagerPlayer;
+  shootables: ShootableTarget[];
+  effects: ZombieManagerEffects;
+  spawnPoints: readonly ZombieSpawnPoint[];
+  isZoneOpen?: (zone: string) => boolean;
+  getRound: () => number;
+  getRounds?: (() => { lastShoppers?: boolean } | null | undefined) | null;
+  getHealthRound?: (typeId: string, round: number) => number;
+  getHealthMultiplier?: (typeId: string) => number;
+  canAttack: () => boolean;
+  onPlayerHit: (damage: number, zombie: Zombie, knockback?: ZombiePoint2 | null) => void;
+  onKill?: ((zombie: Zombie) => void) | null;
+  onHeadPop?: ((zombie: Zombie, info: { headshot: boolean; source: string }) => void) | null;
+  onReclaim?: ((zombie: Zombie) => void) | null;
+  onGold?: ((zombie: Zombie) => void) | null;
+  onSound?: ((name: string, volume: number, emitter: ZombieSoundEmitter | null, def: ZombieSoundConfig | null) => void) | null;
+  navigation?: ZombieManagerNavigationOptions | undefined;
+}
+
+/** Tuning for staggering every nearby zombie (e.g. revive shockwave). */
+export interface ZombieStaggerNearbyTuning extends ZombieStaggerTuning {
+  levelTolerance: number;
+  radius: number;
+}
+
+/** The zombie manager returned by createZombieManager. */
+export interface ZombieManager {
+  zombies: Zombie[];
+  nav: ZombieNavigation;
+  readonly aliveCount: number;
+  staggerNearby(player: ZombieBody, tuning: ZombieStaggerNearbyTuning): void;
+  setSpawnBlocker(fn: ((x: number, y: number, z: number, radius: number) => boolean) | null): void;
+  steerSpawns(points: readonly ZombieSpawnPoint[] | null, options?: { dropHeight?: number; onDrop?: ((zombie: Zombie) => void) | null }): void;
+  playTankDeath(zombie: Zombie, mouth: THREE.Vector3): void;
+  spawn(typeId?: string, at?: THREE.Vector3 | null, options?: ZombieSpawnOptions): Zombie | null;
+  dismissFans(owner: Zombie, seconds: number): void;
+  clearBosses(): void;
+  clearNonBosses(options?: { puff?: boolean }): void;
+  clear(): void;
+  update(dt: number): void;
+  render(frameTime: number, alpha: number): void;
+}
+
+interface TankDeathsController {
+  start(zombie: Zombie, mouth: THREE.Vector3): void;
+  has(zombie: Zombie): boolean;
+  remove(zombie: Zombie): void;
+  update(dt: number): void;
+  render(alpha: number): void;
+  clear(): void;
+}
+
+interface HelmetEntry {
+  helmet: MascotHelmet;
+  round: number;
+  owner: Zombie;
+}
+
+interface SurroundSlot {
+  x: number;
+  z: number;
+  ring: number;
+  angle: number;
+}
+
+interface SurroundCandidate {
+  z: Zombie | null;
+  d: number;
+}
 
 /**
  * @param scene        three.js scene to add zombie models to
@@ -53,8 +190,8 @@ export function createZombieManager({
   isZoneOpen = () => true,
   getRound,
   getRounds = null,
-  getHealthRound = (typeId, round) => round,
-  getHealthMultiplier = () => 1,
+  getHealthRound = (typeId: string, round: number): number => round,
+  getHealthMultiplier = (): number => 1,
   canAttack,
   onPlayerHit,
   onKill = null,
@@ -63,19 +200,19 @@ export function createZombieManager({
   onGold = null,
   onSound = null,
   navigation = undefined,
-}) {
+}: ZombieManagerOptions): ZombieManager {
   // Every zombie type shares one grid for now; sized for the shopper.
   const base = zombieTypes.shopper;
-  const nav = createNavigation(colliders, { radius: base.radius, height: base.height }, navigation);
-  const zombies = [];
+  const nav = createNavigation(colliders, { radius: base.radius, height: base.height }, navigation as Parameters<typeof createNavigation>[2]) as ZombieNavigation;
+  const zombies: Zombie[] = [];
   let spawnClock = 0;
-  const lastSpawnAt = new Map();
+  const lastSpawnAt = new Map<ZombieSpawnPoint, number>();
   // Zombie sounds go through here: the same sound never stacks within soundMinGapSeconds,
   // so a group of Mall Walkers squeaks like a group, not a wall of noise. The cues you must not miss (profile 'cue' or
   // 'boss': a charge, an attack winding up, a getaway) skip the gap. `emitter` is the zombie (or { position }) it comes from.
   let soundClock = 0;
-  const lastSoundAt = new Map();
-  function playZombieSound(name, volume, emitter = null, def = null) {
+  const lastSoundAt = new Map<string, number>();
+  function playZombieSound(name: string, volume: number, emitter: ZombieSoundEmitter | null = null, def: ZombieSoundConfig | null = null): void {
     if (!onSound) return;
     const cue = def?.profile === 'cue' || def?.profile === 'boss';
     const minGap = def?.minGap ?? zombieCrowd.soundMinGapSeconds;
@@ -83,17 +220,17 @@ export function createZombieManager({
     lastSoundAt.set(name, soundClock);
     onSound(name, volume, emitter, def);
   }
-  const ctx = { nav, player, colliders, zombies, canAttack: true, onPlayerHit, onSound: playZombieSound };
+  const ctx: ZombieUpdateContext = { nav, player, colliders, zombies, canAttack: true, onPlayerHit, onSound: playZombieSound };
   const scratch = new THREE.Vector3();
-  let steered = null; // spawn markers tried before the map's own (Build-A-Blaster's Returns Chute), or null
-  let chuteDrop = 0, onChuteDrop = null;
-  let spawnBlocker = null; // optional (x, y, z, radius) => boolean from bossDirector's encounter coordinator
+  let steered: readonly ZombieSpawnPoint[] | null = null; // spawn markers tried before the map's own (Build-A-Blaster's Returns Chute), or null
+  let chuteDrop = 0, onChuteDrop: ((zombie: Zombie) => void) | null = null;
+  let spawnBlocker: ((x: number, y: number, z: number, radius: number) => boolean) | null = null; // optional from bossDirector's encounter coordinator
 
   // Hard safety checks first. A rising zombie reserves its full ground-level body,
   // and a rescue ignores only the zombie being relocated. No safe point => retry later.
   // `nearest`: the safe point with the shortest route to the player, no dice (a debug spawn "near you").
-  function pickSpawnPoint(type, ignoredZombie = null, points = spawnPoints, nearest = false) {
-    const candidates = [];
+  function pickSpawnPoint(type: ZombieType, ignoredZombie: Zombie | null = null, points: readonly ZombieSpawnPoint[] = spawnPoints, nearest = false): ZombieSpawnPoint | null {
+    const candidates: { point: ZombieSpawnPoint; cost: number }[] = [];
     for (const point of points) {
       if (!isZoneOpen(point.zone)) continue;
       const p = point.position;
@@ -127,28 +264,28 @@ export function createZombieManager({
   }
 
   // Walk / jog / run, picked by chance from the round's row in type.gaitsByRound.
-  function pickGaitSpeed(type, round) {
+  function pickGaitSpeed(type: ZombieType, round: number): number {
     if (!type.gaitsByRound) return type.speed;
     let row = type.gaitsByRound[0];
     for (const r of type.gaitsByRound) if (round >= r.fromRound) row = r;
     let roll = Math.random();
-    for (const gait of Object.keys(type.gaits)) {
-      const chance = row[gait] ?? 0;
-      if (roll < chance) return type.gaits[gait];
+    for (const gait of Object.keys(type.gaits!)) {
+      const chance = row[gait as keyof typeof row] ?? 0;
+      if (roll < chance) return type.gaits![gait]!;
       roll -= chance;
     }
     return type.speed;
   }
 
-  const tankDeaths = createTankDeaths();
-  function onZombieDeath(zombie) {
+  const tankDeaths = createTankDeaths() as TankDeathsController;
+  function onZombieDeath(zombie: Zombie): void {
     if (zombie.returned) {
       if (onKill) onKill(zombie);
       return;
     }
     // A final burst of splatter from the chest, carrying the killing blow's directional momentum.
     scratch.copy(zombie.position);
-    scratch.y += zombie.type.hitbox.bodyTop * 0.75;
+    scratch.y += zombie.type.hitbox.bodyTop! * 0.75;
     if (zombie.type.boss) {
       effects.confetti(scratch, UP, bossSpectacle.death);
       if (onKill) onKill(zombie);
@@ -165,10 +302,10 @@ export function createZombieManager({
 
   // Mascots' fallen helmets: on the floor until the round ends, whatever became of the body. Each knows its owner, so
   // Captain Coupon can come back for his (and the cap never sweeps up a helmet he still means to fetch).
-  const helmets = []; // [{ helmet, round, owner }]
+  const helmets: HelmetEntry[] = []; // [{ helmet, round, owner }]
   const helmetRay = new THREE.Vector3();
-  function keepHelmet(zombie, { helmet, headshot, source }) {
-    const { leftHelmets } = zombie.type.mascot;
+  function keepHelmet(zombie: Zombie, { helmet, headshot, source }: { helmet: MascotHelmet; headshot: boolean; source: string }): void {
+    const { leftHelmets } = zombie.type.mascot!;
     // It lands short of any wall in the way, or it would sit half inside it for the rest of the round.
     scratch.copy(zombie.position).setY(zombie.position.y + leftHelmets.rayHeight);
     helmetRay.copy(helmet.landing).setY(scratch.y).sub(scratch);
@@ -187,13 +324,13 @@ export function createZombieManager({
     if (onHeadPop) onHeadPop(zombie, { headshot, source });
   }
   // Captain Coupon picked his helmet up ('lift': it is in his hands, off the floor) or has it on again ('done').
-  function reclaimHelmet(zombie, phase) {
+  function reclaimHelmet(zombie: Zombie, phase: 'lift' | 'done'): void {
     if (phase === 'lift') {
       const i = helmets.findIndex(({ owner, helmet }) => owner === zombie && helmet === zombie.mascotHelmet);
       if (i !== -1) helmets.splice(i, 1)[0].helmet.dispose();
     } else if (onReclaim) onReclaim(zombie);
   }
-  function updateHelmets(dt) {
+  function updateHelmets(dt: number): void {
     const round = getRound();
     for (let i = helmets.length - 1; i >= 0; i--) {
       if (helmets[i].round === round) helmets[i].helmet.update(dt, player.position);
@@ -206,7 +343,7 @@ export function createZombieManager({
 
   // Move `pos` by (mx, mz) only if that doesn't put the body inside a wall or prop.
   // Returns true if it moved. (A crowd must never shove anyone through a wall.)
-  function shoveIfClear(pos, mx, mz, radius, height) {
+  function shoveIfClear(pos: THREE.Vector3, mx: number, mz: number, radius: number, height: number): boolean {
     trial.set(pos.x + mx, pos.y, pos.z + mz);
     if (overlapsSolid(trial, radius, height, colliders, stepTol)) return false;
     pos.x = trial.x;
@@ -216,7 +353,7 @@ export function createZombieManager({
 
   // Push the player out of any zombie they're overlapping, so zombies are solid to walk into.
   // If the player is pinned against a wall, the zombie is pushed back instead.
-  function keepPlayerOutOfZombies() {
+  function keepPlayerOutOfZombies(): void {
     const p = player.position;
     for (const z of zombies) {
       if (!z.isAlive || z.state === 'spawning') continue;
@@ -244,7 +381,7 @@ export function createZombieManager({
 
   // Hard rule after moving: no two zombies overlap. Each gives way half (or all, if the other is
   // against a wall). Spacing steering keeps this rare; this catches what it can't (doorways, crowds).
-  function resolveZombieOverlaps() {
+  function resolveZombieOverlaps(): void {
     const minSpacing = zombieCrowd.minSpacing;
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < zombies.length; i++) {
@@ -283,7 +420,7 @@ export function createZombieManager({
   // can't reach them) for a while, rises again at a fresh spawn point. It keeps its health and
   // nobody gets points, so a round can't hang on one wedged zombie. Zombies near the player
   // (crowding, attacking) are never touched.
-  function rescueStuckZombies(dt) {
+  function rescueStuckZombies(dt: number): void {
     const fs = zombieFailsafe;
     for (const z of zombies) {
       if (!z.isAlive || z.state === 'spawning') continue;
@@ -307,7 +444,7 @@ export function createZombieManager({
     }
   }
 
-  function rescue(z) {
+  function rescue(z: Zombie): void {
     const point = pickSpawnPoint(z.type, z);
     if (!point) return; // nowhere better right now: try again at the next check
     const yaw = Math.atan2(-(player.position.x - point.position.x), -(player.position.z - point.position.z));
@@ -326,17 +463,17 @@ export function createZombieManager({
   // (with a clear line to them) each claim one, so a crowd fans out around you instead of
   // queueing behind each other. A zombie keeps its slot while it stays free and valid.
   const slotPoint = { x: 0, z: 0 };
-  const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
   let playerStillTime = 0; // seconds the player has been (nearly) standing still
   // Preallocated containers reused at 60 Hz to avoid per-tick Map/Set/object churn.
-  const surroundSlots = new Map();
-  const surroundSlotPool = [];
-  const surroundCandidates = [];
-  const surroundCandPool = [];
-  const surroundTaken = new Set();
-  const compareCandidates = (a, b) => a.d - b.d;
+  const surroundSlots = new Map<number, SurroundSlot>();
+  const surroundSlotPool: SurroundSlot[] = [];
+  const surroundCandidates: SurroundCandidate[] = [];
+  const surroundCandPool: SurroundCandidate[] = [];
+  const surroundTaken = new Set<number>();
+  const compareCandidates = (a: SurroundCandidate, b: SurroundCandidate): number => a.d - b.d;
 
-  function assignSurroundSlots(dt) {
+  function assignSurroundSlots(dt: number): void {
     const crowd = zombieCrowd;
     const p = player.position;
     const contact = base.radius + feel.player.radius + crowd.contactGap;
@@ -391,7 +528,7 @@ export function createZombieManager({
 
     surroundTaken.clear();
     for (let i = 0; i < surroundCandidates.length; i++) {
-      const z = surroundCandidates[i].z;
+      const z = surroundCandidates[i].z!;
       // Only slots on my side of the player (the sector widens when the player stands still).
       const bearing = Math.atan2(z.position.z - p.z, z.position.x - p.x);
       // Innermost ring with a free slot on my side (inner rings fill first, so zombies close in).
@@ -405,7 +542,7 @@ export function createZombieManager({
       }
       // Keep my slot if it's still there, on my side, nobody nearer took it, and nothing's free further in.
       const prev = z.slotKey !== null ? surroundSlots.get(z.slotKey) : null;
-      let key = prev && !surroundTaken.has(z.slotKey) && Math.abs(wrapAngle(prev.angle - bearing)) <= sector && prev.ring <= freeRing ? z.slotKey : null;
+      let key = prev && !surroundTaken.has(z.slotKey!) && Math.abs(wrapAngle(prev.angle - bearing)) <= sector && prev.ring <= freeRing ? z.slotKey! : null;
       if (key === null) {
         // Otherwise the free slot on that ring, on my side, closest to me.
         let best = Infinity;
@@ -423,7 +560,7 @@ export function createZombieManager({
         continue; // all slots taken: just follow the route with spacing
       }
       surroundTaken.add(key);
-      const s = surroundSlots.get(key);
+      const s = surroundSlots.get(key)!;
       if (!z._slotPoint) z._slotPoint = { x: 0, z: 0 };
       z._slotPoint.x = s.x;
       z._slotPoint.z = s.z;
@@ -435,7 +572,7 @@ export function createZombieManager({
 
   let updating = false; // true while update() walks the zombie list
 
-  function removeActor(index) {
+  function removeActor(index: number): void {
     const [zombie] = zombies.splice(index, 1);
     zombie.clearBossEffects();
     zombie.model.dispose();
@@ -451,7 +588,7 @@ export function createZombieManager({
       return zombies.reduce((n, z) => n + (z.isAlive ? 1 : 0), 0);
     },
 
-    staggerNearby(player, tuning) {
+    staggerNearby(player: ZombieBody, tuning: ZombieStaggerNearbyTuning): void {
       const origin = player.position;
       for (const zombie of zombies) {
         if (!zombie.isAlive || zombie.type.boss || zombie.state === 'spawning') continue;
@@ -461,20 +598,20 @@ export function createZombieManager({
       }
     },
 
-    setSpawnBlocker(fn) {
+    setSpawnBlocker(fn: ((x: number, y: number, z: number, radius: number) => boolean) | null): void {
       spawnBlocker = fn;
     },
 
     // Steer new spawns to these markers ({ zone, position }) while they are usable; null = back to normal. Only WHERE
     // changes: rounds still decides how many, so this adds no zombies. A failsafe rescue ignores it.
-    steerSpawns(points, { dropHeight = 0, onDrop = null } = {}) {
+    steerSpawns(points: readonly ZombieSpawnPoint[] | null, { dropHeight = 0, onDrop = null }: { dropHeight?: number; onDrop?: ((zombie: Zombie) => void) | null } = {}): void {
       steered = points;
       chuteDrop = dropHeight;
       onChuteDrop = onDrop;
     },
 
     // A corpse flies into `mouth` (Build-A-Blaster's Stuffing Tank) instead of lying where it fell.
-    playTankDeath(zombie, mouth) {
+    playTankDeath(zombie: Zombie, mouth: THREE.Vector3): void {
       tankDeaths.start(zombie, mouth);
     },
 
@@ -485,25 +622,25 @@ export function createZombieManager({
     // Employee of the Month or not (otherwise rolled here); `nearest` = the safe spawn point closest to the player
     // instead of a random nearby one (debug); `fanOwner` / `healthMultiplier` = a boss's summoned fan (no rewards, never
     // past the round's max alive, never out of the chute).
-    spawn(typeId = 'shopper', at = null, { variant = null, gold = null, nearest = false, fanOwner = null, noRewards = false, healthMultiplier = 1, spawnPoints: requestedPoints = null } = {}) {
+    spawn(typeId = 'shopper', at: THREE.Vector3 | null = null, { variant = null, gold = null, nearest = false, fanOwner = null, noRewards = false, healthMultiplier = 1, spawnPoints: requestedPoints = null }: ZombieSpawnOptions = {}): Zombie | null {
       setBakedGeometryCacheLimit(perf.shopperBake?.lruEntries ?? 256);
       if (fanOwner && zombies.filter(z => z.isAlive).length >= maxAliveForRound(getRound())) return null;
-      const cap = economy.zombieMix[typeId]?.maxAlive;
+      const cap = economy.zombieMix[typeId as ZombieMixTypeId]?.maxAlive;
       if (cap && zombies.filter(z => z.isAlive && z.type.id === typeId).length >= cap) typeId = 'shopper';
-      let type = bossTypes[typeId] ?? zombieTypes[typeId];
+      let type: ZombieType = bossTypes[typeId as BossId] ?? zombieTypes[typeId as keyof typeof zombieTypes];
       const chute = type.boss || fanOwner || requestedPoints ? null : steered;
       const chutePoint = at || !chute ? null : pickSpawnPoint(type, null, chute, nearest);
       const point = at ? null : chutePoint || pickSpawnPoint(type, null, requestedPoints ?? spawnPoints, nearest);
-      if (!at && !point) return null;
-      const position = at ? at.clone() : point.position.clone();
-      position.y = point ? point.position.y : at.y;
+      const basePos = at ?? point?.position;
+      if (!basePos) return null;
+      const position = basePos.clone();
       const yaw = Math.atan2(-(player.position.x - position.x), -(player.position.z - position.z));
       const round = getRound();
       // A Mascot's costume, now the spot is known: a costume's home zones make it likelier there (no bias out of the
       // Returns Chute or at an explicit spot). Every costume shares the Mascot's size, so the spot suits them all.
       // Then, from mascotGold.fromRound, maybe the gold version of it: never while another one is alive.
       if (type.mascot) {
-        const costume = variant ?? pickMascotVariant(round, point && !chutePoint ? point.zone : null);
+        const costume: MascotVariantId = variant ?? pickMascotVariant(round, point && !chutePoint ? point.zone : null);
         const golden = (gold ?? (round >= mascotGold.fromRound && Math.random() < mascotGold.chance))
           && !zombies.some((z) => z.isAlive && z.type.gold);
         type = golden ? mascotGoldTypes[costume] : mascotTypes[costume];
@@ -543,7 +680,7 @@ export function createZombieManager({
       return zombie;
     },
 
-    dismissFans(owner, seconds) {
+    dismissFans(owner: Zombie, seconds: number): void {
       for (const z of zombies) if (z.fanOwner === owner && z.isAlive) {
         z.leaveTimer = seconds;
         z.controlled = true;
@@ -554,7 +691,7 @@ export function createZombieManager({
 
     // Mid-update (the boss's own blow killed you) the array is being walked: splicing it would skip the next zombie's tick and
     // dispose the boss's model under its own update. So there the boss only leaves the shootables and is swept at the end.
-    clearBosses() {
+    clearBosses(): void {
       for (let i = zombies.length - 1; i >= 0; i--) {
         if (!zombies[i].type.boss) continue;
         tankDeaths.remove(zombies[i]);
@@ -566,7 +703,7 @@ export function createZombieManager({
     },
 
     // Boss Rush (`bossEndsWave`): dismiss all remaining non-boss fodder immediately with a clean puff, no kill credit.
-    clearNonBosses({ puff = true } = {}) {
+    clearNonBosses({ puff = true }: { puff?: boolean } = {}): void {
       for (let i = zombies.length - 1; i >= 0; i--) {
         const z = zombies[i];
         if (z.type.boss) continue;
@@ -585,7 +722,7 @@ export function createZombieManager({
 
     // Remove every zombie immediately (debug).
 
-    clear() {
+    clear(): void {
       tankDeaths.clear();
       for (let i = zombies.length - 1; i >= 0; i--) removeActor(i);
       lastSpawnAt.clear();
@@ -597,7 +734,7 @@ export function createZombieManager({
     },
 
     // Fixed-tick update.
-    update(dt) {
+    update(dt: number): void {
       updating = true; // (clearBosses mid-update only marks; the sweep below removes)
       spawnClock += dt;
       soundClock += dt;
@@ -640,7 +777,7 @@ export function createZombieManager({
     },
 
     // Every rendered frame: animate and interpolate the models.
-    render(frameTime, alpha) {
+    render(frameTime: number, alpha: number): void {
       for (const z of zombies) if (!tankDeaths.has(z)) z.model.update(frameTime, z, alpha);
       tankDeaths.render(alpha);
     },

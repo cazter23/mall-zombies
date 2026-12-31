@@ -8,7 +8,7 @@ import { createPlayerStats } from '../src/player/stats.ts';
 import { createIncentiveHud } from '../src/ui/incentiveHud.js';
 import { createPowerUpView } from '../src/fx/powerUpView.js';
 import { menuDom } from './helpers/menuDom.js';
-import { Zombie } from '../src/zombies/zombie.js';
+import { Zombie } from '../src/zombies/zombie.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 
 function scenario() {

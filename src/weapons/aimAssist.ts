@@ -13,16 +13,71 @@
 
 import * as THREE from 'three';
 import { aimAssist as cfg } from '../config/controls.js';
-import { castShot } from './hitscan.js';
+import { castShot } from './hitscan.ts';
+import type { ShootableTarget } from './hitscan.ts';
+import type { ColliderList } from '../player/vault.ts';
+import type { PlayerStats } from '../player/stats.ts';
+import type { InputController } from '../core/input.ts';
+
+/** A shootable aim assist can consider. */
+export interface AimAssistTarget extends ShootableTarget {
+  state?: string | null;
+  ignoreAimAssist?: boolean;
+}
+
+/** The player fields aim assist reads and nudges. */
+export interface AimAssistPlayer {
+  stats?: Pick<PlayerStats, 'aimAssistMultiplier'> | null;
+  yaw: number;
+  pitch: number;
+  viewKick: number;
+  getAim(eye: THREE.Vector3, direction: THREE.Vector3): void;
+  clampPitch(): void;
+}
+
+/** The input fields aim assist reads. */
+export type AimAssistInput = Pick<InputController, 'device' | 'padMove' | 'padLook'>;
+
+/** The current aim state passed to update. */
+export interface AimAssistAim {
+  amount: number;
+  justStartedAiming: boolean;
+}
+
+/** Options supplied to createAimAssist. */
+export interface AimAssistOptions {
+  player: AimAssistPlayer;
+  input: AimAssistInput;
+  shootables: readonly AimAssistTarget[];
+  colliders: ColliderList;
+}
+
+/** How good the current target is for aim assist. */
+export interface AimAssistEvaluation {
+  angle: number;
+  weight: number;
+  rotationalWeight: number;
+  yaw: number;
+  pitch: number;
+}
+
+/** The aim-assist controller returned by createAimAssist. */
+export interface AimAssistController {
+  readonly slowdown: number;
+  readonly target: AimAssistTarget | null;
+  update(dt: number, aim: AimAssistAim): void;
+  reset(): void;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
-const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Can aim assist ever help toward this shootable? Not a dead or spawning one, and never one flagged ignoreAimAssist (Sunny). */
-export const assistable = (shootable) => shootable.isAlive && shootable.state !== 'spawning' && !shootable.ignoreAimAssist;
+export const assistable = (shootable: AimAssistTarget): boolean =>
+  shootable.isAlive && shootable.state !== 'spawning' && !shootable.ignoreAimAssist;
 
-export function createAimAssist({ player, input, shootables, colliders }) {
-  let target = null; // the shootable currently being assisted
+export function createAimAssist({ player, input, shootables, colliders }: AimAssistOptions): AimAssistController {
+  let target: AimAssistTarget | null = null; // the shootable currently being assisted
   let prevYaw = 0; // that target's direction last tick (to measure its movement across the view)
   let prevPitch = 0;
   let snapCooldown = 0;
@@ -33,7 +88,7 @@ export function createAimAssist({ player, input, shootables, colliders }) {
   const chest = new THREE.Vector3();
   const toChest = new THREE.Vector3();
 
-  function chestOf(shootable, out) {
+  function chestOf(shootable: AimAssistTarget, out: THREE.Vector3): THREE.Vector3 {
     const body = shootable.hitboxes.find((h) => h.part === 'body') || shootable.hitboxes[0];
     const b = body.box;
     return out.set(
@@ -44,7 +99,7 @@ export function createAimAssist({ player, input, shootables, colliders }) {
   }
 
   // How assistable is this target right now? null if not at all.
-  function evaluate(shootable) {
+  function evaluate(shootable: AimAssistTarget): AimAssistEvaluation | null {
     if (!assistable(shootable)) return null;
     chestOf(shootable, chest);
     toChest.subVectors(chest, eye);
@@ -79,12 +134,12 @@ export function createAimAssist({ player, input, shootables, colliders }) {
     };
   }
 
-  function clear() {
+  function clear(): void {
     target = null;
     slowdown = 1;
   }
 
-  return {
+  const api: AimAssistController = {
     // Look speed multiplier for the controller stick right now (1 = no slowdown).
     get slowdown() {
       return slowdown;
@@ -94,7 +149,7 @@ export function createAimAssist({ player, input, shootables, colliders }) {
     },
 
     /** aim: { amount (0..1 ADS), justStartedAiming } */
-    update(dt, aim) {
+    update(dt: number, aim: AimAssistAim): void {
       snapCooldown = Math.max(0, snapCooldown - dt);
       const strength = cfg.strength * (player.stats?.aimAssistMultiplier ?? 1); // (the Aviators: game/wardrobe.js)
       if (input.device !== 'gamepad' || strength <= 0) {
@@ -106,8 +161,8 @@ export function createAimAssist({ player, input, shootables, colliders }) {
 
       // Stick with the current target while it's still valid (no flicking between zombies in a
       // crowd); otherwise pick the one closest to the crosshair.
-      let best = target ? evaluate(target) : null;
-      let bestTarget = best ? target : null;
+      let best: AimAssistEvaluation | null = target ? evaluate(target) : null;
+      let bestTarget: AimAssistTarget | null = best ? target : null;
       if (!best) {
         for (const s of shootables) {
           const e = evaluate(s);
@@ -117,14 +172,15 @@ export function createAimAssist({ player, input, shootables, colliders }) {
           }
         }
       }
-      if (!bestTarget) {
+      if (!best || !bestTarget) {
         clear();
         return;
       }
+      const bestEval = best;
       const sameTarget = bestTarget === target;
       target = bestTarget;
       const ads = aim.amount;
-      const weight = best.weight;
+      const weight = bestEval.weight;
 
       // 1) Slowdown
       const minFactor = cfg.slowdownHip + (cfg.slowdownAds - cfg.slowdownHip) * ads;
@@ -137,28 +193,29 @@ export function createAimAssist({ player, input, shootables, colliders }) {
         Math.hypot(input.padLook.x, input.padLook.y) > cfg.stickActiveThreshold;
       if (sameTarget && stickInUse) {
         const follow =
-          (cfg.rotationalHip + (cfg.rotationalAds - cfg.rotationalHip) * ads) * strength * best.rotationalWeight;
-        player.yaw += wrapAngle(best.yaw - prevYaw) * follow;
-        player.pitch += (best.pitch - prevPitch) * follow * cfg.rotationalPitchScale;
+          (cfg.rotationalHip + (cfg.rotationalAds - cfg.rotationalHip) * ads) * strength * bestEval.rotationalWeight;
+        player.yaw += wrapAngle(bestEval.yaw - prevYaw) * follow;
+        player.pitch += (bestEval.pitch - prevPitch) * follow * cfg.rotationalPitchScale;
         player.clampPitch();
       }
 
       // 3) ADS snap: a partial nudge toward the chest when you start aiming near a zombie.
-      if (aim.justStartedAiming && snapCooldown <= 0 && best.angle <= cfg.snapDegrees * DEG_TO_RAD) {
+      if (aim.justStartedAiming && snapCooldown <= 0 && bestEval.angle <= cfg.snapDegrees * DEG_TO_RAD) {
         const f = cfg.snapFraction * Math.min(1, strength);
-        player.yaw += wrapAngle(best.yaw - player.yaw) * f;
-        player.pitch += (best.pitch - (player.pitch + player.viewKick)) * f;
+        player.yaw += wrapAngle(bestEval.yaw - player.yaw) * f;
+        player.pitch += (bestEval.pitch - (player.pitch + player.viewKick)) * f;
         player.clampPitch();
         snapCooldown = cfg.snapCooldownSeconds;
       }
 
-      prevYaw = best.yaw;
-      prevPitch = best.pitch;
+      prevYaw = bestEval.yaw;
+      prevPitch = bestEval.pitch;
     },
 
-    reset() {
+    reset(): void {
       clear();
       snapCooldown = 0;
     },
   };
+  return api;
 }

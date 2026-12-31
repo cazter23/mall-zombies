@@ -10,7 +10,7 @@ import { economy } from '../src/config/economy.ts';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { upgrades } from '../src/config/upgrades.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
-import { withAttachment, withTier, attachmentFits } from '../src/weapons/upgrades.js';
+import { withAttachment, withTier, attachmentFits } from '../src/weapons/upgrades.ts';
 
 const blower = weapons.leafBlower;
 

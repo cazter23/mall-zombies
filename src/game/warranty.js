@@ -15,7 +15,7 @@
 
 import { upgrades } from '../config/upgrades.js';
 import { paRandom, pickPaLine } from './announcer.js';
-import { TIER_IDS, nextTier, renewalsOf, tierById, tierOf, withRenewals, withTier } from '../weapons/upgrades.js';
+import { TIER_IDS, nextTier, renewalsOf, tierById, tierOf, withRenewals, withTier } from '../weapons/upgrades.ts';
 
 const rank = (tier) => TIER_IDS.indexOf(tier);
 

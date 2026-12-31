@@ -1,7 +1,7 @@
 // =============================================================================
 // ZOMBIE
 // One zombie: state machine, movement, hitboxes. Runs on the fixed tick.
-// Implements the "shootable" interface from weapons/hitscan.js, so the staple
+// Implements the "shootable" interface from weapons/hitscan.ts, so the staple
 // gun (headshots, hit markers, splatter) works on it with no extra code.
 //
 // States:
@@ -29,6 +29,7 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
 import { zombieConfusion, zombieCrowd, zombieSoundCues } from '../config/zombies.ts';
+import type { ZombieSoundConfig, ZombieTypeConfig } from '../config/zombies.ts';
 import { workshopStuffings } from '../config/workshop.js';
 import { moveAndCollide } from '../world/collision.js';
 import { createZombieModel } from './zombieModel.js';
@@ -36,12 +37,237 @@ import { applyZombieRim } from './zombieRim.js';
 import { isObserved } from './observation.js';
 import { applyCartHitboxes } from './cartPose.js';
 import { updateConfusion } from './confusion.js';
+import type { HitPart } from '../weapons/gunStats.ts';
+import type { TargetHitInput, TargetHitResult, TargetHitbox } from '../weapons/hitscan.ts';
+import type { ColliderList } from '../player/vault.ts';
 
-const SLIP_ANGLE = workshopStuffings.popcornButter.puddle.slipAngle; // how far back a slipping zombie lies (radians)
-const ease = (t) => t * t * (3 - 2 * t);
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
+/** The zombie states a zombie moves through (bosses add their own, e.g. 'speechless'). */
+export type ZombieState =
+  | 'spawning'
+  | 'chasing'
+  | 'windup'
+  | 'swing'
+  | 'chargeTelegraph'
+  | 'charging'
+  | 'chargeRecover'
+  | 'crashed'
+  | 'dead'
+  | 'speechless'
+  | (string & {});
+
+/** A zombie type: the normal config entry plus the optional boss/Last Customer fields. */
+export type ZombieType = ZombieTypeConfig & {
+  boss?: boolean;
+  eldritch?: boolean;
+  slowStrength?: number;
+  damageFloor?: number;
+  returnRequired?: boolean;
+};
+
+/** A 2D point in the crowd/navigation space. */
+export interface ZombiePoint2 {
+  x: number;
+  z: number;
+}
+
+/** Anything with a world position (for distance checks). */
+export interface ZombiePositioned {
+  position: THREE.Vector3;
+}
+
+/** A body the zombie's melee can reach and hit. */
+export interface ZombieBody extends ZombiePositioned {
+  height: number;
+}
+
+/** The player fields the zombie AI reads. */
+export interface ZombiePlayerTarget extends ZombieBody {
+  getAim?(origin: THREE.Vector3, direction: THREE.Vector3): void;
+  camera?: { aspect?: number } | null;
+  velocity?: THREE.Vector3;
+}
+
+/** The pathfinding API the zombie AI uses. */
+export interface ZombieNavigation {
+  layerOf(y?: number): number;
+  update(dt: number, target: THREE.Vector3): void;
+  distanceToTarget(x: number, z: number, y?: number): number;
+  directionTo(
+    from: { x: number; y?: number; z: number },
+    target: { x: number; y?: number; z: number },
+    out: { x: number; z: number },
+    options?: { laneOffset?: number; laneFade?: number; lookAhead?: number },
+  ): boolean;
+  isWalkableAt(x: number, z: number, y?: number): boolean;
+  clearLine(x0: number, z0: number, x1: number, z1: number, y?: number): boolean;
+  computeNow?(target: THREE.Vector3): void;
+  markDirty?(): void;
+  directionAway?(from: THREE.Vector3, out: { x: number; z: number }, options?: { lookAhead?: number }): boolean;
+  rampAt?(x: number, y: number, z: number): unknown;
+  reachablePoints?(y: number): { x: number; y: number; z: number }[];
+  pathTo?(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): unknown;
+}
+
+/** What a zombie hit changes about the damage roll. */
+export interface ZombieImpact {
+  flinch?: number;
+  knockback?: number;
+  hitstopSeconds?: number;
+  deathImpulse?: number;
+  [key: string]: unknown;
+}
+
+/** What a zombie's takeHit receives. */
+export interface ZombieHitInput extends TargetHitInput {
+  damage: number;
+  part: HitPart;
+  impact?: ZombieImpact | null;
+}
+
+/** What a zombie's takeHit reports. */
+export interface ZombieHitResult extends TargetHitResult {
+  killed: boolean;
+  feedback: string;
+}
+
+/** Input passed to the boss hit hook. */
+export interface ZombieBeforeHitInput {
+  damage: number;
+  part: HitPart;
+  source: string;
+  melee: boolean;
+  direction: THREE.Vector3 | { x: number; y: number; z: number } | null;
+  point: THREE.Vector3 | null;
+  weaponId: string | null;
+  mechanic: boolean;
+}
+
+/** What the boss hit hook can change. */
+export interface ZombieBeforeHitResult {
+  damageMultiplier?: number;
+  feedback?: string;
+  onApplied?: (info: { damage: number; part: HitPart; source: string; point: THREE.Vector3 | null }) => void;
+}
+
+/** Boss hook consulted before damage is applied. */
+export type ZombieBeforeHitHook = (input: ZombieBeforeHitInput) => ZombieBeforeHitResult | null;
+
+/** Boss hook that keeps extra (oriented) hitboxes in sync. */
+export type ZombieExtraHitboxesHook = (baseY: number) => void;
+
+/** Behavior hook that can take over a zombie's tick. */
+export type ZombieControlHook = (dt: number, ctx: ZombieUpdateContext) => boolean;
+
+/** What a zombie's tick reads and reports into. */
+export interface ZombieUpdateContext {
+  nav: ZombieNavigation;
+  player: ZombiePlayerTarget;
+  colliders: ColliderList;
+  zombies: readonly Zombie[];
+  canAttack: boolean;
+  onPlayerHit: (damage: number, zombie: Zombie, knockback?: ZombiePoint2 | null) => void;
+  onSound?: ((name: string, volume: number, emitter: Zombie, def: ZombieSoundConfig) => void) | null;
+  deferHitboxes?: boolean;
+}
+
+/** The subset of the tick context that playing a sound needs. */
+export interface ZombieSoundContext {
+  player: ZombiePositioned;
+  onSound?: ((name: string, volume: number, emitter: Zombie, def: ZombieSoundConfig) => void) | null;
+}
+
+/** Where a zombie sound came from (the zombie or its position). */
+export type ZombieSoundEmitter = Zombie | { position: THREE.Vector3 };
+
+/** The hold state an area effect or boss can put on a zombie. */
+export interface ZombieHold {
+  source: ZombiePositioned & { isAlive: boolean; removed?: boolean };
+  seconds: number;
+  point: THREE.Vector3;
+}
+
+/** Stagger tuning for staggerAway. */
+export interface ZombieStaggerTuning {
+  seconds: number;
+  knockback: number;
+  drag: number;
+}
+
+/** One active buff. */
+export interface ZombieBuff {
+  seconds: number;
+  speed: number;
+  damage: number;
+}
+
+/** One active burn. */
+export interface ZombieBurn {
+  perTick: number;
+  tickSeconds: number;
+  nextTick: number;
+  left: number;
+  weaponId: string | null;
+  source: string;
+}
+
+/** One active confusion dose. */
+export interface ZombieConfusion {
+  left: number;
+  damage: number;
+  target: Zombie | null;
+  retarget: number;
+  weaponId: string | null;
+  source: string;
+}
+
+/** A hitbox as shots see it. */
+export interface ZombieHitbox extends TargetHitbox {
+  part: HitPart;
+  box: THREE.Box3;
+  localBox?: THREE.Box3 | null;
+  toLocal?: THREE.Matrix4;
+  toWorld?: THREE.Matrix4;
+}
+
+/** A Mascot's fallen helmet. */
+export interface MascotHelmet {
+  landing: THREE.Vector3;
+  rest: THREE.Vector3;
+  gone: boolean;
+  setReach(fraction: number): void;
+  update(dt: number, target: THREE.Vector3): void;
+  dispose(): void;
+}
+
+/** The model handle a Zombie owns. */
+export interface ZombieModel {
+  root: THREE.Group;
+  hasBag?: boolean;
+  releaseHead?(zombie: Zombie): MascotHelmet;
+  updateHitboxes?(zombie: Zombie): ZombieHitbox[];
+  beginReclaim?(zombie: Zombie): void;
+  finishReclaim?(): void;
+  dropReclaim?(): void;
+  update(frameTime: number, zombie: Zombie, alpha: number): void;
+  dispose(): void;
+}
+
+/** Options passed to a new Zombie. */
+export interface ZombieOptions {
+  type: ZombieType;
+  health: number;
+  position: THREE.Vector3;
+  yaw: number;
+  speed?: number;
+  round?: number;
+  lookSeed?: number | null;
+}
+
+const SLIP_ANGLE: number = workshopStuffings.popcornButter.puddle.slipAngle; // how far back a slipping zombie lies (radians)
+const ease = (t: number): number => t * t * (3 - 2 * t);
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 // One body wholly above or below the other (the Promenade over the Hallway): not in each other's way, whatever the map says.
-const onAnotherFloor = (a, b) => b.position.y >= a.position.y + a.type.height || b.position.y + b.type.height <= a.position.y;
+const onAnotherFloor = (a: Zombie, b: Zombie): boolean => b.position.y >= a.position.y + a.type.height || b.position.y + b.type.height <= a.position.y;
 const desired = { x: 0, z: 0 };
 const reachRay = new THREE.Ray();
 const reachHit = new THREE.Vector3();
@@ -50,17 +276,127 @@ const laneRay = new THREE.Ray();
 // stream, never Math.random: a sound must not change what a seeded test (or a gait roll) gets next.
 const PERIODIC_SOUNDS = ['shuffle', 'groan', 'approach'];
 let soundSerial = 0;
-function soundRandom(seed) {
+function soundRandom(seed: number): () => number {
   let s = (seed * 2654435761) >>> 0 || 1;
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 }
 
 export class Zombie {
+  declare lookSeed: number | null;
+  declare round: number;
+  declare type: ZombieType;
+  declare maxHealth: number;
+  declare health: number;
+  declare position: THREE.Vector3;
+  declare prevPosition: THREE.Vector3;
+  declare velocity: THREE.Vector3;
+  declare yaw: number;
+  declare prevYaw: number;
+  declare speed: number;
+  declare observed: boolean;
+  declare observationHold: number;
+  declare frozen: boolean;
+  declare state: ZombieState;
+  declare stateTime: number;
+  declare flinchTimer: number;
+  declare flinchDuration: number;
+  declare flinchStrength: number;
+  declare flinchPart: 'head' | 'body';
+  declare flinchSide: number;
+  declare hitstopTimer: number;
+  declare staggerTimer: number;
+  declare staggerDrag: number;
+  declare slowTimer: number;
+  declare slowFraction: number;
+  declare slowKind: string | null;
+  declare vulnerableTimer: number;
+  declare vulnerableMultiplier: number;
+  declare rungUpTimer: number;
+  declare rungUpMultiplier: number;
+  declare slipTimer: number;
+  declare slipTotal: number;
+  declare slipImmune: number;
+  declare buffs: Map<object | string, ZombieBuff>;
+  declare hold: ZombieHold | null;
+  declare detour: { x: number; y: number; z: number } | null;
+  declare control: ZombieControlHook | null;
+  declare onBeforeHit: ZombieBeforeHitHook | null;
+  declare updateExtraHitboxes: ZombieExtraHitboxesHook | null;
+  declare bossBarState: { notice: string; tone?: 'guard' | 'warn' | 'exposed' } | null;
+  declare damageTakenMultiplier: number;
+  declare introTimer: number;
+  declare introDuration: number;
+  declare phaseShiftTimer: number;
+  declare burn: ZombieBurn | null;
+  declare confusion: ZombieConfusion | null;
+  declare confusionImmune: number;
+  declare dropHeight: number;
+  declare deathImpulse: number;
+  declare deathTwist: number;
+  declare lastHitDir: { x: number; y: number; z: number } | null;
+  declare attackCooldown: number;
+  declare windupSeconds: number;
+  declare windedTimer: number;
+  declare chargeCooldown: number;
+  declare chargeCheckTimer: number;
+  declare chargeDir: { x: number; z: number };
+  declare chargeLeft: number;
+  declare killedByHeadshot: boolean;
+  declare killedByMelee: boolean;
+  declare killedByWeaponId: string | null;
+  declare killedBy: string | null;
+  declare killedAtDistance: number | null;
+  declare killedAfterBounces: number | null;
+  declare killedByProjectile: number | null;
+  declare returned: boolean;
+  declare firstWound: { weaponId: string | null; seconds: number } | null;
+  declare woundedBy: Set<string>;
+  declare removed: boolean;
+  declare stepSoundTimer: number;
+  declare huffSoundTimer: number;
+  declare laneOffset: number;
+  declare lookAhead: number;
+  declare sideBias: number;
+  declare swingHit: boolean;
+  declare slot: ZombiePoint2 | null;
+  declare slotKey: number | null;
+  declare onDeath: ((zombie: Zombie) => void) | null;
+  declare onHeadPop: ((zombie: Zombie, info: { helmet: MascotHelmet; headshot: boolean; source: string }) => void) | null;
+  declare stuffedBy: string | null;
+  declare mascotHeadOff: boolean;
+  declare mascotDropAge: number | null;
+  declare mascotWalkPhase: number;
+  declare mascotRage: number;
+  declare mascotSuitedSpeed: number;
+  declare mascotHelmet: MascotHelmet | null;
+  declare mascotSeek: number;
+  declare mascotLift: number;
+  declare mascotReclaims: number;
+  declare mascotGaveUp: boolean;
+  declare onReclaim: ((zombie: Zombie, phase: 'lift' | 'done') => void) | null;
+  declare splatColors: readonly number[];
+  declare hitboxes: ZombieHitbox[];
+  declare model: ZombieModel;
+  // Failsafe/manager bookkeeping.
+  declare fanOwner: Zombie | null;
+  declare noRewards: boolean;
+  declare leaveTimer?: number;
+  declare stuckTimer: number;
+  declare stuckFrom: { x: number; z: number };
+  declare _slotPoint?: ZombiePoint2;
+  declare controlled?: boolean;
+  declare skipGenericMelee?: boolean;
+  // Optional boss/status view fields set by other systems.
+  declare janitorDownPose?: number;
+  declare janitorFallSide?: number;
+  declare soundRng?: () => number;
+  declare soundMuted?: Record<string, boolean>;
+  declare soundTimers?: Record<string, number>;
   // `speed`: this zombie's gait speed in m/s (defaults to the type's base walk).
   // `round`: the round it spawned in (later rounds wind up their attacks faster).
   // `lookSeed`: which Shopper look it wears (zombies/shopperAppearance.js; the manager gives every spawn its own). Without
   // one the look is rolled from Math.random.
-  constructor({ type, health, position, yaw, speed = type.speed, round = 1, lookSeed = null }) {
+  constructor({ type, health, position, yaw, speed = type.speed, round = 1, lookSeed = null }: ZombieOptions) {
     this.lookSeed = lookSeed;
     this.round = round; // (a gun whose damage keeps up with the rounds reads it: weapons/gunStats.ts roundDamageScale)
     this.type = type;
@@ -131,7 +467,7 @@ export class Zombie {
     // distance = metres the lethal shot travelled (a ray to the hit, a ball's whole flight), bounces = a ball's bounces before it, or null;
     // firstWound = { weaponId, seconds }: what first took health off it and how long ago (its seconds run in update).
     // woundedBy = every weaponId (or, with none, the source: 'melee', 'hazard', 'equipment'...) that took health off it;
-    // killedByProjectile = the id of the ball that made the lethal hit (weapons/ballistics.js), else null.
+    // killedByProjectile = the id of the ball that made the lethal hit (weapons/ballistics.ts), else null.
     this.killedAtDistance = null;
     this.killedAfterBounces = null;
     this.killedByProjectile = null;
@@ -179,7 +515,7 @@ export class Zombie {
     ];
 
     if (type.cartHitbox) this.hitboxes.push({ part: 'body', box: new THREE.Box3() }); // the tipped cart (zombies/cartPose.js)
-    this.model = createZombieModel(type, { seed: lookSeed });
+    this.model = createZombieModel(type, { seed: lookSeed }) as ZombieModel;
     applyZombieRim(this.model.root, type); // (the soft edge glow: zombies/zombieRim.js)
     this.updateHitboxes();
   }
@@ -203,7 +539,7 @@ export class Zombie {
     return !!reclaim && this.isAlive && this.mascotHeadOff && !this.mascotGaveUp && this.mascotReclaims < reclaim.maxReclaims;
   }
 
-  setState(state) {
+  setState(state: ZombieState): void {
     this.state = state;
     this.stateTime = 0;
   }
@@ -214,7 +550,7 @@ export class Zombie {
   // later 'hazard' / 'effect'...). Read as zombie.killedBy by the 'kill' event (game/events.js).
   // `distance` / `bounces`: how far the shot travelled and a ball's bounces so far (reported on the kill only; they change no damage).
   takeHit({ damage, part, point = null, melee = false, source = melee ? 'melee' : 'gun', weaponId = null, direction = null, impact = null,
-    distance = null, bounces = null, projectile = null, returnHit = false, mechanic = false }) {
+    distance = null, bounces = null, projectile = null, returnHit = false, mechanic = false }: ZombieHitInput): ZombieHitResult {
     if (!this.isAlive) return { killed: false, feedback: 'normal' };
     if (this.introTimer > 0 && !returnHit) return { killed: false, feedback: 'guarded' };
     if (!this.firstWound && damage > 0) this.firstWound = { weaponId, seconds: 0 };
@@ -228,7 +564,7 @@ export class Zombie {
     if (this.rungUpTimer > 0) damage *= this.rungUpMultiplier; // (Barcode Scanner: RUNG UP, more from everything)
     if (!this.type.boss && this.slipTimer > 0 && part === 'head') damage *= workshopStuffings.popcornButter.puddle.fallenHeadshotMultiplier; // (Popcorn Butter: non-bosses down)
     // A crashed Cart Pusher is wide open: hits do extra damage.
-    if (this.state === 'crashed') damage *= this.type.charge.crashDamageTakenMultiplier;
+    if (this.state === 'crashed') damage *= this.type.charge!.crashDamageTakenMultiplier;
     const feedback = before?.feedback ?? (
       this.damageTakenMultiplier > 1.25 || this.state === 'crashed' ? 'exposed'
         : part === 'weakpoint' ? 'weakpoint'
@@ -249,7 +585,7 @@ export class Zombie {
     if (this.health > 0) {
       const mascot = this.type.mascot;
       if (mascot && !this.mascotHeadOff && this.health <= this.maxHealth * mascot.healthFraction) {
-        const helmet = this.model.releaseHead(this);
+        const helmet = this.model.releaseHead!(this);
         this.mascotHeadOff = true;
         this.mascotRage = mascot.rage.seconds; // (it speeds up when this runs out)
         if (this.state === 'windup' || this.state === 'swing') this.setState('chasing');
@@ -265,8 +601,8 @@ export class Zombie {
           this.velocity.x += (direction.x / len) * kb;
           this.velocity.z += (direction.z / len) * kb;
         }
-        if (impact.hitstopSeconds > 0) {
-          this.hitstopTimer = Math.max(this.hitstopTimer, impact.hitstopSeconds * (part === 'head' ? 1.3 : 1));
+        if ((impact.hitstopSeconds ?? 0) > 0) {
+          this.hitstopTimer = Math.max(this.hitstopTimer, impact.hitstopSeconds! * (part === 'head' ? 1.3 : 1));
         }
       }
       before?.onApplied?.({ damage, part, source, point });
@@ -286,14 +622,14 @@ export class Zombie {
     return { killed: true, feedback };
   }
 
-  die() {
+  die(): void {
     this.slipTimer = 0;
     this.clearBossEffects();
     this.setState('dead');
     this.velocity.set(0, 0, 0);
     if (this.type.mascot) {
       this.mascotSeek = -1;
-      if (this.mascotLift > 0) this.model.dropReclaim(); // (killed with his helmet in his hands: it goes down with him)
+      if (this.mascotLift > 0) this.model.dropReclaim!(); // (killed with his helmet in his hands: it goes down with him)
       this.mascotLift = 0;
     }
     if (this.onDeath) this.onDeath(this);
@@ -308,13 +644,13 @@ export class Zombie {
   get speedMultiplier() { return Math.max(1, ...[...this.buffs.values()].map(b => b.speed)); }
   get damageMultiplier() { return Math.max(1, ...[...this.buffs.values()].map(b => b.damage)); }
 
-  applyBuff(source, { seconds, speed = 1, damage = 1, allowBoss = false }) {
+  applyBuff(source: object | string, { seconds, speed = 1, damage = 1, allowBoss = false }: { seconds: number; speed?: number; damage?: number; allowBoss?: boolean }): boolean {
     if (!this.isAlive || (this.type.boss && !allowBoss)) return false;
     this.buffs.set(source, { seconds, speed, damage });
     return true;
   }
 
-  applyHold(source, seconds, point = source.position) {
+  applyHold(source: ZombieHold['source'], seconds: number, point: THREE.Vector3 = source.position): boolean {
     if (!this.isAlive || this.type.boss) return false;
     this.hold = { source, seconds, point };
     this.setState('chasing');
@@ -332,7 +668,7 @@ export class Zombie {
   }
 
   // Interrupt attacks and charges without invoking damage or kill events.
-  staggerAway(origin, { seconds, knockback, drag }) {
+  staggerAway(origin: { x: number; z: number }, { seconds, knockback, drag }: ZombieStaggerTuning): boolean {
     if (this.type.boss || !this.isAlive || this.state === 'spawning') return false;
     this.setState('chasing');
     this.staggerTimer = seconds;
@@ -352,16 +688,16 @@ export class Zombie {
   }
 
   // Hitboxes are axis-aligned boxes that follow the zombie (and rise with it while spawning).
-  applySlow(seconds, fraction, kind = null) {
+  applySlow(seconds: number, fraction: number, kind: string | null = null): void {
     if (!this.isAlive || this.state === 'spawning') return;
-    if (this.type.boss) fraction = 1 - (1 - fraction) * this.type.slowStrength;
+    if (this.type.boss) fraction = 1 - (1 - fraction) * (this.type.slowStrength ?? 1);
     if (this.slowTimer <= 0 || fraction <= this.slowFraction) this.slowKind = kind; // (the strongest slow decides how it looks)
     this.slowFraction = this.slowTimer > 0 ? Math.min(this.slowFraction, fraction) : fraction;
     this.slowTimer = Math.max(this.slowTimer, seconds);
   }
 
   // Smoothie: for `seconds` every hit on it does `multiplier` times the damage (the strongest wins, never compounds).
-  applyVulnerable(seconds, multiplier) {
+  applyVulnerable(seconds: number, multiplier: number): void {
     if (!this.isAlive || this.state === 'spawning') return;
     this.vulnerableMultiplier = this.vulnerableTimer > 0 ? Math.max(this.vulnerableMultiplier, multiplier) : multiplier;
     this.vulnerableTimer = Math.max(this.vulnerableTimer, seconds);
@@ -369,7 +705,7 @@ export class Zombie {
 
   // Barcode Scanner: RUNG UP for `seconds`: every hit on it does `multiplier` times the damage, and a kill pays a bonus (game/rungUp.js).
   // A new beam restarts the clock (never shortens it). Not on a dead or still-rising zombie.
-  applyRungUp(seconds, multiplier) {
+  applyRungUp(seconds: number, multiplier: number): boolean {
     if (!this.isAlive || this.state === 'spawning') return false;
     this.rungUpMultiplier = multiplier;
     this.rungUpTimer = Math.max(this.rungUpTimer, seconds);
@@ -381,7 +717,7 @@ export class Zombie {
 
   // Popcorn Butter: it slips and slides for `seconds` (steering lost, like a stagger, but it keeps its speed), flat on its back. Refused
   // for bosses (unless `allowBoss` is explicitly set by a boss's own weakpoint rupture), while rising, already down, or just got up.
-  applySlip(seconds, drag, { allowBoss = false } = {}) {
+  applySlip(seconds: number, drag: number, { allowBoss = false }: { allowBoss?: boolean } = {}): boolean {
     if ((this.type.boss && !allowBoss) || !this.isAlive || this.state === 'spawning' || this.slipTimer > 0 || this.slipImmune > 0) return false;
     this.setState('chasing');
     this.staggerTimer = this.slipTimer = this.slipTotal = seconds;
@@ -396,7 +732,7 @@ export class Zombie {
   // Glitter: for `seconds` it fights other zombies instead of you, hitting for `damage`. Refused while it rises, while a mannequin is frozen, and
   // for a while after the last dose. Returns whether it took. `weaponId`: the gun its kills belong to (weapon skins); `source`: what
   // its hits count as ('build': Build-A-Blaster's Glitter; 'equipment': Kiosk Kevin's Glitter Bomb).
-  applyConfusion(seconds, damage, weaponId = null, source = 'build') {
+  applyConfusion(seconds: number, damage: number, weaponId: string | null = null, source = 'build'): boolean {
     if (this.type.boss || !this.isAlive || this.state === 'spawning' || this.frozen || this.confusionImmune > 0) return false;
     this.confusion = { left: seconds, damage, target: null, retarget: 0, weaponId, source };
     this.setState('chasing'); // whatever it was doing to you, it has forgotten
@@ -404,14 +740,14 @@ export class Zombie {
     return true;
   }
 
-  endConfusion() {
+  endConfusion(): void {
     this.confusion = null;
     this.confusionImmune = zombieConfusion.immuneSeconds;
     if (this.isAlive) this.setState('chasing');
   }
 
   // Antifreeze shatters a slowed zombie: the shatter uses the slow up.
-  clearSlow() {
+  clearSlow(): void {
     this.slowTimer = 0;
     this.slowFraction = 1;
     this.slowKind = null;
@@ -421,7 +757,7 @@ export class Zombie {
   // restarts the clock and never weakens one already burning. Burns don't stack: re-lighting a zombie doesn't add damage.
   // `weaponId`: the gun its kills belong to (weapon skins); `source`: what its ticks count as ('build': Fryer Oil; 'equipment':
   // Kiosk Kevin's Sparkler Cake). Both come from whichever burn supplies the damage (the stronger one).
-  applyBurn(damage, seconds, tickSeconds, weaponId = null, source = 'build') {
+  applyBurn(damage: number, seconds: number, tickSeconds: number, weaponId: string | null = null, source = 'build'): void {
     if (!this.isAlive || this.state === 'spawning') return;
     const perTick = (damage * tickSeconds) / seconds;
     const previous = this.burn;
@@ -437,7 +773,7 @@ export class Zombie {
     };
   }
 
-  updateBurn(dt) {
+  updateBurn(dt: number): void {
     if (!this.burn) return;
     if (!this.isAlive) {
       this.burn = null;
@@ -452,9 +788,9 @@ export class Zombie {
     if (this.burn && this.burn.left <= 1e-9) this.burn = null;
   }
 
-  updateHitboxes() {
+  updateHitboxes(): void {
     if (this.type.mascot) {
-      this.hitboxes = this.model.updateHitboxes(this);
+      this.hitboxes = this.model.updateHitboxes!(this);
       return;
     }
     const p = this.position;
@@ -473,25 +809,25 @@ export class Zombie {
       const sx = -Math.cos(this.yaw) * sideSign;
       const sz = Math.sin(this.yaw) * sideSign;
       const tilt = downSide * (Math.PI * 0.46);
-      const headMid = (hb.headBottom + hb.headTop) / 2;
+      const headMid = (hb.headBottom! + hb.headTop!) / 2;
       const headOut = headMid * Math.sin(tilt);
       const headY = headMid * Math.cos(tilt) + downSide * 0.22;
-      this.hitboxes[0].box.min.set(p.x + sx * headOut - hb.headHalfSize, y + Math.max(0.08, headY - hb.headHalfSize), p.z + sz * headOut - hb.headHalfSize);
-      this.hitboxes[0].box.max.set(p.x + sx * headOut + hb.headHalfSize, y + headY + hb.headHalfSize, p.z + sz * headOut + hb.headHalfSize);
-      const reach = hb.bodyTop * Math.sin(tilt);
+      this.hitboxes[0].box.min.set(p.x + sx * headOut - hb.headHalfSize!, y + Math.max(0.08, headY - hb.headHalfSize!), p.z + sz * headOut - hb.headHalfSize!);
+      this.hitboxes[0].box.max.set(p.x + sx * headOut + hb.headHalfSize!, y + headY + hb.headHalfSize!, p.z + sz * headOut + hb.headHalfSize!);
+      const reach = hb.bodyTop! * Math.sin(tilt);
       const bodyBottom = hb.bodyBottom ?? 0;
-      this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth + Math.min(0, sx * reach), y + bodyBottom, p.z - hb.bodyHalfWidth + Math.min(0, sz * reach));
-      this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth + Math.max(0, sx * reach), y + Math.max(bodyBottom + hb.bodyHalfWidth * 2.2, hb.bodyTop * Math.cos(tilt) + downSide * 0.25), p.z + hb.bodyHalfWidth + Math.max(0, sz * reach));
+      this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth! + Math.min(0, sx * reach), y + bodyBottom, p.z - hb.bodyHalfWidth! + Math.min(0, sz * reach));
+      this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth! + Math.max(0, sx * reach), y + Math.max(bodyBottom + hb.bodyHalfWidth! * 2.2, hb.bodyTop! * Math.cos(tilt) + downSide * 0.25), p.z + hb.bodyHalfWidth! + Math.max(0, sz * reach));
     } else {
       const lean = this.slipPose * SLIP_ANGLE;
-      const headMid = (hb.headBottom + hb.headTop) / 2, backX = Math.sin(this.yaw), backZ = Math.cos(this.yaw);
+      const headMid = (hb.headBottom! + hb.headTop!) / 2, backX = Math.sin(this.yaw), backZ = Math.cos(this.yaw);
       const headY = lean ? headMid * Math.cos(lean) - headMid : 0, headBack = lean ? headMid * Math.sin(lean) : 0;
-      this.hitboxes[0].box.min.set(p.x + backX * headBack - hb.headHalfSize, y + hb.headBottom + headY, p.z + backZ * headBack - hb.headHalfSize);
-      this.hitboxes[0].box.max.set(p.x + backX * headBack + hb.headHalfSize, y + hb.headTop + headY, p.z + backZ * headBack + hb.headHalfSize);
-      const reach = hb.bodyTop * Math.sin(lean);
+      this.hitboxes[0].box.min.set(p.x + backX * headBack - hb.headHalfSize!, y + hb.headBottom! + headY, p.z + backZ * headBack - hb.headHalfSize!);
+      this.hitboxes[0].box.max.set(p.x + backX * headBack + hb.headHalfSize!, y + hb.headTop! + headY, p.z + backZ * headBack + hb.headHalfSize!);
+      const reach = hb.bodyTop! * Math.sin(lean);
       const bodyBottom = hb.bodyBottom ?? 0;
-      this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth + Math.min(0, backX * reach), y + bodyBottom, p.z - hb.bodyHalfWidth + Math.min(0, backZ * reach));
-      this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth + Math.max(0, backX * reach), y + Math.max(bodyBottom + hb.bodyHalfWidth * 2, hb.bodyTop * Math.cos(lean)), p.z + hb.bodyHalfWidth + Math.max(0, backZ * reach));
+      this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth! + Math.min(0, backX * reach), y + bodyBottom, p.z - hb.bodyHalfWidth! + Math.min(0, backZ * reach));
+      this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth! + Math.max(0, backX * reach), y + Math.max(bodyBottom + hb.bodyHalfWidth! * 2, hb.bodyTop! * Math.cos(lean)), p.z + hb.bodyHalfWidth! + Math.max(0, backZ * reach));
     }
     if (this.type.cartHitbox) {
       // Slid onto its back: the cart stays upright (on the model's root) and the body is flat, so no leaned cart boxes.
@@ -509,7 +845,7 @@ export class Zombie {
    *        onPlayerHit(damage, zombie),
    *        onSound(name, volume) (optional: a zombie sound, volume 0..1 by distance) }
    */
-  update(dt, ctx) {
+  update(dt: number, ctx: ZombieUpdateContext): void {
     this.prevPosition.copy(this.position);
     this.prevYaw = this.yaw;
     this.stateTime += dt;
@@ -620,7 +956,7 @@ export class Zombie {
       this.mascotRage -= dt;
       if (this.mascotRage <= 0) {
         if (this.mascotWantsHelmet) this.mascotSeek = 0; // (updateReclaim gives up at once if the helmet has gone)
-        else this.speed = this.type.mascot.exposedSpeed;
+        else this.speed = this.type.mascot!.exposedSpeed;
       }
       if (!this.type.eldritch) this.standStill(dt, ctx);
       this.faceToward(ctx.player.position, dt);
@@ -662,7 +998,7 @@ export class Zombie {
           }
         }
       }
-    } else if (this.state === 'chargeTelegraph') {
+    } else if (this.state === 'chargeTelegraph' && charge) {
       this.standStill(dt, ctx);
       this.faceToward(ctx.player.position, dt, charge.telegraphTurnSpeed);
       if (this.stateTime >= charge.telegraphSeconds) {
@@ -674,11 +1010,11 @@ export class Zombie {
       }
     } else if (this.state === 'charging') {
       this.updateCharge(dt, ctx);
-    } else if (this.state === 'chargeRecover') {
+    } else if (this.state === 'chargeRecover' && charge) {
       if (!this.type.eldritch) this.standStill(dt, ctx);
       this.faceToward(ctx.player.position, dt);
       if (this.stateTime >= charge.hitRecoverSeconds) this.endCharge();
-    } else if (this.state === 'crashed') {
+    } else if (this.state === 'crashed' && charge) {
       this.standStill(dt, ctx);
       if (this.stateTime >= charge.crashSeconds) this.endCharge();
     } else if (this.state === 'windup') {
@@ -715,8 +1051,8 @@ export class Zombie {
   // Can it charge from here? The player at mid range, at about its own height, and a clear lane: three
   // horizontal rays at cart height (centre + both edges of a laneHalfWidth-wide lane), so walls, counters,
   // benches and stools all block it, and it never charges through a doorway it would only half fit.
-  canStartCharge(player, colliders) {
-    const charge = this.type.charge;
+  canStartCharge(player: ZombieBody, colliders: ColliderList): boolean {
+    const charge = this.type.charge!;
     const d = this.distanceTo(player);
     if (d < charge.minRange || d > charge.maxRange) return false;
     if (Math.abs(player.position.y - this.position.y) > 0.5) return false;
@@ -731,8 +1067,8 @@ export class Zombie {
   }
 
   // Does a horizontal ray at cart height from (x, z) along (dx, dz) hit a collider within `length`?
-  rayBlocked(x, z, dx, dz, length, colliders) {
-    laneRay.origin.set(x, this.position.y + this.type.charge.laneCheckHeight, z);
+  rayBlocked(x: number, z: number, dx: number, dz: number, length: number, colliders: ColliderList): boolean {
+    laneRay.origin.set(x, this.position.y + this.type.charge!.laneCheckHeight, z);
     laneRay.direction.set(dx, 0, dz);
     for (const box of colliders) {
       if (box.containsPoint(laneRay.origin)) continue;
@@ -743,8 +1079,8 @@ export class Zombie {
 
   // One tick of the charge: dead straight along the locked direction. Crashes when the cart's nose meets
   // something (or it gets stuck), skids out when the distance runs out, and hits the player at most once.
-  updateCharge(dt, ctx) {
-    const charge = this.type.charge;
+  updateCharge(dt: number, ctx: ZombieUpdateContext): void {
+    const charge = this.type.charge!;
     const dir = this.chargeDir;
     const speed = Math.min(charge.speed * this.slowFraction, this.horizontalSpeed + charge.acceleration * dt);
     const step = speed * dt;
@@ -777,8 +1113,8 @@ export class Zombie {
 
   // Is the player's body in the cart's path: ahead of it within the nose (+ padding) and within the
   // cart's width (+ padding) of its line? A sidestep of about a meter clears it.
-  chargeCatches(player) {
-    const charge = this.type.charge;
+  chargeCatches(player: ZombieBody): boolean {
+    const charge = this.type.charge!;
     const dx = player.position.x - this.position.x;
     const dz = player.position.z - this.position.z;
     if (player.position.y > this.position.y + this.type.height || player.position.y + player.height < this.position.y) return false;
@@ -788,16 +1124,16 @@ export class Zombie {
       across <= charge.hitHalfWidth + feel.player.radius;
   }
 
-  crash(ctx) {
+  crash(ctx: ZombieUpdateContext): void {
     this.velocity.set(0, 0, 0);
     this.setState('crashed');
     this.playSound(this.type.sounds?.crash, ctx);
   }
 
   // Back to chasing after a charge (hit or crash): no charging again for a while.
-  endCharge() {
+  endCharge(): void {
     this.setState('chasing');
-    this.chargeCooldown = this.type.charge.cooldownSeconds;
+    this.chargeCooldown = this.type.charge!.cooldownSeconds;
   }
 
   // --- Reclaim (Captain Coupon) ------------------------------------------------------
@@ -805,8 +1141,8 @@ export class Zombie {
   // manager). Within reachRadius he stops and spends reclaimSeconds putting it back on, then he's suited again with
   // reclaimHealthFraction of his health. No attacks meanwhile. He gives up and rushes if the helmet is gone, if the
   // player stands guard by it, or after giveUpSeconds. Only maxReclaims times.
-  updateReclaim(dt, ctx) {
-    const reclaim = this.type.mascot.reclaim;
+  updateReclaim(dt: number, ctx: ZombieUpdateContext): void {
+    const reclaim = this.type.mascot!.reclaim!;
     if (this.mascotLift > 0) {
       this.standStill(dt, ctx);
       this.mascotLift = Math.max(0, this.mascotLift - dt);
@@ -829,7 +1165,7 @@ export class Zombie {
       this.faceDirection(dx, dz, dt, Infinity);
       this.mascotSeek = -1;
       this.mascotLift = reclaim.reclaimSeconds;
-      this.model.beginReclaim(this); // (the helmet leaves the floor: it is in his hands now)
+      this.model.beginReclaim!(this); // (the helmet leaves the floor: it is in his hands now)
       this.onReclaim?.(this, 'lift');
       return;
     }
@@ -837,27 +1173,27 @@ export class Zombie {
     this.chaseSounds(dt, ctx);
   }
 
-  finishReclaim() {
+  finishReclaim(): void {
     this.mascotHeadOff = false;
     this.mascotDropAge = null; // (a second pop plays its sounds again)
     this.mascotReclaims += 1;
     this.mascotHelmet = null;
-    this.health = this.maxHealth * this.type.mascot.reclaim.reclaimHealthFraction;
+    this.health = this.maxHealth * this.type.mascot!.reclaim!.reclaimHealthFraction;
     this.speed = this.mascotSuitedSpeed;
-    this.model.finishReclaim();
+    this.model.finishReclaim!();
     this.setState('chasing');
     this.onReclaim?.(this, 'done');
   }
 
   // Back to the normal Mascot: the rush (his helmet stays where it lies, like anyone else's).
-  giveUpHelmet() {
+  giveUpHelmet(): void {
     this.mascotSeek = -1;
     this.mascotGaveUp = true;
-    this.speed = this.type.mascot.exposedSpeed;
+    this.speed = this.type.mascot!.exposedSpeed;
   }
 
   // Straight at a spot (no route, no crowd: the helmet lies a step or two away, thrown short of walls).
-  walkToward(dirX, dirZ, speed, dt, { colliders }) {
+  walkToward(dirX: number, dirZ: number, speed: number, dt: number, { colliders }: Pick<ZombieUpdateContext, 'colliders'>): void {
     let ax = dirX * speed - this.velocity.x;
     let az = dirZ * speed - this.velocity.z;
     const aLen = Math.hypot(ax, az);
@@ -874,7 +1210,7 @@ export class Zombie {
   }
 
   // Stop where it stands (still falls if in the air): telegraphing, recovering, crashed.
-  standStill(dt, { colliders }) {
+  standStill(dt: number, { colliders }: Pick<ZombieUpdateContext, 'colliders'>): void {
     this.velocity.x = 0;
     this.velocity.z = 0;
     this.velocity.y = Math.max(this.velocity.y - feel.movement.gravity * dt, -feel.movement.maxFallSpeed);
@@ -882,27 +1218,27 @@ export class Zombie {
   }
 
   // Walking speed while winded: 0 while standing panting, then slowSpeedFraction, then back to 1.
-  windedSpeedScale() {
+  windedSpeedScale(): number {
     const winded = this.type.winded;
     if (!winded || this.windedTimer <= 0) return 1;
     return this.windedTimer > winded.slowSeconds ? 0 : winded.slowSpeedFraction;
   }
 
   // Footstep squeaks and huffing while chasing (types with `sounds`), not while standing winded.
-  chaseSounds(dt, ctx) {
+  chaseSounds(dt: number, ctx: ZombieUpdateContext): void {
     const sounds = this.type.sounds;
     if (!sounds || this.windedSpeedScale() === 0) return;
     if (sounds.step) {
       this.stepSoundTimer -= dt;
       if (this.stepSoundTimer <= 0) {
-        this.stepSoundTimer += sounds.step.interval;
-        if (Math.random() < sounds.step.chance) this.playSound(sounds.step, ctx);
+        this.stepSoundTimer += sounds.step.interval!;
+        if (Math.random() < (sounds.step.chance ?? 1)) this.playSound(sounds.step, ctx);
       }
     }
     if (sounds.huff) {
       this.huffSoundTimer -= dt;
       if (this.huffSoundTimer <= 0) {
-        this.huffSoundTimer += sounds.huff.interval;
+        this.huffSoundTimer += sounds.huff.interval!;
         this.playSound(sounds.huff, ctx);
       }
     }
@@ -912,40 +1248,40 @@ export class Zombie {
   // Shuffle, groan and approach ({ name, interval, jitter?, chance?, maxDistance, profile }): each on its own timer, a little
   // irregular (jitter: +/- that fraction of the interval) and starting at a random point, so a crowd never groans in step.
   // A Mascot's approach honk only while its helmet is on. Timed by the zombie's own random stream (see soundRandom).
-  periodicSounds(dt, ctx) {
+  periodicSounds(dt: number, ctx: ZombieUpdateContext): void {
     const sounds = this.type.sounds;
     if (!sounds || !ctx.onSound) return;
     for (const key of PERIODIC_SOUNDS) {
       const def = sounds[key];
       if (!def) continue;
-      this.soundRng ??= soundRandom(++soundSerial);
+      const rng = (this.soundRng ??= soundRandom(++soundSerial));
       if (def.vocalChance !== undefined) {
         this.soundMuted ??= {};
-        if (this.soundMuted[key] === undefined) this.soundMuted[key] = this.soundRng() >= def.vocalChance;
+        if (this.soundMuted[key] === undefined) this.soundMuted[key] = rng() >= def.vocalChance;
         if (this.soundMuted[key]) continue;
       }
       this.soundTimers ??= {};
-      if (this.soundTimers[key] === undefined) this.soundTimers[key] = this.soundRng() * def.interval;
+      if (this.soundTimers[key] === undefined) this.soundTimers[key] = rng() * def.interval!;
       this.soundTimers[key] -= dt;
       if (this.soundTimers[key] > 0) continue;
       const jitter = def.jitter ?? 0;
-      this.soundTimers[key] += def.interval * (1 + (this.soundRng() * 2 - 1) * jitter);
+      this.soundTimers[key] += def.interval! * (1 + (rng() * 2 - 1) * jitter);
       if (key === 'approach' && this.mascotHeadOff) continue;
-      if (this.soundRng() < (def.chance ?? 1)) this.playSound(def, ctx);
+      if (rng() < (def.chance ?? 1)) this.playSound(def, ctx);
     }
   }
 
   // Play a sound ({ name, maxDistance, profile }) through ctx.onSound: (name, volume by distance, this zombie, the entry).
   // The zombie goes along so the sound can come FROM it (game/soundStage.js places it and follows it while it plays).
-  playSound(sound, ctx) {
+  playSound(sound: ZombieSoundConfig | null | undefined, ctx: ZombieSoundContext): void {
     if (!sound || !ctx.onSound) return;
-    const volume = 1 - this.distanceTo(ctx.player) / sound.maxDistance;
+    const volume = 1 - this.distanceTo(ctx.player) / sound.maxDistance!;
     if (volume > 0) ctx.onSound(sound.name, volume, this, sound);
   }
 
   // Move toward the player. `speedScale` slows the walking part (e.g. mid-attack); `facePlayer`
   // keeps it turned toward the player (locked on while attacking).
-  chase(dt, { nav, player, colliders, zombies }, speedScale = 1, facePlayer = false) {
+  chase(dt: number, { nav, player, colliders, zombies }: Pick<ZombieUpdateContext, 'nav' | 'player' | 'colliders' | 'zombies'>, speedScale = 1, facePlayer = false): void {
     speedScale *= this.slowFraction * this.speedMultiplier;
     const type = this.type;
     const crowd = zombieCrowd;
@@ -1076,7 +1412,7 @@ export class Zombie {
     let ax = tx - this.velocity.x;
     let az = tz - this.velocity.z;
     const aLen = Math.hypot(ax, az);
-    const acceleration = this.mascotHeadOff ? type.mascot.exposedAcceleration : type.acceleration;
+    const acceleration = this.mascotHeadOff ? type.mascot!.exposedAcceleration : type.acceleration;
     const maxChange = acceleration * dt;
     if (aLen > maxChange) {
       ax *= maxChange / aLen;
@@ -1097,7 +1433,7 @@ export class Zombie {
   // If the straight line to my slot passes through the player's body (slot on their far side),
   // walk around them instead: sideways around the circle toward the slot, keeping my distance.
   // Overwrites `desired` only when needed.
-  circleAroundPlayer(player, contact, sx, sz, toSlot) {
+  circleAroundPlayer(player: ZombieBody, contact: number, sx: number, sz: number, toSlot: number): void {
     const px = player.position.x - this.position.x; // me -> player
     const pz = player.position.z - this.position.z;
     const t = clamp01((px * sx + pz * sz) / (toSlot * toSlot)); // closest point on my path to the player
@@ -1110,6 +1446,7 @@ export class Zombie {
     if (r < 1e-4) return;
     const ox = -px / r; // player -> me (outward)
     const oz = -pz / r;
+    if (!this.slot) return;
     // Go round the side the slot is on (cross product of player->me and player->slot).
     const slx = this.slot.x - player.position.x;
     const slz = this.slot.z - player.position.z;
@@ -1125,7 +1462,7 @@ export class Zombie {
 
   // Start over at another spot (the stuck-zombie failsafe): rise out of the floor again,
   // keeping its health.
-  respawnAt(position, yaw) {
+  respawnAt(position: THREE.Vector3, yaw: number): void {
     if (this.mascotSeek >= 0) this.giveUpHelmet(); // (a rescued Coupon is too far from his helmet to go back for it)
     this.confusion = null;
     this.dropHeight = 0; // (a rescued zombie rises like any other, wherever it first came from)
@@ -1146,12 +1483,12 @@ export class Zombie {
     this.updateHitboxes();
   }
 
-  distanceTo(player) {
+  distanceTo(player: ZombiePositioned): number {
     return Math.hypot(player.position.x - this.position.x, player.position.z - this.position.z);
   }
 
   // Is the player within `range` (flat distance) and at a height the arms can reach?
-  inReach(player, range) {
+  inReach(player: ZombieBody, range: number): boolean {
     if (this.distanceTo(player) > range) return false;
     const top = this.position.y + this.type.height;
     return player.position.y <= top && player.position.y + player.height >= this.position.y;
@@ -1159,7 +1496,7 @@ export class Zombie {
 
   // Is a wall (or pillar, shutter...) between my reaching arms and the player's chest? Low things
   // like benches and counters don't count: the arms reach over them.
-  wallBetween(player, colliders) {
+  wallBetween(player: ZombieBody, colliders: ColliderList): boolean {
     const reachY = this.position.y + this.type.attack.reachHeight;
     reachRay.origin.set(this.position.x, reachY, this.position.z);
     reachRay.direction.set(
@@ -1178,7 +1515,7 @@ export class Zombie {
   }
 
   // Is the player still in reach, roughly in front, and at a height the arms can reach?
-  canHit(player) {
+  canHit(player: ZombieBody): boolean {
     const attack = this.type.attack;
     if (!this.inReach(player, attack.range)) return false;
     const dx = player.position.x - this.position.x;
@@ -1189,12 +1526,12 @@ export class Zombie {
     return facing >= Math.cos((attack.hitHalfAngleDegrees * Math.PI) / 180);
   }
 
-  faceToward(point, dt, turnSpeed) {
+  faceToward(point: { x: number; z: number }, dt: number, turnSpeed?: number): void {
     this.faceDirection(point.x - this.position.x, point.z - this.position.z, dt, turnSpeed);
   }
 
   // Turn (at most turnSpeed rad/s) so the model's -Z faces direction (dx, dz).
-  faceDirection(dx, dz, dt, turnSpeed = this.mascotHeadOff ? this.type.mascot.exposedTurnSpeed : this.type.turnSpeed) {
+  faceDirection(dx: number, dz: number, dt: number, turnSpeed: number = this.mascotHeadOff ? this.type.mascot!.exposedTurnSpeed : this.type.turnSpeed): void {
     if (Math.abs(dx) + Math.abs(dz) < 1e-6) return;
     const target = Math.atan2(-dx, -dz);
     let diff = target - this.yaw;

@@ -1,6 +1,6 @@
 // =============================================================================
 // MASCOT COSTUME TWISTS that reach past the zombie itself (createGame builds this; a twist that is only the zombie's
-// own behaviour, like Captain Coupon going back for his helmet, lives in zombies/zombie.js). Tuning: the costume's
+// own behaviour, like Captain Coupon going back for his helmet, lives in zombies/zombie.ts). Tuning: the costume's
 // block in config/zombies.js mascotVariants, read as zombie.type.mascot.<block>.
 //   Poppy Corn (popBlast)  the pop is a blast: zombies close by are flung and stunned (no damage, so nothing is paid),
 //                          the player close by is shoved away and buttered (the HUD shows the splat). Announces
@@ -13,7 +13,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { castShot } from '../weapons/hitscan.js';
+import { castShot } from '../weapons/hitscan.ts';
 import { createMeltTrail } from './meltTrail.js';
 import { createSaltTrail } from './saltTrail.js';
 

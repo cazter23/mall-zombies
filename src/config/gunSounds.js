@@ -14,7 +14,7 @@
 // The measured table: docs/gun-sounds.md (tools/audition.html, Measure).
 //
 // `soundUpgrades`: what a Customer Service tier, a Warranty Renewal, a Build-A-Blaster stuffing and the last few rounds
-// of a magazine do to a gun's shot (audio/recipes.js resolveVariant; weapons/upgrades.js soundVariantOf picks them).
+// of a magazine do to a gun's shot (audio/recipes.js resolveVariant; weapons/upgrades.ts soundVariantOf picks them).
 // =============================================================================
 
 // ---- Small builders (they only fill in a layer's fields) ---------------------------------------------------------
@@ -189,7 +189,7 @@ export const gunSounds = {
 
   // ===== BARCODE SCANNER (hold to scan, fires itself when the scan completes, marks what it scanned): the whine rises
   // over the whole scan to exactly the checkout BEEP's note, so the beep IS the scan completing; the shot is a laser snap,
-  // a sub drop and an electrical crackle. Let go early and the whine stops (weapons/playerGun.js). ======================
+  // a sub drop and an electrical crackle. Let go early and the whine stops (weapons/playerGun.ts). ======================
   scannerCharge: { volume: 0.39, maxVoices: 1, send: 0.03, pitchVariation: 0, parts: {
     body: [{ type: 'tone', wave: 'sine', freq: 490, freqEnd: 1960, gain: 0.35, attack: 0.43, decay: 0.05 },
       { type: 'tone', wave: 'sine', freq: 980, freqEnd: 3920, gain: 0.07, attack: 0.43, decay: 0.04 }],

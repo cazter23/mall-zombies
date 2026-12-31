@@ -3,7 +3,7 @@
 // a DARK edge (faces turning away from the camera shade towards deep plum, like an ink line: a light rim is invisible
 // on pastel walls); where the view is dim (back of house, late rounds, power cuts) a soft LIGHT rim in the kind's colour
 // instead (bosses their own). A small addition to the standard material's shader, so it costs no draw calls and survives
-// hit flashes, which change the material's own emissive. Applied once, when a zombie's model is built (zombies/zombie.js).
+// hit flashes, which change the material's own emissive. Applied once, when a zombie's model is built (zombies/zombie.ts).
 //
 //   applyZombieRim(root, type)       every standard material under root gets the edge, its light rim in type's colour
 //   rimColorFor(type)                the light rim's colour (hex) a kind gets

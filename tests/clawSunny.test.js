@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { clawMachine as cfg } from '../src/config/clawMachine.js';
-import { assistable } from '../src/weapons/aimAssist.js';
+import { assistable } from '../src/weapons/aimAssist.ts';
 import { blocksVault } from '../src/player/vault.ts';
 
 const ticks = (seconds) => Math.ceil(seconds / dt) + 1;

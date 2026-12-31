@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
-import { bossIntroRounds, isEncoreRound } from '../src/game/bossDirector.js';
+import { bossIntroRounds, isEncoreRound } from '../src/game/bossDirector.ts';
 import { bossTiming, bossTypes } from '../src/config/bosses.ts';
 
 test('encore cadence is configurable and excludes type and Mascot variant debut rounds', () => {

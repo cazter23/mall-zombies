@@ -19,70 +19,152 @@
 
 import { upgrades } from '../config/upgrades.js';
 import { describeEffects } from '../config/effectWords.js';
+import type { DamageFalloff, GunMod, GunStatModifier, WeaponDefinition } from './gunStats.ts';
 
-export const TIER_IDS = upgrades.tiers.map((t) => t.id);
+/** One player-facing line of an upgrade (config/effectWords.js). */
+export interface UpgradeLine {
+  effect?: string;
+  text: string;
+  good?: boolean;
+}
 
-export function tierById(id) {
-  const tier = upgrades.tiers.find((t) => t.id === id);
+/** A described upgrade line, upsides first. */
+export interface EffectLine {
+  text: string;
+  good: boolean;
+}
+
+/** One Extended Warranty tier in config/upgrades.js. */
+export interface UpgradeTier {
+  id: string;
+  name: string;
+  color: number;
+  job?: string;
+  effects: UpgradeEffects;
+  lines: UpgradeLine[];
+  holdsUntilRound?: number;
+  claim?: boolean;
+}
+
+/** The Warranty Renewal block in config/upgrades.js. */
+export interface UpgradeRenewals {
+  max: number;
+  effects: UpgradeEffects;
+  color: number;
+  lines: UpgradeLine[];
+}
+
+/** One store attachment in config/upgrades.js. */
+export interface UpgradeAttachment {
+  slot: string;
+  name: string;
+  effects: UpgradeEffects;
+  lines: UpgradeLine[];
+  disallowBlast?: boolean;
+  falloffIfNone?: DamageFalloff;
+}
+
+/** One attachment slot in config/upgrades.js. */
+export interface UpgradeAttachmentSlot {
+  name: string;
+  store: string;
+}
+
+/** The upgrade config shape (config/upgrades.js). */
+export interface UpgradeConfig {
+  tiers: UpgradeTier[];
+  renewals: UpgradeRenewals;
+  transfer: { feeFraction: number };
+  claimPa: { kicker: string; lines: string[] };
+  attachmentSlots: Record<string, UpgradeAttachmentSlot>;
+  attachments: Record<string, UpgradeAttachment>;
+}
+
+/** Effect multipliers by effect name (config/upgrades.js effects blocks). */
+export type UpgradeEffects = Record<string, number>;
+
+/** A Build-A-Blaster build stored on a mod. */
+export interface UpgradeBuild {
+  stuffing?: string | null;
+  [key: string]: unknown;
+}
+
+/** A carried gun's upgrade/build mod (a gunStats.GunMod with the build shape). */
+export interface UpgradeMod extends GunMod {
+  build?: UpgradeBuild;
+}
+
+/** The story/effects words for an upgrade's line. */
+export type DescribeEffects = (lines?: UpgradeLine[], effects?: UpgradeEffects) => EffectLine[];
+
+const config = upgrades as UpgradeConfig;
+const describe: DescribeEffects = describeEffects;
+
+export const TIER_IDS: string[] = config.tiers.map((t) => t.id);
+
+export function tierById(id: string): UpgradeTier {
+  const tier = config.tiers.find((t) => t.id === id);
   if (!tier) throw new Error(`upgrades: unknown tier "${id}" (${TIER_IDS.join(', ')})`);
   return tier;
 }
 
-export function attachmentById(id) {
-  if (!Object.hasOwn(upgrades.attachments, id)) throw new Error(`upgrades: unknown attachment "${id}"`);
-  return upgrades.attachments[id];
+export function attachmentById(id: string): UpgradeAttachment {
+  if (!Object.hasOwn(config.attachments, id)) throw new Error(`upgrades: unknown attachment "${id}"`);
+  return config.attachments[id];
 }
 
 /** What an attachment does, in words: [{ text, good }] (upsides first). The numbers behind it are never shown (config/effectWords.js). */
-export function attachmentLines(id) {
+export function attachmentLines(id: string): EffectLine[] {
   const a = attachmentById(id);
-  return describeEffects(a.lines, a.effects);
+  return describe(a.lines, a.effects);
 }
 
 /** What a warranty tier does, in words. */
-export function tierLines(id) {
+export function tierLines(id: string): EffectLine[] {
   const t = tierById(id);
-  return describeEffects(t.lines, t.effects);
+  return describe(t.lines, t.effects);
 }
 
 /** What a Warranty Renewal adds, in words. */
-export function renewalLines() {
-  return describeEffects(upgrades.renewals.lines, upgrades.renewals.effects);
+export function renewalLines(): EffectLine[] {
+  return describe(config.renewals.lines, config.renewals.effects);
 }
 
-export function tierOf(mods = []) {
+export function tierOf(mods: readonly UpgradeMod[] = []): string {
   return mods.find((m) => m.id === 'tier')?.tier ?? 'standard';
 }
 
-export function nextTier(mods = []) {
+export function nextTier(mods: readonly UpgradeMod[] = []): string | null {
   const i = TIER_IDS.indexOf(tierOf(mods));
   return i + 1 < TIER_IDS.length ? TIER_IDS[i + 1] : null;
 }
 
 /** How many Warranty Renewals (past Platinum) a gun has. */
-export function renewalsOf(mods = []) {
+export function renewalsOf(mods: readonly UpgradeMod[] = []): number {
   return mods.find((m) => m.id === 'renewal')?.count ?? 0;
 }
 
 /** What a gun's mods do to its shot's SOUND (config/gunSounds.js soundUpgrades): its tier, renewals and build's stuffing. */
-export function soundVariantOf(mods = []) {
+export function soundVariantOf(mods: readonly UpgradeMod[] = []): { tier: string; renewals: number; stuffing: string | null } {
   return { tier: tierOf(mods), renewals: renewalsOf(mods), stuffing: mods.find((m) => m.id === 'build')?.build?.stuffing ?? null };
 }
 
-export function attachmentsOf(mods = []) {
-  const fitted = {};
+export function attachmentsOf(mods: readonly UpgradeMod[] = []): Record<string, string> {
+  const fitted: Record<string, string> = {};
   for (const m of mods) if (m.attachment) fitted[attachmentById(m.attachment).slot] = m.attachment;
   return fitted;
 }
 
 // --- Effects -> stat changes for ONE gun ---
 
-const mul = (stat, value) => ({ stat, op: 'mul', value });
+const mul = (stat: string, value: number): GunStatModifier => ({ stat, op: 'mul', value });
+
+type EffectHandler = (value: number, gun: WeaponDefinition) => GunStatModifier[] | null;
 
 // Each effect: (value, gun) -> modifiers, or null when this gun has nothing for it to change.
-const EFFECTS = {
+const EFFECTS: Record<string, EffectHandler> = {
   damage: (v) => [mul('damage', v)],
-  headshotMultiplier: (v, g) => (g.headshotMultiplier > 1 ? [mul('headshotMultiplier', v)] : null),
+  headshotMultiplier: (v, g) => ((g.headshotMultiplier ?? 1) > 1 ? [mul('headshotMultiplier', v)] : null),
   magazine: (v) => [mul('magazineSize', v)],
   // (a gun with a tank has nothing to reload: a quicker "reload" refills the tank quicker. A gun with a cone carries it further with its falloff.)
   reload: (v, g) =>
@@ -111,8 +193,8 @@ const EFFECTS = {
 };
 
 /** The modifiers for a set of effects on this gun. `onMissing(effect)` decides what an inapplicable effect does. */
-function modifiersFor(base, effects, onMissing) {
-  const out = [];
+function modifiersFor(base: WeaponDefinition, effects: UpgradeEffects, onMissing: (effect: string) => void): GunStatModifier[] {
+  const out: GunStatModifier[] = [];
   for (const [effect, value] of Object.entries(effects)) {
     if (!Object.hasOwn(EFFECTS, effect)) throw new Error(`upgrades: unknown effect "${effect}"`);
     const mods = EFFECTS[effect](value, base);
@@ -122,7 +204,7 @@ function modifiersFor(base, effects, onMissing) {
   return out;
 }
 
-function attachmentModifiers(base, attachment) {
+function attachmentModifiers(base: WeaponDefinition, attachment: UpgradeAttachment): GunStatModifier[] | null {
   if (attachment.disallowBlast && (base.blast || base.instantKill)) return null;
   let missing = false;
   const modifiers = modifiersFor(base, attachment.effects, (effect) => {
@@ -135,7 +217,7 @@ function attachmentModifiers(base, attachment) {
   return missing ? null : modifiers;
 }
 
-export function attachmentFits(base, id) {
+export function attachmentFits(base: WeaponDefinition, id: string): boolean {
   return attachmentModifiers(base, attachmentById(id)) !== null;
 }
 
@@ -143,14 +225,14 @@ export function attachmentFits(base, id) {
  * A finished Build-A-Blaster gun's stat changes: its shots streak in the stuffing's colour, and the build itself powers the gun up by its
  * quality's `gun` effects (config/workshop.js qualities: damage, magazine), the same effects an Extended Warranty uses, so the two stack.
  */
-export function buildModifiers(base, color, effects = {}) {
-  const tracer = base.pellets?.tracerColors
+export function buildModifiers(base: WeaponDefinition, color: number, effects: UpgradeEffects = {}): GunStatModifier[] {
+  const tracer: GunStatModifier[] = base.pellets?.tracerColors
     ? [{ stat: 'pellets.tracerColors', op: 'set', value: [color, 0xfff3d4] }]
     : [{ stat: 'tracerColor', op: 'set', value: color }];
   return [...tracer, ...modifiersFor(base, effects, () => {})];
 }
 
-export function withTier(base, mods, tierId) {
+export function withTier(base: WeaponDefinition, mods: readonly UpgradeMod[], tierId: string): UpgradeMod[] {
   const tier = tierById(tierId);
   const rest = mods.filter((m) => m.id !== 'tier');
   if (tier.id === 'standard') return rest;
@@ -161,17 +243,17 @@ export function withTier(base, mods, tierId) {
 }
 
 /** A NEW mod list with the gun at `count` Warranty Renewals: the renewal effects, compounded once per renewal. */
-export function withRenewals(base, mods, count) {
+export function withRenewals(base: WeaponDefinition, mods: readonly UpgradeMod[], count: number): UpgradeMod[] {
   const rest = mods.filter((m) => m.id !== 'renewal');
   if (count <= 0) return rest;
-  const effects = Object.fromEntries(Object.entries(upgrades.renewals.effects).map(([effect, value]) => [effect, value ** count]));
+  const effects: UpgradeEffects = Object.fromEntries(Object.entries(config.renewals.effects).map(([effect, value]) => [effect, value ** count]));
   const modifiers = modifiersFor(base, effects, (effect) => {
     throw new Error(`upgrades: renewal effect "${effect}" does nothing on ${base.id}`);
   });
   return [...rest, { id: 'renewal', count, modifiers }];
 }
 
-export function withAttachment(base, mods, id) {
+export function withAttachment(base: WeaponDefinition, mods: readonly UpgradeMod[], id: string): UpgradeMod[] {
   const attachment = attachmentById(id);
   const modifiers = attachmentModifiers(base, attachment);
   if (!modifiers) throw new Error(`upgrades: ${attachment.name} doesn't fit the ${base.name}`);

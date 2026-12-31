@@ -12,10 +12,10 @@ import { hasStatNumber } from '../src/config/effectWords.js';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { aimAssist as assistCfg } from '../src/config/controls.js';
-import { createAim } from '../src/weapons/aim.js';
-import { createAimAssist } from '../src/weapons/aimAssist.js';
+import { createAim } from '../src/weapons/aim.ts';
+import { createAimAssist } from '../src/weapons/aimAssist.ts';
 import { hitDamage } from '../src/weapons/gunStats.ts';
-import { withTier } from '../src/weapons/upgrades.js';
+import { withTier } from '../src/weapons/upgrades.ts';
 import { overlapsSolid } from '../src/world/collision.js';
 
 const holdTicks = Math.ceil(feel.interact.holdSeconds / dt) + 1;

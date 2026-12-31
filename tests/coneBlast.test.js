@@ -1,9 +1,9 @@
-// The cone attack (weapons/coneBlast.js, used by the Leaf Blower): who is inside the cone, what the blast does to one zombie, and the hit-point ledger.
+// The cone attack (weapons/coneBlast.ts, used by the Leaf Blower): who is inside the cone, what the blast does to one zombie, and the hit-point ledger.
 // The first part uses bare targets and walls; the last blows real zombies from the headless game across the hallway.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { findInCone, blowAway, createBlastPay } from '../src/weapons/coneBlast.js';
+import { findInCone, blowAway, createBlastPay } from '../src/weapons/coneBlast.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 
 const cone = { range: 7, halfAngleDegrees: 28, targetRadius: 0.35, knockback: 8, farFraction: 0.4, staggerSeconds: 0.35, drag: 2.2, mascotScale: 0.5,

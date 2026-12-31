@@ -1,4 +1,4 @@
-// Boss Rush groundwork (game/runRules.ts, multi-boss game/bossDirector.js, rounds backup overflow, boss spawn fallbacks,
+// Boss Rush groundwork (game/runRules.ts, multi-boss game/bossDirector.ts, rounds backup overflow, boss spawn fallbacks,
 // wallet/pricing hooks, Save & Quit persistence, and stacked HUD boss bars).
 import test from 'node:test';
 import assert from 'node:assert/strict';

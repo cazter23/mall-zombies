@@ -1,6 +1,6 @@
 // =============================================================================
 // ROCKET VIEW (browser side: draws what flies on g.rockets, the guns with `blast` + `flight`)
-// Reads `rockets.list` (weapons/ballistics.js; the game runs without this) and draws each one by its gun's flight.look.model (config/weapons.ts):
+// Reads `rockets.list` (weapons/ballistics.ts; the game runs without this) and draws each one by its gun's flight.look.model (config/weapons.ts):
 //   rocket   the Bottle Rocket Bazooka: a firework (striped body, yellow nose, a wooden stick trailing) pointed along its flight, puffing a few
 //            sparks behind it every flight.trailSeconds of frame time (effects.confetti, flight.trail)
 //   balloon  the Balloon Launcher: a party balloon (one of look.colors, by the balloon's id) with a knot and a dangling string, bobbing as it drifts

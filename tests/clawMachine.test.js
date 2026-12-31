@@ -16,7 +16,7 @@ import { overlapsSolid } from '../src/world/collision.js';
 import { createNavigation } from '../src/zombies/navigation.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.js';
-import { attachmentFits, attachmentsOf, withAttachment } from '../src/weapons/upgrades.js';
+import { attachmentFits, attachmentsOf, withAttachment } from '../src/weapons/upgrades.ts';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.js';
 import { workshopRitual, buildOf } from '../src/config/workshop.js';
 

@@ -90,7 +90,7 @@ export function createPlayerStats(): PlayerStats {
     slideCooldown: feel.slide.cooldown,
 
     fallDamageScale: 1, // landing damage multiplier (a future perk can lower it)
-    ownBlastDamage: 1, // what your OWN rocket's burst does to you, x this (weapons/blast.js selfBlastDamage); the Hi-Vis Vest takes it to 0.01, which blast.self.ignoreBelow makes no damage
+    ownBlastDamage: 1, // what your OWN rocket's burst does to you, x this (weapons/blast.ts selfBlastDamage); the Hi-Vis Vest takes it to 0.01, which blast.self.ignoreBelow makes no damage
     vaultMaxHeight: feel.vault.maxHeight,
     vaultMomentumRetention: feel.vault.momentumRetention,
     meleeLungeMomentumRetention: feel.melee.entryMomentumKeep,
@@ -108,7 +108,7 @@ export function createPlayerStats(): PlayerStats {
     reloadSpeed: weaponStatDefaults.reloadSpeed,
     switchSpeed: 1,
     adsTimeMultiplier: 1,
-    aimAssistMultiplier: 1, // controller aim-assist strength (weapons/aimAssist.js)
+    aimAssistMultiplier: 1, // controller aim-assist strength (weapons/aimAssist.ts)
     headshotDamageMultiplier: 1,
     reserveMultiplier: 1,
     killPayMultiplier: 1,

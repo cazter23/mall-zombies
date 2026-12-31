@@ -9,7 +9,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual, workshopStuffings, workshopHearts } from '../src/config/workshop.js';
 import { hitDamage, resolveGun, gunPower, roundDamageScale } from '../src/weapons/gunStats.ts';
 import { economy, zombieHealthForRound, zombieHealthFor, zombieCountForRound } from '../src/config/economy.ts';
-import { withTier } from '../src/weapons/upgrades.js';
+import { withTier } from '../src/weapons/upgrades.ts';
 import { bossTypes, bossVouchers } from '../src/config/bosses.ts';
 import {
   cycleSeconds, magazineSeconds, reloadSeconds, expectedShotDamage, burstDps, sustainedDps, shotsToKill, killsPerSecond, hitChance,
@@ -139,7 +139,7 @@ if (scopedGuns.length) {
   })));
 }
 
-// A blast gun (the Bottle Rocket Bazooka): its rocket bursts and hurts every zombie round the point (weapons/blast.js). The overview above counts ONE zombie at
+// A blast gun (the Bottle Rocket Bazooka): its rocket bursts and hurts every zombie round the point (weapons/blast.ts). The overview above counts ONE zombie at
 // the centre; here, what a burst does by distance from it, the round a zombie there still dies in one, and a clump of six 1.5 m out against the wall.
 const blastGuns = guns.filter((d) => d.blast);
 if (blastGuns.length) {

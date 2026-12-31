@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { workshopHearts, workshopReach, workshopStuffings, stuffingLook, buildOf, qualityById } from '../../config/workshop.js';
-import { castShot } from '../../weapons/hitscan.js';
+import { castShot } from '../../weapons/hitscan.ts';
 import { gunPower } from '../../weapons/gunStats.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);

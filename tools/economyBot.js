@@ -22,7 +22,7 @@
 
 import * as THREE from 'three';
 import { headlessGame } from '../tests/helpers/headlessGame.js';
-import { tierOf, renewalsOf } from '../src/weapons/upgrades.js';
+import { tierOf, renewalsOf } from '../src/weapons/upgrades.ts';
 import { buildOf } from '../src/config/workshop.js';
 import { productOf } from '../src/config/kiosk.js';
 import { weapons } from '../src/config/weapons.ts';

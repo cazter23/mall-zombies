@@ -11,7 +11,7 @@
 // Targets (docs/history.md, the BAB power pass): a Regular build clears a wave clearly faster than Deluxe; every stuffing helps (faster, or far less damage taken).
 import { headlessGame } from '../tests/helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
-import { withTier, buildModifiers } from '../src/weapons/upgrades.js';
+import { withTier, buildModifiers } from '../src/weapons/upgrades.ts';
 import { zombieHealthFor, economy } from '../src/config/economy.ts';
 import { workshopRitual, workshopStuffings, workshopHearts } from '../src/config/workshop.js';
 

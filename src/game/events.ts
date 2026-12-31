@@ -54,7 +54,7 @@
 //                                                        hitDirection = { x, z } normalized vector from player toward attack source or null.
 //                                                        damage is BEFORE clothes: createGame's listener applies stats.damageTakenMultiplier
 //   'playerFall'  { drop, damage }                       a landing from a height hurt (feel.fall); damage is already taken
-//   'gunBlast'    { weaponId, position, radius, hits, selfDamage, magazineLeft }   a rocket of a gun with `blast` burst (weapons/playerGun.js; the hits are already
+//   'gunBlast'    { weaponId, position, radius, hits, selfDamage, magazineLeft }   a rocket of a gun with `blast` burst (weapons/playerGun.ts; the hits are already
 //                                                        done, +10s and kills paid as usual); createGame's listener takes selfDamage off your health
 //   'armourHit'   { absorbed, layers, popped }            Bubble Wrap absorbed damage from a zombie hit
 //   'kioskStock'  { siteId, stock, pick, pa }            Kevin's cart opened for the run or moved to a new site: where he is, the
@@ -108,9 +108,9 @@
 //   'guideEntry'  { entryId, stage, pa? }                a Survival Guide page appeared (stage 1) or gained a paragraph (2 = field
 //                                                        notes, 3 = the tip; these carry a PA line). game/guide.js
 //   'bossEntranceLead' { id, ids, round, boutIndex, boutTotal, displayBoutTotal, overtime, ambush, fakeoutSeconds, leadSeconds, position }
-//                                                        pre-spawn blackout/spotlight build-up (or ambush fakeout) began (game/bossDirector.js)
-//   'bossAmbushHijack' { id, round, position }           broadcast hijack fired mid-lead on a secret Boss Rush ambush round (game/bossDirector.js)
-//   'bossEntranceDone' { zombie, round }                 a boss's Grand Entrance intro pose finished (game/bossDirector.js)
+//                                                        pre-spawn blackout/spotlight build-up (or ambush fakeout) began (game/bossDirector.ts)
+//   'bossAmbushHijack' { id, round, position }           broadcast hijack fired mid-lead on a secret Boss Rush ambush round (game/bossDirector.ts)
+//   'bossEntranceDone' { zombie, round }                 a boss's Grand Entrance intro pose finished (game/bossDirector.ts)
 //   'bossRushOpeningLightUp' { card, cardShown }         Boss Rush stage opening title card & marquee light-up beat (fx/bossRushShow.js)
 //   'bossSpawn'   { zombie, round, encore, boutIndex?, boutTotal?, displayBoutTotal?, secretAmbush?, overtime?, duoIds?, spawnedIndex? }
 //                                                        a scheduled or debug-summoned boss entered the wave
@@ -221,9 +221,8 @@ export interface ZombieLike {
     variant?: string;
     boss?: boolean;
     guaranteedDrop?: boolean;
-    [key: string]: unknown;
+    reward?: string;
   };
-  [key: string]: unknown;
 }
 
 /** Structural shape for a map door / barrier passed in door-opening events. */

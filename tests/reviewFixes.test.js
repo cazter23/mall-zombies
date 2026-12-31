@@ -12,7 +12,7 @@ import { bossVouchers } from '../src/config/bosses.ts';
 import { powerUps as incentiveConfig } from '../src/config/powerUps.js';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
-import { withTier } from '../src/weapons/upgrades.js';
+import { withTier } from '../src/weapons/upgrades.ts';
 import { createPricing } from '../src/game/pricing.ts';
 
 function openMall() {

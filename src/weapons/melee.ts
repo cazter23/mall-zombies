@@ -14,11 +14,134 @@
 
 import * as THREE from 'three';
 import { applyInstantKillDamage } from './gunStats.ts';
-import { castShot } from './hitscan.js';
+import { castShot } from './hitscan.ts';
+import type { HitTarget } from './gunStats.ts';
+import type { ShootableTarget, TargetHitInput, TargetHitResult } from './hitscan.ts';
+import type { MeleeConfig } from '../config/weapons.ts';
+import type { InputController } from '../core/input.ts';
+import type { PlayerStats } from '../player/stats.ts';
+import type { PlayerStance } from '../player/controller.ts';
+import type { ColliderList } from '../player/vault.ts';
+
+/** A shootable the box cutter can hit. */
+export interface MeleeTarget extends ShootableTarget, HitTarget {
+  takeHit(hit: TargetHitInput): TargetHitResult;
+  splatColors: readonly number[];
+}
+
+/** One target found in the slash cone. */
+export interface MeleeFound {
+  target: MeleeTarget;
+  point: THREE.Vector3;
+  distance: number;
+}
+
+/** What a swing strike reported. */
+export interface MeleeStrikeResult {
+  target: MeleeTarget;
+  killed: boolean;
+  hits: number;
+}
+
+/** The hit announcement from a box cutter strike. */
+export interface MeleeHitEvent {
+  target: MeleeTarget;
+  killed: boolean;
+  headshot: false;
+  melee: true;
+}
+
+/** Effects the box cutter triggers. */
+export interface MeleeEffects {
+  splat(
+    point: THREE.Vector3,
+    normal: THREE.Vector3,
+    colors: readonly number[],
+    count: number,
+    options?: { flesh?: boolean; speedScale?: number; direction?: { x: number; y: number; z: number } },
+  ): void;
+}
+
+/** HUD feedback for a box cutter strike. */
+export interface MeleeHud {
+  showHitMarker(marker: { headshot: boolean; killed: boolean }): void;
+}
+
+/** Sounds the box cutter plays. */
+export interface MeleeSound {
+  play(sound: string): void;
+}
+
+/** The weapon part melee talks to (cancelling a reload). */
+export interface MeleeWeapon {
+  cancelReload(): void;
+}
+
+/** The input actions melee reads. */
+export type MeleeInput = Pick<InputController, 'consumeAction'>;
+
+/** The player fields melee reads and writes. */
+export interface MeleePlayer {
+  yaw: number;
+  stance: PlayerStance;
+  grounded: boolean;
+  velocity: { x: number; z: number };
+  meleeBusy: boolean;
+  meleeCommitted: boolean;
+  meleeFacingYaw: number;
+  meleeTurnLimit: number;
+  jumpBuffer: number;
+  vault: { active: boolean };
+  getAim(eye: THREE.Vector3, direction: THREE.Vector3): void;
+  lunge(dirX: number, dirZ: number, speed: number, seconds: number): void;
+  stopLunge(): void;
+  addViewKick(radians: number): void;
+}
+
+/** The player stats melee reads. */
+export type MeleeStats = Pick<PlayerStats, 'damageMultiplier' | 'meleeDamageMultiplier' | 'instantKill' | 'bossDamageMultiplier'>;
+
+/** Options supplied to createMelee. */
+export interface MeleeOptions {
+  def: MeleeConfig;
+  stats: MeleeStats;
+  player: MeleePlayer;
+  input: MeleeInput;
+  getWeapon: () => MeleeWeapon;
+  shootables: readonly MeleeTarget[];
+  colliders: ColliderList;
+  effects: MeleeEffects;
+  hud: MeleeHud;
+  sound?: MeleeSound | null;
+  onHit?: ((hit: MeleeHitEvent) => void) | null;
+}
+
+/** The melee controller returned by createMelee. */
+export interface MeleeController {
+  reverseSwing: boolean;
+  lastStrike: MeleeStrikeResult | null;
+  readonly isBusy: boolean;
+  readonly phase: 'ready' | 'windup' | 'recovery';
+  readonly progress: number | null;
+  update(dt: number, allowStart?: boolean): void;
+  reset(): void;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 
-export function createMelee({ def, stats, player, input, getWeapon, shootables, colliders, effects, hud, sound = null, onHit = null }) {
+export function createMelee({
+  def,
+  stats,
+  player,
+  input,
+  getWeapon,
+  shootables,
+  colliders,
+  effects,
+  hud,
+  sound = null,
+  onHit = null,
+}: MeleeOptions): MeleeController {
   let timer = -1; // seconds into the current swing; -1 = not swinging
   let hasHit = false;
   let recoverySeconds = def.missRecoverySeconds;
@@ -36,19 +159,19 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
    * with no wall in between, nearest first. One entry per target (its nearest part).
    * Returns [{ target, point, distance }].
    */
-  function findTargets(maxRange) {
+  function findTargets(maxRange: number): MeleeFound[] {
     player.getAim(eye, aimDir);
     const minCos = Math.cos(def.hitHalfAngleDegrees * DEG_TO_RAD);
-    const found = [];
+    const found: MeleeFound[] = [];
 
     for (const target of shootables) {
       if (!target.isAlive) continue;
-      let best = null;
+      let best: MeleeFound | null = null;
       for (const hitbox of target.hitboxes) {
         // Closest point on the box in its own space for articulated parts.
         if (hitbox.localBox) {
-          point.copy(eye).applyMatrix4(hitbox.toLocal);
-          hitbox.localBox.clampPoint(point, point).applyMatrix4(hitbox.toWorld);
+          point.copy(eye).applyMatrix4(hitbox.toLocal!);
+          hitbox.localBox.clampPoint(point, point).applyMatrix4(hitbox.toWorld!);
         } else {
           hitbox.box.clampPoint(eye, point);
         }
@@ -76,7 +199,7 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
     return found.sort((a, b) => a.distance - b.distance);
   }
 
-  function startSwing() {
+  function startSwing(): void {
     timer = 0;
     hasHit = false;
     recoverySeconds = def.missRecoverySeconds;
@@ -105,7 +228,7 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
   }
 
   /** One target struck: damage, splatter, hit marker, 'hit' event. Returns whether it died. */
-  function hitOne(found, damage) {
+  function hitOne(found: MeleeFound, damage: number): boolean {
     const dir = { x: facingX, y: 0, z: facingZ };
     const { killed } = found.target.takeHit({
       damage,
@@ -126,7 +249,7 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
     return killed;
   }
 
-  function strike() {
+  function strike(): MeleeStrikeResult | null {
     const found = findTargets(def.range)[0];
     if (!found || !found.target.isAlive) return null;
     const damage = def.damage * stats.meleeDamageMultiplier;
@@ -139,7 +262,7 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
     return { target: found.target, killed, hits: 1 };
   }
 
-  return {
+  const api: MeleeController = {
     reverseSwing: false,
     lastStrike: null, // most recent hit result (handy for debugging)
 
@@ -193,4 +316,5 @@ export function createMelee({ def, stats, player, input, getWeapon, shootables, 
       player.stopLunge();
     },
   };
+  return api;
 }

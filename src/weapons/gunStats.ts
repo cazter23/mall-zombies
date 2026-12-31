@@ -5,11 +5,11 @@
 //   1. BASE      the gun's entry in config/weapons.ts (never modified at runtime)
 //   2. MODS      per-gun upgrades (warranty tiers, attachments, Build-A-Blaster): resolveGun(base, mods)
 //                returns the gun's EFFECTIVE stats as a copy of the base with the mods applied.
-//                Gameplay (weapon.js, aim.js, playerGun.js) reads only that resolved copy.
+//                Gameplay (weapon.ts, aim.ts, playerGun.ts) reads only that resolved copy.
 //   3. PLAYER    the player's stats object (stats.damageMultiplier, stats.reloadSpeed...), applied
 //                live where the number is used, because perks can change mid-run.
 //   4. PER HIT   headshot x distance falloff x pierce falloff: hitDamage(), below. A BLAST (a gun with `blast`, the Bottle Rocket Bazooka):
-//                damage x the blast's falloff over the distance from its centre (weapons/blast.js blastFalloff), no headshots, no range falloff.
+//                damage x the blast's falloff over the distance from its centre (weapons/blast.ts blastFalloff), no headshots, no range falloff.
 //
 // A mod is plain data:
 //   { id: 'longBarrel', modifiers: [
@@ -24,7 +24,7 @@
 // rounds to whole bursts.
 // =============================================================================
 
-import { blastFalloff } from './blast.js';
+import { blastFalloff } from './blast.ts';
 import { zombieHealthForRound } from '../config/economy.ts';
 
 export type WeaponFireMode = 'semi' | 'auto' | 'burst' | 'charge';
@@ -67,12 +67,26 @@ export interface BlastSelf {
   joltDegrees?: number;
 }
 
+export interface BlastLook {
+  colors?: readonly number[];
+  count?: number;
+  speed?: number;
+  size?: number;
+  [key: string]: unknown;
+}
+
+export interface BlastFlash {
+  color: number;
+  size: number;
+  seconds: number;
+}
+
 export interface BlastSpec {
   radius: number;
   edgeFraction: number;
   self?: BlastSelf;
-  look?: Record<string, unknown>;
-  flash?: Record<string, unknown>;
+  look?: BlastLook;
+  flash?: BlastFlash;
 }
 
 export interface WeaponInstantKill {
@@ -90,6 +104,13 @@ export interface WeaponFuel {
   restartAt: number;
 }
 
+export interface WeaponProjectileHoming {
+  range: number;
+  coneDegrees: number;
+  turnDegreesPerSecond: number;
+  retargetSeconds: number;
+}
+
 export interface WeaponProjectile {
   speed: number;
   gravity: number;
@@ -100,6 +121,7 @@ export interface WeaponProjectile {
   minSpeed?: number;
   rehitSeconds?: number;
   seekRange?: number;
+  homing?: WeaponProjectileHoming | null;
   startOffset?: number;
   startDrop?: number;
   zeroDistance?: number;
@@ -107,7 +129,6 @@ export interface WeaponProjectile {
   trailSeconds?: number;
   trail?: Record<string, unknown>;
   look?: Record<string, unknown>;
-  homing?: Record<string, unknown>;
 }
 
 export interface WeaponCone {
@@ -133,7 +154,7 @@ export interface WeaponShellReload {
   startSeconds: number;
   shellSeconds: number;
   endSeconds: number;
-  progress?: Record<string, unknown>;
+  progress?: Record<string, readonly [number, number]>;
 }
 
 export interface WeaponSpread {
@@ -154,6 +175,37 @@ export interface WeaponAds {
   fovMultiplier: number;
   moveSpeedMultiplier?: number;
   offset: { x: number; y: number; z: number };
+}
+
+export interface WeaponJolt {
+  back?: number;
+  up?: number;
+  pitchDegrees?: number;
+  rollDegrees?: number;
+}
+
+export interface WeaponReloadEvent {
+  at: number;
+  sound?: string;
+  jolt?: WeaponJolt;
+}
+
+export interface WeaponViewmodelReload {
+  events: readonly WeaponReloadEvent[];
+  [key: string]: unknown;
+}
+
+export interface WeaponViewmodel {
+  reload: WeaponViewmodelReload;
+  [key: string]: unknown;
+}
+
+export interface WeaponSounds {
+  fire?: string;
+  dryFire?: string;
+  burst?: string;
+  beep?: string;
+  [key: string]: string | undefined;
 }
 
 export interface WeaponRecoilModel {
@@ -217,8 +269,8 @@ export interface WeaponDefinition {
   recoil?: WeaponRecoil;
   impact?: WeaponImpact;
   muzzleFlash?: Record<string, unknown>;
-  sounds?: Record<string, string | undefined>;
-  viewmodel?: Record<string, unknown>;
+  sounds?: WeaponSounds;
+  viewmodel?: WeaponViewmodel;
   scope?: Record<string, unknown>;
   rungUp?: Record<string, unknown>;
   scanLine?: Record<string, unknown>;

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAim } from '../src/weapons/aim.js';
-import { Weapon } from '../src/weapons/weapon.js';
+import { createAim } from '../src/weapons/aim.ts';
+import { Weapon } from '../src/weapons/weapon.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
-import { withAttachment } from '../src/weapons/upgrades.js';
+import { withAttachment } from '../src/weapons/upgrades.ts';
 import { upgrades } from '../src/config/upgrades.js';
 
 function fixture(def = weapons.priceGun) {

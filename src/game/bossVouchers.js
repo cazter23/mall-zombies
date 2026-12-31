@@ -1,5 +1,5 @@
 import { bossVouchers } from '../config/bosses.ts';
-import { nextTier } from '../weapons/upgrades.js';
+import { nextTier } from '../weapons/upgrades.ts';
 
 // Eligibility is checked each live tick, at drop time (map eligibility), and immediately at pickup. Prices and consumption stay in pricing.
 export function configureBossVouchers({ pricing, wallet, map, gun, state }) {

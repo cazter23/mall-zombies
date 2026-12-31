@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createZombieManager } from '../src/zombies/zombieManager.js';
+import { createZombieManager } from '../src/zombies/zombieManager.ts';
 import { createRounds } from '../src/game/rounds.ts';
 import { zombieCrowd, zombieFailsafe, zombieSpawn, zombieTypes } from '../src/config/zombies.ts';
 import { economy, zombieCountForRound } from '../src/config/economy.ts';

@@ -10,7 +10,7 @@ import { featuresOf } from '../src/game/features/index.js';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
-import { attachmentsOf } from '../src/weapons/upgrades.js';
+import { attachmentsOf } from '../src/weapons/upgrades.ts';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { overlapsSolid } from '../src/world/collision.js';
 

@@ -24,7 +24,7 @@ import { bossTypes } from '../config/bosses.ts';
 import { MASCOT_VARIANT_IDS } from '../zombies/mascotVariants.js';
 import { armourDefaults } from '../player/stats.ts';
 import { toggleDoors } from '../world/door.js';
-import { nextTier, withTier, tierById } from '../weapons/upgrades.js';
+import { nextTier, withTier, tierById } from '../weapons/upgrades.ts';
 
 const ZOMBIE_IDS = Object.keys(zombieTypes);
 const BOSS_IDS = Object.keys(bossTypes).sort((a,b)=>(bossTypes[a].firstRounds?.[0] ?? Infinity)-(bossTypes[b].firstRounds?.[0] ?? Infinity));

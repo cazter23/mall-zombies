@@ -5,7 +5,7 @@ import { headlessGame, dt } from './helpers/headlessGame.js';
 import { bossTypes, bossVouchers, bossComfort } from '../src/config/bosses.ts';
 import { maxAliveForRound, zombieHealthFor } from '../src/config/economy.ts';
 import { chooseFilmingSpot } from '../src/zombies/bosses/filmingSpots.js';
-import { castShot } from '../src/weapons/hitscan.js';
+import { castShot } from '../src/weapons/hitscan.ts';
 import { flashPresentation } from '../src/ui/bossFlash.js';
 
 const cfg=bossTypes.influencer;

@@ -14,7 +14,7 @@ import { closingRewards } from '../src/config/skins.js';
 import { bossTypes, bossVouchers } from '../src/config/bosses.ts';
 import { economy, zombieHealthFor } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { attachmentsOf } from '../src/weapons/upgrades.js';
+import { attachmentsOf } from '../src/weapons/upgrades.ts';
 import { clawMachine as clawCfg } from '../src/config/clawMachine.js';
 import { overlapsSolid } from '../src/world/collision.js';
 import { createCareerStats } from '../src/game/careerStats.js';

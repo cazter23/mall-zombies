@@ -11,6 +11,49 @@
 
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
+import type { InputController } from '../core/input.ts';
+import type { PlayerStats } from '../player/stats.ts';
+import type { WeaponAds, WeaponDefinition, WeaponSpread } from './gunStats.ts';
+
+/** A gun whose spread and ADS blocks are present. */
+export interface AimWeaponDefinition extends WeaponDefinition {
+  spread: WeaponSpread;
+  ads: WeaponAds;
+}
+
+/** The input actions aim reads. */
+export type AimInput = Pick<InputController, 'actionDown' | 'consumeAction' | 'actionPressed' | 'moveAxis'>;
+
+/** The player fields aim reads and writes each tick. */
+export interface AimPlayer {
+  velocity: { x: number; z: number };
+  grounded: boolean;
+  isAiming: boolean;
+  aimAmount: number;
+  aimMoveMultiplier: number;
+  stats: Pick<PlayerStats, 'walkSpeed' | 'adsTimeMultiplier'>;
+}
+
+/** Options supplied to createAim. */
+export interface AimOptions {
+  def: AimWeaponDefinition;
+  input: AimInput;
+  player: AimPlayer;
+}
+
+/** The aim controller returned by createAim. */
+export interface AimController {
+  isAiming: boolean;
+  justStartedAiming: boolean;
+  readonly amount: number;
+  readonly spreadDegrees: number;
+  renderAmount(alpha: number): number;
+  update(dt: number, allowAim?: boolean): void;
+  setDef(newDef: AimWeaponDefinition): void;
+  reset(): void;
+  onShot(): void;
+  applySpread(direction: THREE.Vector3): THREE.Vector3;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -19,7 +62,7 @@ const coneRight = new THREE.Vector3();
 const coneUp = new THREE.Vector3();
 
 /** Uniform random offset in a cone; modifies the unit direction in place. */
-export function applyConeSpread(direction, degrees) {
+export function applyConeSpread(direction: THREE.Vector3, degrees: number): THREE.Vector3 {
   const halfAngle = degrees * DEG_TO_RAD;
   if (halfAngle <= 0) return direction;
   const radius = Math.tan(halfAngle) * Math.sqrt(Math.random());
@@ -31,15 +74,15 @@ export function applyConeSpread(direction, degrees) {
 }
 
 // ADS blends the pellet cone independently of the gun's ordinary bloom/spread.
-export function pelletSpreadDegrees(def, aimAmount) {
+export function pelletSpreadDegrees(def: WeaponDefinition, aimAmount: number): number {
   const p = def.pellets;
-  return p ? p.spreadDegrees * (1 + ((p.adsMultiplier ?? 0.5) - 1) * aimAmount) : 0;
+  return p ? (p.spreadDegrees ?? 0) * (1 + ((p.adsMultiplier ?? 0.5) - 1) * aimAmount) : 0;
 }
 
 // Smooth start and stop for the ADS transition (0..1 -> 0..1).
-const ease = (t) => t * t * (3 - 2 * t);
+const ease = (t: number): number => t * t * (3 - 2 * t);
 
-export function createAim({ def, input, player }) {
+export function createAim({ def, input, player }: AimOptions): AimController {
   let s = def.spread; // (both replaced by setDef when the gun's stats change)
   let amount = 0; // linear ADS progress, 0 = hip, 1 = fully aimed
   let prevAmount = 0; // last tick's value, for smooth rendering between ticks
@@ -48,8 +91,7 @@ export function createAim({ def, input, player }) {
   let bloom = 0; // extra spread from firing quickly (degrees)
   let bloomRecoveryTimer = 0; // seconds before bloom can recover after the latest shot
 
-
-  return {
+  const api: AimController = {
     // True while the aim key is held (and not cancelled by sprinting).
     isAiming: false,
     justStartedAiming: false, // true on the tick ADS begins
@@ -60,7 +102,7 @@ export function createAim({ def, input, player }) {
     },
 
     // Eased ADS amount interpolated between ticks, for the camera zoom and gun position.
-    renderAmount(alpha) {
+    renderAmount(alpha: number): number {
       return ease(prevAmount + (amount - prevAmount) * alpha);
     },
 
@@ -70,7 +112,7 @@ export function createAim({ def, input, player }) {
     },
 
     // `allowAim` false (e.g. mid weapon switch): hip fire this tick even if the aim button is held.
-    update(dt, allowAim = true) {
+    update(dt: number, allowAim = true): void {
       // --- ADS ---
       const wasAiming = this.isAiming;
       if (feel.ads.toggle) {
@@ -109,14 +151,14 @@ export function createAim({ def, input, player }) {
     },
 
     // The gun's stats changed (an upgrade): read the new spread/ADS numbers from now on.
-    setDef(newDef) {
+    setDef(newDef: AimWeaponDefinition): void {
       def = newDef;
       s = newDef.spread;
       movementSpread = s.base; // takes effect now, not after the smoothing catches up
     },
 
     // New run: hip fire, resting spread.
-    reset() {
+    reset(): void {
       amount = 0;
       prevAmount = 0;
       cancelledBySprint = false;
@@ -131,7 +173,7 @@ export function createAim({ def, input, player }) {
     },
 
     // Call after each shot: rapid firing widens the cone.
-    onShot() {
+    onShot(): void {
       bloom = Math.min(s.maxBloom, bloom + s.perShot);
       bloomRecoveryTimer = s.bloomRecoveryDelay ?? 0;
       // (Firing never lowers the sights, scoped gun or not: the Stargazer 3000 stays in its scope between shots.)
@@ -139,8 +181,9 @@ export function createAim({ def, input, player }) {
 
     // Nudges `direction` (unit vector) to a random point inside the current cone.
     // Points are spread evenly over the crosshair circle, so the gap shows the real cone.
-    applySpread(direction) {
+    applySpread(direction: THREE.Vector3): THREE.Vector3 {
       return applyConeSpread(direction, this.spreadDegrees);
     },
   };
+  return api;
 }

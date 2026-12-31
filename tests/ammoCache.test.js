@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { ammoCacheItem, ammoScreenText, buildAmmoCache } from '../src/game/features/ammoCache.js';
 import { featuresOf } from '../src/game/features/index.js';
 import { createInteractions } from '../src/game/interactions.js';
-import { Weapon } from '../src/weapons/weapon.js';
+import { Weapon } from '../src/weapons/weapon.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.js';

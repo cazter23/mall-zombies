@@ -4,7 +4,7 @@
 //
 //   const { roots, dispose } = buildWarmupZombies()   roots: their model roots (add to the scene, draw once), then dispose()
 import * as THREE from 'three';
-import { Zombie } from './zombie.js';
+import { Zombie } from './zombie.ts';
 import { zombieTypes, mascotTypes, mascotGoldTypes } from '../config/zombies.ts';
 import { bossTypes } from '../config/bosses.ts';
 

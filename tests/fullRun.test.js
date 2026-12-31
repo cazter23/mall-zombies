@@ -8,7 +8,7 @@ import { headlessGame, snapshot } from './helpers/headlessGame.js';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { toggleDoors } from '../src/world/door.js';
-import { tierOf } from '../src/weapons/upgrades.js';
+import { tierOf } from '../src/weapons/upgrades.ts';
 
 const FACE_NEG_Z = 0; // yaw 0 looks down -Z
 

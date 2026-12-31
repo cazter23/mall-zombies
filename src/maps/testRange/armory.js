@@ -1,7 +1,7 @@
 // =============================================================================
 // THE ARMORY BENCH (debug mode: part of the test range, maps/testRange/testRange.js). Hold F at the bench and a form opens (benchForm.js:
 // pages of columns, everything free and applied the moment you confirm), through the same code the game uses:
-//   Gun          the gun (gun.give: any gun, claw-only ones too) · Extended Warranty tier · Warranty Renewals   (weapons/upgrades.js)
+//   Gun          the gun (gun.give: any gun, claw-only ones too) · Extended Warranty tier · Warranty Renewals   (weapons/upgrades.ts)
 //   Attachments  one column per slot (barrel, sight, magazine, grip): None, or an attachment that fits the gun in hand
 //   Build        Stuffing (None = no build) · Heart · quality: a finished Build-A-Blaster build, made as the ritual makes it
 //                (game/features/workshopRitual.js collect: the quality's gun boost and the stuffing's tracer colour are real)
@@ -20,7 +20,7 @@ import { economy } from '../../config/economy.ts';
 import { workshopStuffings, workshopHearts, workshopRitual, qualityById, buildOf } from '../../config/workshop.js';
 import { wardrobeItems, wardrobeSlots } from '../../config/wardrobe.js';
 import { kiosk, productOf } from '../../config/kiosk.js';
-import { withTier, withRenewals, withAttachment, tierOf, renewalsOf, attachmentsOf, attachmentFits, buildModifiers } from '../../weapons/upgrades.js';
+import { withTier, withRenewals, withAttachment, tierOf, renewalsOf, attachmentsOf, attachmentFits, buildModifiers } from '../../weapons/upgrades.ts';
 import { createBenchForm } from './benchForm.js';
 
 function armoryColumns(ctx) {

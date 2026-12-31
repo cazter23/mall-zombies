@@ -5,7 +5,7 @@
 // its outer side that swings as you move. The LEFT gun is the right one mirrored (a group scaled -1 in x: Three.js flips the faces for it).
 //
 // The model is the PAIR (root), so viewmodel.js moves both together (sway, bob, sprint, switching). On top of that, per gun:
-//   onFire(flash, side)  that gun ('left' / 'right': each hand has its own trigger, weapons/playerGun.js) becomes the muzzle (model.muzzle)
+//   onFire(flash, side)  that gun ('left' / 'right': each hand has its own trigger, weapons/playerGun.ts) becomes the muzzle (model.muzzle)
 //                  and the muzzle flash moves onto it; that gun kicks. With no side given the shots alternate.
 //   animate        each gun's own kick and trigger; the reload goes one gun at a time: the left gun tips in toward the middle, its
 //                  magazine drops, a fresh one is slapped in, then the right gun does the same while the left waits, and both flick

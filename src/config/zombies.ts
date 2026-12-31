@@ -208,7 +208,7 @@ export interface ZombieCartConfig {
   bumperColor: number;
   wheelColor: number;
   contents: number[];
-  contentsCount: [number, number];
+  contentsCount: number[];
   width: number;
   depth: number;
   basketBottom: number;
@@ -779,7 +779,7 @@ const shopper: ZombieTypeConfig = {
 
   // Sounds (config/audio.js), placed at the zombie (game/soundStage.js). Each entry: name, maxDistance (m: silent past it),
   // profile (config/spatialAudio.js profiles: how it falls off and how much it matters when voices run out), and for the
-  // periodic ones (shuffle, groan, approach: zombies/zombie.js periodicSounds) interval (s), jitter (+/- fraction), chance,
+  // periodic ones (shuffle, groan, approach: zombies/zombie.ts periodicSounds) interval (s), jitter (+/- fraction), chance,
   // optional vocalChance (fraction of zombies that ever emit it, rolled once per zombie), and minGap (seconds between plays
   // across the whole crowd, overriding zombieCrowd.soundMinGapSeconds).
   // A shopper shuffles (the floor underfoot changes it: shopperShuffle@carpet...) and groans now and then.

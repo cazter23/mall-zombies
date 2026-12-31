@@ -25,6 +25,12 @@ import { selectScoreTrack } from '../src/audio/scoreSelect.ts';
 import { createSpring } from '../src/core/spring.ts';
 import { createIdleGovernor } from '../src/core/idleGovernor.ts';
 import { createMenuNav } from '../src/core/menuNav.ts';
+import { createFuel, tickFuel } from '../src/weapons/fuel.ts';
+import { blastFalloff } from '../src/weapons/blast.ts';
+import { createBlastPay } from '../src/weapons/coneBlast.ts';
+import { tierOf, withTier } from '../src/weapons/upgrades.ts';
+import { Weapon } from '../src/weapons/weapon.ts';
+import { chooseBossSchedule, isEncoreRound } from '../src/game/bossDirector.ts';
 
 interface TsConfigShape {
   compilerOptions: {
@@ -123,4 +129,24 @@ test('Phase 1 TypeScript modules interoperate with strict types at compile and r
   const health = createPlayerHealth({ stats, onDeath: () => { died = true; } });
   health.takeDamage(stats.maxHealth);
   assert.equal(died, true);
+
+  // Phase 4 combat engine: weapons & boss director
+  const fuel = createFuel();
+  assert.equal(tickFuel(fuel, { regenDelay: 0.5, regenPerSecond: 10, restartAt: 5 }, 0.1, { fired: true, level: 0, capacity: 40 }), 0);
+  assert.equal(fuel.locked, true);
+  assert.equal(blastFalloff(0, { radius: 4, edgeFraction: 0.25 }), 1);
+  assert.equal(blastFalloff(5, { radius: 4, edgeFraction: 0.25 }), 0);
+  const pay = createBlastPay(3);
+  const dummyTarget = {};
+  pay.pulse();
+  assert.equal(pay.take(dummyTarget), true);
+  pay.pulse();
+  assert.equal(pay.take(dummyTarget), false);
+  const deluxeMods = withTier(weapons.stapleGun, [], 'deluxe');
+  assert.equal(tierOf(deluxeMods), 'deluxe');
+  const weapon = new Weapon(weapons.stapleGun, stats);
+  assert.equal(weapon.magazine, weapons.stapleGun.magazineSize);
+  const bossSchedule = chooseBossSchedule(() => 0);
+  assert.ok(bossSchedule.size >= 4);
+  assert.equal(typeof isEncoreRound(12), 'boolean');
 });

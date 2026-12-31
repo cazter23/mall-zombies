@@ -6,7 +6,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { castShot } from '../weapons/hitscan.js';
+import { castShot } from '../weapons/hitscan.ts';
 
 export function createScanLine(scene, def) {
   const cfg = def.scanLine;

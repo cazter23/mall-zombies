@@ -301,7 +301,7 @@ export const kiosk = {
         edgeFraction: 0.3, // at the very edge: 0.3 of the centre damage (linear in between)
         bossShare: 0.06, // a boss takes this share of its MAX health at the centre instead (same falloff): boss health already scales
       },
-      // The bottle in the air (weapons/ballistics.js projectile block). It bounces off zombies without hurting them.
+      // The bottle in the air (weapons/ballistics.ts projectile block). It bounces off zombies without hurting them.
       projectile: {
         speed: 14, gravity: 12, restitution: 0.42, maxBounces: 30, radius: 0.12, minSpeed: 1.4,
         lifeSeconds: 10, // (the fuse ends it long before this; a bottle that stops rolling sits there until the fuse)

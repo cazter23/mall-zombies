@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { bossTypes } from '../src/config/bosses.ts';
-import { Zombie } from '../src/zombies/zombie.js';
-import { castShot } from '../src/weapons/hitscan.js';
+import { Zombie } from '../src/zombies/zombie.ts';
+import { castShot } from '../src/weapons/hitscan.ts';
 import { ANATOMY_GEOMETRIES } from '../src/zombies/zombieModel.js';
 
 test('Skylar keeps a shootable face beside the compact rig in idle, moving and flash poses', (t) => {

@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { bossTypes } from '../src/config/bosses.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { lastCustomerLook } from '../src/config/lastCustomerLook.js';
-import { Zombie } from '../src/zombies/zombie.js';
-import { castShot } from '../src/weapons/hitscan.js';
+import { Zombie } from '../src/zombies/zombie.ts';
+import { castShot } from '../src/weapons/hitscan.ts';
 import { ANATOMY_GEOMETRIES } from '../src/zombies/zombieModel.js';
 
 const TYPE = bossTypes.lastCustomer;

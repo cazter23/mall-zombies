@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { headlessGame } from './headlessGame.js';
 import { weapons } from '../../src/config/weapons.ts';
 import { zombieHealthFor } from '../../src/config/economy.ts';
-import { withTier } from '../../src/weapons/upgrades.js';
+import { withTier } from '../../src/weapons/upgrades.ts';
 import { seededRandom } from '../../src/world/textures.js';
 
 export function createWeaponTrial() {

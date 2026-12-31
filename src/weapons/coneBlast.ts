@@ -6,12 +6,52 @@
 //   blowAway    what the blast does to one zombie: shove it back, and lay it down if it is close (the zombies' own stagger / slip, so no new state)
 //   createBlastPay  how often a zombie that keeps being blown pays the +10 for a hit (a stream must not pay +10 every pulse)
 //
-// The numbers are the gun's `cone` block in config/weapons.ts; playerGun.js calls these once per pulse.
+// The numbers are the gun's `cone` block in config/weapons.ts; playerGun.ts calls these once per pulse.
 // A target is anything shootable: { isAlive, hitboxes: [{ box, part }] } (and, for blowAway, a zombie's staggerAway / applySlip).
 // =============================================================================
 
 import * as THREE from 'three';
-import { castShot } from './hitscan.js';
+import { castShot } from './hitscan.ts';
+import type { ShootableTarget } from './hitscan.ts';
+import type { WeaponCone } from './gunStats.ts';
+import type { ColliderList } from '../player/vault.ts';
+
+/** The tuning passed to a target's staggerAway. */
+export interface ConeStaggerTuning {
+  seconds: number;
+  knockback: number;
+  drag: number;
+}
+
+/** A shootable that a cone blast can push or lay down. */
+export interface ConeBlastTarget extends ShootableTarget {
+  slipTimer?: number;
+  type?: { mascot?: unknown } | null;
+  applyVulnerable?: (seconds: number, multiplier: number) => void;
+  staggerAway?: (origin: THREE.Vector3, tuning: ConeStaggerTuning) => boolean;
+  applySlip?: (seconds: number, drag: number) => boolean;
+}
+
+/** One live target inside a cone blast. */
+export interface ConeBlastResult {
+  target: ConeBlastTarget;
+  distance: number;
+  angle: number;
+  point: THREE.Vector3;
+}
+
+/** What blowAway did to one target. */
+export interface ConeBlowResult {
+  pushed: boolean;
+  knockedDown: boolean;
+}
+
+/** The per-zombie hit-point ledger for a cone stream. */
+export interface BlastPay {
+  pulse(): void;
+  take(target: object): boolean;
+  reset(): void;
+}
 
 const RAD = Math.PI / 180;
 const centre = new THREE.Vector3();
@@ -23,7 +63,7 @@ const dir = new THREE.Vector3();
  * straight ahead therefore reaches a zombie standing right at your feet, whose middle is far below the muzzle: the blast is a wide gust, not a
  * laser, so height is forgiving and only the sideways angle counts.
  */
-function aimPoint(target, origin, direction, out) {
+function aimPoint(target: ConeBlastTarget, origin: THREE.Vector3, direction: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 | null {
   const box = (target.hitboxes.find((h) => h.part === 'body') ?? target.hitboxes[0])?.box;
   if (!box) return null;
   box.getCenter(out);
@@ -40,9 +80,15 @@ function aimPoint(target, origin, direction, out) {
  *   cone: { range, halfAngleDegrees, targetRadius }   targetRadius = how wide a body counts as (m), so a zombie half in the cone's edge is caught
  * Returns [{ target, distance, angle (radians), point }]. A wall between the muzzle and the target's middle blocks it (boxes flagged ignoreShots don't).
  */
-export function findInCone(origin, direction, cone, colliders, shootables) {
-  const found = [];
-  const half = cone.halfAngleDegrees * RAD;
+export function findInCone(
+  origin: THREE.Vector3,
+  direction: THREE.Vector3,
+  cone: WeaponCone,
+  colliders: ColliderList,
+  shootables: readonly ConeBlastTarget[],
+): ConeBlastResult[] {
+  const found: ConeBlastResult[] = [];
+  const half = cone.halfAngleDegrees! * RAD;
   for (const target of shootables) {
     if (!target.isAlive || !target.hitboxes?.length) continue;
     if (!aimPoint(target, origin, direction, centre)) continue;
@@ -50,7 +96,7 @@ export function findInCone(origin, direction, cone, colliders, shootables) {
     const distance = toTarget.length();
     if (distance > cone.range || distance < 1e-6) continue;
     const angle = Math.acos(Math.min(1, Math.max(-1, toTarget.dot(direction) / distance)));
-    if (angle > half + Math.atan2(cone.targetRadius, distance)) continue; // outside the angle (a wide body at the edge still counts)
+    if (angle > half + Math.atan2(cone.targetRadius!, distance)) continue; // outside the angle (a wide body at the edge still counts)
     dir.copy(toTarget).divideScalar(distance);
     const ray = castShot(origin, dir, distance, colliders, []);
     if (ray.worldHit) continue; // a wall (or a prop) is in the way
@@ -65,16 +111,20 @@ export function findInCone(origin, direction, cone, colliders, shootables) {
  * staggerAway / applySlip refuse). A zombie that is already down is left sliding (a fresh stagger would cut its fall short).
  * Returns { pushed, knockedDown }.
  */
-export function blowAway(target, origin, cone, distance) {
-  if (cone.vulnerableSeconds > 0 && cone.vulnerableMultiplier > 1 && typeof target.applyVulnerable === 'function') {
-    target.applyVulnerable(cone.vulnerableSeconds, cone.vulnerableMultiplier);
+export function blowAway(target: ConeBlastTarget, origin: THREE.Vector3, cone: WeaponCone, distance: number): ConeBlowResult {
+  if ((cone.vulnerableSeconds ?? 0) > 0 && (cone.vulnerableMultiplier ?? 1) > 1 && typeof target.applyVulnerable === 'function') {
+    target.applyVulnerable(cone.vulnerableSeconds!, cone.vulnerableMultiplier!);
   }
   const none = { pushed: false, knockedDown: false };
-  if (typeof target.staggerAway !== 'function' || target.slipTimer > 0) return none;
-  const strength = 1 + (cone.farFraction - 1) * Math.min(1, distance / cone.range);
-  const weight = target.type?.mascot ? cone.mascotScale : 1;
-  const pushed = target.staggerAway(origin, { seconds: cone.staggerSeconds, knockback: cone.knockback * strength * weight, drag: cone.drag });
-  const knockedDown = pushed && distance <= cone.knockdownRange && target.applySlip(cone.knockdownSeconds, cone.knockdownDrag) === true;
+  if (typeof target.staggerAway !== 'function' || (target.slipTimer ?? 0) > 0) return none;
+  const strength = 1 + (cone.farFraction! - 1) * Math.min(1, distance / cone.range!);
+  const weight = target.type?.mascot ? cone.mascotScale! : 1;
+  const pushed = target.staggerAway(origin, {
+    seconds: cone.staggerSeconds!,
+    knockback: cone.knockback! * strength * weight,
+    drag: cone.drag!,
+  });
+  const knockedDown = pushed && distance <= cone.knockdownRange! && target.applySlip?.(cone.knockdownSeconds!, cone.knockdownDrag!) === true;
   return { pushed, knockedDown };
 }
 
@@ -82,9 +132,9 @@ export function blowAway(target, origin, cone, distance) {
  * Who gets paid the hit points: the first pulse that touches a zombie, then again only after `everyPulses` pulses of the same stream, so holding the
  * trigger on a crowd earns about what a stream of bullets would, not +10 each per pulse. `pulse()` once per pulse; `take(target)` = pay it now?
  */
-export function createBlastPay(everyPulses) {
+export function createBlastPay(everyPulses: number): BlastPay {
   let pulse = 0;
-  let last = new WeakMap();
+  let last = new WeakMap<object, number>();
   return {
     pulse() { pulse += 1; },
     take(target) {
@@ -93,6 +143,6 @@ export function createBlastPay(everyPulses) {
       last.set(target, pulse);
       return true;
     },
-    reset() { pulse = 0; last = new WeakMap(); },
+    reset() { pulse = 0; last = new WeakMap<object, number>(); },
   };
 }

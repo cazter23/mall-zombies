@@ -68,7 +68,7 @@ export class PlayerController {
   declare prevViewKickYaw: number;
   declare prevViewKick: number; // last tick's values, for smooth rendering between ticks
   declare prevViewRoll: number;
-  // Set by the weapon each tick (see weapons/aim.js): aiming blocks sprint and slows walking.
+  // Set by the weapon each tick (see weapons/aim.ts): aiming blocks sprint and slows walking.
   declare isAiming: boolean;
   declare aimAmount: number; // 0 = hip, 1 = fully aimed
   declare aimMoveMultiplier: number; // optional weapon handling penalty, separate from perk/player stats
@@ -115,7 +115,7 @@ export class PlayerController {
   declare timeSinceJump: number; // seconds since the last normal jump (a vault can still catch it)
   declare jumpFloorY: number; // floor height the last jump started from
 
-  // Melee lunge: a short forced dash toward a target (set by weapons/melee.js).
+  // Melee lunge: a short forced dash toward a target (set by weapons/melee.ts).
   declare lungeTimer: number;
   declare lungeVX: number;
   declare lungeVZ: number;
@@ -151,7 +151,7 @@ export class PlayerController {
     this.prevViewKickYaw = 0;
     this.prevViewKick = 0; // last tick's values, for smooth rendering between ticks
     this.prevViewRoll = 0;
-    // Set by the weapon each tick (see weapons/aim.js): aiming blocks sprint and slows walking.
+    // Set by the weapon each tick (see weapons/aim.ts): aiming blocks sprint and slows walking.
     this.isAiming = false;
     this.aimAmount = 0; // 0 = hip, 1 = fully aimed
     this.aimMoveMultiplier = 1; // optional weapon handling penalty, separate from perk/player stats
@@ -197,7 +197,7 @@ export class PlayerController {
     this.timeSinceJump = Infinity; // seconds since the last normal jump (a vault can still catch it)
     this.jumpFloorY = 0; // floor height the last jump started from
 
-    // Melee lunge: a short forced dash toward a target (set by weapons/melee.js).
+    // Melee lunge: a short forced dash toward a target (set by weapons/melee.ts).
     this.lungeTimer = 0;
     this.lungeVX = 0;
     this.lungeVZ = 0;
@@ -433,7 +433,7 @@ export class PlayerController {
     let wantsSprint = false;
     if (feel.sprint.toggle) {
       // Toggle sprint (a Comfort setting): a press starts a sprint, or ends the one you're in. It carries on until you
-      // stop moving forward, fire, run dry, crouch or aim. The press is only READ, never consumed: aim.js sees the same
+      // stop moving forward, fire, run dry, crouch or aim. The press is only READ, never consumed: aim.ts sees the same
       // press and lowers the sights, and a toggled crouch stands up for it, so a press while aiming or crouched still
       // starts the sprint (on the next tick, once you're standing with the sights down).
       const pressed = input.actionPressed('sprint');

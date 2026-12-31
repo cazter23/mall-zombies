@@ -20,7 +20,7 @@
 // =============================================================================
 
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
-import { buildModifiers } from '../../weapons/upgrades.js';
+import { buildModifiers } from '../../weapons/upgrades.ts';
 import { weapons } from '../../config/weapons.ts';
 import { workshopRitual as cfg, workshopStuffings, workshopHearts, heartBlockReason, workshopNames, todayCount, buildOf, comboName, qualityFor, nextQualityFor, stageFor, paLine } from '../../config/workshop.js';
 import * as THREE from 'three';
@@ -329,7 +329,7 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
       }
     },
 
-    // Save & Quit (game/saveGame.js): an order in progress (its gun is saved as the gun away, game/playerGun.js), the form's
+    // Save & Quit (game/saveGame.js): an order in progress (its gun is saved as the gun away, game/playerGun.ts), the form's
     // last pick, today's bins and the names already given. Stage and quality are config objects: saved by what decides them.
     serialize() {
       return {

@@ -19,8 +19,8 @@
 //   g.flashSales   the mall PA's timed discounts (game/flashSales.js); .active = the sale running now (or null)
 //   g.debug        the developer shortcuts (game/debugCommands.js): run(id), resolve(key, shift), status()
 //   g.equipment    Kiosk Kevin's equipment: the Lethal and Tactical pockets and the throw (game/equipment.js);
-//                  g.throwables = the thrown things in the air (weapons/ballistics.js, bouncing off zombies)
-//   g.rockets      the Bottle Rocket Bazooka's rockets in the air (weapons/ballistics.js, zombies 'bounce'; each bursts on its first contact)
+//                  g.throwables = the thrown things in the air (weapons/ballistics.ts, bouncing off zombies)
+//   g.rockets      the Bottle Rocket Bazooka's rockets in the air (weapons/ballistics.ts, zombies 'bounce'; each bursts on its first contact)
 //   g.<system>     map, colliders, arena, shootables, stats, player, wallet, runStats, effects, aimAssist,
 //                  gun, interactions, melee, health, zombies, mascotCostumes, rounds, death
 // =============================================================================
@@ -34,7 +34,7 @@ import { economy, maxAliveForRound } from '../config/economy.ts';
 import { upgrades } from '../config/upgrades.js';
 import { bossTiming, bossTypes } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
-import { createBossDirector } from './bossDirector.js';
+import { createBossDirector } from './bossDirector.ts';
 import { configureBossVouchers } from './bossVouchers.js';
 import { createShutterSounds } from './shutterSounds.js';
 import { createDoorOpenings } from './doorOpenings.js';
@@ -53,13 +53,13 @@ import { closingTime } from '../config/closingTime.js';
 import { createClosingTime } from './closingTime.js';
 import { createClosingKeyView } from '../fx/closingKeyView.js';
 import { createPowerUpView } from '../fx/powerUpView.js';
-import { createPlayerGun } from '../weapons/playerGun.js';
-import { createMelee } from '../weapons/melee.js';
-import { createAimAssist } from '../weapons/aimAssist.js';
-import { createBalls } from '../weapons/ballistics.js';
+import { createPlayerGun } from '../weapons/playerGun.ts';
+import { createMelee } from '../weapons/melee.ts';
+import { createAimAssist } from '../weapons/aimAssist.ts';
+import { createBalls } from '../weapons/ballistics.ts';
 import { createEquipment } from './equipment.js';
 import { createBagDrops } from './bagDrops.js';
-import { createZombieManager } from '../zombies/zombieManager.js';
+import { createZombieManager } from '../zombies/zombieManager.ts';
 import { createMascotCostumes } from './mascotCostumes.js';
 import { createSurfaceSlows } from './surfaceSlows.ts';
 import { createEvents } from './events.ts';
@@ -173,8 +173,8 @@ export function createGame({
   // Impact marks keep a list of the map's surfaces (fx/impactMarks.js): a barrier rolling up or open is when the map changes.
   for (const name of ['barrierOpening', 'barrierOpened']) events.on(name, () => effects.refreshSurfaces());
   const aimAssist = createAimAssist({ player, input, shootables, colliders });
-  const balls = createBalls({ colliders, shootables }); // the Tennis Ball Launcher's balls in the air (weapons/ballistics.js); the gun throws them, main.js draws them
-  const rockets = createBalls({ colliders, shootables, zombies: 'bounce' }); // the Bottle Rocket Bazooka's rockets: the burst does the damage (weapons/blast.js)
+  const balls = createBalls({ colliders, shootables }); // the Tennis Ball Launcher's balls in the air (weapons/ballistics.ts); the gun throws them, main.js draws them
+  const rockets = createBalls({ colliders, shootables, zombies: 'bounce' }); // the Bottle Rocket Bazooka's rockets: the burst does the damage (weapons/blast.ts)
   const gun = createPlayerGun({
     def: weapons.stapleGun,
     stats,
@@ -558,7 +558,7 @@ export function createGame({
     health.takeDamage(damage, { type: 'fall', fall: true });
     if (!health.isReviveProtected) player.addViewKick(-feel.fall.viewJoltDegrees * DEG_TO_RAD); // (not when this fall just spent it)
   };
-  // Your own rocket's burst (the Bottle Rocket Bazooka; weapons/blast.js worked out selfDamage: capped below a one-shot, 0 behind a wall or in the
+  // Your own rocket's burst (the Bottle Rocket Bazooka; weapons/blast.ts worked out selfDamage: capped below a one-shot, 0 behind a wall or in the
   // Hi-Vis Vest). Like a fall it goes straight to health, past armour; the death receipt names it (config/deathReports.js ownBlast).
   events.on('gunBlast', ({ selfDamage, weaponId }) => {
     if (runFrozen() || !(selfDamage > 0) || health.isReviveProtected) return;

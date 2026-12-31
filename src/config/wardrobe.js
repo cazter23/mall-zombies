@@ -58,7 +58,7 @@ export const wardrobeItems = {
   },
   hiVisVest: {
     slot: 'torso', name: 'Hi-Vis Vest', shortName: 'Hi-Vis Vest',
-    // ownBlastDamage 0.01: safety gear, your own rocket's burst can't hurt you (weapons/blast.js drops a self-hit under blast.self.ignoreBelow; a factor of
+    // ownBlastDamage 0.01: safety gear, your own rocket's burst can't hurt you (weapons/blast.ts drops a self-hit under blast.self.ignoreBelow; a factor of
     // 0 can't be taken off again, since the wardrobe divides a factor out when the item comes off).
     factors: { reloadSpeed: 1.25, damageTakenMultiplier: 1.2, ownBlastDamage: 0.01 }, // (hits x1.25 made a Shopper 50: down in two; 48 keeps it three. P2)
     ticket: 'Nobody questions a vest. Everybody can see one.',

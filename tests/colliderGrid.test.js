@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { moveAndCollide, overlapsSolid, hasHeadroom, markCollidersChanged } from '../src/world/collision.js';
 import { cellFor, checkColliderGrid, boxesAtXZ, raycastColliders } from '../src/world/colliderGrid.js';
-import { castShot } from '../src/weapons/hitscan.js';
+import { castShot } from '../src/weapons/hitscan.ts';
 import { perf } from '../src/config/performance.js';
 import { weapons } from '../src/config/weapons.ts';
 

@@ -7,7 +7,7 @@
 //   Tap the button: that pocket's item is thrown along the view with a lob. One throw at a time (either pocket); a throw blocks
 //   the gun for kiosk.throw.blockSeconds (createGame passes isBusy into gun.update's `blocked`) and cancels a reload, like a
 //   box-cutter swing. Refused while switching guns, vaulting, swinging, in a menu (state.menu) or dead.
-//   Thrown things fly on `throwables` (weapons/ballistics.js with zombies: 'bounce': they bounce off zombies without hurting
+//   Thrown things fly on `throwables` (weapons/ballistics.ts with zombies: 'bounce': they bounce off zombies without hurting
 //   them) and do their job when their fuse runs out (the Soda Bomb: a blast, game/equipment/equipmentDamage.js) or when they
 //   land (product.opens: 'touch' = the first thing it touches, 'floor' = the first floor; or wherever it stops, or after
 //   product.landSeconds): the Glitter Bomb opens (game/equipment/glitterBomb.js), the Sparkler Cake sits and sprays for a
@@ -39,7 +39,7 @@
 
 import * as THREE from 'three';
 import { kiosk, productOf } from '../config/kiosk.js';
-import { castShot } from '../weapons/hitscan.js';
+import { castShot } from '../weapons/hitscan.ts';
 import { blastDamage } from './equipment/equipmentDamage.js';
 import { openGlitterBomb } from './equipment/glitterBomb.js';
 import { pulseSparklerCake } from './equipment/sparklerCake.js';

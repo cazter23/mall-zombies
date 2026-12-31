@@ -12,7 +12,7 @@ import { upgrades } from '../src/config/upgrades.js';
 import { weapons } from '../src/config/weapons.ts';
 import { hasStatNumber } from '../src/config/effectWords.js';
 import { save as saveConfig } from '../src/config/save.js';
-import { withTier } from '../src/weapons/upgrades.js';
+import { withTier } from '../src/weapons/upgrades.ts';
 
 const pa = (text) => ({ kicker: 'Attention shoppers', text });
 const announcements = (t, from) => t.hud.calls.slice(from).filter(([name]) => name === 'showAnnouncement').map(([, a]) => a);

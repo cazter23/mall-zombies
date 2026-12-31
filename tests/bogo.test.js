@@ -10,9 +10,9 @@ import { economy } from '../src/config/economy.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { createViewmodel } from '../src/weapons/viewmodel.js';
 import { menuDom } from './helpers/menuDom.js';
-import { Weapon } from '../src/weapons/weapon.js';
+import { Weapon } from '../src/weapons/weapon.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
-import { createPlayerGun } from '../src/weapons/playerGun.js';
+import { createPlayerGun } from '../src/weapons/playerGun.ts';
 import { Input } from '../src/core/input.ts';
 
 const bogo = weapons.bogo;

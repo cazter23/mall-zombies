@@ -1,4 +1,4 @@
-// Captain Coupon (config/zombies.js mascotVariants.captainCoupon, zombies/zombie.js updateReclaim, the manager's helmets):
+// Captain Coupon (config/zombies.js mascotVariants.captainCoupon, zombies/zombie.ts updateReclaim, the manager's helmets):
 // after the pop and the shake he walks back to HIS helmet and puts it on again. Checked: the reclaim (health, speed,
 // hitboxes, the PA line), only once, the helmet bonus only once, giving up (guarded, too slow, helmet gone at round
 // end), a dead Coupon stops (also mid-lift), and the leftover-helmet cap never sweeps up the helmet he is going back for.

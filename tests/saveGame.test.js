@@ -5,12 +5,12 @@ import { dt, headlessGame } from './helpers/headlessGame.js';
 import { feel } from '../src/config/feel.js';
 import { closingTime } from '../src/config/closingTime.js';
 import { weapons } from '../src/config/weapons.ts';
-import { TIER_IDS, withTier } from '../src/weapons/upgrades.js';
+import { TIER_IDS, withTier } from '../src/weapons/upgrades.ts';
 import { save as saveConfig } from '../src/config/save.js';
 import { createCareerStats } from '../src/game/careerStats.js';
 import { featuresOf } from '../src/game/features/index.js';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.js';
-import { attachmentsOf } from '../src/weapons/upgrades.js';
+import { attachmentsOf } from '../src/weapons/upgrades.ts';
 import { buildOf } from '../src/config/workshop.js';
 import * as THREE from 'three';
 

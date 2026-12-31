@@ -49,7 +49,7 @@ import * as THREE from 'three';
 import { clawMachine as cfg } from '../../config/clawMachine.js';
 import { weapons } from '../../config/weapons.ts';
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
-import { attachmentById, attachmentFits, attachmentsOf, tierById, tierOf, withAttachment } from '../../weapons/upgrades.js';
+import { attachmentById, attachmentFits, attachmentsOf, tierById, tierOf, withAttachment } from '../../weapons/upgrades.ts';
 import { upgrades } from '../../config/upgrades.js';
 import { buildOf, paLine } from '../../config/workshop.js';
 import { unlockAttachment } from './attachmentCounter.js';

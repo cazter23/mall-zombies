@@ -316,7 +316,7 @@ export function buildTestRange(scene, colliders) {
     // Spawn at the south edge, facing north (-Z) toward everything.
     playerSpawn: { position: new THREE.Vector3(cx, 0, cz + S - 3), yaw: 0 },
     contains,
-    // Things the player can shoot (see weapons/hitscan.js)
+    // Things the player can shoot (see weapons/hitscan.ts)
     shootables: [...dummies, ...galleryTargets.map((t) => t.dummy)],
     // The shooting gallery (gallery.js): `inGallery(pos)` (the readout shows there); the armory bench (armory.js: `view` while open).
     // connect() once the game exists (createGame, after the wardrobe).

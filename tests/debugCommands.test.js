@@ -12,7 +12,7 @@ import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.js';
-import { attachmentsOf, withAttachment } from '../src/weapons/upgrades.js';
+import { attachmentsOf, withAttachment } from '../src/weapons/upgrades.ts';
 import { createDebugCommands } from '../src/game/debugCommands.js';
 import { createDebugPanel } from '../src/ui/debugPanel.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';

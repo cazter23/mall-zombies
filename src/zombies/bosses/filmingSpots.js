@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { castShot } from '../../weapons/hitscan.js';
+import { castShot } from '../../weapons/hitscan.ts';
 
 // Search actual reachable cell centres, never arbitrary world points or props.
 // Small rooms can be narrower than the preferred 10–16 m band: use the safest

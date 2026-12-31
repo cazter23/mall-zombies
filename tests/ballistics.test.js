@@ -1,9 +1,9 @@
-// The bouncing projectile (weapons/ballistics.js, used by the Tennis Ball Launcher): a ball that flies under gravity and bounces off walls, floors and
+// The bouncing projectile (weapons/ballistics.ts, used by the Tennis Ball Launcher): a ball that flies under gravity and bounces off walls, floors and
 // zombies, each zombie it touches a hit, spent after a few bounces. Bare walls and fake targets first; then the real mall's floor.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createBalls } from '../src/weapons/ballistics.js';
+import { createBalls } from '../src/weapons/ballistics.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 
 const dt = 1 / 60;

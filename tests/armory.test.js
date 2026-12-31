@@ -11,7 +11,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { buildOf } from '../src/config/workshop.js';
 import { productOf } from '../src/config/kiosk.js';
-import { tierOf, renewalsOf, attachmentsOf, attachmentFits } from '../src/weapons/upgrades.js';
+import { tierOf, renewalsOf, attachmentsOf, attachmentFits } from '../src/weapons/upgrades.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 const holdTicks = Math.ceil(feel.interact.holdSeconds / dt) + 1;

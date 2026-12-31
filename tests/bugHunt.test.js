@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { weapons } from '../src/config/weapons.ts';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
-import { withTier } from '../src/weapons/upgrades.js';
+import { withTier } from '../src/weapons/upgrades.ts';
 import { buildOf } from '../src/config/workshop.js';
 import { feel } from '../src/config/feel.js';
 import { clawMachine } from '../src/config/clawMachine.js';

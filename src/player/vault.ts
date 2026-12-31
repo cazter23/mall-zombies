@@ -24,6 +24,7 @@ const ease = (t: number): number => t * t * (3 - 2 * t);
 export interface VaultCollider extends THREE.Box3 {
   vaultable?: boolean;
   ledge?: boolean;
+  ignoreShots?: boolean;
 }
 
 /** A walkable ramp stored on the collider list (world/collision.js). */

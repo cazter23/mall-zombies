@@ -5,7 +5,7 @@
 //
 // Both are described with EFFECTS (multipliers on what the gun does), not raw stat paths, because guns
 // store the same idea differently (the Confetti Cannon reloads shell by shell, the Nail Gun has no
-// falloff...). weapons/upgrades.js turns effects into the exact stat changes for one gun.
+// falloff...). weapons/upgrades.ts turns effects into the exact stat changes for one gun.
 //
 // WORDS ONLY: the multipliers below are never shown. What a tier or attachment does is told in `lines` next to it (one short line per upside
 // or downside; `effect` says which multiplier sizes the {size} token, bands in config/effectWords.js).
@@ -34,7 +34,7 @@ export const upgrades = {
     { id: 'standard', name: 'Standard', color: 0x6b7280, effects: {}, lines: [], holdsUntilRound: 8 }, // every gun starts here
     { id: 'deluxe', name: 'Deluxe', job: 'Handling', color: 0xb9bec6, effects: { damage: 1.1, magazine: 1.25, reload: 0.85 }, holdsUntilRound: 9,
       lines: [{ effect: 'magazine', text: '{Size} bigger magazine' }, { effect: 'reload', text: 'Reloads {size} faster' }, { effect: 'damage', text: '{Size} more damage' }] },
-    // A tier REPLACES the one before (weapons/upgrades.js withTier), so each keeps at least the previous tier's handling: Premium used to
+    // A tier REPLACES the one before (weapons/upgrades.ts withTier), so each keeps at least the previous tier's handling: Premium used to
     // shrink Deluxe's magazine (1.25 -> 1.1) and take its faster reload away (docs/archive/balance-review.md, P1).
     { id: 'premium', name: 'Premium', job: 'Damage', color: 0xdf9f1f, effects: { damage: 1.45, magazine: 1.3, reload: 0.85 }, holdsUntilRound: 12,
       lines: [{ effect: 'damage', text: '{Size} more damage' }, { effect: 'magazine', text: '{Size} bigger magazine' }, { effect: 'reload', text: 'Reloads {size} faster' }] },

@@ -17,7 +17,7 @@ import { createFittingRoomView } from './fittingRoomPicker.js';
 import { createBagMarker } from './bagMarker.js';
 import { createBirthCertificate } from './birthCertificate.js';
 import { gunLabel, buildOf, workshopStuffings } from '../config/workshop.js';
-import { tierById, tierOf } from '../weapons/upgrades.js';
+import { tierById, tierOf } from '../weapons/upgrades.ts';
 import { createAnnouncements } from './announcements.js';
 import { ui } from '../config/ui.js';
 import { gunSkin, skinNotices } from '../config/skins.js';

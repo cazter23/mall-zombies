@@ -20,7 +20,7 @@ import { wardrobeItems } from '../config/wardrobe.js';
 import { kiosk as kioskConfig } from '../config/kiosk.js';
 import { featuresOf } from './features/index.js';
 import { ownsAttachment } from './features/attachmentCounter.js';
-import { attachmentFits } from '../weapons/upgrades.js';
+import { attachmentFits } from '../weapons/upgrades.ts';
 import { zoneForRoom } from '../maps/areaBarriers.js';
 import { pickPaLine, paRandom } from './announcer.js';
 

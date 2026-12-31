@@ -8,7 +8,7 @@ import { workshopHearts, workshopStuffings } from '../src/config/workshop.js';
 import { feel } from '../src/config/feel.js';
 import { save as saveConfig } from '../src/config/save.js';
 import { seededRandom } from '../src/world/textures.js';
-import { castShot } from '../src/weapons/hitscan.js';
+import { castShot } from '../src/weapons/hitscan.ts';
 import { computeClippedWaveSectors } from '../src/fx/groundWave.js';
 import { createEncounterCoordinator } from '../src/zombies/bosses/encounterCoord.js';
 

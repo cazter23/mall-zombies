@@ -4,7 +4,7 @@ import './helpers/headlessGame.js';
 import * as THREE from 'three';
 import { PlayerController } from '../src/player/controller.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
-import { createAim } from '../src/weapons/aim.js';
+import { createAim } from '../src/weapons/aim.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.js';
 import { settingDefs, settingPresets } from '../src/config/settings.js';

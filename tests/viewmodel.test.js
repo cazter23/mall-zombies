@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { createViewmodel } from '../src/weapons/viewmodel.js';
-import { withAttachment } from '../src/weapons/upgrades.js';
+import { withAttachment } from '../src/weapons/upgrades.ts';
 import { skins } from '../src/config/skins.js';
 import { buildWeaponModel } from '../src/weapons/models/index.js';
 

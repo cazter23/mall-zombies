@@ -11,7 +11,7 @@
 // feature: { kind: 'upgradeDesk', name, zone, position (the buy spot), normal, meleePosition, secondChancePosition }
 // =============================================================================
 
-import { renewalLines, tierById, tierLines, tierOf } from '../../weapons/upgrades.js';
+import { renewalLines, tierById, tierLines, tierOf } from '../../weapons/upgrades.ts';
 import { gunBusyReason } from '../interactions.js';
 
 export function buildUpgradeDesk(desk, { map, player, gun, pricing, interactions, warranty, secondChance }) {

@@ -13,7 +13,7 @@ import { upgrades } from '../src/config/upgrades.js';
 import { workshopStuffings } from '../src/config/workshop.js';
 import { normalizeRecipe, validateRecipe, resolveVariant, variantKey, driveCurve, softClipCurve } from '../src/audio/recipes.js';
 import { roomImpulse } from '../src/audio/roomImpulse.js';
-import { soundVariantOf } from '../src/weapons/upgrades.js';
+import { soundVariantOf } from '../src/weapons/upgrades.ts';
 import { createSound } from '../src/audio/sound.js';
 
 const guns = Object.values(weapons);
@@ -125,7 +125,7 @@ test('every tier and stuffing has a sound, and upgrades make a shot heavier; low
   assert.ok(mechGain(low) < mechGain(base) && low.parts.some((p) => p.name === 'tick'));
   assert.equal(base.parts.length, normalizeRecipe(audio.sounds.nailShot).parts.length, 'the config recipe is never edited');
   assert.equal(variantKey({ tier: 'standard', renewals: 0, stuffing: null, lowAmmo: false }), '');
-  // The variant a gun's mods give (weapons/upgrades.js).
+  // The variant a gun's mods give (weapons/upgrades.ts).
   assert.deepEqual(soundVariantOf([{ id: 'tier', tier: 'premium' }, { id: 'renewal', count: 2 }, { id: 'build', build: { stuffing: 'glitter' } }]),
     { tier: 'premium', renewals: 2, stuffing: 'glitter' });
   assert.deepEqual(soundVariantOf(), { tier: 'standard', renewals: 0, stuffing: null });

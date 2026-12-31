@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, collectSaleSpots, reachableInTime } from '../src/game/flashSales.js';
-import { attachmentFits } from '../src/weapons/upgrades.js';
+import { attachmentFits } from '../src/weapons/upgrades.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createPricing } from '../src/game/pricing.ts';
 import { createSaleTagView } from '../src/fx/saleTagView.js';

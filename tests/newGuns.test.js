@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { Weapon } from '../src/weapons/weapon.js';
-import { createPlayerGun } from '../src/weapons/playerGun.js';
-import { withTier } from '../src/weapons/upgrades.js';
+import { Weapon } from '../src/weapons/weapon.ts';
+import { createPlayerGun } from '../src/weapons/playerGun.ts';
+import { withTier } from '../src/weapons/upgrades.ts';
 import { damageFalloff as pelletDamageFalloff } from '../src/weapons/gunStats.ts';
-import { pelletSpreadDegrees } from '../src/weapons/aim.js';
+import { pelletSpreadDegrees } from '../src/weapons/aim.ts';
 import { weapons, gunWeights } from '../src/config/weapons.ts';
 import { audio } from '../src/config/audio.js';
 import { feel } from '../src/config/feel.js';

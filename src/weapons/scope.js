@@ -7,12 +7,12 @@
 //                                    drawing the gun model once it is 1 (you are looking THROUGH the gun).
 //   scopeSwayOffset(scope, t, aim, crouched)   the view's drift at time t, in radians { yaw, pitch }: a slow figure
 //                                    eight, scaled by how far you are aimed (none at the hip), smaller while crouched.
-//   createScopeSway()                turns that offset into per-tick CHANGES for player.yaw / pitch (playerGun.js), so the
+//   createScopeSway()                turns that offset into per-tick CHANGES for player.yaw / pitch (playerGun.ts), so the
 //                                    crosshair really drifts (shots go where you look) and the player corrects it. Only the
 //                                    change is applied, so dropping the scope gives back exactly what the sway took: no drift
 //                                    is ever left behind.
 //
-// Firing keeps you in the scope: the bolt is worked without lowering the sights (weapons/aim.js onShot leaves ADS alone).
+// Firing keeps you in the scope: the bolt is worked without lowering the sights (weapons/aim.ts onShot leaves ADS alone).
 // =============================================================================
 
 const DEG_TO_RAD = Math.PI / 180;

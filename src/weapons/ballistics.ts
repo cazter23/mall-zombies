@@ -34,12 +34,156 @@
 //   balls.list          the live balls: { position, previous, velocity, bounces, age, hits }   (previous = last tick's position, for drawing)
 //   balls.clear()       Play again
 //
-// A target is anything shootable (see hitscan.js): { isAlive, hitboxes, takeHit }. Dead targets are skipped.
+// A target is anything shootable (see hitscan.ts): { isAlive, hitboxes, takeHit }. Dead targets are skipped.
 // =============================================================================
 
 import * as THREE from 'three';
-import { castShot } from './hitscan.js';
+import { castShot } from './hitscan.ts';
+import type { ShootableTarget, TargetHitInput, TargetHitResult } from './hitscan.ts';
 import { isZombieTarget } from '../zombies/targets.js';
+import type { WeaponProjectile } from './gunStats.ts';
+import type { HitPart } from './gunStats.ts';
+import type { ColliderList } from '../player/vault.ts';
+
+/** The homing block of a projectile (the Balloon Launcher). */
+export interface BallisticsHoming {
+  range: number;
+  coneDegrees: number;
+  turnDegreesPerSecond: number;
+  retargetSeconds: number;
+}
+
+/** A projectile block with every field the ballistics stepper reads. */
+export type BallisticsProjectile = Omit<WeaponProjectile, 'homing'> & {
+  speed: number;
+  gravity: number;
+  restitution: number;
+  maxBounces: number;
+  lifeSeconds: number;
+  radius: number;
+  minSpeed: number;
+  rehitSeconds: number;
+  seekRange: number;
+  homing?: BallisticsHoming | null;
+};
+
+/** What a ball passes to takeHit. */
+export interface BallisticsTakeHit extends TargetHitInput {
+  damage: number;
+  part: HitPart;
+  point: THREE.Vector3;
+  direction: THREE.Vector3;
+  weaponId: string | null;
+  distance: number;
+  bounces: number;
+  projectile: number;
+}
+
+/** A shootable that can be hit by a ball. */
+export interface BallisticsHitTarget extends ShootableTarget {
+  type?: { id?: string; [key: string]: unknown } | null;
+  isSunny?: boolean;
+  isRefundSign?: boolean;
+  takeHit(hit: BallisticsTakeHit): TargetHitResult;
+}
+
+/** Input to a ball's damageOf. */
+export interface BallisticsDamageInput {
+  part: HitPart;
+  distance: number;
+  target: BallisticsHitTarget;
+}
+
+export type BallisticsDamageOf = (input: BallisticsDamageInput) => number;
+
+/** One hit a ball made, kept on the ball. */
+export interface BallisticsHitRecord {
+  target: BallisticsHitTarget;
+  part: HitPart;
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  distance: number;
+  killed: boolean;
+  feedback: string;
+}
+
+/** The event passed to onHit. */
+export interface BallisticsHitEvent {
+  target: BallisticsHitTarget;
+  part: HitPart;
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  killed: boolean;
+  feedback: string;
+  direction: THREE.Vector3;
+  ball: BallisticsBall;
+}
+
+/** The event passed to onBounce. */
+export interface BallisticsBounceEvent {
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  target: BallisticsHitTarget | null;
+  ball: BallisticsBall;
+}
+
+/** The event passed to onEnd. */
+export interface BallisticsEndEvent {
+  ball: BallisticsBall;
+  hits: BallisticsHitRecord[];
+}
+
+/** One live ball in flight. */
+export interface BallisticsBall {
+  id: number;
+  alive: boolean;
+  position: THREE.Vector3;
+  previous: THREE.Vector3;
+  velocity: THREE.Vector3;
+  projectile: BallisticsProjectile;
+  damageOf: BallisticsDamageOf | undefined;
+  weaponId: string | null;
+  impact: unknown;
+  onHit: ((event: BallisticsHitEvent) => void) | null;
+  onBounce: ((event: BallisticsBounceEvent) => void) | null;
+  onEnd: ((event: BallisticsEndEvent) => void) | null;
+  bounces: number;
+  age: number;
+  sinceHit: number;
+  travelled: number;
+  lastTarget: BallisticsHitTarget | null;
+  hits: BallisticsHitRecord[];
+  homingTarget: BallisticsHitTarget | null;
+  retarget: number;
+}
+
+/** Options supplied to launch. */
+export interface BallisticsLaunchOptions {
+  position: THREE.Vector3;
+  direction: THREE.Vector3;
+  projectile: BallisticsProjectile;
+  damageOf?: BallisticsDamageOf;
+  weaponId?: string | null;
+  impact?: unknown;
+  onHit?: ((event: BallisticsHitEvent) => void) | null;
+  onBounce?: ((event: BallisticsBounceEvent) => void) | null;
+  onEnd?: ((event: BallisticsEndEvent) => void) | null;
+}
+
+/** Options supplied to createBalls. */
+export interface BallisticsOptions {
+  colliders: ColliderList;
+  shootables: readonly BallisticsHitTarget[];
+  zombies?: 'hit' | 'bounce';
+}
+
+/** The ballistics controller returned by createBalls. */
+export interface BallisticsController {
+  readonly list: BallisticsBall[];
+  launch(options: BallisticsLaunchOptions): BallisticsBall;
+  update(dt: number): void;
+  clear(): void;
+}
 
 const move = new THREE.Vector3();
 const toNext = new THREE.Vector3();
@@ -50,17 +194,17 @@ const axis = new THREE.Vector3();
 const DEG_TO_RAD = Math.PI / 180;
 
 /** The middle of a target's body (where a ball is sent when it seeks the next zombie). */
-function bodyCentre(target, out) {
+function bodyCentre(target: BallisticsHitTarget, out: THREE.Vector3): THREE.Vector3 | null {
   const box = (target.hitboxes?.find((h) => h.part === 'body') ?? target.hitboxes?.[0])?.box;
   return box ? box.getCenter(out) : null;
 }
 
-export function createBalls({ colliders, shootables, zombies = 'hit' }) {
-  const list = [];
+export function createBalls({ colliders, shootables, zombies = 'hit' }: BallisticsOptions): BallisticsController {
+  const list: BallisticsBall[] = [];
 
   /** The nearest other living zombie within `range` of `from` with nothing solid between: where the ball goes next. */
-  function nextTarget(from, except, range) {
-    let best = null;
+  function nextTarget(from: THREE.Vector3, except: BallisticsHitTarget, range: number): BallisticsHitTarget | null {
+    let best: BallisticsHitTarget | null = null;
     let bestDistance = range;
     for (const target of shootables) {
       if (target === except || !target.isAlive || !isZombieTarget(target) || !bodyCentre(target, chest)) continue;
@@ -75,11 +219,11 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
   }
 
   /** Homing: the nearest live zombie within range, inside the cone ahead of the ball's flight, with nothing solid between. */
-  function homingTarget(ball, homing) {
+  function homingTarget(ball: BallisticsBall, homing: BallisticsHoming): BallisticsHitTarget | null {
     const speed = ball.velocity.length();
     if (speed < 1e-6) return null;
     const cosCone = Math.cos(homing.coneDegrees * DEG_TO_RAD);
-    let best = null;
+    let best: BallisticsHitTarget | null = null;
     let bestDistance = homing.range;
     for (const target of shootables) {
       if (!target.isAlive || !isZombieTarget(target) || !bodyCentre(target, chest)) continue;
@@ -95,8 +239,7 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
   }
 
   /** Turn the ball's flight toward its target's chest, at most turnDegreesPerSecond, keeping its speed. */
-  function steer(ball, dt) {
-    const homing = ball.projectile.homing;
+  function steer(ball: BallisticsBall, homing: BallisticsHoming, dt: number): void {
     ball.retarget -= dt;
     if (!ball.homingTarget?.isAlive || ball.retarget <= 0) {
       ball.homingTarget = homingTarget(ball, homing);
@@ -119,23 +262,23 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
     ball.velocity.copy(move).applyAxisAngle(axis, maxTurn).multiplyScalar(speed);
   }
 
-  function reflect(velocity, normal, restitution) {
+  function reflect(velocity: THREE.Vector3, normal: THREE.Vector3, restitution: number): void {
     const along = velocity.dot(normal);
     if (along < 0) velocity.addScaledVector(normal, -2 * along);
     velocity.multiplyScalar(restitution);
   }
 
-  function end(ball) {
+  function end(ball: BallisticsBall): void {
     ball.alive = false;
     ball.onEnd?.({ ball, hits: ball.hits });
   }
 
-  function step(ball, dt) {
+  function step(ball: BallisticsBall, dt: number): void {
     const p = ball.projectile;
     ball.previous.copy(ball.position);
     ball.age += dt;
     ball.sinceHit += dt;
-    if (p.homing) steer(ball, dt);
+    if (p.homing) steer(ball, p.homing, dt);
     ball.velocity.y -= p.gravity * dt;
     const speed = ball.velocity.length();
     if (ball.age >= p.lifeSeconds || speed < p.minSpeed || ball.position.y < -20) { end(ball); return; }
@@ -154,7 +297,7 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
     }
   }
 
-  function bounceOffSurface(ball, result) {
+  function bounceOffSurface(ball: BallisticsBall, result: ReturnType<typeof castShot>): void {
     const p = ball.projectile;
     ball.position.copy(result.point).addScaledVector(result.normal, p.radius * 1.05);
     reflect(ball.velocity, result.normal, p.restitution);
@@ -164,30 +307,31 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
   }
 
   // (zombies 'bounce') off a zombie as off a wall: the zombie isn't touched, and is passed through for rehitSeconds after.
-  function bounceOffZombie(ball, result) {
+  function bounceOffZombie(ball: BallisticsBall, result: ReturnType<typeof castShot>): void {
     const p = ball.projectile;
     ball.position.copy(result.point).addScaledVector(result.normal, p.radius * 1.05);
     reflect(ball.velocity, result.normal, p.restitution);
-    ball.lastTarget = result.target;
+    ball.lastTarget = result.target as BallisticsHitTarget;
     ball.sinceHit = 0;
     ball.bounces += 1;
-    ball.onBounce?.({ point: result.point.clone(), normal: result.normal.clone(), target: result.target, ball });
+    ball.onBounce?.({ point: result.point.clone(), normal: result.normal.clone(), target: result.target as BallisticsHitTarget, ball });
     if (ball.bounces >= p.maxBounces) end(ball);
   }
 
-  function hitZombie(ball, result, direction) {
+  function hitZombie(ball: BallisticsBall, result: ReturnType<typeof castShot>, direction: THREE.Vector3): void {
     const p = ball.projectile;
-    const target = result.target;
+    const target = result.target as BallisticsHitTarget;
+    const part = result.part ?? 'body';
     const point = result.point.clone();
     const normal = result.normal.clone();
     ball.position.copy(point).addScaledVector(normal, p.radius * 1.05);
-    const damage = ball.damageOf({ part: result.part, distance: ball.travelled, target: result.target });
-    const { killed, feedback = 'normal' } = target.takeHit({ damage, part: result.part, point, direction: direction.clone(), impact: ball.impact, weaponId: ball.weaponId,
+    const damage = ball.damageOf ? ball.damageOf({ part, distance: ball.travelled, target }) : 0;
+    const { killed, feedback = 'normal' } = target.takeHit({ damage, part, point, direction: direction.clone(), impact: ball.impact, weaponId: ball.weaponId,
       distance: ball.travelled, bounces: ball.bounces, projectile: ball.id });
-    ball.hits.push({ target, part: result.part, point, normal, distance: ball.travelled, killed, feedback });
+    ball.hits.push({ target, part, point, normal, distance: ball.travelled, killed, feedback });
     ball.lastTarget = target;
     ball.sinceHit = 0;
-    ball.onHit?.({ target, part: result.part, point, normal, killed, feedback, direction: direction.clone(), ball });
+    ball.onHit?.({ target, part, point, normal, killed, feedback, direction: direction.clone(), ball });
     // Where to next: on at the nearest other zombie in view (a lob up and across), else it just bounces off this one.
     const next = p.seekRange > 0 ? nextTarget(ball.position, target, p.seekRange) : null;
     const speed = ball.velocity.length() * p.restitution;
@@ -207,11 +351,11 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
   }
 
   let nextId = 0; // each ball's id: the 'kill' event's projectile (weapon skin feats count kills per ball)
-  return {
+  const api: BallisticsController = {
     list,
 
-    launch({ position, direction, projectile, damageOf, weaponId = null, impact = null, onHit = null, onBounce = null, onEnd = null }) {
-      const ball = {
+    launch({ position, direction, projectile, damageOf, weaponId = null, impact = null, onHit = null, onBounce = null, onEnd = null }: BallisticsLaunchOptions): BallisticsBall {
+      const ball: BallisticsBall = {
         id: ++nextId,
         alive: true,
         position: position.clone(),
@@ -225,7 +369,7 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
       return ball;
     },
 
-    update(dt) {
+    update(dt: number): void {
       for (let i = 0; i < list.length; i++) {
         const ball = list[i];
         const before = ball.position.clone();
@@ -236,8 +380,9 @@ export function createBalls({ colliders, shootables, zombies = 'hit' }) {
     },
 
     /** Play again: every ball in the air is gone (nothing is paid or counted for it). */
-    clear() {
+    clear(): void {
       list.length = 0;
     },
   };
+  return api;
 }

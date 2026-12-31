@@ -246,25 +246,25 @@ src/                    The game. Everything the browser loads starts at boot.js
                         Tags the active sleeve style across all models and makes the cable-knit texture; the styler's add(root) styles a model added later (a
                         skinned gun built on first use).
   weapons/              Guns and the box cutter. Numbers in config/weapons.ts; COMBINED only in gunStats.ts.
-    aim.js              createAim(): ADS state (eased 0..1; blocks sprint, sprint cancels it) and hip-fire spread (base + moving + airborne + per-shot bloom).
+    aim.ts              createAim(): ADS state (eased 0..1; blocks sprint, sprint cancels it) and hip-fire spread (base + moving + airborne + per-shot bloom).
                         applySpread(), applyConeSpread() (pellets), pelletSpreadDegrees(), update(dt, allowAim), reset(). One aim per carried gun; onShot()
                         never lowers ADS.
-    aimAssist.js        createAimAssist(): controller-only (input.device). Picks the visible target nearest the crosshair (sticky) and aims at its chest:
+    aimAssist.ts        createAimAssist(): controller-only (input.device). Picks the visible target nearest the crosshair (sticky) and aims at its chest:
                         slowdown multiplier (read per frame for stick look), rotational follow while a stick is in use, an ADS snap with a cooldown. Runs inside
                         playerGun.update after aim. assistable(shootable): never a dead or spawning one, or one flagged ignoreAimAssist (Sunny).
-    ballistics.js       createBalls({ colliders, shootables, zombies }) -> { list, launch({ position, direction, projectile, damageOf, impact, onHit, onBounce,
+    ballistics.ts       createBalls({ colliders, shootables, zombies }) -> { list, launch({ position, direction, projectile, damageOf, impact, onHit, onBounce,
                         onEnd }), update(dt), clear() }: projectiles under gravity, swept against the world and the zombies. The Tennis Ball Launcher's ball
                         bounces on to the next zombie; projectile.homing steers (the Balloon Launcher). zombies: 'bounce' = bounced off WITHOUT a hit: the
                         instances for rockets (g.rockets) and thrown equipment (g.throwables). Ticked after the zombies, cleared on death and Play again; drawn
                         by fx/ballView.js and fx/rocketView.js.
-    blast.js            The explosion of a gun with `blast` (the Bottle Rocket Bazooka), pure: blastFalloff(distance, blast), findInBlast(centre, blast,
+    blast.ts            The explosion of a gun with `blast` (the Bottle Rocket Bazooka), pure: blastFalloff(distance, blast), findInBlast(centre, blast,
                         colliders, shootables) (live zombies nearest first; a wall shields), selfBlastDamage(...) (your own burst, x stats.ownBlastDamage, never
-                        lethal from full; the Hi-Vis Vest makes you blast-proof). Per-zombie damage = gunStats.hitDamage with hit.blastDistance; playerGun.js
+                        lethal from full; the Hi-Vis Vest makes you blast-proof). Per-zombie damage = gunStats.hitDamage with hit.blastDistance; playerGun.ts
                         reports 'gunBlast', whose listener applies selfDamage.
-    coneBlast.js        The cone attack of a gun with `cone` (the Leaf Blower; Return to Sender's blast): findInCone(origin, dir, cone, colliders, shootables)
+    coneBlast.ts        The cone attack of a gun with `cone` (the Leaf Blower; Return to Sender's blast): findInCone(origin, dir, cone, colliders, shootables)
                         (in range and angle, no wall between, height-forgiving), blowAway(zombie, origin, cone, distance) (staggerAway + applySlip; bosses
                         refuse, a Mascot is shoved less), createBlastPay(everyPulses) (the +10 once per payEverySeconds per zombie, not per pulse).
-    fuel.js             The fuel tank of a gun with `fuel` (the Leaf Blower): createFuel(), tickFuel(state, cfg, dt, { fired, level, capacity }) -> units to add
+    fuel.ts             The fuel tank of a gun with `fuel` (the Leaf Blower): createFuel(), tickFuel(state, cfg, dt, { fired, level, capacity }) -> units to add
                         (refills itself after regenDelay; running dry LOCKS the trigger until restartAt), resetFuel(). The tank's LEVEL is the weapon's
                         `magazine`, so the HUD, RESTOCK-O-MATIC and Build-A-Blaster work on it unchanged.
     gunStats.ts         THE gun maths, the only place damage is computed: hitDamage(def, hit, index, stats, chargeScale, target) (damage x head x falloff x
@@ -272,29 +272,29 @@ src/                    The game. Everything the browser loads starts at boot.js
                         roundDamageScale(def, round) (by the round the TARGET spawned in), applyInstantKillDamage, resolveGun(base, mods) (upgrades as data: {
                         id, modifiers: [{ stat: 'falloff.start', op: 'set'|'add'|'mul', value }] }, applied set, add, mul; a bad stat path throws; counts
                         rounded whole; returns a copy with .base / .mods / .modList). Layers: base config -> mods -> player stats -> per hit.
-    hitscan.js          castShot(origin, dir, range, colliders, shootables, maxTargets = 1): one ray vs world colliders and shootables' hitboxes -> the first
+    hitscan.ts          castShot(origin, dir, range, colliders, shootables, maxTargets = 1): one ray vs world colliders and shootables' hitboxes -> the first
                         hit (target/part/point/normal) + `hits` (every shootable hit, nearest first, up to maxTargets, all in front of the first wall), `end`,
                         `endNormal`. Defines the "shootable" interface (hitboxes, isAlive, takeHit, splatColors).
-    melee.js            createMelee(): the box cutter: a swing that lunges at a target in range and hits the nearest in a cone (walls block;
+    melee.ts            createMelee(): the box cutter: a swing that lunges at a target in range and hits the nearest in a cone (walls block;
                         stats.meleeHalfAngleDegrees, meleeMaxTargets; damage x meleeDamageMultiplier x meleeUpgradeDamage). Cancels reload; isBusy blocks the
                         gun; takeHit({ melee: true }), so kills count as melee.
     muzzleFlash.js      createMuzzleFlash(cfg): 2 sprites (orange burst + additive core, random twist/size) + hand and world lights (always in the scene at 0,
                         so no shader recompile). Depth-tested, 9 cm in front of the muzzle; in ADS it goes wide and flat, below the crosshair.
-    playerGun.js        createPlayerGun(): the LOADOUT (2 slots, each { base, mods, def = resolveGun(base, mods), weapon, aim }); gameplay reads slot.def.
+    playerGun.ts        createPlayerGun(): the LOADOUT (2 slots, each { base, mods, def = resolveGun(base, mods), weapon, aim }); gameplay reads slot.def.
                         setMods(id, mods) re-resolves a carried gun (ammo kept/clipped), modsFor(id); mods survive ammo buys, not replacement or a new run.
                         give(def): owned = refill, free slot = add + switch, full = replace the gun in hand. Switching (switchWeapon / weapon1 / weapon2;
                         gunWeights): no shooting or aiming meanwhile, cancels reloads. owns(id), weaponFor(id), requestReload(), `weapon` / `aim` / `def`. Fires
                         hitscan, pellets (all rays first: one hit marker, one 'shot'), fireCone, rockets (g.rockets) and the scope sway; recoil, viewmodel,
                         sound and splatter the same tick; reload events play as the reload clock passes them.
-    returnToSender.js   Return to Sender's accepted-return lethal hit and its cardboard/stamp feedback, for the blast (playerGun.js fireCone, every returnable
+    returnToSender.js   Return to Sender's accepted-return lethal hit and its cardboard/stamp feedback, for the blast (playerGun.ts fireCone, every returnable
                         zombie within cone.killRange; bosses and Mascots take hitDamage's big hit) and the hand return. Kill events carry weaponId
                         'returnToSender'.
     scope.js            The real scope of a gun with `scope` (the Stargazer 3000), DOM-free: scopeOverlay(scope, aimAmount) -> 0..1 (hud.setScope; the gun isn't
-                        drawn at 1), scopeSwayOffset, createScopeSway() -> update(dt, scope, aim, crouched) = the per-tick change playerGun.js adds to the view,
+                        drawn at 1), scopeSwayOffset, createScopeSway() -> update(dt, scope, aim, crouched) = the per-tick change playerGun.ts adds to the view,
                         so the drift is real and lowering the scope hands it back.
     skinPalette.js      resolveGunColors(def, skinId): maps the skin's shared roles onto every gun's model colour keys, with weapon config and gunPalettes.js
                         defaults as fallback.
-    upgrades.js         Upgrades -> mods (pure): withTier(base, mods, tierId) / withRenewals(base, mods, count) / withAttachment(base, mods, id) return a NEW
+    upgrades.ts         Upgrades -> mods (pure): withTier(base, mods, tierId) / withRenewals(base, mods, count) / withAttachment(base, mods, id) return a NEW
                         mod list (ids 'tier', 'attachment:<slot>'; other mods untouched); tierOf, nextTier, renewalsOf, attachmentsOf, soundVariantOf, tierById,
                         attachmentById; attachmentFits(base, id); attachmentLines / tierLines / renewalLines (an upgrade in words). EFFECTS = each effect as
                         this gun's stat changes. Apply with gun.setMods.
@@ -303,7 +303,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         hip -> ADS pose, reload pose, recoil springs (fire(aimAmount, def), dryFire(def), jolt()), sway, bob, breathing, landing dip, sprint
                         pose, melee. update(frameTime, camera, { weapon, shownDef, switchLower, aimAmount, meleeProgress, player }), `worldLight`,
                         getMuzzleWorldPosition(), reset().
-    weapon.js           Weapon class (pure state): ammo, fire cooldown + click buffer, reload. update({ triggerPressed, triggerHeld, reloadPressed, blocked })
+    weapon.ts           Weapon class (pure state): ammo, fire cooldown + click buffer, reload. update({ triggerPressed, triggerHeld, reloadPressed, blocked })
                         -> 'fire' | 'empty' | null, by fireMode: 'auto' while held, 'burst' 3 shots a press, 'charge' a full shot when the scan completes
                         (letting go cancels). `shellReload` reloads shell by shell and the trigger interrupts it. The cooldown keeps the leftover tick fraction
                         (real rate = fireInterval). refill(), isFull; `fuel` for a fuel gun.
@@ -351,8 +351,8 @@ src/                    The game. Everything the browser loads starts at boot.js
       warrantyTrim.js   The Extended Warranty on the gun: the barrel collar (chunkier by tier, studs for Renewals) and a swinging grip tag. Sizes and metals:
                         config/gunStyle.js.
   zombies/              Zombies: behaviour, crowd, navigation, models. Types and tuning: config/zombies.ts; health and mix: config/economy.ts.
-    bosses/             One behaviour + look per boss (config/bosses.ts; game/bossDirector.js schedules them). A behaviour is created with the zombie and
-                        reports phases (onPhase); the shared zombie.js charge, buffs, holds and control hook do the rest.
+    bosses/             One behaviour + look per boss (config/bosses.ts; game/bossDirector.ts schedules them). A behaviour is created with the zombie and
+                        reports phases (onPhase); the shared zombie.ts charge, buffs, holds and control hook do the rest.
       anchorTenant.js   createAnchorTenantBehavior(...): THE ANCHOR TENANT (secret Boss Rush Round 6 eldritch boss): hovering orbit, Clearance Rifts,
                         Dead-Channel Bolts, Phase 2+ Broadcast Beam & Spatial Blink + Signal Nova, and 3-phase Mannequin manifestations.
       anchorTenantArt.js Procedural CanvasTexture art kit for THE ANCHOR TENANT (Channel 86 CRT eye, static overlays, and broadcast telegraphs).
@@ -435,13 +435,13 @@ src/                    The game. Everything the browser loads starts at boot.js
     tankDeath.js        A kill in the Build-A-Blaster room flying into the Stuffing Tank (visual; the kill is already paid).
     warmupModels.js     buildWarmupZombies(): one model of every zombie type, Mascot costume (plain and gold) and boss, hidden, for fx/shaderWarmup.js to draw
                         once; never in the game. warmupTypes().
-    zombie.js           Zombie class (shootable; `round` = the round it spawned in). States spawning -> chasing -> windup -> swing -> chasing / dead; steering
+    zombie.ts           Zombie class (shootable; `round` = the round it spawned in). States spawning -> chasing -> windup -> swing -> chasing / dead; steering
                         to its surround slot or along its own lane (spacing, queueing, circleAroundPlayer). Hooks other systems use: applyBuff / applyHold /
                         applySlow / applySlip / applyVulnerable / applyConfusion / applyBurn / applyRungUp (timed, source-bound), staggerAway, `detour` (Spill
                         Cleanup), `control` (a behaviour takes over movement: the Shoplifter, bosses), `loot`, type.charge (the shared charge: Cart Pusher, the
                         Last Customer), `winded`, chaseSounds() / playSound() through ctx.onSound. The Mascot sheds its helmet at half health; Captain Coupon
                         walks back for it (updateReclaim).
-    zombieManager.js    createZombieManager(): spawn(typeId, at, { variant, gold, nearest, fanOwner, healthMultiplier, spawnPoints }) -> zombie or null (no safe
+    zombieManager.ts    createZombieManager(): spawn(typeId, at, { variant, gold, nearest, fanOwner, healthMultiplier, spawnPoints }) -> zombie or null (no safe
                         point: the round waits): open zones only, >= minSpawnDistance away, clear of bodies, a local pool by route cost, markers off cooldown;
                         health = zombieHealthFor x getHealthMultiplier (overtime); a Mascot's costume is picked after the point, then the gold roll. update:
                         surround slots (rings round the player, on its own side until you stand still) -> zombie updates -> overlaps -> keep the player out ->
@@ -467,7 +467,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     bagDrops.js         createBagDrops() (g.bagDrops): a bag-carrying zombie sometimes drops a shopping bag with one of Kevin's items (config/kiosk.js bagDrops:
                         a product charge or a Bubble Wrap layer, never the Sentry), only something you have ROOM for; walk over it to take it. One bag at a
                         time. Emits bagDrop / bagTaken; `status` feeds ui/bagMarker.js.
-    bossDirector.js     createBossDirector(): picks debut rounds (never a zombie type's or Mascot costume's; bossIntroRounds, isEncoreRound; bossTiming) or a
+    bossDirector.ts     createBossDirector(): picks debut rounds (never a zombie type's or Mascot costume's; bossIntroRounds, isEncoreRound; bossTiming) or a
                         gauntlet order (game/runRules.ts), spawns one or more bosses (`active`, `actives`, `bossMaxConcurrent`, `bossSpawnFallback`), holds the
                         round open while bosses are pending, owns each encounter's behaviour and emits 'bossSpawn' (encore: true for an encore), 'bossPhase',
                         'bossDefeated'. book(round, idOrIds) (saved in `schedule`), summon(id, at) (debug, the test range's pen). Each active boss's slow reports
@@ -512,7 +512,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         shutterSounds, core/haptics, fx/doorOpenView.
     equipment.js        createEquipment() (g.equipment): Kiosk Kevin's equipment, a player system like melee. Two pockets (lethal, tactical), each ONE product
                         with charges: give(id, count) (same kind adds, another replaces), refill / fill(). A tap throws along the view on `throwables`
-                        (weapons/ballistics.js, zombies 'bounce'); isBusy blocks the gun and the box cutter; refused while switching, vaulting, swinging, in a
+                        (weapons/ballistics.ts, zombies 'bounce'); isBusy blocks the gun and the box cutter; refused while switching, vaulting, swinging, in a
                         menu or dead. updateThrown(dt) runs the fuses and landings (game/equipment/: Soda Bomb burst, Glitter Bomb, Sparkler Cake, the Sentry:
                         one out at a time, 'sentryDeployed' / 'sentryExpired'). Damage uses source 'equipment' (pays only through 'kill', never 'hit'; never
                         anything without a type or with noRewards). targetsNear(point, radius, floorTolerance), live (fx/throwableView.js), status, detonate(id,

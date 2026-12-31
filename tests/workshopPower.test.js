@@ -10,7 +10,7 @@ import { upgrades } from '../src/config/upgrades.js';
 import { economy } from '../src/config/economy.ts';
 import { workshopRitual, workshopStuffings, workshopHearts, stuffingLook, buildOf } from '../src/config/workshop.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
-import { buildModifiers, withTier } from '../src/weapons/upgrades.js';
+import { buildModifiers, withTier } from '../src/weapons/upgrades.ts';
 import { statusGlow } from '../src/zombies/statusTint.js';
 
 const Y = LAYOUT.hallway.height + .3;

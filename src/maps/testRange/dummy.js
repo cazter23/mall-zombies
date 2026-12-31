@@ -2,7 +2,7 @@
 // PRACTICE DUMMY (debug / test range only)
 // A shop mannequin on a stand that you can shoot. Separate head and body
 // hitboxes, a floating health bar, tips over when "killed", then pops back up.
-// Implements the "shootable" interface described in weapons/hitscan.js, which
+// Implements the "shootable" interface described in weapons/hitscan.ts, which
 // zombies will implement too.
 // =============================================================================
 

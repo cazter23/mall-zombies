@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { guide as cfg, guideEntries, guideSections, guideStage, incentiveEntries } from '../config/guide.js';
 import { powerUps } from '../config/powerUps.js';
-import { Zombie } from '../zombies/zombie.js';
+import { Zombie } from '../zombies/zombie.ts';
 import { lostFound } from '../config/lostFound.js';
 import { lostFoundProgress } from '../game/lostFound.js';
 import { buildLostPropertyModel } from '../game/features/lostProperty.js';

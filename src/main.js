@@ -47,7 +47,7 @@ import { settingPresets } from './config/settings.js';
 import { createSettingsMenu } from './ui/settingsMenu.js';
 import { createControlsMenu } from './ui/controlsMenu.js';
 import { createGame } from './game/createGame.js';
-import { tierById, tierOf, renewalsOf, attachmentsOf } from './weapons/upgrades.js';
+import { tierById, tierOf, renewalsOf, attachmentsOf } from './weapons/upgrades.ts';
 import { upgrades } from './config/upgrades.js';
 import { gunStyle } from './config/gunStyle.js';
 import { buildOf, qualityById, workshopStuffings } from './config/workshop.js';
@@ -210,7 +210,7 @@ const damageIndicators = createDamageIndicatorQueue({
   getCameraYaw: () => camera.rotation.y,
   getPlayerPosition: () => player.position,
 });
-// (charge: a charge gun winding up hums on the pad, the Barcode Scanner's scan: weapons/weapon.js chargeProgress)
+// (charge: a charge gun winding up hums on the pad, the Barcode Scanner's scan: weapons/weapon.ts chargeProgress)
 const haptics = createHaptics({ gamepad, input, state: game, health, events: g.events, charge: () => (game.over ? 0 : gun.weapon.chargeProgress) });
 const saleTags = createSaleTagView(scene, g);
 

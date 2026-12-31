@@ -7,7 +7,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { economy } from '../src/config/economy.ts';
 import { createPricing } from '../src/game/pricing.ts';
-import { renewalsOf, tierOf, withRenewals, withTier } from '../src/weapons/upgrades.js';
+import { renewalsOf, tierOf, withRenewals, withTier } from '../src/weapons/upgrades.ts';
 
 function fixture() {
   const t = headlessGame(), { g } = t;

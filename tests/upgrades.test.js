@@ -1,4 +1,4 @@
-// Gun upgrades (weapons/upgrades.js + config/upgrades.js): Extended Warranty tiers and store attachments,
+// Gun upgrades (weapons/upgrades.ts + config/upgrades.js): Extended Warranty tiers and store attachments,
 // as mods on a carried gun. What each does to every gun, how they stack, that guns keep their ROLES
 // (tests/balance.test.js) at every tier and with any one attachment, and that upgrades live and die
 // with the carried gun in the real game.
@@ -10,7 +10,7 @@ import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { resolveGun, damageFalloff } from '../src/weapons/gunStats.ts';
 import {
   TIER_IDS, tierOf, nextTier, attachmentsOf, attachmentFits, withTier, withAttachment,
-} from '../src/weapons/upgrades.js';
+} from '../src/weapons/upgrades.ts';
 import { createPricing } from '../src/game/pricing.ts';
 import { sustainedDps } from '../tools/balance.js';
 import { headlessGame } from './helpers/headlessGame.js';

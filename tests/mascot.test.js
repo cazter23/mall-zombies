@@ -5,8 +5,8 @@ import { dt, headlessGame } from './helpers/headlessGame.js';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.js';
 import { mascotFoamColors, zombieTypes } from '../src/config/zombies.ts';
-import { castShot } from '../src/weapons/hitscan.js';
-import { Zombie } from '../src/zombies/zombie.js';
+import { castShot } from '../src/weapons/hitscan.ts';
+import { Zombie } from '../src/zombies/zombie.ts';
 
 const type = zombieTypes.mascot;
 const mix = economy.zombieMix.mascot;

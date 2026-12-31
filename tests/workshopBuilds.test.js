@@ -9,7 +9,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual, workshopStuffings, workshopHearts, stuffingLook, todayCount, buildOf } from '../src/config/workshop.js';
 import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { gunPower, cycleSeconds } from '../src/weapons/gunStats.ts';
-import { withTier, withAttachment } from '../src/weapons/upgrades.js';
+import { withTier, withAttachment } from '../src/weapons/upgrades.ts';
 import { sustainedDps } from '../tools/balance.js';
 
 const Y = LAYOUT.hallway.height + .3;

@@ -10,7 +10,7 @@
 // =============================================================================
 
 import { upgrades } from '../../config/upgrades.js';
-import { attachmentById, attachmentFits, attachmentLines, attachmentsOf, withAttachment } from '../../weapons/upgrades.js';
+import { attachmentById, attachmentFits, attachmentLines, attachmentsOf, withAttachment } from '../../weapons/upgrades.ts';
 import { gunBusyReason } from '../interactions.js';
 
 const inventories = new WeakMap();

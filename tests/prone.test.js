@@ -7,7 +7,7 @@ import { feel } from '../src/config/feel.js';
 import { overlapsSolid } from '../src/world/collision.js';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { zombieTypes } from '../src/config/zombies.ts';
-import { Zombie } from '../src/zombies/zombie.js';
+import { Zombie } from '../src/zombies/zombie.ts';
 import { createPlayerBody } from '../src/player/body.ts';
 import { createGamepad } from '../src/core/gamepad.ts';
 import { Input } from '../src/core/input.ts';

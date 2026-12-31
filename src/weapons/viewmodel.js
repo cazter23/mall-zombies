@@ -39,7 +39,7 @@ import { createMuzzleFlash } from './muzzleFlash.js';
 import { buildOf, workshopStuffings } from '../config/workshop.js';
 import { kiosk } from '../config/kiosk.js';
 import { createUpgradeVisuals } from './models/upgradeParts.js';
-import { tierOf, attachmentsOf, renewalsOf } from './upgrades.js';
+import { tierOf, attachmentsOf, renewalsOf } from './upgrades.ts';
 import { applyMetalSheen } from '../fx/metalSheen.js';
 
 const DEG_TO_RAD = Math.PI / 180;

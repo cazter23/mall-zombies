@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
-import { Zombie } from '../src/zombies/zombie.js';
+import { Zombie } from '../src/zombies/zombie.ts';
 import { createZombieModel } from '../src/zombies/zombieModel.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } from '../src/config/economy.ts';
@@ -240,7 +240,7 @@ test('the real game and mall: a Cart Pusher in the hallway runs over a player st
 // --- BUG: after a miss the pusher slumps over its cart and the tipped cart fills the view; the hitboxes used to stay
 // where a standing zombie is, so shots at what you SEE (the slumped head, the cart) passed through it. ---
 test('after a crash the hitboxes follow what you see: the slumped head and the tipped cart can be shot', async () => {
-  const { castShot } = await import('../src/weapons/hitscan.js');
+  const { castShot } = await import('../src/weapons/hitscan.ts');
   const t = fixture(9);
   assert.ok(t.until('charging'));
   t.player.position.x = 1.5; // dodge

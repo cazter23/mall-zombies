@@ -16,7 +16,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { workshopRitual, workshopStuffings, qualityById } from '../src/config/workshop.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
-import { withTier, withRenewals, buildModifiers, TIER_IDS } from '../src/weapons/upgrades.js';
+import { withTier, withRenewals, buildModifiers, TIER_IDS } from '../src/weapons/upgrades.ts';
 import { expectedShotDamage, sustainedDps } from './balance.js';
 
 const AT_METRES = 5;

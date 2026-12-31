@@ -7,7 +7,7 @@ import { upgrades } from '../src/config/upgrades.js';
 import { workshopStuffings, workshopHearts } from '../src/config/workshop.js';
 import { gunStyle } from '../src/config/gunStyle.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
-import { buildModifiers } from '../src/weapons/upgrades.js';
+import { buildModifiers } from '../src/weapons/upgrades.ts';
 
 const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 function lab(hex) {

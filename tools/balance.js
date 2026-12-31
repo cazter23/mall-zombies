@@ -12,7 +12,7 @@
 //
 //   cycleSeconds(def)              one trigger cycle (a burst counts as one cycle)
 //   magazineSeconds(def)           emptying a full magazine: first shot to last shot (the last shot's recovery
-//                                  overlaps the reload, as in weapon.js)
+//                                  overlaps the reload, as in weapon.ts)
 //   reloadSeconds(def)             a full reload from empty (shell-by-shell aware; a fuel tank: the time to refill it)
 //   expectedShotDamage(def, m, o)  average damage of one trigger pull (all pellets) at m meters
 //   sustainedDps(def, m, o)        damage per second over magazine + reload, at m meters
@@ -25,7 +25,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { applyConeSpread, pelletSpreadDegrees } from '../src/weapons/aim.js';
+import { applyConeSpread, pelletSpreadDegrees } from '../src/weapons/aim.ts';
 import { hitDamage, cycleSeconds } from '../src/weapons/gunStats.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { feel } from '../src/config/feel.js';
