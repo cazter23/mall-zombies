@@ -10,7 +10,7 @@ import { bossVouchers } from '../src/config/bosses.js';
 import { hasStatNumber } from '../src/config/effectWords.js';
 import { overlapsSolid } from '../src/world/collision.js';
 import { createNavigation } from '../src/zombies/navigation.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 
 function fixture() {
   const t = headlessGame();

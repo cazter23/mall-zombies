@@ -7,7 +7,7 @@
 // Every number a page quotes is read from the config it describes, so a balance change can't leave the guide lying.
 // No page pays anything: the guide is a record, not a perk.
 // =============================================================================
-import { zombieTypes, mascotTypes, mascotGoldTypes, mascotVariants, mascotGold } from './zombies.js';
+import { zombieTypes, mascotTypes, mascotGoldTypes, mascotVariants, mascotGold } from './zombies.ts';
 import { bossTypes, bossVouchers } from './bosses.js';
 import { powerUps } from './powerUps.js';
 import { economy } from './economy.js';

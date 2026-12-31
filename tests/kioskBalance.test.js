@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { headlessGame } from './helpers/headlessGame.js';
 import { economy } from '../src/config/economy.js';
 import { kiosk } from '../src/config/kiosk.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import {
   ROUND_INCOME, priceShare, damagePerPoint, ammoDamagePerPoint, sodaBomb, hitsToDeath, wrapShare, maxLayers, layerStrength, equipmentPower,
 } from '../tools/kioskBalance.js';

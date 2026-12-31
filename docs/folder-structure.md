@@ -44,7 +44,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     bosses.js           The bosses: debut windows (none for the booked-only Last Customer), parking markers, wave timing (bossTiming, encores), combat and
                         control tuning, bossComfort, PA lines (introBanner, encoreBanner pools, phases, defeatBanner), bossSpectacle, the Janitor's Wet Floor,
                         the Last Customer's `cart`. Kill values and health: economy.js.
-    bossRush.js         BOSS RUSH MODE: tuning, menu/HUD/receipt/PA copy, per-run `rules` preset (5-boss gauntlet + secret Round 6 Anchor Tenant ambush, boss HP
+    bossRush.ts         BOSS RUSH MODE: tuning, menu/HUD/receipt/PA copy, per-run `rules` preset (5-boss gauntlet + secret Round 6 Anchor Tenant ambush, boss HP
                         round curve, +1,500 clear bonus, guaranteed `stockroomDelivery` drop, Round 7+ double-boss Overtime), and the Grand Atrium `stage` layout built by maps/mall/arenas.js.
     careerStats.js      Career schema versions, recent-run limit and accuracy record threshold.
     challengeBoard.js   The Challenges tab and the challenge tracker: maxPins (3), the pins' storage key/version, the board's words, slot tags, the tracker's
@@ -192,7 +192,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     workshop.js         Build-A-Blaster: workshopRitual (time, qualities, stages, loaner, PA), orderForm, workshopReach, workshopStuffings (+ stuffingBlurb,
                         stuffingLook: zombies/statusTint.js), workshopHearts, todayCount (bins open a round), the names (workshopNames, comboName, survivorLine,
                         certificateSubtitle), qualityFor / nextQualityFor / stageFor, buildOf(mods) (a gun's finished build), gunLabel(def), paLine.
-    zombies.js          zombieTypes (per type: speed, size, hitboxes, attack, timings, colours, splatter, sounds, introBanner): shopper, shoplifter (theft,
+    zombies.ts          zombieTypes (per type: speed, size, hitboxes, attack, timings, colours, splatter, sounds, introBanner): shopper, shoplifter (theft,
                         lootMarker), mallWalker, cartPusher (charge), mannequin, and the Mascot: one base + `mascotVariants` (the costumes, each with one tuning
                         block: reclaim / popBlast / melt / saltPatch), mascotPicking, mascotGold; each costume resolves once into mascotTypes[id] /
                         mascotGoldTypes[id]. Also zombieSoundCues, zombieCrowd, zombieSpawn, zombieConfusion, zombieFailsafe, zombieNav.
@@ -350,7 +350,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         to its tip).
       warrantyTrim.js   The Extended Warranty on the gun: the barrel collar (chunkier by tier, studs for Renewals) and a swinging grip tag. Sizes and metals:
                         config/gunStyle.js.
-  zombies/              Zombies: behaviour, crowd, navigation, models. Types and tuning: config/zombies.js; health and mix: config/economy.js.
+  zombies/              Zombies: behaviour, crowd, navigation, models. Types and tuning: config/zombies.ts; health and mix: config/economy.js.
     bosses/             One behaviour + look per boss (config/bosses.js; game/bossDirector.js schedules them). A behaviour is created with the zombie and
                         reports phases (onPhase); the shared zombie.js charge, buffs, holds and control hook do the rest.
       anchorTenant.js   createAnchorTenantBehavior(...): THE ANCHOR TENANT (secret Boss Rush Round 6 eldritch boss): hovering orbit, Clearance Rifts,
@@ -923,7 +923,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         Bomb's geyser, the Glitter Bomb's cloud, 'airHornBlast', a Bubble Wrap pop on 'armourHit', the Sentry's flash and 'sentryExpired'): a
                         ring to each one's real reach and a comic word. clear() on 'runReset', dispose().
     lightPool.js        A fixed number of real point lights shared out among the map's lamps.
-    lootView.js         Big spinning gold coins over every live zombie holding your points (zombie.loot), so the thief stands out (config/zombies.js
+    lootView.js         Big spinning gold coins over every live zombie holding your points (zombie.loot), so the thief stands out (config/zombies.ts
                         shoplifter.lootMarker).
     metalSheen.js       Something for metal to reflect: a tiny gradient (config/look.js metalSheen) baked once and given to metal materials only (metalness >=
                         minMetalness, no envMap), after static batching. Without it steel, chrome and brass render nearly black.

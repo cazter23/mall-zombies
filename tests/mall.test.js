@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildMall } from '../src/maps/mall/mall.js';
 import { createNavigation } from '../src/zombies/navigation.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { economy } from '../src/config/economy.js';
 import { feel } from '../src/config/feel.js';
 import { overlapsSolid } from '../src/world/collision.js';

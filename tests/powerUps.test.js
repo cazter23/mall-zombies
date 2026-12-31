@@ -9,7 +9,7 @@ import { weapons } from '../src/config/weapons.js';
 import { createPlayerStats } from '../src/player/stats.js';
 import { headlessGame } from './helpers/headlessGame.js';
 import { Zombie } from '../src/zombies/zombie.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { economy } from '../src/config/economy.js';
 import { createPowerUpView } from '../src/fx/powerUpView.js';
 import { bossComfort, bossVouchers } from '../src/config/bosses.js';

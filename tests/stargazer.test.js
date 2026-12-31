@@ -10,7 +10,7 @@ import { economy } from '../src/config/economy.js';
 import { clawMachine } from '../src/config/clawMachine.js';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { scopeOverlay } from '../src/weapons/scope.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { buildWeaponModel } from '../src/weapons/models/index.js';
 import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
 

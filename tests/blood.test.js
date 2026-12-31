@@ -8,7 +8,7 @@ import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs th
 import { createEffects } from '../src/fx/effects.js';
 import { feel } from '../src/config/feel.js';
 import { settingDefs } from '../src/config/settings.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 
 const FX = feel.effects.blood;
 const GREEN = zombieTypes.shopper.splatColors;

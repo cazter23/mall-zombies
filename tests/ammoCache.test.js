@@ -12,7 +12,7 @@ import { economy } from '../src/config/economy.js';
 import { feel } from '../src/config/feel.js';
 import { overlapsSolid } from '../src/world/collision.js';
 import { createNavigation } from '../src/zombies/navigation.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 
 const ctx = new Proxy({}, {
   get: (target, key) => (key in target ? target[key] : (target[key] = () => ctx)),

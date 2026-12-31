@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { Zombie } from '../src/zombies/zombie.js';
 import { createZombieModel } from '../src/zombies/zombieModel.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } from '../src/config/economy.js';
 import { createRounds } from '../src/game/rounds.js';
 import { pointsForHit } from '../src/game/wallet.js';

@@ -24,7 +24,7 @@
 //     profile = optional [[s, y], ...]: the surface height at distance s along it (default: a straight line).
 // =============================================================================
 
-import { zombieNav } from '../config/zombies.js';
+import { zombieNav } from '../config/zombies.ts';
 import { perf } from '../config/performance.js';
 import { colliderSignature } from '../world/collision.js';
 

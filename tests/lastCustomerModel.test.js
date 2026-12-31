@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { bossTypes } from '../src/config/bosses.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { lastCustomerLook } from '../src/config/lastCustomerLook.js';
 import { Zombie } from '../src/zombies/zombie.js';
 import { castShot } from '../src/weapons/hitscan.js';

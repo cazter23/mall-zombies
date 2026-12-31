@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createNavigation } from '../src/zombies/navigation.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 
 function seeded(seed) {
   let a = seed >>> 0;

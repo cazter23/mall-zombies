@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.js';
 import { economy } from '../src/config/economy.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { powerUps as incentives } from '../src/config/powerUps.js';
 import { createPlayerStats } from '../src/player/stats.js';
 import { createPricing } from '../src/game/pricing.js';

@@ -6,7 +6,7 @@ import { seededRandom } from '../../world/textures.js';
 import { createParkingDetailKit } from './parkingDetailKit.js';
 import { paintAccessible, paintCampaign } from '../../world/paintedInteriors.js';
 import { concourse } from '../../config/concourse.js';
-import { zombieTypes } from '../../config/zombies.js';
+import { zombieTypes } from '../../config/zombies.ts';
 import { buildCart } from '../../zombies/cartModel.js';
 
 export function buildParkingDetails({ kit, looks }) {

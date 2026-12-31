@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
-import { mascotFoamColors } from '../config/zombies.js';
+import { mascotFoamColors } from '../config/zombies.ts';
 import { makePoolTexture } from '../world/textures.js';
 import { makeSoftFootprint } from '../world/atmosphereTextures.js';
 import { rampHeightAt } from '../world/collision.js';

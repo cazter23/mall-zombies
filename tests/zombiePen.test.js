@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
 import { feel } from '../src/config/feel.js';
-import { zombieTypes, mascotVariants } from '../src/config/zombies.js';
-import { zombieFailsafe } from '../src/config/zombies.js';
+import { zombieTypes, mascotVariants } from '../src/config/zombies.ts';
+import { zombieFailsafe } from '../src/config/zombies.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 const holdTicks = Math.ceil(feel.interact.holdSeconds / dt) + 1;

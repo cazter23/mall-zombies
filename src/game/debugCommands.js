@@ -19,7 +19,7 @@ import { debug } from '../config/debug.js';
 import { kiosk } from '../config/kiosk.js';
 import { gunSkin, skins, skinDebug, challengeDebug } from '../config/skins.js';
 import { weapons } from '../config/weapons.js';
-import { mascotTypes, zombieTypes } from '../config/zombies.js';
+import { mascotTypes, zombieTypes } from '../config/zombies.ts';
 import { bossTypes } from '../config/bosses.js';
 import { MASCOT_VARIANT_IDS } from '../zombies/mascotVariants.js';
 import { armourDefaults } from '../player/stats.js';

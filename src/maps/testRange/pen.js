@@ -15,7 +15,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { zombieTypes, mascotVariants } from '../../config/zombies.js';
+import { zombieTypes, mascotVariants } from '../../config/zombies.ts';
 import { bossTypes } from '../../config/bosses.js';
 import { economy } from '../../config/economy.js';
 import { createBenchForm } from './benchForm.js';

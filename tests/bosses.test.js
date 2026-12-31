@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { bossTypes } from '../src/config/bosses.js';
 import { economy, zombieCountForRound, zombieHealthForRound } from '../src/config/economy.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { chooseBossSchedule } from '../src/game/bossDirector.js';
 import { weapons } from '../src/config/weapons.js';
 

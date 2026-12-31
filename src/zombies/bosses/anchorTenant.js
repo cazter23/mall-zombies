@@ -20,7 +20,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { bossRush } from '../../config/bossRush.js';
+import { bossRush } from '../../config/bossRush.ts';
 import { anchorTenantLook } from '../../config/anchorTenantLook.js';
 import { overlapsSolid } from '../../world/collision.js';
 import {

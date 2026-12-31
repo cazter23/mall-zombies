@@ -8,7 +8,7 @@
 // in the whole mall's bests; each arena keeps its own best round and run count under `arenas` ({ [id]: { best, runs } }).
 import { CAREER_STATS_VERSION, PREVIOUS_CAREER_STATS_VERSION, RECENT_RUN_LIMIT, ACCURACY_RECORD_MIN_SHOTS } from '../config/careerStats.js';
 import { arenas, arenaById } from '../config/arenas.js';
-import { bossRush } from '../config/bossRush.js';
+import { bossRush } from '../config/bossRush.ts';
 
 export const CAREER_STATS_KEY = 'sunsetGalleria.careerStats';
 export { CAREER_STATS_VERSION, RECENT_RUN_LIMIT, ACCURACY_RECORD_MIN_SHOTS };

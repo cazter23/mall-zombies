@@ -12,7 +12,7 @@ import { createZombieModel, buildClerkFigure, ANATOMY_GEOMETRIES } from '../src/
 import { applyZombieRim } from '../src/zombies/zombieRim.js';
 import { batchStatic } from '../src/world/staticBatch.js';
 import { Zombie } from '../src/zombies/zombie.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 
 const SLOTS = [['tops', 'top'], ['bottoms', 'bottom'], ['shoes', 'shoes'], ['patterns', 'pattern'], ['builds', 'build']];
 const WEIGHTED = [['hair', 'hair'], ['headwear', 'headwear'], ['eyewear', 'eyewear'], ['held', 'held'], ['extras', 'extra']];

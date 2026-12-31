@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } from '../src/config/economy.js';
 import { feel } from '../src/config/feel.js';
-import { mascotFoamColors, zombieTypes } from '../src/config/zombies.js';
+import { mascotFoamColors, zombieTypes } from '../src/config/zombies.ts';
 import { castShot } from '../src/weapons/hitscan.js';
 import { Zombie } from '../src/zombies/zombie.js';
 

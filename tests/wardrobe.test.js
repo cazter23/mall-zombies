@@ -10,7 +10,7 @@ import { powerUps } from '../src/config/powerUps.js';
 import { wardrobeItems, statBetter } from '../src/config/wardrobe.js';
 import { hasStatNumber } from '../src/config/effectWords.js';
 import { weapons } from '../src/config/weapons.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { aimAssist as assistCfg } from '../src/config/controls.js';
 import { createAim } from '../src/weapons/aim.js';
 import { createAimAssist } from '../src/weapons/aimAssist.js';

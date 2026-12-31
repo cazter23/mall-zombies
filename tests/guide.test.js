@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { guideEntries, guideSections, guideEntry, guideEntryId, guideStage, guideStorage, guideNotices, guideDebug, incentiveEntries, incentiveEntry } from '../src/config/guide.js';
-import { zombieTypes, mascotTypes, mascotGoldTypes } from '../src/config/zombies.js';
+import { zombieTypes, mascotTypes, mascotGoldTypes } from '../src/config/zombies.ts';
 import { bossTypes } from '../src/config/bosses.js';
 import { economy } from '../src/config/economy.js';
 import { createEvents } from '../src/game/events.ts';

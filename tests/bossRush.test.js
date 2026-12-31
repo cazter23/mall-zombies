@@ -1,4 +1,4 @@
-// BOSS RUSH MODE (config/bossRush.js, g.setMode('bossRush'), Grand Atrium stage):
+// BOSS RUSH MODE (config/bossRush.ts, g.setMode('bossRush'), Grand Atrium stage):
 // Stage isolation & fixture geometry, 5-boss gauntlet + boss HP curve + supply drops,
 // Victory screen + double-boss Overtime, Save & Quit round-trip, Career Stats isolation,
 // and Run Mode chooser / Continue / Receipt UI wiring.
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { menuDom } from './helpers/menuDom.js';
-import { bossRush } from '../src/config/bossRush.js';
+import { bossRush } from '../src/config/bossRush.ts';
 import { DEFAULT_RUN_RULES, resolveRunRules } from '../src/game/runRules.ts';
 import { createSkinSave } from '../src/game/skinSave.js';
 import { closingRewards } from '../src/config/skins.js';

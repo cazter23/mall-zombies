@@ -6,8 +6,684 @@
 // scales with the round. Logic in src/zombies/ reads these; never hardcode.
 // =============================================================================
 
+export type Vec2 = [number, number];
+export type Vec3 = [number, number, number];
+
+export type ZombieTypeId =
+  | 'shopper'
+  | 'shoplifter'
+  | 'mallWalker'
+  | 'cartPusher'
+  | 'mannequin'
+  | 'mascot';
+
+export type MascotVariantId =
+  | 'sirWaffles'
+  | 'captainCoupon'
+  | 'poppyCorn'
+  | 'scoops'
+  | 'twisty';
+
+export interface ZombieBannerConfig {
+  kicker: string;
+  text: string;
+}
+
+export interface ZombieSoundConfig {
+  name: string;
+  maxDistance?: number;
+  profile?: string;
+  interval?: number;
+  jitter?: number;
+  chance?: number;
+  vocalChance?: number;
+  minGap?: number;
+}
+
+export interface ZombieSoundsConfig {
+  shuffle?: ZombieSoundConfig;
+  groan?: ZombieSoundConfig;
+  step?: ZombieSoundConfig;
+  huff?: ZombieSoundConfig;
+  winded?: ZombieSoundConfig;
+  flee?: ZombieSoundConfig;
+  telegraph?: ZombieSoundConfig;
+  crash?: ZombieSoundConfig;
+  release?: ZombieSoundConfig;
+  approach?: ZombieSoundConfig;
+  headPop?: ZombieSoundConfig;
+  howl?: ZombieSoundConfig;
+  windup?: ZombieSoundConfig;
+  [slot: string]: ZombieSoundConfig | undefined;
+}
+
+export interface ZombieSoundCuesConfig {
+  windup: ZombieSoundConfig;
+  bossEntrance: ZombieSoundConfig;
+}
+
+export interface ZombieGaitConfig {
+  walk?: number;
+  jog?: number;
+  run?: number;
+  [gait: string]: number | undefined;
+}
+
+export interface ZombieGaitChanceRow {
+  fromRound: number;
+  walk?: number;
+  jog?: number;
+  run?: number;
+}
+
+export interface ZombieModelScaleConfig {
+  width: number;
+  height: number;
+}
+
+export interface ZombieHitboxConfig {
+  bodyHalfWidth?: number;
+  bodyBottom?: number;
+  bodyTop?: number;
+  headHalfSize?: number;
+  headBottom?: number;
+  headTop?: number;
+}
+
+export interface ZombieAttackConfig {
+  startRange: number;
+  range: number;
+  moveSpeedFraction: number;
+  closeInBrakeDistance: number;
+  missRecoverSeconds: number;
+  turnSpeed: number;
+  windupSeconds: number;
+  windupShrinkPerRound: number;
+  minWindupSeconds: number;
+  slamSeconds: number;
+  swingSeconds: number;
+  recoverSeconds: number;
+  damage: number;
+  hitHalfAngleDegrees: number;
+  reachHeight: number;
+  armsRaisedRadians: number;
+  armsSlammedRadians: number;
+}
+
+export interface ZombieWalkAnimationConfig {
+  style?: string;
+  strideLength: number;
+  legSwing: number;
+  armBob?: number;
+  armSwing?: number;
+  armHang?: number;
+  elbowBend?: number;
+  torsoTwist?: number;
+  torsoSway: number;
+  headLoll: number;
+  hunch: number;
+  runLean: number;
+}
+
+export interface ZombieWindedAnimationConfig {
+  hunch: number;
+  armAngle: number;
+  elbowBend: number;
+  breathRate: number;
+  breathAmount: number;
+}
+
+export interface ZombieWindedConfig {
+  standSeconds: number;
+  slowSeconds: number;
+  slowSpeedFraction: number;
+}
+
+export interface ZombieOutfitConfig {
+  tracksuitColors: number[];
+  stripeColor: number;
+  headbandColors: number[];
+  wristbandColor: number;
+  fannyPackColors: number[];
+  fannyPackChance: number;
+}
+
+export interface ZombieTheftConfig {
+  fraction: number;
+  min: number;
+  max: number;
+  roundTo: number;
+  fleeSpeed: number;
+  fleeSeconds: number;
+}
+
+export interface ZombieTheftPaConfig {
+  kicker: string;
+  theft: string[];
+  recovered: string[];
+  escaped: string[];
+}
+
+export interface ZombieTheftSoundsConfig {
+  theft: string;
+  recovered: string;
+}
+
+export interface ZombieLootMarkerConfig {
+  radius: number;
+  thickness: number;
+  above: number;
+  spin: number;
+  bob: number;
+  color: number;
+  rimColor: number;
+}
+
+export interface ZombieChargeConfig {
+  minRange: number;
+  maxRange: number;
+  laneHalfWidth: number;
+  laneCheckHeight: number;
+  telegraphSeconds: number;
+  telegraphTurnSpeed: number;
+  speed: number;
+  acceleration: number;
+  overshootMeters: number;
+  maxMeters: number;
+  noseReach: number;
+  hitPadding: number;
+  hitHalfWidth: number;
+  damage: number;
+  knockback: number;
+  checkSeconds: number;
+  hitRecoverSeconds: number;
+  crashSeconds: number;
+  crashDamageTakenMultiplier: number;
+  cooldownSeconds: number;
+}
+
+export interface ZombieCartConfig {
+  frameColor: number;
+  handleColor: number;
+  bumperColor: number;
+  wheelColor: number;
+  contents: number[];
+  contentsCount: [number, number];
+  width: number;
+  depth: number;
+  basketBottom: number;
+  basketTop: number;
+  handleY: number;
+  handleZ: number;
+  [key: string]: unknown;
+}
+
+export interface ZombieCartAnimationConfig {
+  armAngle: number;
+  hunch: number;
+  telegraphShake: number;
+  telegraphCrouch: number;
+  chargeLean: number;
+  crashTilt: number;
+  crashSlump: number;
+  [key: string]: number;
+}
+
+export interface ZombieCartHitboxConfig {
+  headReach: number;
+  torsoShare: number;
+  cartFrom: number;
+  cartTo: number;
+  cartHalfWidth: number;
+  cartBottom: number;
+  cartTop: number;
+}
+
+export interface ZombieObservationConfig {
+  releaseSeconds: number;
+  edgePadding: number;
+  edgeReleasePadding: number;
+  sampleHeights: number[];
+}
+
+export interface ZombiePlasticConfig {
+  color?: number;
+  jointColor?: number;
+  tagColor?: number;
+  roughness: number;
+}
+
+export type ZombieSplatColors = number[] & { foam?: boolean };
+
+export interface ZombieCrowdConfig {
+  soundMinGapSeconds: number;
+  separationRadius: number;
+  separationStrength: number;
+  maxCrowdSpeed: number;
+  minSpacing: number;
+  maxSeparationPush: number;
+  laneMaxOffset: number;
+  laneFadeDistance: number;
+  lookAheadMin: number;
+  lookAheadMax: number;
+  queueDistance: number;
+  queueConeDegrees: number;
+  queueSlowdown: number;
+  queueSidestep: number;
+  surroundRadius: number;
+  surroundRings: number;
+  surroundRingSpacing: number;
+  surroundSlotSpacing: number;
+  circleMargin: number;
+  circleLastStretch: number;
+  circleLastStretchMeters: number;
+  surroundSectorDegrees: number;
+  playerStillSpeed: number;
+  wrapAfterStillSeconds: number;
+  wrapSeconds: number;
+  contactGap: number;
+  arriveDistance: number;
+  spawnDustColors: number[];
+  spawnDustCount: number;
+  minSpawnDistance: number;
+}
+
+export interface ZombieSpawnConfig {
+  neighbourhoodCostAllowance: number;
+  nearestCount: number;
+  nearbyChance: number;
+  clearanceGap: number;
+  reuseCooldownSeconds: number;
+}
+
+export interface ZombieConfusionConfig {
+  rangeMeters: number;
+  retargetSeconds: number;
+  floorTolerance: number;
+  speedFraction: number;
+  immuneSeconds: number;
+}
+
+export interface ZombieFailsafeConfig {
+  checkSeconds: number;
+  minMoveMeters: number;
+  ignoreWithinMeters: number;
+  fallOutHeight: number;
+}
+
+export interface ZombieNavConfig {
+  cellSize: number;
+  refreshSeconds: number;
+  extraClearance: number;
+  wallPenalty: number;
+  playerSearchRadius: number;
+  playerFallbackRadius: number;
+  pocketCells: number;
+  floorTolerance: number;
+  rampTolerance: number;
+  linkPenalty: number;
+}
+
+export interface MascotPieceConfig {
+  size: Vec3;
+  at: Vec3;
+}
+
+export interface MascotUniformPieceConfig {
+  color: string;
+  size: Vec3;
+  at: Vec3;
+  tilt?: number;
+}
+
+export interface MascotFacePieceConfig {
+  color: string;
+  size: Vec3;
+  at: number[];
+  tilt?: number;
+  proud?: number;
+}
+
+export interface MascotSaltPieceConfig {
+  size: Vec3;
+  at: Vec2;
+  side: number;
+  tilt: number;
+}
+
+export type MascotPuffPiece = [number, number, number, number, boolean?];
+
+export interface MascotPrintConfig {
+  size?: Vec2;
+  pixels: Vec2;
+  lift: number;
+  ink: string;
+  text?: string;
+  textAt?: Vec2;
+  textSize?: number;
+  symbol?: string;
+  symbolAt?: Vec2;
+  symbolSize?: number;
+  star?: string;
+  lines?: string[];
+}
+
+export interface MascotBadgeConfig {
+  size: Vec3;
+  at: Vec3;
+  color: string;
+  card: number;
+  print: {
+    pixels: Vec2;
+    lift: number;
+    ink: string;
+    star: string;
+    lines: string[];
+  };
+}
+
+export interface MascotHeadConfig {
+  kind: string;
+  helmet: MascotPieceConfig;
+  color: number;
+  grid?: { centers: number[]; rows: number[]; size: Vec3; z: number; color: string };
+  face?: MascotFacePieceConfig[];
+  tilt?: number;
+  bevel?: number;
+  cornerRadius?: number;
+  hole?: { at: Vec2; radius: number };
+  string?: { color: string; radius: number; tube: number; stretch: number; sink: number };
+  print?: MascotPrintConfig;
+  radiusTop?: number;
+  radiusBottom?: number;
+  segments?: number;
+  stripes?: { count: number; color: string; proud: number };
+  rim?: { color: string; height: number; proud: number };
+  puffs?: { color: string; buttered: string; pieces: MascotPuffPiece[] };
+  cone?: {
+    color: string;
+    radiusTop: number;
+    radiusBottom: number;
+    height: number;
+    y: number;
+    segments: number;
+    bands: { color: string; count: number; height: number; proud: number };
+  };
+  scoop?: { radius: number; y: number };
+  drips?: { color: string; width: number; pieces: Vec2[] };
+  sprinkles?: { size: Vec3; pieces: [number, number, number, string][] };
+  cherry?: { color: string; radius: number; y: number };
+  ring?: {
+    radius: number;
+    tubularSegments: number;
+    radialSegments: number;
+    scaleZ: number;
+    points: Vec3[];
+  };
+  arms?: {
+    radius: number;
+    tubularSegments: number;
+    radialSegments: number;
+    scaleZ: number;
+    pairs: Vec3[][];
+  };
+  knot?: { radius: number; widthSegments: number; heightSegments: number; scale: Vec3; at: Vec3 };
+  salt?: { color: string; proud: number; pieces: MascotSaltPieceConfig[] };
+}
+
+export interface MascotLookConfig {
+  colors: Record<string, number>;
+  uniform: MascotUniformPieceConfig[];
+  head: MascotHeadConfig;
+}
+
+export interface MascotRageConfig {
+  seconds: number;
+  shake: number;
+  shakeRate: number;
+}
+
+export interface MascotLeftHelmetsConfig {
+  max: number;
+  turnSpeed: number;
+  settleSeconds: number;
+  wallMargin: number;
+  rayHeight: number;
+}
+
+export interface MascotPoseConfig {
+  radiansPerMeter: number;
+  shambleStride: number;
+  rushStride: number;
+  shambleArm: number;
+  rushArm: number;
+  sway: number;
+  rushLean: number;
+  recoil: number;
+  attackLean: number;
+  deathTip: number;
+  sinkDepth: number;
+  dropTumble: number;
+}
+
+export interface MascotDropConfig {
+  velocity: Vec3;
+  gravity: number;
+  spin: Vec3;
+  tumbleSeconds: number;
+  floorClearance: number;
+  stuffingCount: number;
+  stuffingSeconds: number;
+  stuffingSize: number;
+  stuffingSpeed: number;
+  stuffingUp: number;
+}
+
+export interface MascotSharedConfig {
+  healthFraction: number;
+  exposedSpeed: number;
+  exposedAcceleration: number;
+  exposedTurnSpeed: number;
+  hitKnockbackScale: number;
+  rage: MascotRageConfig;
+  leftHelmets: MascotLeftHelmetsConfig;
+  spawnDepth: number;
+  hipY: number;
+  legX: number;
+  shoulder: Vec3;
+  exposedHead: MascotPieceConfig;
+  torso: MascotPieceConfig;
+  thigh: MascotPieceConfig;
+  boot: MascotPieceConfig;
+  sleeve: MascotPieceConfig;
+  mitt: MascotPieceConfig;
+  colors: Record<string, number>;
+  zombieFace: MascotFacePieceConfig[];
+  pose: MascotPoseConfig;
+  drop: MascotDropConfig;
+}
+
+export interface MascotReclaimConfig {
+  walkSpeed: number;
+  reachRadius: number;
+  reclaimSeconds: number;
+  reclaimHealthFraction: number;
+  maxReclaims: number;
+  guardRadius: number;
+  giveUpSeconds: number;
+  line: ZombieBannerConfig;
+  lift: {
+    reachShare: number;
+    bend: number;
+    armsReach: number;
+    armsHold: number;
+    rise: number;
+  };
+}
+
+export interface MascotPopBlastConfig {
+  zombieRadius: number;
+  stunSeconds: number;
+  knockback: number;
+  drag: number;
+  playerRadius: number;
+  playerShove: number;
+  butterSeconds: number;
+  floorTolerance: number;
+  chestHeight: number;
+  burst: { colors: number[]; count: number };
+}
+
+export interface MascotMeltConfig {
+  dropEvery: number;
+  exposedDropEvery: number;
+  minSpacing: number;
+  radius: number;
+  lifeSeconds: number;
+  fadeSeconds: number;
+  maxPuddles: number;
+  slowFactor: number;
+  floorTolerance: number;
+  lift: number;
+  opacity: number;
+  segments: number;
+  colors: number[];
+}
+
+export interface MascotSaltPatchConfig {
+  radius: number;
+  speedFraction: number;
+  sprintDrainPerSecond: number;
+  lifeSeconds: number;
+  fadeSeconds: number;
+  maxPatches: number;
+  floorTolerance: number;
+  lift: number;
+  opacity: number;
+  dustOpacity: number;
+  dustColor: number;
+  dustSegments: number;
+  crystalCount: number;
+  crystalSpread: number;
+  crystalSizeMin: number;
+  crystalSizeMax: number;
+  crystalHeightMin: number;
+  crystalHeightMax: number;
+  crystalColors: number[];
+  sound: string;
+  volume: number;
+  stepMeters: number;
+  entryStepMeters: number;
+  zombieStepMeters: number;
+  zombieEntryStepMeters: number;
+  maxDistance: number;
+  minSpeed: number;
+  maxStepSpeed: number;
+}
+
+export interface MascotVariantConfig extends MascotLookConfig {
+  name: string;
+  unlockRound: number;
+  homeZones: string[];
+  introBanner: ZombieBannerConfig;
+  helmetPopLine: ZombieBannerConfig;
+  reclaim?: MascotReclaimConfig;
+  popBlast?: MascotPopBlastConfig;
+  melt?: MascotMeltConfig;
+  saltPatch?: MascotSaltPatchConfig;
+}
+
+export interface MascotTypeConfig extends MascotSharedConfig, MascotLookConfig {
+  variant?: MascotVariantId;
+  helmet: MascotPieceConfig;
+  helmetPopLine: ZombieBannerConfig;
+  badge?: MascotBadgeConfig;
+  reclaim?: MascotReclaimConfig;
+  popBlast?: MascotPopBlastConfig;
+  melt?: MascotMeltConfig;
+  saltPatch?: MascotSaltPatchConfig;
+}
+
+export interface MascotPickingConfig {
+  homeWeight: number;
+}
+
+export interface MascotGoldConfig {
+  fromRound: number;
+  chance: number;
+  healthMultiplier: number;
+  palette: { gold: number; bright: number; black: number };
+  brightAbove: number;
+  spawnLine: ZombieBannerConfig;
+  badge: MascotBadgeConfig;
+}
+
+export interface ZombieTypeConfig {
+  id: string;
+  speed: number;
+  speedVariation: number;
+  gaits: ZombieGaitConfig | null;
+  gaitsByRound: ZombieGaitChanceRow[] | null;
+  acceleration: number;
+  turnSpeed: number;
+  radius: number;
+  height: number;
+  modelScale?: ZombieModelScaleConfig;
+  hitbox: ZombieHitboxConfig;
+  attack: ZombieAttackConfig;
+  walkAnimation: ZombieWalkAnimationConfig;
+  windedAnimation?: ZombieWindedAnimationConfig;
+  spawnSeconds: number;
+  flinchSeconds: number;
+  fallSeconds: number;
+  corpseSeconds: number;
+  sinkSeconds: number;
+  skinColors: number[];
+  shirtColors: number[];
+  pantsColors: number[];
+  hairColors: number[];
+  bagColors: number[];
+  bagChance: number;
+  eyeColor: number;
+  shoeColor: number;
+  bagBandColor: number;
+  splatColors: ZombieSplatColors;
+  deathSplatCount: number;
+  sounds: ZombieSoundsConfig;
+  introBanner?: ZombieBannerConfig;
+  winded?: ZombieWindedConfig;
+  outfit?: ZombieOutfitConfig;
+  theft?: ZombieTheftConfig;
+  beanieColors?: number[];
+  pa?: ZombieTheftPaConfig;
+  theftSounds?: ZombieTheftSoundsConfig;
+  lootMarker?: ZombieLootMarkerConfig;
+  charge?: ZombieChargeConfig;
+  cart?: ZombieCartConfig;
+  cartAnimation?: ZombieCartAnimationConfig;
+  cartHitbox?: ZombieCartHitboxConfig;
+  observation?: ZombieObservationConfig;
+  plastic?: ZombiePlasticConfig;
+  mascot?: MascotTypeConfig;
+  variant?: MascotVariantId;
+  name?: string;
+  gold?: boolean;
+  guaranteedDrop?: boolean;
+}
+
+export interface ResolvedMascotTypeConfig extends ZombieTypeConfig {
+  variant: MascotVariantId;
+  name: string;
+  mascot: MascotTypeConfig;
+}
+
+export interface MascotGoldTypeConfig extends ResolvedMascotTypeConfig {
+  gold: boolean;
+  guaranteedDrop: boolean;
+}
+
 // Round-1 zombie: a slow, shambling shopper.
-const shopper = {
+const shopper: ZombieTypeConfig = {
   id: 'shopper',
   speed: 2.0, // m/s, a shamble: 40% of the player's walking speed (5). The base ("walk") gait.
   speedVariation: 0.15, // each zombie gets +/- this fraction so a crowd doesn't move in lockstep
@@ -117,7 +793,7 @@ const shopper = {
 // not your sprint) but fragile (65% health: economy.zombieMix), a bit slimmer to hit, and WINDED
 // after every swing: it stops, hands on knees, panting, then follows at half speed for a moment.
 // That pause is your opening. Anything not listed here is the same as the Shopper.
-const mallWalker = {
+const mallWalker: ZombieTypeConfig = {
   ...shopper,
   id: 'mallWalker',
   speed: 5.4, // m/s: faster than your walk (5) and backpedal (3.5), slower than your sprint (8)
@@ -190,7 +866,7 @@ const mallWalker = {
 // hit is lighter, but a hit STEALS your points (theft below; game/shoplifting.js): then it runs off through the mall, away from you,
 // with a gold loot marker over it (fx/lootView.js). Kill it before it gets away and the points come back (and its kill pays as usual);
 // if it's still alive after fleeSeconds it's gone, and so are they. Anything not listed here is the same as the Shopper.
-const shoplifter = {
+const shoplifter: ZombieTypeConfig = {
   ...shopper,
   id: 'shoplifter',
   speed: 3.6, // m/s: a jog, under your backpedal (5 x 0.78 = 3.9): it doesn't outrun you, it waits for you to get careless
@@ -247,7 +923,7 @@ const shoplifter = {
 // head down), then CHARGES in a straight line. The direction locks at the end of the telegraph, so a sidestep
 // dodges it. A miss means it overshoots and crashes (into a wall or skids out): stunned over its cart and taking
 // extra damage. That's your opening. Tanky (1.8x health: economy.zombieMix). Anything not listed = the Shopper.
-const cartPusher = {
+const cartPusher: ZombieTypeConfig = {
   ...shopper,
   id: 'cartPusher',
   speed: 2.0, // walks at a shopper's shamble...
@@ -329,7 +1005,7 @@ const cartPusher = {
 
 // A mannequin's splatter is plastic chips, not gore: flagged `foam` so the Red splatter setting keeps its colours.
 const mannequinSplat = Object.assign([0xe9dfc8, 0xcfc3aa], { foam: true });
-const mannequin = {
+const mannequin: ZombieTypeConfig = {
   ...shopper, id: 'mannequin', speed: 5.8, speedVariation: 0,
   gaits: null, gaitsByRound: null, acceleration: 16,
   observation: { releaseSeconds: .3, edgePadding: 2, edgeReleasePadding: 5, sampleHeights: [1.6, 1.1] },
@@ -347,10 +1023,10 @@ const mannequin = {
 // costumes (mascotVariants below). Every costume shares this foam body, its rig and the three beats: an armoured
 // approach -> the helmet pops off at half health -> it shakes, then rushes. A costume brings its own looks and lines,
 // and changes ONE beat (its tuning block: reclaim, popBlast, melt, saltPatch). Shared numbers live here; a costume's own in its entry.
-export const mascotFoamColors = [0xfff1cd, 0xfff9eb, 0xe6d9b9];
+export const mascotFoamColors: number[] = [0xfff1cd, 0xfff9eb, 0xe6d9b9];
 const mascotHipY = 0.72;
-const mascotTorso = { size: [0.72, 0.68, 0.52], at: [0, 0.34, 0] };
-const mascotBase = {
+const mascotTorso: MascotPieceConfig = { size: [0.72, 0.68, 0.52], at: [0, 0.34, 0] };
+const mascotBase: Omit<ZombieTypeConfig, 'mascot'> & { mascot: MascotSharedConfig } = {
   ...shopper,
   id: 'mascot',
   speed: 1.35,
@@ -425,8 +1101,8 @@ const mascotBase = {
 //   head     the helmet: kind (zombies/mascotHeads.js builds it), helmet { size, at } (the main block; its meshes are the
 //            head hitbox), color (its foam) and that kind's own pieces
 //   + the costume's own tuning block (the one beat it changes), read as zombie.type.mascot.<block>
-export const mascotPicking = { homeWeight: 3 };
-export const mascotVariants = {
+export const mascotPicking: MascotPickingConfig = { homeWeight: 3 };
+export const mascotVariants: Record<MascotVariantId, MascotVariantConfig> = {
   // The Food Court's foam breakfast knight: the baseline, no twist.
   sirWaffles: {
     name: 'Sir Waffles',
@@ -741,18 +1417,32 @@ export const mascotVariants = {
 
 // One resolved zombie type per costume, built ONCE here: the shared type deep-merged with the costume (id stays 'mascot',
 // plus `variant: '<id>'` and `name`), so every zombie.type.mascot.* read works whatever the costume. Nothing per spawn.
-const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-function mergeDeep(base, over) {
-  const out = { ...base };
+type UnknownRecord = Record<string, unknown>;
+const isPlainObject = (value: unknown): value is UnknownRecord =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+function mergeDeep<T extends object>(base: T, over: UnknownRecord): T {
+  const out = { ...base } as UnknownRecord;
+  const baseRecord = base as unknown as UnknownRecord;
   for (const [key, value] of Object.entries(over)) {
-    out[key] = isPlainObject(value) && isPlainObject(base[key]) ? mergeDeep(base[key], value) : value;
+    const baseValue = baseRecord[key];
+    out[key] = isPlainObject(value) && isPlainObject(baseValue) ? mergeDeep(baseValue, value) : value;
   }
-  return out;
+  return out as T;
 }
-function resolveMascot(id, { name, unlockRound: _unlock, homeZones: _home, introBanner, ...costume }) {
-  return mergeDeep(mascotBase, { variant: id, name, introBanner, mascot: { ...costume, helmet: costume.head.helmet } });
+function resolveMascot(
+  id: MascotVariantId,
+  { name, unlockRound: _unlock, homeZones: _home, introBanner, ...costume }: MascotVariantConfig,
+): ResolvedMascotTypeConfig {
+  return mergeDeep(mascotBase, {
+    variant: id,
+    name,
+    introBanner,
+    mascot: { ...costume, helmet: costume.head.helmet },
+  }) as ResolvedMascotTypeConfig;
 }
-export const mascotTypes = Object.fromEntries(Object.entries(mascotVariants).map(([id, costume]) => [id, resolveMascot(id, costume)]));
+export const mascotTypes: Record<MascotVariantId, ResolvedMascotTypeConfig> = Object.fromEntries(
+  Object.entries(mascotVariants).map(([id, costume]) => [id, resolveMascot(id as MascotVariantId, costume)]),
+) as Record<MascotVariantId, ResolvedMascotTypeConfig>;
 
 // EMPLOYEE OF THE MONTH: from fromRound each Mascot has `chance` to come as the gold version of its costume (the zombie
 // manager rolls it after the costume; never two alive at once). Tougher (healthMultiplier on top of the Mascot's 5x),
@@ -760,7 +1450,7 @@ export const mascotTypes = Object.fromEntries(Object.entries(mascotVariants).map
 // pays through the same queue as a boss's reward, outside the drop meter.
 // The gold version of a costume: suit gold, trim and boots black, the helmet's foam gold, every other costume colour bright
 // gold if it is light (luminance >= brightAbove) or black, plus the name badge on its chest. The green zombie inside stays.
-export const mascotGold = {
+export const mascotGold: MascotGoldConfig = {
   fromRound: 15,
   chance: 0.08,
   healthMultiplier: 1.25,
@@ -772,30 +1462,39 @@ export const mascotGold = {
     print: { pixels: [256, 154], lift: 0.006, ink: '#1d1626', star: '#e0aa22', lines: ['EMPLOYEE', 'OF THE MONTH'] } },
 };
 const zombieColors = new Set(Object.keys(mascotBase.mascot.colors)); // (the face under the helmet)
-const luminance = (hex) => (0.2126 * ((hex >> 16) & 255) + 0.7152 * ((hex >> 8) & 255) + 0.0722 * (hex & 255)) / 255;
-function gild(type) {
+const luminance = (hex: number): number => (0.2126 * ((hex >> 16) & 255) + 0.7152 * ((hex >> 8) & 255) + 0.0722 * (hex & 255)) / 255;
+function gild(type: ResolvedMascotTypeConfig): MascotGoldTypeConfig {
   const { palette, brightAbove, badge } = mascotGold;
-  const colors = {};
+  const colors: Record<string, number> = {};
   for (const [name, hex] of Object.entries(type.mascot.colors)) {
     if (!zombieColors.has(name)) colors[name] = luminance(hex) >= brightAbove ? palette.bright : palette.black;
   }
   Object.assign(colors, { suit: palette.gold, trim: palette.black, boot: palette.black, [badge.color]: badge.card });
-  return mergeDeep(type, { gold: true, guaranteedDrop: true, mascot: { colors, head: { color: palette.gold }, badge } });
+  return mergeDeep(type, { gold: true, guaranteedDrop: true, mascot: { colors, head: { color: palette.gold }, badge } }) as MascotGoldTypeConfig;
 }
-export const mascotGoldTypes = Object.fromEntries(Object.entries(mascotTypes).map(([id, type]) => [id, gild(type)]));
+export const mascotGoldTypes: Record<MascotVariantId, MascotGoldTypeConfig> = Object.fromEntries(
+  Object.entries(mascotTypes).map(([id, type]) => [id, gild(type)]),
+) as Record<MascotVariantId, MascotGoldTypeConfig>;
 
 // zombieTypes.mascot is Sir Waffles (the round-10 costume): what an unpicked Mascot wears, and the type's intro banner.
-export const zombieTypes = { shopper, shoplifter, mallWalker, cartPusher, mannequin, mascot: mascotTypes.sirWaffles };
+export const zombieTypes: Record<Exclude<ZombieTypeId, 'mascot'>, ZombieTypeConfig> & { mascot: ResolvedMascotTypeConfig } = {
+  shopper,
+  shoplifter,
+  mallWalker,
+  cartPusher,
+  mannequin,
+  mascot: mascotTypes.sirWaffles,
+};
 
 // How a crowd moves together: spacing, queueing, spreading out, surrounding the player.
 // The cues every zombie shares (a type's own sounds.windup replaces it): the arms going up for a swing within reach, and a
 // boss walking in (game/createGame.js on 'bossSpawn': a store's door chime, from where the boss is). config/audio.js recipes.
-export const zombieSoundCues = {
+export const zombieSoundCues: ZombieSoundCuesConfig = {
   windup: { name: 'zombieLunge', maxDistance: 5, profile: 'cue' },
   bossEntrance: { name: 'bossEntrance', maxDistance: 90, profile: 'boss' },
 };
 
-export const zombieCrowd = {
+export const zombieCrowd: ZombieCrowdConfig = {
   // Sounds from several zombies at once: the same sound never plays twice within this many seconds.
   soundMinGapSeconds: 0.15,
 
@@ -847,7 +1546,7 @@ export const zombieCrowd = {
 };
 
 // New spawns follow the player without requiring additional authored map zones.
-export const zombieSpawn = {
+export const zombieSpawn: ZombieSpawnConfig = {
   neighbourhoodCostAllowance: 30, // eligible routes may cost this much more than the cheapest one
   nearestCount: 4, // nearby branch picks randomly among this many lowest-cost markers
   nearbyChance: 0.5, // otherwise pick randomly across the local neighbourhood
@@ -856,7 +1555,7 @@ export const zombieSpawn = {
 };
 
 // Build-A-Blaster's Glitter (zombies/confusion.js). How long and how hard come from the stuffing (config/workshop.js).
-export const zombieConfusion = {
+export const zombieConfusion: ZombieConfusionConfig = {
   rangeMeters: 6, // how far it looks for another zombie to fight
   retargetSeconds: .4,
   floorTolerance: 1, // zombies further apart in height than this are on different floors
@@ -867,14 +1566,14 @@ export const zombieConfusion = {
 // Flow-field pathfinding on a flat grid (ground floor only, until the navmesh in step 7).
 // Stuck-zombie failsafe (like BO3's round_spawn_failsafe): a zombie far from the player that has
 // barely moved, or can't reach them, rises again at a spawn point with the same health.
-export const zombieFailsafe = {
+export const zombieFailsafe: ZombieFailsafeConfig = {
   checkSeconds: 10, // how often each zombie is checked
   minMoveMeters: 1.0, // moved less than this since the last check = stuck
   ignoreWithinMeters: 5, // zombies this close to the player are never rescued (crowding/attacking is fine)
   fallOutHeight: -10, // below this, rescued straight away
 };
 
-export const zombieNav = {
+export const zombieNav: ZombieNavConfig = {
   cellSize: 0.5, // meters per grid cell
   refreshSeconds: 0.2, // how often the "arrows toward the player" are recalculated
   extraClearance: 0.3, // routes prefer to stay this much further from walls (soft: still passable)...

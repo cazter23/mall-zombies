@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
-import { mascotGoldTypes, mascotTypes, mascotVariants } from '../src/config/zombies.js';
+import { mascotGoldTypes, mascotTypes, mascotVariants } from '../src/config/zombies.ts';
 import { createSaltTrail } from '../src/game/saltTrail.js';
 import { createMascotModel } from '../src/zombies/mascotModel.js';
 import { mascotDebutIn, pickMascotVariant } from '../src/zombies/mascotVariants.js';

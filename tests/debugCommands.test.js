@@ -10,7 +10,7 @@ import { debug, keyLabel } from '../src/config/debug.js';
 import { bindings } from '../src/config/controls.js';
 import { economy } from '../src/config/economy.js';
 import { weapons } from '../src/config/weapons.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { attachmentsOf, withAttachment } from '../src/weapons/upgrades.js';
 import { createDebugCommands } from '../src/game/debugCommands.js';

@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { spatialAudio } from '../src/config/spatialAudio.js';
-import { zombieTypes, zombieSoundCues } from '../src/config/zombies.js';
+import { zombieTypes, zombieSoundCues } from '../src/config/zombies.ts';
 import { bossTypes } from '../src/config/bosses.js';
 import { audio } from '../src/config/audio.js';
 import { toListener, distanceGain, occlusionOf, worseLevel } from '../src/audio/spatial.js';

@@ -6,7 +6,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { zombieTypes } from '../config/zombies.js';
+import { zombieTypes } from '../config/zombies.ts';
 
 export function createLootView(scene, zombies) {
   const look = zombieTypes.shoplifter.lootMarker;

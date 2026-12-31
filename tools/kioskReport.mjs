@@ -9,7 +9,7 @@
 
 import { kiosk } from '../src/config/kiosk.js';
 import { economy, zombieHealthFor, zombieHealthForRound } from '../src/config/economy.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { weapons } from '../src/config/weapons.js';
 import { feel } from '../src/config/feel.js';
 import {

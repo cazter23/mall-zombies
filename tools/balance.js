@@ -27,7 +27,7 @@
 import * as THREE from 'three';
 import { applyConeSpread, pelletSpreadDegrees } from '../src/weapons/aim.js';
 import { hitDamage, cycleSeconds } from '../src/weapons/gunStats.ts';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { feel } from '../src/config/feel.js';
 import { seededRandom } from '../src/world/textures.js';
 

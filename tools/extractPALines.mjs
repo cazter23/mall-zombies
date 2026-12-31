@@ -11,7 +11,7 @@ import { dirname, resolve } from 'node:path';
 
 import * as arenas from '../src/config/arenas.js';
 import * as bosses from '../src/config/bosses.js';
-import * as bossRush from '../src/config/bossRush.js';
+import * as bossRush from '../src/config/bossRush.ts';
 import * as clawMachine from '../src/config/clawMachine.js';
 import * as closingTime from '../src/config/closingTime.js';
 import * as economy from '../src/config/economy.js';
@@ -27,7 +27,7 @@ import * as skins from '../src/config/skins.js';
 import * as upgrades from '../src/config/upgrades.js';
 import * as wardrobe from '../src/config/wardrobe.js';
 import * as workshop from '../src/config/workshop.js';
-import * as zombies from '../src/config/zombies.js';
+import * as zombies from '../src/config/zombies.ts';
 
 const MODULES = {
   arenas,

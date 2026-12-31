@@ -8,7 +8,7 @@ import { arenas, ARENA_IDS } from '../src/config/arenas.js';
 import { featuresOf } from '../src/game/features/index.js';
 import * as THREE from 'three';
 import { createNavigation } from '../src/zombies/navigation.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { overlapsSolid } from '../src/world/collision.js';
 import { weapons } from '../src/config/weapons.js';
 import { clawMachine as clawCfg } from '../src/config/clawMachine.js';

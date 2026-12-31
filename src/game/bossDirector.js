@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bossTiming, bossTypes } from '../config/bosses.js';
-import { bossRush } from '../config/bossRush.js';
+import { bossRush } from '../config/bossRush.ts';
 import { economy, maxAliveForRound, zombieCountForRound } from '../config/economy.js';
 import { createJanitorBehavior } from '../zombies/bosses/janitor.js';
 import { createManagerBehavior } from '../zombies/bosses/manager.js';
@@ -9,7 +9,7 @@ import { createInfluencerBehavior } from '../zombies/bosses/influencer.js';
 import { createLastCustomerBehavior } from '../zombies/bosses/lastCustomer.js';
 import { createAnchorTenantBehavior } from '../zombies/bosses/anchorTenant.js';
 import { createEncounterCoordinator } from '../zombies/bosses/encounterCoord.js';
-import * as zombieConfig from '../config/zombies.js';
+import * as zombieConfig from '../config/zombies.ts';
 import { DEFAULT_GAUNTLET_ORDER, DEFAULT_RUN_RULES } from './runRules.ts';
 
 const behaviors = {

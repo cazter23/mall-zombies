@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { economy } from '../src/config/economy.js';
-import { mascotPicking, mascotTypes, mascotVariants, zombieTypes } from '../src/config/zombies.js';
+import { mascotPicking, mascotTypes, mascotVariants, zombieTypes } from '../src/config/zombies.ts';
 import { createRounds } from '../src/game/rounds.js';
 import { seededRandom } from '../src/world/textures.js';
 import { MASCOT_VARIANT_IDS, mascotDebutIn, pickMascotVariant } from '../src/zombies/mascotVariants.js';

@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { createMapKit } from '../../world/mapKit.js';
 import { markCollidersChanged } from '../../world/collision.js';
 import { arenas as config } from '../../config/arenas.js';
-import { bossRush } from '../../config/bossRush.js';
+import { bossRush } from '../../config/bossRush.ts';
 import { upgrades } from '../../config/upgrades.js';
 import { createMallProps } from './props.js';
 import { buildRestockMachine } from './restockMachine.js';

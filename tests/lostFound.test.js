@@ -7,7 +7,7 @@ import { lostFound, lostItem } from '../src/config/lostFound.js';
 import { guideStorage } from '../src/config/guide.js';
 import { feel } from '../src/config/feel.js';
 import { audio } from '../src/config/audio.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createGuideSave } from '../src/game/guideSave.js';
 import { createLostFound, lostFoundProgress } from '../src/game/lostFound.js';

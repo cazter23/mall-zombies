@@ -1,4 +1,4 @@
-import { zombieTypes } from './zombies.js';
+import { zombieTypes } from './zombies.ts';
 import { influencerLook } from './influencerLook.js';
 import { lastCustomerLook } from './lastCustomerLook.js';
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Zombie } from '../src/zombies/zombie.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import {
   economy, zombieHealthForRound, zombieHealthFor, zombieTypeForRound,
 } from '../src/config/economy.js';

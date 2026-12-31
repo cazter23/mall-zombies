@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { createNavigation } from '../src/zombies/navigation.js';
 import { moveAndCollide, markCollidersChanged } from '../src/world/collision.js';
 import { feel } from '../src/config/feel.js';
-import { zombieNav } from '../src/config/zombies.js';
+import { zombieNav } from '../src/config/zombies.ts';
 
 const AGENT = { radius: 0.32, height: 1.75 };
 const dt = 1 / 60;

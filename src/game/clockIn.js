@@ -10,7 +10,7 @@
 // =============================================================================
 
 import { economy } from '../config/economy.js';
-import { bossRush } from '../config/bossRush.js';
+import { bossRush } from '../config/bossRush.ts';
 
 /**
  * @param input   actionDown(action)

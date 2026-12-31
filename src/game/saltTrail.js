@@ -6,7 +6,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { mascotVariants } from '../config/zombies.js';
+import { mascotVariants } from '../config/zombies.ts';
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 

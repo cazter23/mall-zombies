@@ -28,7 +28,7 @@
 
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
-import { zombieConfusion, zombieCrowd, zombieSoundCues } from '../config/zombies.js';
+import { zombieConfusion, zombieCrowd, zombieSoundCues } from '../config/zombies.ts';
 import { workshopStuffings } from '../config/workshop.js';
 import { moveAndCollide } from '../world/collision.js';
 import { createZombieModel } from './zombieModel.js';

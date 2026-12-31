@@ -14,7 +14,7 @@ import { createWallet } from '../src/game/wallet.js';
 import { createFlashSales } from '../src/game/flashSales.js';
 import { overlapsSolid } from '../src/world/collision.js';
 import { createNavigation } from '../src/zombies/navigation.js';
-import { zombieTypes } from '../src/config/zombies.js';
+import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.js';
 import { attachmentFits, attachmentsOf, withAttachment } from '../src/weapons/upgrades.js';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.js';

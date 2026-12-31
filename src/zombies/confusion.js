@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { feel } from '../config/feel.js';
-import { zombieConfusion as cfg } from '../config/zombies.js';
+import { zombieConfusion as cfg } from '../config/zombies.ts';
 import { moveAndCollide } from '../world/collision.js';
 
 const body = { position: null, height: 0 }; // (a zombie, as canHit and wallBetween expect to be told about a target)

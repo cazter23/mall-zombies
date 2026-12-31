@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { closingTime } from '../config/closingTime.js';
-import { bossRush } from '../config/bossRush.js';
+import { bossRush } from '../config/bossRush.ts';
 
 const words = closingTime.receipt.art;
 const brArt = bossRush.receipt.art;

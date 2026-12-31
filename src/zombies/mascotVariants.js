@@ -10,7 +10,7 @@
 // Both take an optional costume table (tests); the game always uses config's.
 // =============================================================================
 
-import { mascotPicking, mascotVariants } from '../config/zombies.js';
+import { mascotPicking, mascotVariants } from '../config/zombies.ts';
 
 export const MASCOT_VARIANT_IDS = Object.keys(mascotVariants);
 

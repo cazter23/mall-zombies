@@ -70,7 +70,7 @@ import { createVanLights } from './fx/vanLights.js';
 import { createBossRushShow } from './fx/bossRushShow.js';
 import { closingTime } from './config/closingTime.js';
 import { arenas as arenaConfig, arenaById } from './config/arenas.js';
-import { bossRush } from './config/bossRush.js';
+import { bossRush } from './config/bossRush.ts';
 import { createLightPool, collectPointLights } from './fx/lightPool.js';
 import { batchStatic, freezeStatic, movedWhileFrozen } from './world/staticBatch.js';
 import { sheenEnvironment, applyMetalSheen, applyMetalSheenTracked, scaleMetalSheen } from './fx/metalSheen.js';

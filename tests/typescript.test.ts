@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bossRush } from '../src/config/bossRush.js';
+import { bossRush } from '../src/config/bossRush.ts';
 import { createEvents } from '../src/game/events.ts';
 import type { EventBus } from '../src/game/events.ts';
 import type { HapticsEvents } from '../src/core/haptics.ts';

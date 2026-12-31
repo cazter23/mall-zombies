@@ -12,7 +12,7 @@ import { createTankDeaths } from './tankDeath.js';
 import { setBakedGeometryCacheLimit, flushBakedGeometryCache } from './shopperBake.js';
 import { perf } from '../config/performance.js';
 import { feel } from '../config/feel.js';
-import { mascotGold, mascotGoldTypes, mascotTypes, zombieTypes, zombieCrowd, zombieFailsafe, zombieSpawn } from '../config/zombies.js';
+import { mascotGold, mascotGoldTypes, mascotTypes, zombieTypes, zombieCrowd, zombieFailsafe, zombieSpawn } from '../config/zombies.ts';
 import { pickMascotVariant } from './mascotVariants.js';
 import { bossTypes, bossSpectacle } from '../config/bosses.js';
 import { economy, zombieHealthFor, maxAliveForRound } from '../config/economy.js';

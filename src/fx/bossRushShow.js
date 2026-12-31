@@ -21,7 +21,7 @@
 
 import * as THREE from 'three';
 import { bossComfort } from '../config/bosses.js';
-import { bossRush } from '../config/bossRush.js';
+import { bossRush } from '../config/bossRush.ts';
 import { look } from '../config/look.js';
 import { fontFor } from '../world/typeKit.js';
 

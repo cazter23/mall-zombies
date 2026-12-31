@@ -8,19 +8,318 @@
 // config/arenas.js ARENA_IDS).
 // =============================================================================
 
+import type { RunRuleOverrides } from '../game/runRules.ts';
+import type { BossTrackKey } from '../audio/scoreSelect.ts';
+
+export type BossRushVec3 = readonly [number, number, number];
+
+export interface BossRushMenuConfig {
+  label: string;
+  description: string;
+  fastestClear: (clock: string) => string;
+  bestRound: (round: number) => string;
+  noBest: string;
+}
+
+export interface BossRushHudConfig {
+  pauseKicker: string;
+  subtitle: (round: number, victoryRound: number, displayVictoryRound?: number) => string;
+}
+
+export interface BossRushReceiptArtConfig {
+  caption: string;
+  slipHead: string;
+  slipItem: string;
+  slipValue: string;
+  slipNote: string;
+}
+
+export interface BossRushReceiptConfig {
+  label: string;
+  value: string;
+  heading: string;
+  stampComplete: string;
+  cashier: string;
+  thanks: string;
+  woreOnShift: string;
+  overtimeLine: string;
+  quitLabel: string;
+  overtimeLabel: string;
+  art: BossRushReceiptArtConfig;
+}
+
+export interface BossRushStatsConfig {
+  title: string;
+  clears: string;
+  fastestClear: string;
+  bestRound: string;
+  noClear: string;
+  wonMark: string;
+  wonTitle: string;
+  newFastestClear: string;
+  newBestRound: string;
+}
+
+export interface BossRushPaLine {
+  kicker: string;
+  text: string;
+  deferToLightUp?: boolean;
+}
+
+export interface BossRushPaConfig {
+  intro: BossRushPaLine;
+  overtime: BossRushPaLine;
+  lastCustomerDefeat: BossRushPaLine;
+  fakeoutVictory: BossRushPaLine;
+  ambushHijack: BossRushPaLine;
+}
+
+export interface BossRushBoutCard {
+  code: string;
+  theme: string;
+  badge: string;
+  accent: string;
+  hex: number;
+  tagline: string;
+  stamp?: string;
+  kicker?: string;
+}
+
+export interface BossRushOpeningCard {
+  kicker: string;
+  title: string;
+  subtitle: string;
+  tagline: string;
+  badge: string;
+  code: string;
+  theme: string;
+  accent: string;
+  seconds: number;
+}
+
+export interface BossRushOpeningConfig {
+  arrivalSeconds: number;
+  lightUpSeconds: number;
+  bulbStepSeconds: number;
+  musicAt: number;
+  clockInAt: number;
+  card: BossRushOpeningCard;
+}
+
+export interface BossRushMarqueeSlot {
+  id: BossTrackKey;
+  short: string;
+  accent: string;
+  hex: number;
+}
+
+export interface BossRushMarqueeConfig {
+  x: number;
+  yBottom: number;
+  yTop: number;
+  zFront: number;
+  zBack: number;
+  width: number;
+  hangerTopY: number;
+  slots: readonly BossRushMarqueeSlot[];
+}
+
+export interface BossRushRadialGlowConfig {
+  apexY: number;
+  baseRadius: number;
+  opacity: number;
+  ringInner: number;
+  ringOuter: number;
+  ringOpacity: number;
+}
+
+export interface BossRushSpotlightConfig extends BossRushRadialGlowConfig {
+  durationSeconds: number;
+  fadeSeconds: number;
+}
+
+export type BossRushBossTrackerConfig = BossRushRadialGlowConfig;
+
+export interface BossRushDefeatBurstConfig {
+  count: number;
+  speed: number;
+  ringRadius: number;
+  ringSeconds: number;
+}
+
+export interface BossRushStageGrade {
+  exposure: number;
+  tint: BossRushVec3;
+  saturation: number;
+  contrast: number;
+  vignette: number;
+  fog: number;
+  fogColor: number;
+  level: number;
+}
+
+export type BossRushStageGradeKey =
+  | BossTrackKey
+  | 'arrival'
+  | 'intermission'
+  | 'intro'
+  | 'hijack'
+  | 'lockdown'
+  | 'anchorTenantPhase3'
+  | 'overtime'
+  | 'victory';
+
+export interface BossRushWorldLight {
+  dusk: number;
+  skylightColor: number;
+  skylightEmissive: number;
+  skylightIntensity: number;
+  shaftColor: number;
+  shaftOpacity: number;
+  lampColor: number;
+  lampIntensity: number;
+  beams: readonly number[];
+  beamOpacity: number;
+}
+
+export type BossRushWorldLightKey =
+  | BossTrackKey
+  | 'arrival'
+  | 'intermission'
+  | 'blackout'
+  | 'hijack'
+  | 'lockdown'
+  | 'anchorTenantPhase3'
+  | 'overtime'
+  | 'victory';
+
+export interface BossRushSearchlightsConfig {
+  corners: readonly BossRushVec3[];
+  length: number;
+  radius: number;
+}
+
+export interface BossRushFinaleConfig {
+  collapseBursts: readonly number[];
+  collapseColors: readonly number[];
+  flashAt: number;
+  flashPeakSeconds: number;
+  flashFadeSeconds: number;
+  fountainBursts: readonly number[];
+  burstCount: number;
+  burstColors: readonly number[];
+  fadeFrom: number;
+  receiptSeconds: number;
+  fadeOutSeconds: number;
+  fadeZIndex: number;
+}
+
+export interface BossRushStageSpawn {
+  id: string;
+  at: BossRushVec3;
+  balcony?: boolean;
+  fountain?: boolean;
+}
+
+export interface BossRushShowConfig {
+  fountainCenter: BossRushVec3;
+  fountainFloodSpots: readonly BossRushVec3[];
+  stageSpawns: readonly BossRushStageSpawn[];
+  minSpawnDistanceFromPlayer: number;
+  spotlight: BossRushSpotlightConfig;
+  bossTracker: BossRushBossTrackerConfig;
+  defeatBurst: BossRushDefeatBurstConfig;
+  marquee: BossRushMarqueeConfig;
+  boutCardSeconds: number;
+  openingShow: BossRushOpeningConfig;
+  boutCards: Record<BossTrackKey, BossRushBoutCard> & { overtime: BossRushBoutCard };
+  stageGrades: Record<BossRushStageGradeKey, BossRushStageGrade>;
+  worldLights: Record<BossRushWorldLightKey, BossRushWorldLight>;
+  searchlights: BossRushSearchlightsConfig;
+  victoryShow: BossRushFinaleConfig;
+}
+
+export interface BossRushStageSpawnPoint {
+  id: string;
+  at: BossRushVec3;
+}
+
+export interface BossRushStageDeskConfig {
+  along: 'x' | 'z';
+  center: number;
+  wallAt: number;
+  facing: number;
+  floorY: number;
+}
+
+export interface BossRushStageWardrobeConfig {
+  x: number;
+  wallZ: number;
+  facing: number;
+  floorY: number;
+}
+
+export interface BossRushStageWallBuyConfig {
+  id: string;
+  weapon: string;
+  at: BossRushVec3;
+  normal: BossRushVec3;
+}
+
+export interface BossRushStageAttachmentDisplayConfig {
+  id: string;
+  along: 'x' | 'z';
+  center: number;
+  wallAt: number;
+  facing: number;
+  floorY: number;
+  style: string;
+  width: number;
+  bottom: number;
+  top: number;
+  title: string;
+  titleColor: string;
+  items: readonly string[];
+}
+
+export interface BossRushStageConfig {
+  id: string;
+  name: string;
+  zones: readonly string[];
+  playerSpawn: { at: BossRushVec3; yaw: number };
+  spawns: readonly BossRushStageSpawnPoint[];
+  desk: BossRushStageDeskConfig;
+  wardrobeMachine: BossRushStageWardrobeConfig;
+  wallBuys: readonly BossRushStageWallBuyConfig[];
+  attachmentDisplays: readonly BossRushStageAttachmentDisplayConfig[];
+}
+
+export interface BossRushConfig {
+  id: string;
+  name: string;
+  menu: BossRushMenuConfig;
+  hud: BossRushHudConfig;
+  receipt: BossRushReceiptConfig;
+  stats: BossRushStatsConfig;
+  pa: BossRushPaConfig;
+  rules: RunRuleOverrides;
+  show: BossRushShowConfig;
+  stage: BossRushStageConfig;
+}
+
 export const bossRush = {
   id: 'bossRush',
   name: 'Boss Rush',
   menu: {
     label: 'Boss Rush',
     description: 'Face all five bosses in one sealed Atrium.',
-    fastestClear: (clock) => `Fastest clear ${clock}`,
-    bestRound: (round) => `Best round ${round}`,
+    fastestClear: (clock: string) => `Fastest clear ${clock}`,
+    bestRound: (round: number) => `Best round ${round}`,
     noBest: 'No shifts filed yet',
   },
   hud: {
     pauseKicker: 'Boss Rush',
-    subtitle: (round, victoryRound, displayVictoryRound = victoryRound) => {
+    subtitle: (round: number, victoryRound: number, displayVictoryRound: number = victoryRound) => {
       if (round > victoryRound) return 'Boss Rush · Overtime';
       if (round > displayVictoryRound) return 'Boss Rush · SIGNAL OVERRIDE';
       return `Boss Rush · Boss ${Math.min(Math.max(1, round), displayVictoryRound)} of ${displayVictoryRound}`;
@@ -122,7 +421,7 @@ export const bossRush = {
     bossAmmoDrop: true,
     victoryRound: 6,
     displayVictoryRound: 5,
-  },
+  } satisfies RunRuleOverrides,
   // Theatrical presentation ("Main Event at the Galleria"): stage entrances, spotlight rig,
   // north-balcony 5-lamp Bout Marquee, retro Bout Cards, per-boss lighting wash, and Victory finale.
   show: {
@@ -332,4 +631,4 @@ export const bossRush = {
         title: 'MAGAZINES', titleColor: '#f472b6', items: ['jumboPack', 'speedLoader'] },
     ],
   },
-};
+} satisfies BossRushConfig;

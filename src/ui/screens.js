@@ -38,7 +38,7 @@ import { challengeBoard as boardCfg } from '../config/challengeBoard.js';
 import { guide as guideCfg } from '../config/guide.js';
 import { closingTime } from '../config/closingTime.js';
 import { arenas, arenaById } from '../config/arenas.js';
-import { bossRush } from '../config/bossRush.js';
+import { bossRush } from '../config/bossRush.ts';
 import { receiptArtHtml, returnSlipHtml, bossRushReceiptArtHtml, bossRushSlipHtml, overtimeCouponHtml } from './receiptArt.js';
 import { createOutfitRail } from './outfitRail.js';
 import { outfitRail as outfitCfg } from '../config/wardrobe.js';

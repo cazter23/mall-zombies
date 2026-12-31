@@ -5,7 +5,7 @@
 //   const { roots, dispose } = buildWarmupZombies()   roots: their model roots (add to the scene, draw once), then dispose()
 import * as THREE from 'three';
 import { Zombie } from './zombie.js';
-import { zombieTypes, mascotTypes, mascotGoldTypes } from '../config/zombies.js';
+import { zombieTypes, mascotTypes, mascotGoldTypes } from '../config/zombies.ts';
 import { bossTypes } from '../config/bosses.js';
 
 /** Every type a zombie can be: the roster, each Mascot costume plain and gold, each boss. */

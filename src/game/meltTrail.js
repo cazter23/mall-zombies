@@ -8,7 +8,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { mascotTypes } from '../config/zombies.js';
+import { mascotTypes } from '../config/zombies.ts';
 
 export function createMeltTrail({ scene, zombies, player, colliders, surfaces, config = mascotTypes.scoops.mascot.melt }) {
   const geometry = new THREE.CircleGeometry(1, config.segments).rotateX(-Math.PI / 2);

@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
-import { mascotTypes, mascotVariants } from '../src/config/zombies.js';
+import { mascotTypes, mascotVariants } from '../src/config/zombies.ts';
 
 const type = mascotTypes.poppyCorn;
 const blast = type.mascot.popBlast;
