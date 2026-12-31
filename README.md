@@ -167,7 +167,8 @@ npm run build          # production build into dist/
 npm run build:single   # single-file offline build into dist-single/
 npm run build:launcher # native Go launcher wrapper into dist-launcher/ (needs Go 1.22+)
 npm run test:quick     # fast subset of tests for your changes
-npm test               # full test suite (~2,000 tests across 200+ files)
+npm test               # full test suite (~2,000 tests across 200+ files, .test.js & .test.ts)
+npm run typecheck      # TypeScript check (tsc --noEmit)
 npm run balance        # gun DPS and shots-to-kill report by round
 ```
 
@@ -177,7 +178,7 @@ More headless reports and simulations (`melee`, `kiosk`, `balance:bab`, `perf`, 
 Debug mode is off for normal play. Enable it via `npm run dev`, appending `?debug` to the URL, or toggling **Settings &rarr; Debug &rarr; Debug mode**. Press `` ` `` for the debug command list and `T` to jump to the **Staff Training Center** (a shooting gallery with damage/falloff readouts, an armory bench with every gun and upgrade for free, a zombie/boss pen, and a movement course). Assisted runs are not recorded.
 
 ### Tech & Architecture
-- **Stack:** [Three.js](https://threejs.org/) + [Vite](https://vitejs.dev/), plain JavaScript (ES modules), zero physics engines.
+- **Stack:** [Three.js](https://threejs.org/) + [Vite](https://vitejs.dev/), ES modules (JavaScript + gradual TypeScript with native Node type stripping), zero physics engines.
 - **Procedural 3D + Hybrid Audio:** The mall, zombies, and weapons are built from code out of stylized geometry and canvas-painted signs; audio combines real-time Web Audio synthesis and spatial room acoustics with voiced PA clips, studio Galleria FM & boss tracks, and CC0 SFX.
 - **Headless 60 Hz Simulation:** Gameplay lives in `src/game/` with no DOM or WebGL dependencies, allowing the real game to run headless in `node:test`. All tunable numbers live in `src/config/`, and systems communicate over an event bus.
 - **Docs:** [`docs/folder-structure.md`](docs/folder-structure.md) (every module), [`docs/map.md`](docs/map.md) (layout & coordinates), [`docs/release.md`](docs/release.md) (releasing & launcher), and [`docs/history.md`](docs/history.md) (dev history).

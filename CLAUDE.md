@@ -4,7 +4,7 @@ A campy, absurd, COD Zombies-style wave survival shooter set in a shopping mall.
 Solo, one life, stylized low-poly look, cartoonish Halo CE-style splatter (colored
 particle bursts, no realistic gore).
 
-**Tech:** Three.js (^0.169) + Vite (^5.4), plain JavaScript (ES modules, `"type": "module"`).
+**Tech:** Three.js (^0.169) + Vite (^5.4), ES modules (`"type": "module"`), JavaScript + gradual TypeScript (`tsconfig.json`, native Node type stripping).
 No physics engine: simple capsule/box collision against axis-aligned boxes.
 
 ## Core loop
@@ -15,8 +15,9 @@ wardrobe, mods and hazards, repeat until you die. Death shows a results screen.
 ```
 npm install           # once
 npm run test:quick    # WHILE ITERATING and for small commits on your own branch: the tests your change touches + a fast core set (--list, --all)
+npm run typecheck     # TypeScript check (`tsc --noEmit`; strict on .ts/.test.ts files, allowJs for existing .js)
 npm test              # the FULL suite: before merging into main, and after changing a shared system (createGame, zombies, collision, vault)
-npm test -- tests/x.test.js   # just these files. Always test through npm (tools/runTests.mjs caps files at once: 4, MALL_TEST_JOBS=n to change);
+npm test -- tests/x.test.js   # just these files (.test.js or .test.ts). Always test through npm (tools/runTests.mjs caps files at once: 4, MALL_TEST_JOBS=n to change);
                       # a bare `node --test` on many files runs 19 at once, ~9 GB, and freezes a 16 GB PC. A run of more than 8 files waits
                       # for any other big run on this PC ("Waiting for the run from <worktree>..."): that is normal, give it a long timeout
 npm run dev           # Vite dev server (hot reload)
@@ -60,7 +61,7 @@ tests/docs.test.js fails if a new src/ file or test file isn't described in the 
   + entries in the map; createGame doesn't change.
 - Keep code modular, readable and commented. Prefer small, reviewable changes.
 - Build in small steps. Do only the step the user asks for. Test it, then tell them how to try it.
-- After changes, run `npm run build` to check for errors.
+- After changes, run `npm run build` (and `npm run typecheck` when touching `.ts` files) to check for errors. New `.ts` files use erasable TypeScript syntax (`erasableSyntaxOnly`, `verbatimModuleSyntax`, explicit `.ts`/`.js` import extensions) so Node runs them natively without a build step alongside Vite.
 - **Go easy on the PC (16 GB, several agents at once).** While fixing a failure, rerun only the failing file (`npm test -- tests/x.test.js`),
   never the full suite. Run the full suite once, when you are done, not again to recheck one fix. Sub-agents never run the full suite.
   One browser preview at a time: stop your preview server when the check is done.

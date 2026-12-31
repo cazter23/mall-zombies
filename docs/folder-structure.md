@@ -6,7 +6,8 @@ has an entry here. How the systems fit together: "How the pieces connect" at the
 
 ```
 index.html              Entry page: just src/boot.js and the tab icon (src/icons/icon-64.png). The web fonts are bundled (src/fonts/), never linked.
-package.json            The npm commands (what each does: CLAUDE.md Commands; tools/ below names the script behind each). Dependencies: three, and vite (dev).
+package.json            The npm commands (what each does: CLAUDE.md Commands; tools/ below names the script behind each). Dependencies: three; dev: vite, typescript, @types/three, @types/node.
+tsconfig.json           TypeScript configuration (`noEmit`, `allowJs`, `strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions`): gradual JS+TS coexistence with native Node type stripping and Vite bundling (`npm run typecheck`).
 vite.config.js          Dev server only: compiles the game at server start (warmup) and skips .claude, dist, dist-single, references and scratch. Paths are
                         absolute from this checkout, so a worktree keeps its own hot reload.
 play.cmd                Double-click version of `npm run play` (tools/play.mjs).
@@ -15,6 +16,7 @@ play.cmd                Double-click version of `npm run play` (tools/play.mjs).
 launcher/               The Go program a release ships (tools/buildLauncher.mjs builds it): main.go serves the embedded game (game/ = a copy of dist/, git-ignored)
                         on 127.0.0.1 and states the MIME types itself; browser.go opens it as a Chromium app window or the default browser; main_test.go.
 src/                    The game. Everything the browser loads starts at boot.js.
+  env.d.ts              Ambient Vite client type reference (`/// <reference types="vite/client" />`) so `?url`, `?worker`, and asset imports typecheck in `.ts` modules.
   boot.js               The page's entry point: loads bundled font styles and imports main.js, which waits for the fonts before building the game.
   main.js               BROWSER SIDE ONLY: renderer, scene, camera, input + gamepad, HUD, sound, viewmodel, player body, menus and the controller menus
                         (handleControllerMenus), pointer lock, the debug keys (handleDebugKeys, run each live tick through createGame's debugTick), look input

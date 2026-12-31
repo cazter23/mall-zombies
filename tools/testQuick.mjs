@@ -37,8 +37,8 @@ const git = (...a) => {
 };
 const norm = (p) => p.split(sep).join('/');
 
-const testFiles = readdirSync(join(root, 'tests')).filter((f) => f.endsWith('.test.js')).sort();
-const rawStem = (file) => file.replace(/\.test\.js$/, '').replace(/\.m?js$/, '');
+const testFiles = readdirSync(join(root, 'tests')).filter((f) => /\.test\.[jt]s$/.test(f)).sort();
+const rawStem = (file) => file.replace(/\.test\.[jt]s$/, '').replace(/\.m?[jt]s$/, '');
 const stemOf = (file) => rawStem(file).toLowerCase();
 // The same area: names that share a leading camelCase word group of 6+ letters (departmentStoreFixtures / departmentStoreDetails.test,
 // cinemaStairs / cinema.test), or one name that starts with the other (zombieManager / zombie).
@@ -81,13 +81,13 @@ function select() {
   const info = { files, base, branch };
   let everything = false;
   for (const f of files) {
-    if (/^(tests\/helpers\/|package\.json|src\/main\.js)/.test(f)) { everything = true; add('*', `${f} can affect any test`); }
+    if (/^(tests\/helpers\/|package\.json|tsconfig\.json|src\/main\.[jt]s)/.test(f)) { everything = true; add('*', `${f} can affect any test`); }
   }
   if (everything) { testFiles.forEach((f) => add(f, 'shared file changed')); return { ...info, everything }; }
   const imports = new Map(testFiles.map((t) => [t, importsOf(t)]));
   for (const f of files) {
-    if (/^tests\/.+\.test\.js$/.test(f)) { add(f.slice('tests/'.length), 'changed'); continue; }
-    if (!/^(src|tools)\/.+\.m?js$/.test(f)) continue;
+    if (/^tests\/.+\.test\.[jt]s$/.test(f)) { add(f.slice('tests/'.length), 'changed'); continue; }
+    if (!/^(src|tools)\/.+\.m?[jt]s$/.test(f)) continue;
     for (const t of testFiles) {
       if (imports.get(t).has(norm(f))) add(t, `imports ${f}`);
       if (sameArea(f.split('/').pop(), t)) add(t, `same area as ${f}`);

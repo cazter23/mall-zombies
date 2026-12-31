@@ -16,14 +16,14 @@ function filesUnder(dir, keep) {
 
 test('every source file has an entry in docs/folder-structure.md', () => {
   const doc = read('docs/folder-structure.md');
-  const missing = filesUnder('src', (name) => /\.(js|css)$/.test(name)).filter((file) => !doc.includes(basename(file)));
+  const missing = filesUnder('src', (name) => /\.(js|ts|css)$/.test(name)).filter((file) => !doc.includes(basename(file)));
   assert.deepEqual(missing, [], `add a line for each to docs/folder-structure.md, under its folder: ${missing.join(', ')}`);
 });
 
 test('every test file is described in docs/tests.md', () => {
   const doc = read('docs/tests.md');
-  const missing = readdirSync('tests').filter((name) => name.endsWith('.test.js'))
-    .filter((name) => !doc.includes(name) && !new RegExp(`\\b${name.replace('.test.js', '')}\\b`).test(doc));
+  const missing = readdirSync('tests').filter((name) => /\.test\.[jt]s$/.test(name))
+    .filter((name) => !doc.includes(name) && !new RegExp(`\\b${name.replace(/\.test\.[jt]s$/, '')}\\b`).test(doc));
   assert.deepEqual(missing, [], `describe each in docs/tests.md: ${missing.join(', ')}`);
 });
 

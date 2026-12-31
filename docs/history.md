@@ -2,6 +2,12 @@
 
 Newest first, from 12 November 2026. Older: docs/archive/ (see the end of this file).
 
+## 30 December 2026 - TypeScript Compatibility & Gradual JS+TS Setup
+
+Made the project TypeScript-compatible without breaking existing plain ES modules:
+- **Tooling & Config (`package.json`, `tsconfig.json`, `src/env.d.ts`)**: added `typescript`, `@types/three@0.169.0`, and `@types/node` as devDependencies, added `npm run typecheck` (`tsc --noEmit`), and configured `tsconfig.json` with `allowJs: true`, `checkJs: false`, `strict: true`, `noEmit: true`, `erasableSyntaxOnly: true`, `verbatimModuleSyntax: true`, and `allowImportingTsExtensions: true` so `.ts` files run natively in Node (type stripping) and bundle cleanly in Vite.
+- **Test Runners & Docs Guard (`tools/runTests.mjs`, `tools/testQuick.mjs`, `tests/docs.test.js`, `tests/typescript.test.ts`)**: updated test discovery and quick-test selection to support `.ts` and `.test.ts` alongside `.js` and `.test.js`, added `tests/typescript.test.ts` smoke test, and updated `CLAUDE.md`, `README.md`, `docs/folder-structure.md`, and `docs/tests.md`.
+
 ## 26 December 2026 - Remaining Boss Reworks (Dennis, Skylar, Lorraine, Anchor Tenant) & Boss Rush Round 1 Intro / Key Fix
 
 Reworked Dennis Fairweather, Skylar Sparkle, Lorraine Pruitt, and THE ANCHOR TENANT with distinct counter-play loops, 1986 procedural art/models, tone-only HUD bars, and 3D spatial audio, alongside Boss Rush Round 1 pacing and sealed-map key-drop fixes:

@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node tools/runTests.mjs",
     "test:quick": "node tools/testQuick.mjs",
+    "typecheck": "tsc --noEmit",
     "dev": "node tools/devServer.mjs",
     "dev:vite": "vite",
     "build": "vite build",
@@ -30,6 +31,9 @@
     "three": "^0.169.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.169.0",
+    "typescript": "^7.1.2",
     "vite": "^5.4.11"
   },
   "description": "<p align=\"center\">\r   <img src=\"src/icons/icon-64.png\" alt=\"Sunset Galleria\" width=\"96\" />\r </p>",

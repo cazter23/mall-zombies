@@ -7,7 +7,7 @@
 // 16 GB machine, and several agents in several worktrees test at once. Capped, the same files all run, just fewer
 // at a time: slower, not fewer tests. Locked, a second big run (from any worktree, any tool) waits for the first.
 //
-//   npm test                                  every tests/*.test.js, at most `jobs` files at once
+//   npm test                                  every tests/*.test.js and tests/*.test.ts, at most `jobs` files at once
 //   npm test -- tests/hud.test.js tests/mall.test.js     only these files (use this, not a bare `node --test`)
 //   npm test -- --test-name-pattern="Clock in"           any --flag is passed to node --test as it is
 //   MALL_TEST_JOBS=8 npm test                 a different cap for this run (1 = one file at a time)
@@ -50,9 +50,9 @@ export function testJobs(env = process.env) {
 /** Whether a run of these files takes the lock. */
 export const needsLock = (files) => files.length > LOCK_FREE_FILES;
 
-/** Every test file, as paths relative to the repo root (tests/x.test.js), sorted. */
+/** Every test file, as paths relative to the repo root (tests/x.test.js or .test.ts), sorted. */
 export function allTestFiles() {
-  return readdirSync(join(root, 'tests')).filter((f) => f.endsWith('.test.js')).sort().map((f) => join('tests', f));
+  return readdirSync(join(root, 'tests')).filter((f) => /\.test\.[jt]s$/.test(f)).sort().map((f) => join('tests', f));
 }
 
 /** True while a process with this id exists (EPERM: it exists, it just isn't ours). */
