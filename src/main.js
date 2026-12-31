@@ -16,11 +16,11 @@ import * as THREE from 'three';
 import { feel } from './config/feel.js';
 import { debug } from './config/debug.js';
 import { ui } from './config/ui.js';
-import { startLoop } from './core/loop.js';
-import { createIdleSaver } from './core/idleSaver.js';
-import { Input } from './core/input.js';
-import { createGamepad } from './core/gamepad.js';
-import { createHaptics } from './core/haptics.js';
+import { startLoop } from './core/loop.ts';
+import { createIdleSaver } from './core/idleSaver.ts';
+import { Input } from './core/input.ts';
+import { createGamepad } from './core/gamepad.ts';
+import { createHaptics } from './core/haptics.ts';
 import { promptDevice as devicePrompted, buttonLabel as labelOf, setPromptDevice } from './ui/glyphs.js';
 import { buildTestRange } from './maps/testRange/testRange.js';
 import { createHud } from './ui/hud.js';
@@ -96,7 +96,7 @@ import { createGuideSave } from './game/guideSave.js';
 import { createGuideScreen } from './ui/guide.js';
 import { guide as guideCfg } from './config/guide.js';
 import { fonts } from './config/fonts.js';
-import { waitForFonts } from './core/fontsReady.js';
+import { waitForFonts } from './core/fontsReady.ts';
 
 // The preceding boot module has already installed the shutter and font styles.
 // Wait here so map construction always sees the bundled typefaces.

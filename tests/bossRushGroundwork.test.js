@@ -1,11 +1,11 @@
-// Boss Rush groundwork (game/runRules.js, multi-boss game/bossDirector.js, rounds backup overflow, boss spawn fallbacks,
+// Boss Rush groundwork (game/runRules.ts, multi-boss game/bossDirector.js, rounds backup overflow, boss spawn fallbacks,
 // wallet/pricing hooks, Save & Quit persistence, and stacked HUD boss bars).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
 import { menuDom } from './helpers/menuDom.js';
-import { DEFAULT_RUN_RULES, resolveRunRules, isDefaultRunRules, runRulesEqual } from '../src/game/runRules.js';
+import { DEFAULT_RUN_RULES, resolveRunRules, isDefaultRunRules, runRulesEqual } from '../src/game/runRules.ts';
 import { bossTypes } from '../src/config/bosses.js';
 import { economy, zombieHealthFor } from '../src/config/economy.js';
 import { save as saveConfig } from '../src/config/save.js';

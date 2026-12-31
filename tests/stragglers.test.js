@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { feel } from '../src/config/feel.js';
 import { createStragglers } from '../src/game/stragglers.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { applyZombieRim, syncStragglerHighlights } from '../src/zombies/zombieRim.js';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 

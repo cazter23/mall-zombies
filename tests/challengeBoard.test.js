@@ -8,7 +8,7 @@ import { challengeBoard as cfg } from '../src/config/challengeBoard.js';
 import { skins, closingRewards, challengeText, locker as lockerWords } from '../src/config/skins.js';
 import { weapons } from '../src/config/weapons.js';
 import { settingDefs } from '../src/config/settings.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { createSkinSave } from '../src/game/skinSave.js';
 import { createChallenges } from '../src/game/challenges.js';
 import { createChallengePins } from '../src/game/challengePins.js';

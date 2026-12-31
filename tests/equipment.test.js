@@ -16,7 +16,7 @@ import { zombieHealthForRound } from '../src/config/economy.js';
 import { equipmentPower, blastFalloff } from '../src/game/equipment/equipmentDamage.js';
 import { pointsForHit } from '../src/game/wallet.js';
 import { createThrowableView } from '../src/fx/throwableView.js';
-import { Input } from '../src/core/input.js';
+import { Input } from '../src/core/input.ts';
 
 const soda = kiosk.products.sodaBomb;
 const BLOCK_TICKS = Math.round(kiosk.throw.blockSeconds / dt);

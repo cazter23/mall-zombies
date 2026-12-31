@@ -6,7 +6,7 @@
 // they read `stage`, `signDown`, `served`, `nextLabel` and call `shootSign`, `pullTicket`, `collect`, `cycleLabel`.
 import { returnQuest as cfg, returnLabel } from '../config/returnQuest.js';
 import { weapons } from '../config/weapons.js';
-import { isReturnable } from '../weapons/gunStats.js';
+import { isReturnable } from '../weapons/gunStats.ts';
 import { returnToSender } from '../weapons/returnToSender.js';
 
 const LABEL_IDS = Object.keys(cfg.labels);

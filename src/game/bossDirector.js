@@ -10,7 +10,7 @@ import { createLastCustomerBehavior } from '../zombies/bosses/lastCustomer.js';
 import { createAnchorTenantBehavior } from '../zombies/bosses/anchorTenant.js';
 import { createEncounterCoordinator } from '../zombies/bosses/encounterCoord.js';
 import * as zombieConfig from '../config/zombies.js';
-import { DEFAULT_GAUNTLET_ORDER, DEFAULT_RUN_RULES } from './runRules.js';
+import { DEFAULT_GAUNTLET_ORDER, DEFAULT_RUN_RULES } from './runRules.ts';
 
 const behaviors = {
   janitor: createJanitorBehavior,

@@ -7,7 +7,7 @@
 // at a given distance, resting spread (no bloom: the first shots of a burst of fire). Each
 // ray gets the gun's own spread cone, plus the pellet cone for pellet guns, exactly as the
 // game samples it (aim.applyConeSpread), against the Shopper's real hitboxes. Damage uses the
-// game's own per-hit formula (weapons/gunStats.js hitDamage). Random sampling is seeded, so
+// game's own per-hit formula (weapons/gunStats.ts hitDamage). Random sampling is seeded, so
 // results are repeatable.
 //
 //   cycleSeconds(def)              one trigger cycle (a burst counts as one cycle)
@@ -26,7 +26,7 @@
 
 import * as THREE from 'three';
 import { applyConeSpread, pelletSpreadDegrees } from '../src/weapons/aim.js';
-import { hitDamage, cycleSeconds } from '../src/weapons/gunStats.js';
+import { hitDamage, cycleSeconds } from '../src/weapons/gunStats.ts';
 import { zombieTypes } from '../src/config/zombies.js';
 import { feel } from '../src/config/feel.js';
 import { seededRandom } from '../src/world/textures.js';
@@ -37,7 +37,7 @@ const CHEST = hb.bodyTop * 0.7; // aim point: the middle of the chest
 const HEAD = (hb.headBottom + hb.headTop) / 2; // (aimAt 'head')
 const NO_STATS = { damageMultiplier: 1 };
 
-export { cycleSeconds }; // (weapons/gunStats.js: the game's own number)
+export { cycleSeconds }; // (weapons/gunStats.ts: the game's own number)
 
 export function magazineSeconds(def) {
   if (def.fireMode === 'burst') {
@@ -77,7 +77,7 @@ export function hitChance(def, distance, options) {
   return measureShots(def, distance, options).hitChance;
 }
 
-// `round`: the round the Shopper spawned in, for a gun whose damage keeps up with the rounds (def.roundScaling: weapons/gunStats.js roundDamageScale).
+// `round`: the round the Shopper spawned in, for a gun whose damage keeps up with the rounds (def.roundScaling: weapons/gunStats.ts roundDamageScale).
 function measureShots(def, distance, { ads = false, samples = 2000, seed = 7, aimAt = 'chest', round = 1 } = {}) {
   const target = def.roundScaling ? { round } : null; // (only then: any other gun is measured exactly as before)
   const origin = new THREE.Vector3(0, EYE, 0);

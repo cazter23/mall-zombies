@@ -10,7 +10,7 @@ import { clawMachine } from '../src/config/clawMachine.js';
 import { weapons } from '../src/config/weapons.js';
 import { feel } from '../src/config/feel.js';
 import { audio } from '../src/config/audio.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { createReturnQuest } from '../src/game/returnQuest.js';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import { featuresOf } from '../src/game/features/index.js';

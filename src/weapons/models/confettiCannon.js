@@ -1,7 +1,7 @@
 // Double-barrel party popper. Barrels hinge open and two shells are inserted separately.
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.js';
-import { samplePose } from '../../core/keyframes.js';
+import { samplePose } from '../../core/keyframes.ts';
 import { buildPistolArms } from './arms.js';
 import { drawType } from '../../world/typeKit.js';
 

@@ -8,7 +8,7 @@ import { headlessGame, dt } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.js';
 import { economy } from '../src/config/economy.js';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
-import { resolveGun } from '../src/weapons/gunStats.js';
+import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withAttachment, attachmentFits } from '../src/weapons/upgrades.js';
 import { upgrades } from '../src/config/upgrades.js';
 

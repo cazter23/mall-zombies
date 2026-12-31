@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { menuDom } from './helpers/menuDom.js';
 import { bossRush } from '../src/config/bossRush.js';
-import { DEFAULT_RUN_RULES, resolveRunRules } from '../src/game/runRules.js';
+import { DEFAULT_RUN_RULES, resolveRunRules } from '../src/game/runRules.ts';
 import { createSkinSave } from '../src/game/skinSave.js';
 import { closingRewards } from '../src/config/skins.js';
 import { bossTypes, bossVouchers } from '../src/config/bosses.js';

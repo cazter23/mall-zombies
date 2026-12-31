@@ -8,7 +8,7 @@ import { weapons } from '../src/config/weapons.js';
 import { workshopStuffings, workshopHearts, workshopRitual } from '../src/config/workshop.js';
 import { economy, zombieHealthForRound } from '../src/config/economy.js';
 import { zombieConfusion } from '../src/config/zombies.js';
-import { gunPower } from '../src/weapons/gunStats.js';
+import { gunPower } from '../src/weapons/gunStats.ts';
 
 const Y = LAYOUT.hallway.height + .3;
 const HALLWAY_Z = 2;

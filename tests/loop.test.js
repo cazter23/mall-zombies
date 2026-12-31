@@ -2,7 +2,7 @@
 // stages of the frame still run, a throwing tick is used up rather than owed, and repeats are not reported 60 times a second.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startLoop } from '../src/core/loop.js';
+import { startLoop } from '../src/core/loop.ts';
 
 function fakeFrames() {
   const queue = new Map();

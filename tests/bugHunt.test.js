@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { weapons } from '../src/config/weapons.js';
 import { returnToSender } from '../src/weapons/returnToSender.js';
-import { resolveGun } from '../src/weapons/gunStats.js';
+import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.js';
 import { buildOf } from '../src/config/workshop.js';
 import { feel } from '../src/config/feel.js';
@@ -27,7 +27,7 @@ import { createLootView } from '../src/fx/lootView.js';
 import { createScanLine } from '../src/fx/scanLine.js';
 import { createSaleTagView } from '../src/fx/saleTagView.js';
 import { createBenchForm } from '../src/maps/testRange/benchForm.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 
 // A real game with the rounds held still (no zombies of its own) and the hallway bought.
 function quietGame(context) {

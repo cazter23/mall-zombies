@@ -4,7 +4,7 @@ import { createAim } from '../src/weapons/aim.js';
 import { Weapon } from '../src/weapons/weapon.js';
 import { weapons } from '../src/config/weapons.js';
 import { feel } from '../src/config/feel.js';
-import { resolveGun } from '../src/weapons/gunStats.js';
+import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withAttachment } from '../src/weapons/upgrades.js';
 import { upgrades } from '../src/config/upgrades.js';
 

@@ -43,7 +43,7 @@ export class Weapon {
     return Math.min(1, this.chargeTimer / this.def.charge.seconds);
   }
 
-  // The gun's stats changed (an upgrade was applied: gunStats.js resolveGun). Ammo carries over,
+  // The gun's stats changed (an upgrade was applied: gunStats.ts resolveGun). Ammo carries over,
   // excess magazine rounds return to reserve; anything mid-way (burst, reload) is dropped.
   // A magazine that was FULL and grows beyond any size it already had fills the new capacity free: you shouldn't have
   // to reload a full gun to use an upgrade you just bought, while swapping between owned attachments never makes ammo.

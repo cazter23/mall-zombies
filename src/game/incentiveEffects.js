@@ -1,7 +1,7 @@
 // Temporary employee benefits and detonated clearance effects. Damage is deferred until
 // update where secondary kills could otherwise invalidate the shot currently being resolved.
 import * as THREE from 'three';
-import { INSTANT_KILL_DAMAGE } from '../weapons/gunStats.js';
+import { INSTANT_KILL_DAMAGE } from '../weapons/gunStats.ts';
 import { PRICE_CATEGORIES } from './pricing.js';
 import { zombieCountForRound } from '../config/economy.js';
 

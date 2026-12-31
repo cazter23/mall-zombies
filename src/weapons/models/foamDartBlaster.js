@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.js';
-import { samplePose } from '../../core/keyframes.js';
+import { samplePose } from '../../core/keyframes.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.js';
 import { buildPistolArms } from './arms.js';
 import { drawType } from '../../world/typeKit.js';

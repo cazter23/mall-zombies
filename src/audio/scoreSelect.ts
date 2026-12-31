@@ -12,21 +12,50 @@ export const BOSS_TRACK_IDS = {
   influencer: 'bossInfluencer',
   lastCustomer: 'lastCall',
   anchorTenant: 'bossAnchorTenant',
-};
+} as const;
 
-const COMBAT_SCORE_IDS = new Set([...Object.values(BOSS_TRACK_IDS), 'bossOvertime']);
+export type BossTrackKey = keyof typeof BOSS_TRACK_IDS;
+export type BossTrackId = (typeof BOSS_TRACK_IDS)[BossTrackKey];
+export type ExtraScoreTrackId = 'bossOvertime' | 'bossRushVictory' | 'bossRushIntermission';
+export type ScoreTrackId = BossTrackId | ExtraScoreTrackId;
+export type ScoreMode = 'standard' | 'arena' | 'bossRush';
+export type FinaleStage = 'none' | 'collapse' | 'flash' | 'dawn';
 
-export function bossTrackId(bossId) {
-  return BOSS_TRACK_IDS[bossId] ?? null;
+const COMBAT_SCORE_IDS: ReadonlySet<string> = new Set<string>([...Object.values(BOSS_TRACK_IDS), 'bossOvertime']);
+
+export function bossTrackId(bossId: string | null | undefined): BossTrackId | null {
+  if (typeof bossId !== 'string' || !Object.hasOwn(BOSS_TRACK_IDS, bossId)) return null;
+  return BOSS_TRACK_IDS[bossId as BossTrackKey];
 }
 
-export function isCombatScore(trackId) {
-  return COMBAT_SCORE_IDS.has(trackId);
+export function isCombatScore(trackId: string | null | undefined): boolean {
+  return typeof trackId === 'string' && COMBAT_SCORE_IDS.has(trackId);
+}
+
+export interface ScoreState {
+  mode?: ScoreMode;
+  running?: boolean;
+  over?: boolean;
+  won?: boolean;
+  winPending?: boolean;
+  victoryScreen?: boolean;
+  round?: number;
+  victoryRound?: number;
+  activeBossId?: string | null;
+  inBreak?: boolean;
+  inEntranceLead?: boolean;
+  inOpening?: boolean;
+  finaleStage?: FinaleStage;
+}
+
+export interface ScoreSelection {
+  trackId: ScoreTrackId;
+  synthFallback: boolean;
 }
 
 /**
  * Decides which score track should play this frame:
- *   null | { trackId: string, synthFallback: boolean }
+ *   null | { trackId: ScoreTrackId, synthFallback: boolean }
  */
 export function selectScoreTrack({
   mode = 'standard',
@@ -42,7 +71,7 @@ export function selectScoreTrack({
   inEntranceLead = false,
   inOpening = false,
   finaleStage = 'none',
-} = {}) {
+}: ScoreState = {}): ScoreSelection | null {
   if (over) return null;
 
   if (mode === 'bossRush') {

@@ -5,7 +5,7 @@ import { attachmentCounterItem } from '../src/game/features/attachmentCounter.js
 import { weapons } from '../src/config/weapons.js';
 import { upgrades } from '../src/config/upgrades.js';
 import { attachmentFits, attachmentLines, withAttachment, withTier } from '../src/weapons/upgrades.js';
-import { resolveGun } from '../src/weapons/gunStats.js';
+import { resolveGun } from '../src/weapons/gunStats.ts';
 import { Weapon } from '../src/weapons/weapon.js';
 import { economy } from '../src/config/economy.js';
 

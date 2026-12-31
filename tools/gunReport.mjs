@@ -7,7 +7,7 @@
 
 import { weapons } from '../src/config/weapons.js';
 import { workshopRitual, workshopStuffings, workshopHearts } from '../src/config/workshop.js';
-import { hitDamage, resolveGun, gunPower, roundDamageScale } from '../src/weapons/gunStats.js';
+import { hitDamage, resolveGun, gunPower, roundDamageScale } from '../src/weapons/gunStats.ts';
 import { economy, zombieHealthForRound, zombieHealthFor, zombieCountForRound } from '../src/config/economy.js';
 import { withTier } from '../src/weapons/upgrades.js';
 import { bossTypes, bossVouchers } from '../src/config/bosses.js';

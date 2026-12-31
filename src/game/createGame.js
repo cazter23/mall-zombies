@@ -62,7 +62,7 @@ import { createBagDrops } from './bagDrops.js';
 import { createZombieManager } from '../zombies/zombieManager.js';
 import { createMascotCostumes } from './mascotCostumes.js';
 import { createSurfaceSlows } from './surfaceSlows.js';
-import { createEvents } from './events.js';
+import { createEvents } from './events.ts';
 import { createPricing } from './pricing.js';
 import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, reachableInTime } from './flashSales.js';
 import { createAnnouncer } from './announcer.js';
@@ -89,7 +89,7 @@ import { createInteractions } from './interactions.js';
 import { buildFeatures, featuresOf } from './features/index.js';
 import { ownedAttachments, unlockAttachment } from './features/attachmentCounter.js';
 import { createSaveGame } from './saveGame.js';
-import { DEFAULT_RUN_RULES, bossHealthRoundFor, resolveRunRules, runRulesEqual } from './runRules.js';
+import { DEFAULT_RUN_RULES, bossHealthRoundFor, resolveRunRules, runRulesEqual } from './runRules.ts';
 import { comboName } from '../config/workshop.js';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -150,7 +150,7 @@ export function createGame({
   // Where every world-space and zombie sound comes from: placed in 3D, muffled by walls and floors, the horde as a crowd bed (game/soundStage.js).
   let zombies;
   const soundStage = createSoundStage({ map, player, sound, zombies: () => zombies?.zombies ?? [] });
-  // Per-run rule overrides (Boss Rush, Custom Mutations): plain JSON-serializable data, vanilla by default (game/runRules.js).
+  // Per-run rule overrides (Boss Rush, Custom Mutations): plain JSON-serializable data, vanilla by default (game/runRules.ts).
   let runRules = DEFAULT_RUN_RULES;
   const getRules = () => runRules;
   // Every price the player pays goes through here (base price from config/economy.js + any discount).
@@ -882,7 +882,7 @@ export function createGame({
     return setMode(id ? 'arena' : 'standard', { arena: id, rules: carryRules });
   }
 
-  // RUN RULES (game/runRules.js): apply per-run rule overrides (null = vanilla). A change resets the run. Returns true if it changed.
+  // RUN RULES (game/runRules.ts): apply per-run rule overrides (null = vanilla). A change resets the run. Returns true if it changed.
   function setRunRules(overrides = null) {
     const next = resolveRunRules(overrides);
     if (runRulesEqual(runRules, next)) return false;
@@ -1165,7 +1165,7 @@ export function createGame({
     setArena, // ARENA SURVIVAL: setArena(id | null) locks the next run in one arena (state.arena); a change resets the run
     get stage() { return activeStageId(); },
     get rules() { return runRules; },
-    setRunRules, // RUN RULES: setRunRules(overrides | null) sets per-run simulation overrides (game/runRules.js)
+    setRunRules, // RUN RULES: setRunRules(overrides | null) sets per-run simulation overrides (game/runRules.ts)
     resetSteps: resetSteps.map(([name]) => name), // (read-only list, for tests / debugging)
     saveGame, // Save & Quit's one slot (game/saveGame.js)
     saveSteps: saveSteps.map(([name]) => name), // (read-only lists, for tests: every reset step is saved or transient)

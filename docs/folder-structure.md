@@ -188,7 +188,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         balloonLauncher, bogo. Each gun's ROLE is written above it. Per gun: fireMode ('semi' | 'auto' | 'burst' | 'charge'), damage, headshot,
                         magazine, reserve, fire interval, reload (or shellReload), spread, ADS, recoil, muzzleFlash, sounds, viewmodel (model, offsets, reload
                         keyframes and timed events), `weight` (gunWeights), and optional blocks: pierce, falloff, pellets, fuel, cone, projectile, roundScaling,
-                        scope, blast, rungUp, instantKill. Also melee.boxCutter and weaponStatDefaults. Numbers only: combined in weapons/gunStats.js.
+                        scope, blast, rungUp, instantKill. Also melee.boxCutter and weaponStatDefaults. Numbers only: combined in weapons/gunStats.ts.
     workshop.js         Build-A-Blaster: workshopRitual (time, qualities, stages, loaner, PA), orderForm, workshopReach, workshopStuffings (+ stuffingBlurb,
                         stuffingLook: zombies/statusTint.js), workshopHearts, todayCount (bins open a round), the names (workshopNames, comboName, survivorLine,
                         certificateSubtitle), qualityFor / nextQualityFor / stageFor, buildOf(mods) (a gun's finished build), gunLabel(def), paLine.
@@ -197,30 +197,30 @@ src/                    The game. Everything the browser loads starts at boot.js
                         block: reclaim / popBlast / melt / saltPatch), mascotPicking, mascotGold; each costume resolves once into mascotTypes[id] /
                         mascotGoldTypes[id]. Also zombieSoundCues, zombieCrowd, zombieSpawn, zombieConfusion, zombieFailsafe, zombieNav.
   core/                 Engine pieces with no game rules: the loop, input, springs, menus.
-    fontsReady.js       waitForFonts(doc, { canvas, sampleText, maxWaitMs }): waits for the bundled fonts before anything is built (a canvas sign drawn before
+    fontsReady.ts       waitForFonts(doc, { canvas, sampleText, maxWaitMs }): waits for the bundled fonts before anything is built (a canvas sign drawn before
                         its font arrives keeps the fallback for good); a failure never stops the game. main.js calls it.
-    gamepad.js          createGamepad(input): polls the first controller each tick (standard layout), writes Pad* held/pressed codes + sticks (radial deadzones,
+    gamepad.ts          createGamepad(input): polls the first controller each tick (standard layout), writes Pad* held/pressed codes + sticks (radial deadzones,
                         look response curve) into input, the click-to-sprint latch (PadSprint; ended by stick release or a FRESH aim/crouch press, so L3 while
                         holding LT drops ADS and sprints), Xbox/PlayStation detection, `connected`, lookRate() with turn ramp.
-    haptics.js          createHaptics({ gamepad, input, state, health, events, config, charge }): controller rumble, a browser peripheral that listens on the
+    haptics.ts          createHaptics({ gamepad, input, state, health, events, config, charge }): controller rumble, a browser peripheral that listens on the
                         event bus (numbers: config/haptics.js) and never changes gameplay; `charge` (() => 0..1) makes a charging gun hum. Unsupported actuators
                         are silent no-ops.
-    idleGovernor.js     createIdleGovernor(): pure. Which stage ('awake' | 'dim' | 'asleep') the game should be in from activity, focus and the time; thresholds
+    idleGovernor.ts     createIdleGovernor(): pure. Which stage ('awake' | 'dim' | 'asleep') the game should be in from activity, focus and the time; thresholds
                         read live from config/idle.js. Always awake while eligible() is false (a live run).
-    idleSaver.js        createIdleSaver(): the browser half (main.js builds one). Listens for keys / clicks / pointer / wheel / focus / visibility and polls the
+    idleSaver.ts        createIdleSaver(): the browser half (main.js builds one). Listens for keys / clicks / pointer / wheel / focus / visibility and polls the
                         controller; dim = loop.setMaxFps(dimFps), asleep = loop.pause() + sound.setSleeping(true); any input wakes it at once.
-    input.js            Input class: held keys/buttons, one-shot presses (wheel = 'WheelUp' / 'WheelDown'), ACTIONS (actionDown / consumeAction / actionPressed;
+    input.ts            Input class: held keys/buttons, one-shot presses (wheel = 'WheelUp' / 'WheelDown'), ACTIONS (actionDown / consumeAction / actionPressed;
                         actionDownOn / actionPressedOn(action, pad) for one device), moveAxis(), padMove / padLook, `device` (the last used), mouse delta,
                         pointer lock (`locked`; mouse buttons Mouse0/1/2 count only while locked). A middle mousedown is always preventDefault'ed (no browser
                         autoscroll).
-    keyframes.js        samplePose(keys, t, outPos, outRot): eased pose keyframes ({ t, pos: [m], rot: [deg] }).
-    loop.js             startLoop(): the fixed-timestep accumulator: each frame beforeUpdate(frameTime) (look input), update(dt) per tick, render(alpha,
+    keyframes.ts        samplePose(keys, t, outPos, outRot): eased pose keyframes ({ t, pos: [m], rot: [deg] }).
+    loop.ts             startLoop(): the fixed-timestep accumulator: each frame beforeUpdate(frameTime) (look input), update(dt) per tick, render(alpha,
                         frameTime). Returns { setMaxFps(n|null), pause(), resume(), paused, maxFps, errors }. An error in any of the three is caught and
                         reported (onError: each distinct error once, then a count); the next frame is always requested and a throwing tick is not owed.
-    menuNav.js          THE controller menu model (DOM-free; docs/controller-audit.md): createMenuNav({ actions }).read(input, dt) -> { x, y, confirm, back,
+    menuNav.ts          THE controller menu model (DOM-free; docs/controller-audit.md): createMenuNav({ actions }).read(input, dt) -> { x, y, confirm, back,
                         tab, option, option2, start, scroll } (one step per push, held = repeat, scroll in pixels); prime(input) (a direction held as a menu
                         opens never steps); UI_ACTIONS (ui*) / GAME_MENU_ACTIONS (menu*); spatialStep(rects, from, dx, dy).
-    spring.js           createSpring / createSpring3: damped springs back to 0 (exact solution, frame-rate independent). kick(peak) (an impulse sized to peak at
+    spring.ts           createSpring / createSpring3: damped springs back to 0 (exact solution, frame-rate independent). kick(peak) (an impulse sized to peak at
                         `peak`), displace(), update(dt).
   player/               The player: movement, stats, health, the first-person body.
     body.js             createPlayerBody(): first-person legs + lower torso in the world scene (visual only): tapered faceted waist/pelvis, thighs/shins,
@@ -245,7 +245,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     wardrobeAppearance.js Browser side: equip and reset wiring for the Wardrobe's look on the body and the first-person arms (config/wardrobe.js wardrobeLook).
                         Tags the active sleeve style across all models and makes the cable-knit texture; the styler's add(root) styles a model added later (a
                         skinned gun built on first use).
-  weapons/              Guns and the box cutter. Numbers in config/weapons.js; COMBINED only in gunStats.js.
+  weapons/              Guns and the box cutter. Numbers in config/weapons.js; COMBINED only in gunStats.ts.
     aim.js              createAim(): ADS state (eased 0..1; blocks sprint, sprint cancels it) and hip-fire spread (base + moving + airborne + per-shot bloom).
                         applySpread(), applyConeSpread() (pellets), pelletSpreadDegrees(), update(dt, allowAim), reset(). One aim per carried gun; onShot()
                         never lowers ADS.
@@ -267,7 +267,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     fuel.js             The fuel tank of a gun with `fuel` (the Leaf Blower): createFuel(), tickFuel(state, cfg, dt, { fired, level, capacity }) -> units to add
                         (refills itself after regenDelay; running dry LOCKS the trigger until restartAt), resetFuel(). The tank's LEVEL is the weapon's
                         `magazine`, so the HUD, RESTOCK-O-MATIC and Build-A-Blaster work on it unchanged.
-    gunStats.js         THE gun maths, the only place damage is computed: hitDamage(def, hit, index, stats, chargeScale, target) (damage x head x falloff x
+    gunStats.ts         THE gun maths, the only place damage is computed: hitDamage(def, hit, index, stats, chargeScale, target) (damage x head x falloff x
                         pierce x player multiplier; instantKill (Return to Sender, Black Friday) and bosses handled here), damageFalloff(distance, falloff),
                         roundDamageScale(def, round) (by the round the TARGET spawned in), applyInstantKillDamage, resolveGun(base, mods) (upgrades as data: {
                         id, modifiers: [{ stat: 'falloff.start', op: 'set'|'add'|'mul', value }] }, applied set, add, mul; a bad stat path throws; counts
@@ -468,7 +468,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         a product charge or a Bubble Wrap layer, never the Sentry), only something you have ROOM for; walk over it to take it. One bag at a
                         time. Emits bagDrop / bagTaken; `status` feeds ui/bagMarker.js.
     bossDirector.js     createBossDirector(): picks debut rounds (never a zombie type's or Mascot costume's; bossIntroRounds, isEncoreRound; bossTiming) or a
-                        gauntlet order (game/runRules.js), spawns one or more bosses (`active`, `actives`, `bossMaxConcurrent`, `bossSpawnFallback`), holds the
+                        gauntlet order (game/runRules.ts), spawns one or more bosses (`active`, `actives`, `bossMaxConcurrent`, `bossSpawnFallback`), holds the
                         round open while bosses are pending, owns each encounter's behaviour and emits 'bossSpawn' (encore: true for an encore), 'bossPhase',
                         'bossDefeated'. book(round, idOrIds) (saved in `schedule`), summon(id, at) (debug, the test range's pen). Each active boss's slow reports
                         'boss:<key>' to surfaceSlows.js.
@@ -527,7 +527,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         fireSentry(...): the hitscan against zombies only, turret.damage x power, source 'equipment', weaponId 'sentry'; a tracer and splat.
       sparklerCake.js   pulseSparklerCake({ product, point, targets, round, effects }): one pulse of sparks; each target burns through zombie.applyBurn (source
                         'equipment'), a boss at half strength.
-    events.js           createEvents(): the tiny synchronous bus (on -> unsubscribe fn, emit, count). EVERY event and its payload is listed in its header.
+    events.ts           createEvents(): the tiny synchronous bus (on -> unsubscribe fn, emit, count) typed by GameEventMap. EVERY event and its payload is listed in its header.
                         'kill' carries all kill payouts and stats (source, weaponId, headshot, melee); 'shot' = one per staple / sticker / nail / dart / whole
                         blast.
     features/           MAP FEATURES by kind (map.features data -> game objects). Built AFTER createGame's core event wiring (payouts and stats listen first),
@@ -653,7 +653,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         the target (zombie.applyRungUp: x damage taken from everything) and announces 'rungUp'; a 'kill' of a marked zombie pays
                         rungUp.killBonus ('rungUpKill'). No per-run state.
     runIntro.js         The PA's opening announcement on a run's first round ('roundStart'); modeLine() / arenaLine(): a mode's own opener (config/arenas.js).
-    runRules.js         Per-run simulation rule overrides (plain JSON data for Save & Quit, vanilla defaults in DEFAULT_RUN_RULES; resolveRunRules,
+    runRules.ts         Per-run simulation rule overrides (plain JSON data for Save & Quit, vanilla defaults in DEFAULT_RUN_RULES; resolveRunRules,
                         runRulesEqual, isDefaultRunRules, DEFAULT_GAUNTLET_ORDER) backing Boss Rush and future Custom Mutations without mutating config/*.
     runStats.js         createRunStats(): time alive, kills, headshot/melee kills, bosses defeated, shots fired/hit, accuracy. serialize / restore.
     saltTrail.js        Twisty's salt patches: one fixed pool (oldest gives way), dropped on a helmet pop; a moving grounded player and any bare-headed Twisty
@@ -884,9 +884,9 @@ src/                    The game. Everything the browser loads starts at boot.js
     spatial.js          Pure: toListener(listener, point) (listener space: +x right, +y up x elevationScale, -z ahead), distanceGain(d, profile),
                         occlusionOf(level), worseLevel, voiceScore / lowestVoice (the voice cap), segmentHitsBox (a line through an opening). Shared by
                         sound.js, game/soundStage.js and tools/auditionSpatial.js.
-    scoreSelect.js      Pure: `BOSS_TRACK_IDS`, `bossTrackId(bossId)`, `isCombatScore(trackId)`, and `selectScoreTrack(state)` — maps every boss
+    scoreSelect.ts      Pure: `BOSS_TRACK_IDS`, `bossTrackId(bossId)`, `isCombatScore(trackId)`, and `selectScoreTrack(state)` — maps every boss
                         (including Anchor Tenant), Closing Time, and Boss Rush's full musical arc (intermission, R1-R6, Victory, Overtime).
-    studioTracks.js     Imports the 16 generated Studio OST MP3s (src/audio/tracks/*.mp3?url), exports `studioTracks`, and re-exports scoreSelect.js.
+    studioTracks.js     Imports the 16 generated Studio OST MP3s (src/audio/tracks/*.mp3?url), exports `studioTracks`, and re-exports scoreSelect.ts.
     tracks/             The 16 locked-in Studio OST MP3 files (titleTheme, six Galleria FM songs, four mall boss themes, lastCall, plus four Boss Rush
                         tracks: bossAnchorTenant, bossOvertime, bossRushVictory, bossRushIntermission); inlined in build:single.
     paClips.js          Imports the generated mall PA voice MP3s (src/audio/pa/*.mp3?url) and exports `paClips` keyed by exact announcement text.

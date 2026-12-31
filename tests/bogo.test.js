@@ -13,7 +13,7 @@ import { menuDom } from './helpers/menuDom.js';
 import { Weapon } from '../src/weapons/weapon.js';
 import { createPlayerStats } from '../src/player/stats.js';
 import { createPlayerGun } from '../src/weapons/playerGun.js';
-import { Input } from '../src/core/input.js';
+import { Input } from '../src/core/input.ts';
 
 const bogo = weapons.bogo;
 const dt = 1 / 60;

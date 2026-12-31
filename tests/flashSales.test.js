@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, collectSaleSpots, reachableInTime } from '../src/game/flashSales.js';
 import { attachmentFits } from '../src/weapons/upgrades.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { createPricing } from '../src/game/pricing.js';
 import { createSaleTagView } from '../src/fx/saleTagView.js';
 import { economy, maxAliveForRound } from '../src/config/economy.js';

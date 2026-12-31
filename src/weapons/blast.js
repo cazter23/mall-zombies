@@ -11,7 +11,7 @@
 //                                       x the falloff (from the nearest point of you, a line from your feet to your eye), x `multiplier` (stats.ownBlastDamage: 0 in the
 //                                       Hi-Vis Vest: 0.01), never more than maxHealth x blast.self.maxShare, so it can never kill you from full health;
 //                                       0 behind a wall, and 0 when it comes to less than blast.self.ignoreBelow (the vest's scratch).
-// The damage each zombie takes is the gun's own maths (weapons/gunStats.js hitDamage, with hit.blastDistance), so tiers and stats apply.
+// The damage each zombie takes is the gun's own maths (weapons/gunStats.ts hitDamage, with hit.blastDistance), so tiers and stats apply.
 // =============================================================================
 
 import * as THREE from 'three';

@@ -4,6 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bossRush } from '../src/config/bossRush.js';
+import { createEvents } from '../src/game/events.ts';
+import type { EventBus } from '../src/game/events.ts';
+import type { HapticsEvents } from '../src/core/haptics.ts';
+import { resolveRunRules } from '../src/game/runRules.ts';
+import { hitDamage, resolveGun } from '../src/weapons/gunStats.ts';
+import type { WeaponDefinition } from '../src/weapons/gunStats.ts';
+import { selectScoreTrack } from '../src/audio/scoreSelect.ts';
+import { createSpring } from '../src/core/spring.ts';
+import { createIdleGovernor } from '../src/core/idleGovernor.ts';
+import { createMenuNav } from '../src/core/menuNav.ts';
 
 interface TsConfigShape {
   compilerOptions: {
@@ -27,4 +37,53 @@ test('tsconfig.json preserves gradual JS+TS coexistence and native Node type str
   assert.equal(cfg.compilerOptions.strict, true);
   assert.equal(cfg.compilerOptions.erasableSyntaxOnly, true);
   assert.equal(cfg.compilerOptions.allowImportingTsExtensions, true);
+});
+
+test('Phase 1 TypeScript modules interoperate with strict types at compile and runtime', () => {
+  const bus: EventBus = createEvents();
+  const asHapticsEvents: HapticsEvents = bus;
+  let deaths = 0;
+  bus.on('playerDeath', () => { deaths++; });
+  bus.emit('playerDeath');
+  bus.emit('playerDeath', {});
+  assert.equal(deaths, 2);
+  assert.equal(typeof asHapticsEvents.on, 'function');
+
+  const customBus = createEvents<{ ping: number }>();
+  let pingVal = 0;
+  customBus.on('ping', (v) => { pingVal = v; });
+  customBus.emit('ping', 42);
+  assert.equal(pingVal, 42);
+
+  const rules = resolveRunRules({ startingPoints: 2500, bossSchedule: 'gauntlet' });
+  assert.equal(rules.startingPoints, 2500);
+  assert.equal(rules.bossSchedule, 'gauntlet');
+
+  const baseGun: WeaponDefinition = {
+    id: 'testGun',
+    damage: 100,
+    headshotMultiplier: 2,
+    magazineSize: 10,
+    fireInterval: 0.2,
+  };
+  const modded = resolveGun(baseGun, [
+    { id: 'plus', modifiers: [{ stat: 'damage', op: 'add', value: 25 }, { stat: 'magazineSize', op: 'mul', value: 1.5 }] },
+  ]);
+  assert.equal(modded.damage, 125);
+  assert.equal(modded.magazineSize, 15);
+  assert.equal(hitDamage(modded, { part: 'visor', distance: 5 }, 0, { damageMultiplier: 1 }), 125);
+
+  const track = selectScoreTrack({ mode: 'bossRush', running: true, activeBossId: 'janitor', round: 1 });
+  assert.deepEqual(track, { trackId: 'bossJanitor', synthFallback: true });
+
+  const spring = createSpring({ frequency: 10, damping: 1 });
+  spring.kick(1);
+  spring.update(0.016);
+  assert.ok(spring.value > 0);
+
+  const gov = createIdleGovernor({ config: { enabled: true, delay: 'normal', delays: { normal: { dim: 10, sleep: 30 } } } });
+  assert.equal(gov.update(15), 'dim');
+
+  const nav = createMenuNav();
+  assert.equal(nav.read({}, 1 / 60).x, 0);
 });

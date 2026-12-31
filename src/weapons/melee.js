@@ -13,7 +13,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { applyInstantKillDamage } from './gunStats.js';
+import { applyInstantKillDamage } from './gunStats.ts';
 import { castShot } from './hitscan.js';
 
 const DEG_TO_RAD = Math.PI / 180;

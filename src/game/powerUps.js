@@ -3,7 +3,7 @@ import { powerUps as defaults } from '../config/powerUps.js';
 import { bossVouchers } from '../config/bosses.js';
 import { createFloorPickups } from './floorPickups.js';
 import { createIncentiveEffects } from './incentiveEffects.js';
-import { DEFAULT_RUN_RULES } from './runRules.js';
+import { DEFAULT_RUN_RULES } from './runRules.ts';
 
 // `areaAt(point)`: the map's area at a point (map.areaAt), for Store-Wide Clearance; null without one (it then uses its radius).
 export function createPowerUps({ events, player, gun, zombies, colliders, state, stats, pricing, wallet, interactions = null, config = defaults, random = Math.random, view = null, areaAt = null, getRules = () => DEFAULT_RUN_RULES }) {

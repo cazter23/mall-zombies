@@ -79,7 +79,7 @@ export const bossRush = {
       text: '—your shift has been extended indefinitely. Do not adjust your receiver.',
     },
   },
-  // Per-run rule overrides passed into game/runRules.js resolveRunRules().
+  // Per-run rule overrides passed into game/runRules.ts resolveRunRules().
   rules: {
     closingQuest: false,
     startingPoints: 4000,

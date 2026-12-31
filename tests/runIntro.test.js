@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { wireRunIntro } from '../src/game/runIntro.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { feel } from '../src/config/feel.js';
 import { headlessGame } from './helpers/headlessGame.js';
 

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { weapons } from '../src/config/weapons.js';
 import { upgrades } from '../src/config/upgrades.js';
 import { economy, zombieHealthForRound } from '../src/config/economy.js';
-import { resolveGun, damageFalloff } from '../src/weapons/gunStats.js';
+import { resolveGun, damageFalloff } from '../src/weapons/gunStats.ts';
 import {
   TIER_IDS, tierOf, nextTier, attachmentsOf, attachmentFits, withTier, withAttachment,
 } from '../src/weapons/upgrades.js';

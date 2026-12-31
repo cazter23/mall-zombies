@@ -7,7 +7,7 @@ import { guideEntries, guideSections, guideEntry, guideEntryId, guideStage, guid
 import { zombieTypes, mascotTypes, mascotGoldTypes } from '../src/config/zombies.js';
 import { bossTypes } from '../src/config/bosses.js';
 import { economy } from '../src/config/economy.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { createGuideSave } from '../src/game/guideSave.js';
 import { createGuide } from '../src/game/guide.js';
 import { headlessGame } from './helpers/headlessGame.js';

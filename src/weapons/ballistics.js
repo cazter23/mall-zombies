@@ -22,7 +22,7 @@
 //                      never Sunny, a sign or a dummy; noRewards fans are zombies and can be sought) within
 //                      `range`, inside `coneDegrees` of where it is flying and in view, and turns toward its chest, never faster than
 //                      turnDegreesPerSecond; the speed is kept. No target: it flies on as it is.
-//     damageOf({ part, distance }) -> damage of ONE hit on a zombie (the gun's own maths: weapons/gunStats.js hitDamage)
+//     damageOf({ part, distance }) -> damage of ONE hit on a zombie (the gun's own maths: weapons/gunStats.ts hitDamage)
 //     onHit({ target, part, point, normal, killed, direction, ball })     a zombie was hit
 //     onBounce({ point, normal, target, ball })                          every bounce (target null = a surface)
 //     onEnd({ ball, hits })                                              the ball is spent: all the hits it made

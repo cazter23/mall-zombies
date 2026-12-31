@@ -12,7 +12,7 @@ import { economy, zombieCountForRound, zombieHealthFor } from '../src/config/eco
 import { feel } from '../src/config/feel.js';
 import { hazards } from '../src/config/hazards.js';
 import { dealHazardDamage } from '../src/game/features/hazards.js';
-import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.js';
+import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import { withTier } from '../src/weapons/upgrades.js';
 import { weapons } from '../src/config/weapons.js';

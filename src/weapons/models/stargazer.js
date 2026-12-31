@@ -13,7 +13,7 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.js';
-import { samplePose } from '../../core/keyframes.js';
+import { samplePose } from '../../core/keyframes.ts';
 import { buildPistolArms } from './arms.js';
 
 const DEG_TO_RAD = Math.PI / 180;

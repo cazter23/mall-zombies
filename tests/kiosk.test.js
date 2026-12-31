@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { kiosk, pickFor, stockFor } from '../src/config/kiosk.js';
 import { economy } from '../src/config/economy.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { buildKiosk } from '../src/game/features/kiosk.js';
 import { bossVouchers } from '../src/config/bosses.js';
 import { hasStatNumber } from '../src/config/effectWords.js';

@@ -31,7 +31,7 @@ const SHAPE = {
   flashSeconds: 0.06,
 };
 
-// round: the round it stands in for (a gun with round scaling reads it: weapons/gunStats.js); onHit(info, dummy): every hit it takes,
+// round: the round it stands in for (a gun with round scaling reads it: weapons/gunStats.ts); onHit(info, dummy): every hit it takes,
 // { damage, part, distance, weaponId, killed } (the shooting gallery's readout: maps/testRange/gallery.js).
 export function createDummy({ parent, colliders, position, health, round = 1, onHit = null }) {
   const d = debug.dummies;

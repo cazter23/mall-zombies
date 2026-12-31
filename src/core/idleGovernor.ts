@@ -11,8 +11,40 @@
 // so the countdown begins the moment the game stops running.
 // =============================================================================
 
-export function createIdleGovernor({ config, eligible = () => true, onChange = null }) {
-  let stage = 'awake';
+export type IdleStage = 'awake' | 'dim' | 'asleep';
+
+export interface IdleDelay {
+  dim: number;
+  sleep: number;
+}
+
+export interface IdleGovernorConfig {
+  enabled: boolean;
+  delay: string;
+  delays: {
+    normal: IdleDelay;
+    [name: string]: IdleDelay;
+  };
+}
+
+export interface IdleGovernorOptions {
+  config: IdleGovernorConfig;
+  eligible?: () => boolean;
+  onChange?: ((stage: IdleStage, previous: IdleStage) => void) | null;
+}
+
+export interface IdleGovernor {
+  readonly stage: IdleStage;
+  readonly focused: boolean;
+  /** Seconds since the last activity. */
+  idleSeconds(now: number): number;
+  touch(now: number): void;
+  setFocused(value: boolean, now: number): void;
+  update(now: number): IdleStage;
+}
+
+export function createIdleGovernor({ config, eligible = () => true, onChange = null }: IdleGovernorOptions): IdleGovernor {
+  let stage: IdleStage = 'awake';
   let lastActivity = 0;
   let focused = true;
 
@@ -34,8 +66,8 @@ export function createIdleGovernor({ config, eligible = () => true, onChange = n
       lastActivity = now;
     },
 
-    update(now) {
-      let next = 'awake';
+    update(now: number): IdleStage {
+      let next: IdleStage = 'awake';
       if (config.enabled && eligible()) {
         const idleFor = now - lastActivity;
         const { dim, sleep } = delays();

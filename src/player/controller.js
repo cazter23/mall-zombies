@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.js';
 import { moveAndCollide, hasHeadroom } from '../world/collision.js';
-import { createSpring } from '../core/spring.js';
+import { createSpring } from '../core/spring.ts';
 import { createVault } from './vault.js';
 
 const DEG_TO_RAD = Math.PI / 180;

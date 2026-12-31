@@ -10,8 +10,8 @@ import { createPlayerBody } from '../src/player/body.js';
 import { connectWardrobeAppearance } from '../src/player/wardrobeAppearance.js';
 import { createViewmodel } from '../src/weapons/viewmodel.js';
 import { Weapon } from '../src/weapons/weapon.js';
-import { resolveGun } from '../src/weapons/gunStats.js';
-import { createEvents } from '../src/game/events.js';
+import { resolveGun } from '../src/weapons/gunStats.ts';
+import { createEvents } from '../src/game/events.ts';
 import { menuDom } from './helpers/menuDom.js';
 
 function scenario(t) {

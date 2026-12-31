@@ -7,7 +7,7 @@ import { LAYOUT } from '../src/maps/mall/mall.js';
 import { weapons } from '../src/config/weapons.js';
 import { comboName, workshopHearts, workshopStuffings } from '../src/config/workshop.js';
 import { workshopRitual as cfg, workshopNames, buildOf, gunLabel, paLine, certificateSubtitle } from '../src/config/workshop.js';
-import { resolveGun } from '../src/weapons/gunStats.js';
+import { resolveGun } from '../src/weapons/gunStats.ts';
 
 const Y = LAYOUT.hallway.height + .3;
 

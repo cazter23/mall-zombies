@@ -13,11 +13,40 @@
 // same at 30, 60 or 144 frames per second.
 // =============================================================================
 
+export interface SpringParams {
+  frequency: number;
+  damping: number;
+}
+
+export interface Spring {
+  value: number;
+  velocity: number;
+  frequency: number;
+  damping: number;
+  /** Knock it so it peaks at `peak` (same units as value) if it was at rest. */
+  kick(peak: number): void;
+  /** Shift it instantly (e.g. a jolt); it springs back from there. */
+  displace(amount: number): void;
+  update(dt: number): void;
+  reset(): void;
+}
+
+export interface Spring3 {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** Change how it springs (keeps its current motion). */
+  setParams(params: SpringParams): void;
+  kick(x: number, y: number, z: number): void;
+  update(dt: number): void;
+  reset(): void;
+}
+
 /**
  * Velocity that makes a spring at rest peak at exactly `peak` after an impulse.
  * Lets config say "the gun kicks back 4cm" instead of a raw velocity.
  */
-function impulseForPeak(peak, frequency, damping) {
+function impulseForPeak(peak: number, frequency: number, damping: number): number {
   const w = 2 * Math.PI * frequency;
   if (damping >= 0.999) return peak * w * Math.E; // critically damped: peaks at t = 1/w
   const wd = w * Math.sqrt(1 - damping * damping);
@@ -26,7 +55,7 @@ function impulseForPeak(peak, frequency, damping) {
 }
 
 /** Advance (x, v) of a spring by t seconds. Returns [x, v]. */
-function stepExact(x0, v0, t, frequency, damping) {
+function stepExact(x0: number, v0: number, t: number, frequency: number, damping: number): [number, number] {
   const w = 2 * Math.PI * frequency;
   if (Math.abs(damping - 1) < 1e-3) {
     const e = Math.exp(-w * t);
@@ -53,7 +82,7 @@ function stepExact(x0, v0, t, frequency, damping) {
 }
 
 /** One value (e.g. the camera's recoil pitch). */
-export function createSpring({ frequency, damping }) {
+export function createSpring({ frequency, damping }: SpringParams): Spring {
   return {
     value: 0,
     velocity: 0,
@@ -83,7 +112,7 @@ export function createSpring({ frequency, damping }) {
 }
 
 /** Three values sharing one frequency/damping (e.g. a position or a rotation). */
-export function createSpring3({ frequency, damping }) {
+export function createSpring3({ frequency, damping }: SpringParams): Spring3 {
   const axes = [0, 1, 2].map(() => createSpring({ frequency, damping }));
   return {
     get x() {

@@ -1,11 +1,11 @@
 // The blast (weapons/blast.js, the Bottle Rocket Bazooka's explosion) alone, on made-up numbers and fake targets: the falloff, who is caught (zombies in the
 // radius and in sight, nearest first; never Sunny or a corpse; a wall shields), what your own blast does to you (capped below a one-shot, none behind a
-// wall or in the blast-proof item), and the blast's damage in weapons/gunStats.js hitDamage. The gun's own test runs it in the real game.
+// wall or in the blast-proof item), and the blast's damage in weapons/gunStats.ts hitDamage. The gun's own test runs it in the real game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { blastFalloff, findInBlast, selfBlastDamage } from '../src/weapons/blast.js';
-import { hitDamage } from '../src/weapons/gunStats.js';
+import { hitDamage } from '../src/weapons/gunStats.ts';
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const blast = { radius: 4, edgeFraction: 0.25, self: { share: 0.5, maxShare: 0.8 } };

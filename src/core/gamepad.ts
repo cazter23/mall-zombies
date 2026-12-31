@@ -10,6 +10,26 @@
 // =============================================================================
 
 import { gamepad as cfg } from '../config/controls.js';
+import type { InputController, StickVector } from './input.ts';
+
+export type ControllerType = 'xbox' | 'playstation';
+
+export interface StickSample extends StickVector {
+  magnitude: number;
+}
+
+export interface LookRate {
+  yaw: number;
+  pitch: number;
+}
+
+export interface GamepadController {
+  connected: boolean;
+  type: ControllerType;
+  readonly pad: Gamepad | null;
+  poll(): void;
+  lookRate(frameTime: number, out: LookRate): LookRate;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -24,7 +44,7 @@ const L3 = 10;
 
 // Radial deadzone: returns the stick rescaled so it starts at 0 just past `inner`
 // and reaches 1 at `outer`. Writes { x, y, magnitude } into out.
-function applyDeadzone(x, y, inner, outer, out) {
+function applyDeadzone(x: number, y: number, inner: number, outer: number, out: StickSample): StickSample {
   const m = Math.hypot(x, y);
   if (m <= inner) {
     out.x = 0;
@@ -39,15 +59,15 @@ function applyDeadzone(x, y, inner, outer, out) {
   return out;
 }
 
-export function createGamepad(input) {
-  const wasDown = new Array(BUTTON_CODES.length).fill(false);
-  const move = { x: 0, y: 0, magnitude: 0 };
-  const look = { x: 0, y: 0, magnitude: 0 };
+export function createGamepad(input: InputController): GamepadController {
+  const wasDown: boolean[] = new Array<boolean>(BUTTON_CODES.length).fill(false);
+  const move: StickSample = { x: 0, y: 0, magnitude: 0 };
+  const look: StickSample = { x: 0, y: 0, magnitude: 0 };
   let sprintLatched = false;
   let rampTime = 0; // seconds the look stick has been held fully sideways
-  let currentPad = null;
+  let currentPad: Gamepad | null = null;
 
-  function releaseAll() {
+  function releaseAll(): void {
     for (let i = 0; i < BUTTON_CODES.length; i++) {
       input.held.delete(BUTTON_CODES[i]);
       wasDown[i] = false;
@@ -58,7 +78,7 @@ export function createGamepad(input) {
     input.padLook.x = input.padLook.y = 0;
   }
 
-  const state = {
+  const state: GamepadController = {
     connected: false,
     type: 'xbox', // 'xbox' | 'playstation' (for prompts)
     get pad() { return currentPad; }, // live browser snapshot for controller vibration
@@ -66,7 +86,7 @@ export function createGamepad(input) {
     // Call once per game tick, before anything reads input.
     poll() {
       const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-      let pad = null;
+      let pad: Gamepad | null = null;
       for (const p of pads) {
         if (p && p.connected) {
           pad = p;

@@ -9,7 +9,7 @@ import { shutters, shutterFinish } from '../src/config/shutters.js';
 import { feel } from '../src/config/feel.js';
 import { createAnnouncements } from '../src/ui/announcements.js';
 import { createAnnouncer } from '../src/game/announcer.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 
 const { opening } = shutters;
 

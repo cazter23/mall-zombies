@@ -20,7 +20,7 @@ import bossAnchorTenant from './tracks/bossAnchorTenant.mp3?url';
 import bossOvertime from './tracks/bossOvertime.mp3?url';
 import bossRushVictory from './tracks/bossRushVictory.mp3?url';
 import bossRushIntermission from './tracks/bossRushIntermission.mp3?url';
-export { BOSS_TRACK_IDS, bossTrackId, isCombatScore, selectScoreTrack } from './scoreSelect.js';
+export { BOSS_TRACK_IDS, bossTrackId, isCombatScore, selectScoreTrack } from './scoreSelect.ts';
 
 export const studioTracks = {
   titleTheme,

@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
-import { startLoop } from '../src/core/loop.js';
-import { createIdleGovernor } from '../src/core/idleGovernor.js';
-import { createIdleSaver } from '../src/core/idleSaver.js';
+import { startLoop } from '../src/core/loop.ts';
+import { createIdleGovernor } from '../src/core/idleGovernor.ts';
+import { createIdleSaver } from '../src/core/idleSaver.ts';
 import { idle } from '../src/config/idle.js';
 import { settingDefs } from '../src/config/settings.js';
 

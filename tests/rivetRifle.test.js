@@ -8,7 +8,7 @@ import { upgrades } from '../src/config/upgrades.js';
 import { Weapon } from '../src/weapons/weapon.js';
 import { createPlayerStats } from '../src/player/stats.js';
 import { createAim } from '../src/weapons/aim.js';
-import { hitDamage, resolveGun } from '../src/weapons/gunStats.js';
+import { hitDamage, resolveGun } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.js';
 import { sustainedDps } from '../tools/balance.js';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';

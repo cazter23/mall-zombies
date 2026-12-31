@@ -9,9 +9,54 @@
 
 import { bossTypes } from '../config/bosses.js';
 
-export const DEFAULT_GAUNTLET_ORDER = Object.freeze(['janitor', 'guard', 'manager', 'influencer', 'lastCustomer']);
+export type BossScheduleMode = 'standard' | 'gauntlet';
 
-export const DEFAULT_RUN_RULES = Object.freeze({
+export type BossWaveEntry = string | readonly string[];
+
+export interface RunRules {
+  closingQuest: 'auto' | boolean;
+  startingPoints: number | null;
+  allDoorsOpen: boolean;
+  priceMultiplier: number;
+  roundCountScale: number;
+  roundCountFlat: number | null;
+  breakSeconds: number | null;
+  firstRoundDelay: number | null;
+  allowBackupOverflow: boolean;
+  zombieHealthMultiplier: number;
+  bossHealthMultiplier: number;
+  bossEndsWave: boolean;
+  ambientFodderCap: number | null;
+  ambientSpawnSeconds: number | null;
+  bossSchedule: BossScheduleMode;
+  bossOrder: readonly BossWaveEntry[] | null;
+  bossOvertimeOrder: readonly BossWaveEntry[] | null;
+  bossEncoreAfterOrder: boolean;
+  bossWaveFraction: number | null;
+  bossMaxConcurrent: number;
+  bossSpawnStaggerSeconds: number;
+  bossIntroLeadSeconds: number;
+  bossIntroSeconds: number;
+  bossPhaseShiftSeconds: number;
+  bossAmbushRounds: readonly number[] | null;
+  bossAmbushLeadSeconds: number;
+  bossAmbushFakeoutSeconds: number;
+  bossSpawnFallback: boolean;
+  bossFallbackAdds: boolean;
+  bossArenaTwists: boolean;
+  bossHealthRounds: readonly number[] | null;
+  bossOvertimeHealthStep: number;
+  bossClearBonus: number;
+  bossAmmoDrop: boolean;
+  victoryRound: number | null;
+  displayVictoryRound: number | null;
+}
+
+export type RunRuleOverrides = Partial<RunRules>;
+
+export const DEFAULT_GAUNTLET_ORDER: readonly string[] = Object.freeze(['janitor', 'guard', 'manager', 'influencer', 'lastCustomer']);
+
+export const DEFAULT_RUN_RULES: Readonly<RunRules> = Object.freeze({
   closingQuest: 'auto',          // 'auto' (!state.arena) | true | false
   startingPoints: null,          // null -> economy.startingPoints; number >= 0
   allDoorsOpen: false,           // true -> unlock all mall areas instantly on run reset (ignored when sealed)
@@ -50,49 +95,49 @@ export const DEFAULT_RUN_RULES = Object.freeze({
   displayVictoryRound: null,     // null -> victoryRound; integer >= 1 -> shown bout count before a secret ambush round
 });
 
-const RULE_KEYS = new Set(Object.keys(DEFAULT_RUN_RULES));
+const RULE_KEYS = new Set<string>(Object.keys(DEFAULT_RUN_RULES));
 
-function assertNonNegative(name, value) {
+function assertNonNegative(name: string, value: unknown): asserts value is number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
     throw new Error(`runRules.${name} must be a non-negative finite number, got ${value}`);
   }
 }
 
-function assertPositive(name, value) {
+function assertPositive(name: string, value: unknown): asserts value is number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     throw new Error(`runRules.${name} must be a positive finite number, got ${value}`);
   }
 }
 
-function validateBossId(id, fieldName = 'bossOrder') {
+function validateBossId(id: unknown, fieldName = 'bossOrder'): string {
   if (typeof id !== 'string' || !Object.hasOwn(bossTypes, id)) {
     throw new Error(`runRules.${fieldName}: unknown boss id "${id}"`);
   }
   return id;
 }
 
-function normalizeBossOrder(order, fieldName = 'bossOrder') {
+function normalizeBossOrder(order: unknown, fieldName = 'bossOrder'): readonly BossWaveEntry[] | null {
   if (order === null || order === undefined) return null;
   if (!Array.isArray(order) || order.length === 0) {
     throw new Error(`runRules.${fieldName} must be null or a non-empty array`);
   }
-  return Object.freeze(order.map((entry) => {
+  return Object.freeze(order.map((entry: unknown): BossWaveEntry => {
     if (Array.isArray(entry)) {
       if (entry.length === 0) throw new Error(`runRules.${fieldName} wave entry must not be empty`);
-      const ids = entry.map((id) => validateBossId(id, fieldName));
+      const ids = entry.map((id: unknown) => validateBossId(id, fieldName));
       return ids.length === 1 ? ids[0] : Object.freeze(ids);
     }
     return validateBossId(entry, fieldName);
   }));
 }
 
-function normalizeHealthRounds(rounds, fieldName = 'bossHealthRounds') {
+function normalizeHealthRounds(rounds: unknown, fieldName = 'bossHealthRounds'): readonly number[] | null {
   if (rounds === null || rounds === undefined) return null;
   if (!Array.isArray(rounds) || rounds.length === 0) {
     throw new Error(`runRules.${fieldName} must be null or a non-empty array`);
   }
-  return Object.freeze(rounds.map((n) => {
-    if (!Number.isInteger(n) || n < 1) {
+  return Object.freeze(rounds.map((n: unknown): number => {
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) {
       throw new Error(`runRules.${fieldName} entries must be integers >= 1, got ${n}`);
     }
     return n;
@@ -103,7 +148,7 @@ function normalizeHealthRounds(rounds, fieldName = 'bossHealthRounds') {
  * Merge optional per-run overrides onto DEFAULT_RUN_RULES, validating every key and value.
  * Returns a frozen plain JSON-compatible object.
  */
-export function resolveRunRules(overrides = null) {
+export function resolveRunRules(overrides: RunRuleOverrides | null = null): Readonly<RunRules> {
   if (overrides === null || overrides === undefined) return DEFAULT_RUN_RULES;
   if (typeof overrides !== 'object' || Array.isArray(overrides)) {
     throw new Error('runRules must be a plain object or null');
@@ -111,7 +156,7 @@ export function resolveRunRules(overrides = null) {
   for (const key of Object.keys(overrides)) {
     if (!RULE_KEYS.has(key)) throw new Error(`Unknown runRule "${key}"`);
   }
-  const merged = { ...DEFAULT_RUN_RULES, ...overrides };
+  const merged: RunRules = { ...DEFAULT_RUN_RULES, ...overrides };
 
   if (merged.closingQuest !== 'auto' && typeof merged.closingQuest !== 'boolean') {
     throw new Error(`runRules.closingQuest must be 'auto' or boolean, got ${merged.closingQuest}`);
@@ -179,7 +224,10 @@ export function resolveRunRules(overrides = null) {
 }
 
 /** Effective economy round for boss HP in `round` when `rules.bossHealthRounds` is set. */
-export function bossHealthRoundFor(rules, round) {
+export function bossHealthRoundFor(
+  rules: Partial<Pick<RunRules, 'bossHealthRounds' | 'bossOvertimeHealthStep'>> | null | undefined,
+  round: number,
+): number {
   const curve = rules?.bossHealthRounds;
   if (!curve?.length) return round;
   const r = Math.max(1, Math.round(round));
@@ -189,12 +237,12 @@ export function bossHealthRoundFor(rules, round) {
 }
 
 /** Structural equality for two resolved runRules objects. */
-export function runRulesEqual(a, b) {
+export function runRulesEqual(a: Readonly<RunRules> | null | undefined, b: Readonly<RunRules> | null | undefined): boolean {
   if (a === b) return true;
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** True when `rules` matches DEFAULT_RUN_RULES exactly. */
-export function isDefaultRunRules(rules) {
+export function isDefaultRunRules(rules: Readonly<RunRules> | null | undefined): boolean {
   return runRulesEqual(rules, DEFAULT_RUN_RULES);
 }

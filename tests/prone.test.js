@@ -9,8 +9,8 @@ import { headlessGame, dt } from './helpers/headlessGame.js';
 import { zombieTypes } from '../src/config/zombies.js';
 import { Zombie } from '../src/zombies/zombie.js';
 import { createPlayerBody } from '../src/player/body.js';
-import { createGamepad } from '../src/core/gamepad.js';
-import { Input } from '../src/core/input.js';
+import { createGamepad } from '../src/core/gamepad.ts';
+import { Input } from '../src/core/input.ts';
 
 const box = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(
   new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1),

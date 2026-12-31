@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { weapons } from '../config/weapons.js';
-import { INSTANT_KILL_DAMAGE, isReturnable } from './gunStats.js';
+import { INSTANT_KILL_DAMAGE, isReturnable } from './gunStats.ts';
 
 const UP = new Vector3(0, 1, 0);
 

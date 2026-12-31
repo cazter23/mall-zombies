@@ -13,7 +13,7 @@ import { zombieTypes } from '../src/config/zombies.js';
 import { powerUps as incentives } from '../src/config/powerUps.js';
 import { createPlayerStats } from '../src/player/stats.js';
 import { createPricing } from '../src/game/pricing.js';
-import { hitDamage, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.js';
+import { hitDamage, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
 
 const rk = weapons.bottleRocket;
 const FLIGHT_TICKS = Math.ceil(rk.flight.lifeSeconds / dt) + 5;

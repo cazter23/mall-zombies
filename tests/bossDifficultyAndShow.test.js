@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { bossRush } from '../src/config/bossRush.js';
 import { bossComfort, bossTypes } from '../src/config/bosses.js';
-import { bossTrackId, selectScoreTrack } from '../src/audio/scoreSelect.js';
+import { bossTrackId, selectScoreTrack } from '../src/audio/scoreSelect.ts';
 import { createAnnouncements } from '../src/ui/announcements.js';
 import { createBossRushShow } from '../src/fx/bossRushShow.js';
 import { wireRunIntro } from '../src/game/runIntro.js';

@@ -1,7 +1,7 @@
-// weapons/gunStats.js: the per-hit damage formula and resolveGun (upgrades as data: Build-A-Blaster etc.).
+// weapons/gunStats.ts: the per-hit damage formula and resolveGun (upgrades as data: Build-A-Blaster etc.).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { damageFalloff, hitDamage, resolveGun } from '../src/weapons/gunStats.js';
+import { damageFalloff, hitDamage, resolveGun } from '../src/weapons/gunStats.ts';
 import { weapons } from '../src/config/weapons.js';
 
 const stats = (damageMultiplier = 1) => ({ damageMultiplier });

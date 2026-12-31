@@ -16,35 +16,106 @@
 // =============================================================================
 
 import { menuNav as defaults } from '../config/controls.js';
+import type { ActionName, StickVector } from './input.ts';
 
-export const UI_ACTIONS = {
+export type MenuAction =
+  | 'uiUp' | 'uiDown' | 'uiLeft' | 'uiRight' | 'uiConfirm' | 'uiBack'
+  | 'uiTabPrev' | 'uiTabNext' | 'uiScrollUp' | 'uiScrollDown'
+  | 'uiOption' | 'uiOption2' | 'uiStart'
+  | 'menuUp' | 'menuDown' | 'menuLeft' | 'menuRight' | 'menuConfirm' | 'menuBack';
+
+export type MenuActionKey =
+  | 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back'
+  | 'tabPrev' | 'tabNext' | 'scrollUp' | 'scrollDown'
+  | 'option' | 'option2' | 'start';
+
+export type MenuActionMap = Partial<Record<MenuActionKey, ActionName>>;
+
+export interface MenuNavSettings {
+  stickOn: number;
+  stickOff: number;
+  repeatDelay: number;
+  repeatEvery: number;
+  scrollPixelsPerSecond: number;
+}
+
+export interface MenuNavInput {
+  readonly padMove?: StickVector;
+  readonly padLook?: StickVector;
+  consumeAction?(action: ActionName): boolean;
+  actionDown?(action: ActionName): boolean;
+}
+
+export interface MenuNavResult {
+  x: number;
+  y: number;
+  confirm: boolean;
+  back: boolean;
+  tab: number;
+  option: boolean;
+  option2: boolean;
+  start: boolean;
+  scroll: number;
+}
+
+export interface MenuNavOptions {
+  actions?: MenuActionMap;
+  settings?: MenuNavSettings;
+}
+
+export interface MenuNavController {
+  read(input: MenuNavInput, dt: number): MenuNavResult;
+  prime(input: MenuNavInput): void;
+}
+
+export interface MenuRect {
+  readonly left?: number;
+  readonly top?: number;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+interface AxisState {
+  last: number;
+  timer: number;
+  stick: number;
+  locked: boolean;
+}
+
+export const UI_ACTIONS: Record<MenuActionKey, MenuAction> = {
   up: 'uiUp', down: 'uiDown', left: 'uiLeft', right: 'uiRight', confirm: 'uiConfirm', back: 'uiBack',
   tabPrev: 'uiTabPrev', tabNext: 'uiTabNext', scrollUp: 'uiScrollUp', scrollDown: 'uiScrollDown',
   option: 'uiOption', option2: 'uiOption2', start: 'uiStart',
 };
-export const GAME_MENU_ACTIONS = {
+export const GAME_MENU_ACTIONS: Partial<Record<MenuActionKey, MenuAction>> = {
   up: 'menuUp', down: 'menuDown', left: 'menuLeft', right: 'menuRight', confirm: 'menuConfirm', back: 'menuBack',
 };
 
-const STILL = { x: 0, y: 0 };
+const STILL: StickVector = { x: 0, y: 0 };
 
-export function createMenuNav({ actions = UI_ACTIONS, settings = defaults } = {}) {
+export function createMenuNav({ actions = UI_ACTIONS, settings = defaults }: MenuNavOptions = {}): MenuNavController {
   // Per axis: the direction stepped last (0 = nothing held), the repeat clock, the stick's latched direction, and
   // `locked`: held since before the menu opened (prime), so it never repeats until it's let go.
-  const axes = { x: { last: 0, timer: 0, stick: 0, locked: false }, y: { last: 0, timer: 0, stick: 0, locked: false } };
+  const axes: Record<'x' | 'y', AxisState> = {
+    x: { last: 0, timer: 0, stick: 0, locked: false },
+    y: { last: 0, timer: 0, stick: 0, locked: false },
+  };
 
   // Presses are consumed (every action read, no short-circuit, so none is left for the next tick).
-  const consume = (input, key) => (actions[key] && input.consumeAction ? input.consumeAction(actions[key]) : false);
-  const down = (input, key) => Boolean(actions[key] && input.actionDown?.(actions[key]));
+  const consume = (input: MenuNavInput, key: MenuActionKey): boolean => {
+    const action = actions[key];
+    return Boolean(action && input.consumeAction?.(action));
+  };
+  const down = (input: MenuNavInput, key: MenuActionKey): boolean => Boolean(actions[key] && input.actionDown?.(actions[key]));
 
   // The stick, with hysteresis: past stickOn it points; back under stickOff it's centred; in between it stays as it was.
-  function latch(axis, value) {
+  function latch(axis: AxisState, value: number): number {
     const dir = value > settings.stickOn ? 1 : value < -settings.stickOn ? -1 : Math.abs(value) < settings.stickOff ? 0 : axis.stick;
     axis.stick = dir;
     return dir;
   }
 
-  function step(axis, pressed, held, stick, dt) {
+  function step(axis: AxisState, pressed: number, held: number, stick: number, dt: number): number {
     const fromStick = latch(axis, stick); // (always: the latch must follow the stick even while the D-pad is held)
     const dir = pressed || held || fromStick;
     if (!dir) {
@@ -65,7 +136,9 @@ export function createMenuNav({ actions = UI_ACTIONS, settings = defaults } = {}
     return dir;
   }
 
-  const sticks = (input) => ({ move: input.padMove ?? STILL, look: input.padLook ?? STILL });
+  const sticks = (input: MenuNavInput): { move: StickVector; look: StickVector } => ({
+    move: input.padMove ?? STILL, look: input.padLook ?? STILL,
+  });
 
   return {
     read(input, dt) {
@@ -105,11 +178,11 @@ export function createMenuNav({ actions = UI_ACTIONS, settings = defaults } = {}
 // Where a move from item `from` lands, given every item's screen box ({ left, top, width, height }, as
 // getBoundingClientRect gives). The nearest item whose centre lies that way (straight ahead counts more than off to the
 // side); with none that way (the end of a list, or items that have no boxes yet) the next one in order, wrapping round.
-export function spatialStep(rects, from, dx, dy) {
+export function spatialStep(rects: readonly (MenuRect | null | undefined)[], from: number, dx: number, dy: number): number {
   const n = rects.length;
   if (!n) return -1;
   if (from < 0 || from >= n) return 0;
-  const centre = (r) => ({ x: (r?.left ?? 0) + (r?.width ?? 0) / 2, y: (r?.top ?? 0) + (r?.height ?? 0) / 2 });
+  const centre = (r: MenuRect | null | undefined) => ({ x: (r?.left ?? 0) + (r?.width ?? 0) / 2, y: (r?.top ?? 0) + (r?.height ?? 0) / 2 });
   const here = centre(rects[from]);
   let best = -1;
   let bestScore = Infinity;

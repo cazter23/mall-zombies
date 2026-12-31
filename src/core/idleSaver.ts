@@ -15,9 +15,69 @@
 // =============================================================================
 
 import { idle } from '../config/idle.js';
-import { createIdleGovernor } from './idleGovernor.js';
+import { createIdleGovernor } from './idleGovernor.ts';
+import type { IdleGovernor, IdleGovernorConfig, IdleStage } from './idleGovernor.ts';
 
-const ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel'];
+export interface IdleSaverConfig extends IdleGovernorConfig {
+  dimFps: number;
+  muteWhenAsleep: boolean;
+  pollSeconds: number;
+  padThreshold: number;
+}
+
+export interface IdleSaverLoop {
+  setMaxFps(fps: number | null): void;
+  pause(): void;
+  resume(): void;
+}
+
+export interface IdleSaverSound {
+  setSleeping?(sleeping: boolean): void;
+}
+
+export interface IdleSaverEventTarget {
+  addEventListener(type: string, listener: () => void, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: () => void, options?: boolean | EventListenerOptions): void;
+}
+
+export interface IdleSaverDocument extends IdleSaverEventTarget {
+  readonly visibilityState: DocumentVisibilityState;
+  hasFocus?(): boolean;
+}
+
+export interface IdleSaverPadButton {
+  pressed: boolean;
+}
+
+export interface IdleSaverPad {
+  connected: boolean;
+  buttons: readonly IdleSaverPadButton[];
+  axes: readonly number[];
+}
+
+export type IdleSaverTimer = ReturnType<typeof setInterval> | number;
+
+export interface IdleSaverOptions {
+  loop: IdleSaverLoop;
+  sound?: IdleSaverSound | null;
+  eligible?: () => boolean;
+  config?: IdleSaverConfig;
+  win?: IdleSaverEventTarget;
+  doc?: IdleSaverDocument;
+  now?: () => number;
+  getPads?: () => readonly (IdleSaverPad | null)[] | null | undefined;
+  setTimer?: (fn: () => void, ms: number) => IdleSaverTimer;
+  clearTimer?: (id: IdleSaverTimer) => void;
+}
+
+export interface IdleSaver {
+  governor: IdleGovernor;
+  readonly stage: IdleStage;
+  tick(): void;
+  dispose(): void;
+}
+
+const ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const;
 
 export function createIdleSaver({
   loop,
@@ -30,10 +90,10 @@ export function createIdleSaver({
   getPads = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []),
   setTimer = (fn, ms) => setInterval(fn, ms),
   clearTimer = (id) => clearInterval(id),
-} = {}) {
+}: IdleSaverOptions): IdleSaver {
   const governor = createIdleGovernor({ config, eligible, onChange: apply });
 
-  function apply(stage, previous) {
+  function apply(stage: IdleStage, previous: IdleStage) {
     loop.setMaxFps(stage === 'dim' ? config.dimFps : null);
     if (stage === 'asleep') {
       loop.pause();
@@ -60,7 +120,7 @@ export function createIdleSaver({
     if (governor.stage !== 'awake') governor.update(t); // asleep or dim: wake now, not at the next timer
   }
 
-  function setFocus(value) {
+  function setFocus(value: boolean) {
     const t = now();
     governor.setFocused(value, t);
     governor.update(t);

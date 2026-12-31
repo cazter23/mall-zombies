@@ -9,7 +9,7 @@ import { weapons } from '../src/config/weapons.js';
 import { upgrades } from '../src/config/upgrades.js';
 import { economy } from '../src/config/economy.js';
 import { workshopRitual, workshopStuffings, workshopHearts, stuffingLook, buildOf } from '../src/config/workshop.js';
-import { resolveGun } from '../src/weapons/gunStats.js';
+import { resolveGun } from '../src/weapons/gunStats.ts';
 import { buildModifiers, withTier } from '../src/weapons/upgrades.js';
 import { statusGlow } from '../src/zombies/statusTint.js';
 

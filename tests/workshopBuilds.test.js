@@ -8,7 +8,7 @@ import { LAYOUT } from '../src/maps/mall/mall.js';
 import { weapons } from '../src/config/weapons.js';
 import { workshopRitual, workshopStuffings, workshopHearts, stuffingLook, todayCount, buildOf } from '../src/config/workshop.js';
 import { economy, zombieHealthForRound } from '../src/config/economy.js';
-import { gunPower, cycleSeconds } from '../src/weapons/gunStats.js';
+import { gunPower, cycleSeconds } from '../src/weapons/gunStats.ts';
 import { withTier, withAttachment } from '../src/weapons/upgrades.js';
 import { sustainedDps } from '../tools/balance.js';
 

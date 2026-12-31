@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
-import { createEvents } from '../src/game/events.js';
-import { createHaptics } from '../src/core/haptics.js';
-import { createGamepad } from '../src/core/gamepad.js';
+import { createEvents } from '../src/game/events.ts';
+import { createHaptics } from '../src/core/haptics.ts';
+import { createGamepad } from '../src/core/gamepad.ts';
 import { haptics as defaults } from '../src/config/haptics.js';
 import { settingDefs } from '../src/config/settings.js';
 import { weapons } from '../src/config/weapons.js';
-import { Input } from '../src/core/input.js';
+import { Input } from '../src/core/input.ts';
 
 function fixture(actuator) {
   const calls = [];

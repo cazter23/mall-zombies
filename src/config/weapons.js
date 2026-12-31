@@ -5,7 +5,7 @@
 // in the stats object (src/player/stats.js), not here.
 //
 // Damage per hit = damage x headshotMultiplier (head) x falloff (distance) x pierce falloff
-// (2nd/3rd zombie) x player stats; ONE function computes it: weapons/gunStats.js hitDamage().
+// (2nd/3rd zombie) x player stats; ONE function computes it: weapons/gunStats.ts hitDamage().
 // Optional per gun:
 //   falloff: { start, end, minMultiplier }  full damage up to `start` meters, then down in a
 //            straight line to `minMultiplier` at `end` and beyond. No falloff = full damage at any range.
@@ -14,12 +14,12 @@
 //   clawOnly: true  never sold on a wall (the wall-buy feature refuses it); it only comes out of GRAB-A-GUN (game/features/clawMachine.js)
 //   fuel:  { regenDelay, regenPerSecond, restartAt }  a tank instead of a reload: `magazineSize` is the tank (weapons/fuel.js)
 //   cone:  { range, halfAngleDegrees, ... }  a wide push instead of a ray (weapons/coneBlast.js; playerGun.js fires it)
-//   instantKill: { bigFraction, box }  kills any zombie outright; bosses and Mascots take bigFraction of their max health instead (weapons/gunStats.js hitDamage)
+//   instantKill: { bigFraction, box }  kills any zombie outright; bosses and Mascots take bigFraction of their max health instead (weapons/gunStats.ts hitDamage)
 //   refillFraction: 0.5  a refill (RESTOCK-O-MATIC, Refurbished) fills only this share of the reserve (weapon.js)
 //   projectile: { speed, gravity, restitution, maxBounces, ... }  a lobbed, bouncing ball instead of a ray (weapons/ballistics.js; each zombie it touches is a hit)
 // Every gun has a `weight` ('light' | 'medium' | 'heavy' | 'veryHeavy'): how fast it comes up and fires out of a sprint (gunWeights below).
 // Upgrades (Build-A-Blaster...) never edit these entries: they are applied on top as data
-// (gunStats.js resolveGun). Check the effect of any change with `npm run balance`.
+// (gunStats.ts resolveGun). Check the effect of any change with `npm run balance`.
 // =============================================================================
 
 export const weapons = {
@@ -936,7 +936,7 @@ export const weapons = {
   // decent, a little under the Price Gun in the early rounds. In a tight space, the Service Corridor or the cinema stairs, one ball hits two or three
   // zombies, and that is where it beats the guns of the wall.
   // It KEEPS UP WITH THE ROUNDS (13 November 2026 rework; it was a flat 50 a hit, ~23 hits a round-15 Shopper): each hit is multiplied by the round's
-  // Shopper health ^ roundScaling.exponent (weapons/gunStats.js roundDamageScale, by the round the zombie spawned in), so a Shopper takes ~3 hits in
+  // Shopper health ^ roundScaling.exponent (weapons/gunStats.ts roundDamageScale, by the round the zombie spawned in), so a Shopper takes ~3 hits in
   // the early rounds and ~4 from the mid rounds to round 30, like the other claw guns that hold their value late.
   // The damage is per HIT, with a falloff over the distance the BALL has flown (bounces included), so a long chain fades out.
   tennisBallLauncher: {
@@ -1017,7 +1017,7 @@ export const weapons = {
   // RETURN TO SENDER: a returns-desk pneumatic tube cannon. One pull fires a RETURN BLAST, a wide cone of packing wind (`cone`, weapons/coneBlast.js, the
   // same cone the Leaf Blower uses): every zombie inside cone.killRange is BOXED and sent back to the manufacturer, an INSTANT KILL whatever the round (a
   // round-30 Shopper has 3,400 HP), and the boxes are flung away; the ones further out, to cone.range, are blown off their feet. The instant kill
-  // (weapons/gunStats.js hitDamage, `instantKill`) skips bosses and Mascots: they can't be returned, so they take a big fixed hit instead (`bigFraction`
+  // (weapons/gunStats.ts hitDamage, `instantKill`) skips bosses and Mascots: they can't be returned, so they take a big fixed hit instead (`bigFraction`
   // of their health, scaled by the gun's tiers), never a one-shot. A wall between you and a zombie shields it.
   // ROLE: the crowd answer. A pull into a crush clears it, at any round. It is kept from trivialising the late rounds by its two-shot magazine, a slow
   // reload and a slow refill: a RESTOCK-O-MATIC or a Refurbished grab fills the magazine but only HALF the reserve (`refillFraction`). The Leaf Blower
@@ -1025,7 +1025,7 @@ export const weapons = {
   returnToSender: {
     id: 'returnToSender', name: 'Return to Sender', fireMode: 'semi', clawOnly: true,
     weight: 'medium', // how it handles: gunWeights below
-    // (damage: a nominal 'what a hit is worth' for Build-A-Blaster's stuffings (weapons/gunStats.js gunPower) and the tiers; the instant kill ignores it on a zombie.)
+    // (damage: a nominal 'what a hit is worth' for Build-A-Blaster's stuffings (weapons/gunStats.ts gunPower) and the tiers; the instant kill ignores it on a zombie.)
     damage: 150, headshotMultiplier: 1.5,
     instantKill: {
       bigFraction: 0.12, // bosses and Mascots (they can't be returned): each beam takes this share of their MAX health (x the gun's tier damage)
@@ -1130,7 +1130,7 @@ export const weapons = {
     },
   },
   // CLAW-ONLY (GRAB-A-GUN): the STARGAZER 3000, a hobby-shop telescope someone fitted with a bolt and a trigger. It fires steel ball bearings. Purple capsule.
-  // ROLE: the sniper, the gun that is BETTER THE FURTHER AWAY the target is. Its falloff RISES (minMultiplier above 1: weapons/gunStats.js damageFalloff
+  // ROLE: the sniper, the gun that is BETTER THE FURTHER AWAY the target is. Its falloff RISES (minMultiplier above 1: weapons/gunStats.ts damageFalloff
   // runs the same straight line up instead of down), so a bearing does twice the damage at 30 m that it does across a room, and it goes through a line
   // of zombies. Down the long Hallway one aimed headshot kills a Shopper up to about round 20; close up it is clumsy: a slow bolt, a wide hip cone
   // and below the Price Gun at 2 and 5 m (tests/balance.test.js). A REAL SCOPE (weapons/scope.js): aiming in fills the view with the eyepiece, the
@@ -1257,7 +1257,7 @@ export const weapons = {
   // CLAW-ONLY (GRAB-A-GUN): the BOTTLE ROCKET BAZOOKA, from the fireworks stand. A striped cardboard launch tube that fires one oversized bottle rocket.
   // Gold capsule. ROLE: the only gun that hurts everything around a POINT. The rocket flies (weapons/ballistics.js: fast, a slight drop, it ends on the
   // first thing it touches, wall, floor or zombie, or at the end of its life) and BURSTS there (weapons/blast.js): every zombie within blast.radius and in
-  // sight of it takes `damage` x the blast falloff (weapons/gunStats.js hitDamage with blastDistance). One rocket in the tube and a slow reload, so it is a
+  // sight of it takes `damage` x the blast falloff (weapons/gunStats.ts hitDamage with blastDistance). One rocket in the tube and a slow reload, so it is a
   // poor duellist (below the Price Gun on one zombie, tests/balance.test.js) and the best clump-breaker there is.
   // IT HURTS YOU TOO: inside the radius your own blast takes blast.self.share of your max health (with the falloff), never more than maxShare, so it can't
   // kill you from full health; behind a wall it can't reach you. The Hi-Vis Vest (config/wardrobe.js, stats.ownBlastDamage 0.01) cancels it.
@@ -1381,7 +1381,7 @@ export const weapons = {
     weight: 'medium', // how it handles: gunWeights below
     damage: 200, headshotMultiplier: 1, // (at the pop's centre; a pop has no headshots)
     // It keeps up a little with the rounds, like the Tennis Ball Launcher (0.85): x(that round's Shopper health / 150) ^ 0.4, the round the TARGET
-    // spawned in (weapons/gunStats.js roundDamageScale): about 450 at round 15, 600 at round 25. A flat 200 was a quarter of a round-10 zombie
+    // spawned in (weapons/gunStats.ts roundDamageScale): about 450 at round 15, 600 at round 25. A flat 200 was a quarter of a round-10 zombie
     // (docs/archive/balance-review.md, G8).
     roundScaling: { exponent: 0.4 },
     blast: {

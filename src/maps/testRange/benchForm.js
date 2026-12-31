@@ -14,7 +14,7 @@
 // =============================================================================
 
 import { feel } from '../../config/feel.js';
-import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.js';
+import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.ts';
 
 const TICK = 1 / feel.simulation.tickRate;
 const CLOSE_DISTANCE = 3; // metres from the bench: walking (or being pushed) further closes the form

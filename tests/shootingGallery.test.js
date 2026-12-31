@@ -10,7 +10,7 @@ import { debug } from '../src/config/debug.js';
 import { feel } from '../src/config/feel.js';
 import { weapons } from '../src/config/weapons.js';
 import { zombieHealthForRound } from '../src/config/economy.js';
-import { damageFalloff, hitDamage } from '../src/weapons/gunStats.js';
+import { damageFalloff, hitDamage } from '../src/weapons/gunStats.ts';
 
 const G = debug.gallery;
 

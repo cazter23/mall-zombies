@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Weapon } from '../src/weapons/weapon.js';
 import { createPlayerGun } from '../src/weapons/playerGun.js';
 import { withTier } from '../src/weapons/upgrades.js';
-import { damageFalloff as pelletDamageFalloff } from '../src/weapons/gunStats.js';
+import { damageFalloff as pelletDamageFalloff } from '../src/weapons/gunStats.ts';
 import { pelletSpreadDegrees } from '../src/weapons/aim.js';
 import { weapons, gunWeights } from '../src/config/weapons.js';
 import { audio } from '../src/config/audio.js';
@@ -450,7 +450,7 @@ test('shell reload integration: one load sound per shell, and a blast can interr
   assert.equal(w.magazine, before - 1); assert.equal(w.isReloading, false);
 });
 
-// --- Upgrades on a carried gun (gunStats.js resolveGun via playerGun.setMods: the Build-A-Blaster hook) ---
+// --- Upgrades on a carried gun (gunStats.ts resolveGun via playerGun.setMods: the Build-A-Blaster hook) ---
 
 test('upgrades: a mod changes what the gun in hand actually does; the config entry stays untouched', (t) => {
   t.mock.method(Math, 'random', () => 0);

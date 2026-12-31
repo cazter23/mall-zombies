@@ -11,7 +11,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { samplePose } from '../../core/keyframes.js';
+import { samplePose } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.js';
 import { buildDeformedBoxGeometry } from '../../player/body.js';
 import { buildPistolArms } from './arms.js';

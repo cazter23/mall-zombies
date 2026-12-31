@@ -19,7 +19,7 @@
 
 import { workshopStuffings, workshopHearts, stuffingBlurb, orderForm as cfg } from '../../config/workshop.js';
 import { gunStyle } from '../../config/gunStyle.js';
-import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.js';
+import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.ts';
 
 const normalizeHearts = (hearts) => hearts.map((h) => (typeof h === 'string' ? { id: h, available: true, note: null } : h));
 

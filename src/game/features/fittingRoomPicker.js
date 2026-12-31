@@ -21,7 +21,7 @@
 
 import { wardrobeItems, wardrobeSlots, fittingRoomPicker as cfg } from '../../config/wardrobe.js';
 import { feel } from '../../config/feel.js';
-import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.js';
+import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.ts';
 
 const SLOTS = Object.keys(wardrobeSlots);
 const ITEM_IDS = Object.keys(wardrobeItems);

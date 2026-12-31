@@ -1,6 +1,6 @@
 // =============================================================================
 // GUN UPGRADES: Extended Warranty tiers + store attachments (config/upgrades.js) as MODS for
-// weapons/gunStats.js resolveGun. Pure functions, no game state: a carried gun's upgrades live in its
+// weapons/gunStats.ts resolveGun. Pure functions, no game state: a carried gun's upgrades live in its
 // slot's mod list (playerGun.modsFor / setMods), next to any Build-A-Blaster mod, so they stay through
 // ammo buys and go with the gun.
 //

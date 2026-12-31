@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 import { economy } from '../src/config/economy.js';
 import { weapons } from '../src/config/weapons.js';

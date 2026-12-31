@@ -8,7 +8,7 @@ import { weapons } from '../src/config/weapons.js';
 import { zombieHealthForRound, zombieCountForRound, economy } from '../src/config/economy.js';
 import { sustainedDps, expectedShotDamage, shotsToKill, killsPerSecond, hitChance, magazineSeconds, reloadSeconds } from '../tools/balance.js';
 import { seededRandom } from '../src/world/textures.js';
-import { hitDamage } from '../src/weapons/gunStats.js';
+import { hitDamage } from '../src/weapons/gunStats.ts';
 
 const style = (d) => ({ ads: !d.pellets && !d.akimbo, samples: 1500 }); // (an akimbo gun, the BOGO, never aims)
 const dps = (d, m) => sustainedDps(d, m, style(d));

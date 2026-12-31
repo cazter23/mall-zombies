@@ -23,7 +23,7 @@ import {
   zombieTypeForRound,
 } from '../config/economy.js';
 import { mascotDebutIn } from '../zombies/mascotVariants.js';
-import { DEFAULT_RUN_RULES } from './runRules.js';
+import { DEFAULT_RUN_RULES } from './runRules.ts';
 
 /**
  * @param zombies       zombie manager (spawn, aliveCount, clear)

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createAnnouncer, pickPaLine } from '../src/game/announcer.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 import { createWarranty } from '../src/game/warranty.js';
 import { economy } from '../src/config/economy.js';
 import { bossTiming, bossTypes } from '../src/config/bosses.js';

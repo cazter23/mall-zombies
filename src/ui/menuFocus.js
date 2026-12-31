@@ -8,7 +8,7 @@
 //   scrollPage(node, px) scrolls a long page by the navigator's `scroll` (the right stick or a held trigger)
 // =============================================================================
 
-import { createMenuNav, spatialStep } from '../core/menuNav.js';
+import { createMenuNav, spatialStep } from '../core/menuNav.ts';
 import { feel } from '../config/feel.js';
 
 export const menuNav = createMenuNav();

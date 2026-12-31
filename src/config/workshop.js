@@ -92,7 +92,7 @@ export const workshopReach = {
 };
 
 // STUFFINGS: what a build does. Each round the bins offer todayCount of what is stocked. stockedBy = the zone that has to be owned (null = always).
-// gunSeconds = damage as seconds of the gun's own fire (weapons/gunStats.js gunPower), scaled again by the build's power.
+// gunSeconds = damage as seconds of the gun's own fire (weapons/gunStats.ts gunPower), scaled again by the build's power.
 // (WORDS ONLY, config/effectWords.js: a blurb's {size} is filled from `blurbRatio`, the multiplier it describes, which is never shown.)
 const SMOOTHIE_VULNERABLE = 1.25;
 const BUTTER_FALLEN_HEADSHOT = 2;

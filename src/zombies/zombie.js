@@ -62,7 +62,7 @@ export class Zombie {
   // one the look is rolled from Math.random.
   constructor({ type, health, position, yaw, speed = type.speed, round = 1, lookSeed = null }) {
     this.lookSeed = lookSeed;
-    this.round = round; // (a gun whose damage keeps up with the rounds reads it: weapons/gunStats.js roundDamageScale)
+    this.round = round; // (a gun whose damage keeps up with the rounds reads it: weapons/gunStats.ts roundDamageScale)
     this.type = type;
     this.maxHealth = health;
     this.health = health;

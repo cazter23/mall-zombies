@@ -4,7 +4,7 @@
 // pair works: a new one of either = one entry in config/workshop.js + one function in STUFFINGS or HEARTS below.
 //   Hearts read 'shot', 'reload' and 'kill' events. Each Heart lists the events it wants; it returns { target } or { point } when it fires, or null.
 //   Stuffings get that spot plus `power` (the build's quality x the Heart's strength) and `gunSecond` (workshop damage scale:
-//   one second of this gun's fire, weapons/gunStats.js gunPower).
+//   one second of this gun's fire, weapons/gunStats.ts gunPower).
 // A stuffing's damage goes through zombie.takeHit with source 'build', so a kill pays once on the 'kill' event like any other.
 // Nothing here emits 'shot', and Every 10th only counts kills with source 'gun', which is why a stuffing's kills can't set a Heart off again.
 // =============================================================================
@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { workshopHearts, workshopReach, workshopStuffings, stuffingLook, buildOf, qualityById } from '../../config/workshop.js';
 import { castShot } from '../../weapons/hitscan.js';
-import { gunPower } from '../../weapons/gunStats.js';
+import { gunPower } from '../../weapons/gunStats.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);

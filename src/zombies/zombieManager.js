@@ -509,7 +509,7 @@ export function createZombieManager({
         type = golden ? mascotGoldTypes[costume] : mascotTypes[costume];
       }
       const speed = pickGaitSpeed(type, round);
-      // Overtime (game/closingTime.js) and per-mode boss curves (game/runRules.js) scale zombie and boss HP at spawn time.
+      // Overtime (game/closingTime.js) and per-mode boss curves (game/runRules.ts) scale zombie and boss HP at spawn time.
       const extra = getHealthMultiplier(typeId);
       const healthRound = getHealthRound(typeId, round);
       const health = extra === 1 ? zombieHealthFor(typeId, healthRound) * healthMultiplier : Math.round(zombieHealthFor(typeId, healthRound) * healthMultiplier * extra);

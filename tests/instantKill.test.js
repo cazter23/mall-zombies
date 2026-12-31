@@ -1,4 +1,4 @@
-// RETURN TO SENDER (config/weapons.js returnToSender: the desk/claw wonder weapon) and its two rules: the INSTANT KILL (weapons/gunStats.js hitDamage:
+// RETURN TO SENDER (config/weapons.js returnToSender: the desk/claw wonder weapon) and its two rules: the INSTANT KILL (weapons/gunStats.ts hitDamage:
 // any returnable zombie dies in one hit at any round; a boss or a Mascot, which can't be returned, takes a big fixed share of its health instead, never a
 // one-shot), fired as a BLAST (a cone: every returnable zombie within cone.killRange, the rest of the cone knocked down), and the HALF-RATE REFILL
 // (weapon.js refillFraction: a refill fills the magazine and half the reserve). First the maths alone, then the real game.
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.js';
 import { economy, zombieHealthFor } from '../src/config/economy.js';
-import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.js';
+import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.js';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { Weapon } from '../src/weapons/weapon.js';
@@ -131,7 +131,7 @@ test('no wall price: the wall-buy feature refuses it (claw or Returns Desk only)
 test('Build-A-Blaster on the wonder weapon: a stuffed Return to Sender still returns in one beam, its stuffing scales from the nominal damage (weaker than any wall automatic), and the Last Round heart fires on the round that empties it', async () => {
   const { buildModifiers } = await import('../src/weapons/upgrades.js');
   const { workshopStuffings, workshopRitual } = await import('../src/config/workshop.js');
-  const { gunPower } = await import('../src/weapons/gunStats.js');
+  const { gunPower } = await import('../src/weapons/gunStats.ts');
   const priceGun = weapons.priceGun;
   assert.ok(gunPower(rts, stats) < 0.5 * gunPower(priceGun, stats), 'a stuffing scales from the nominal damage over the cycle: a mid gun\'s power, not a wonder weapon\'s');
   const { t, g, spawn, freeze } = setup();

@@ -14,7 +14,7 @@ import { zombieTypes } from '../src/config/zombies.js';
 import { aimAssist as assistCfg } from '../src/config/controls.js';
 import { createAim } from '../src/weapons/aim.js';
 import { createAimAssist } from '../src/weapons/aimAssist.js';
-import { hitDamage } from '../src/weapons/gunStats.js';
+import { hitDamage } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.js';
 import { overlapsSolid } from '../src/world/collision.js';
 

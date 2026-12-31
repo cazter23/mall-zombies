@@ -1,6 +1,6 @@
 // =============================================================================
 // EQUIPMENT DAMAGE: the maths behind every damage Kiosk Kevin's equipment deals (numbers: config/kiosk.js).
-// Equipment isn't a gun (no tiers, no attachments), so it doesn't go through weapons/gunStats.js; it has its own rules here.
+// Equipment isn't a gun (no tiers, no attachments), so it doesn't go through weapons/gunStats.ts; it has its own rules here.
 //
 //   equipmentPower(round)            (zombieHealthForRound(round) / baseHealth) ^ exponent: multiplies EVERY equipment damage.
 //                                    Grows with the round, far slower than zombie health (decision 4 of the plan).

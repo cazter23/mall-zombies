@@ -1,7 +1,7 @@
 // An industrial automatic riveting tool: long receiver, pressure cylinder,
 // detachable box of rivets, braced foregrip and a reciprocating side bolt.
 import * as THREE from 'three';
-import { samplePose } from '../../core/keyframes.js';
+import { samplePose } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.js';
 import { buildPistolArms } from './arms.js';
 

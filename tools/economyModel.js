@@ -15,7 +15,7 @@ import { economy, zombieHealthFor, zombieCountForRound } from '../src/config/eco
 import { weapons } from '../src/config/weapons.js';
 import { upgrades } from '../src/config/upgrades.js';
 import { workshopRitual, workshopStuffings, qualityById } from '../src/config/workshop.js';
-import { resolveGun } from '../src/weapons/gunStats.js';
+import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withTier, withRenewals, buildModifiers, TIER_IDS } from '../src/weapons/upgrades.js';
 import { expectedShotDamage, sustainedDps } from './balance.js';
 

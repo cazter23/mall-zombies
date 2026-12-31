@@ -7,7 +7,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { hasStatNumber } from '../src/config/effectWords.js';
 import { bindings, buttonLabels } from '../src/config/controls.js';
 import { createClockIn } from '../src/game/clockIn.js';
-import { createEvents } from '../src/game/events.js';
+import { createEvents } from '../src/game/events.ts';
 
 test('remainingInWave tracks remaining zombies accurately and reflects break quota', () => {
   let aliveCount = 0;

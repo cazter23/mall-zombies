@@ -9,7 +9,7 @@
 // Reload sounds and bumps fire from the weapon's reload events, on the same clock
 // as the reload animation, so they always line up.
 //
-// Each slot's gun is RESOLVED (weapons/gunStats.js resolveGun): its config entry plus any upgrades
+// Each slot's gun is RESOLVED (weapons/gunStats.ts resolveGun): its config entry plus any upgrades
 // (mods, e.g. Build-A-Blaster), and everything here reads that resolved copy (`slot.def`). setMods()
 // changes a carried gun's upgrades mid-run; the config entries themselves are never modified.
 //
@@ -27,7 +27,7 @@ import { Weapon } from './weapon.js';
 import { buildOf } from '../config/workshop.js';
 import { castShot } from './hitscan.js';
 import { createAim, applyConeSpread, pelletSpreadDegrees } from './aim.js';
-import { hitDamage, resolveGun, isReturnable } from './gunStats.js';
+import { hitDamage, resolveGun, isReturnable } from './gunStats.ts';
 import { findInCone, blowAway, createBlastPay } from './coneBlast.js';
 import { createScopeSway } from './scope.js';
 import { findInBlast, selfBlastDamage } from './blast.js';
@@ -450,7 +450,7 @@ export function createPlayerGun({
         // (killed by an earlier pellet, or by something reacting to another kill this shot): skip it.
         if (targets.get(hit.target)?.killed || !hit.target.isAlive) return;
         const headshot = hit.part === 'head';
-        // Headshot x distance falloff x pass-through (pierce) falloff x player stats: gunStats.js.
+        // Headshot x distance falloff x pass-through (pierce) falloff x player stats: gunStats.ts.
         const damage = hitDamage(d, hit, i, stats, chargeScale, hit.target);
         const returned = !!d.instantKill && isReturnable(hit.target);
         const { killed, feedback = 'normal' } = returned ? returnToSender(hit.target, { effects, sound, point: hit.point, normal: hit.normal, part: hit.part, direction, impact: d.impact, distance: hit.distance }) : hit.target.takeHit({

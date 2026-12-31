@@ -162,7 +162,7 @@ test('pressed against a wall, the rocket and the balloon burst on YOUR side of i
 });
 
 test('Build-A-Blaster: a Last Round build goes off where the rocket BURST (not at a point in front of the tube), and a stuffing scales from the real cycle, reload included', async () => {
-  const { gunPower, cycleSeconds } = await import('../src/weapons/gunStats.js');
+  const { gunPower, cycleSeconds } = await import('../src/weapons/gunStats.ts');
   const plain = { damageMultiplier: 1 };
   assert.ok(Math.abs(gunPower(rk, plain) - rk.damage / Math.max(cycleSeconds(rk), rk.reloadTime)) < 1e-9, 'one round a magazine: the reload is in the cycle');
   assert.equal(gunPower(weapons.priceGun, plain), weapons.priceGun.damage / cycleSeconds(weapons.priceGun), 'other guns as before');
