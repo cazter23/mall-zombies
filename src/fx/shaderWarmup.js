@@ -122,9 +122,12 @@ export function drawOnce(renderer, view, objects, target) {
     }
   } finally {
     if (savedScissor) target.scissor.set(savedScissor[0], savedScissor[1], savedScissor[2], savedScissor[3]);
-    if (screenScissorOn) renderer.setScissorTest(false);
     for (let i = undo.length - 1; i >= 0; i--) undo[i][0][undo[i][1]] = undo[i][2];
-    renderer.setRenderTarget(before);
+    try {
+      if (screenScissorOn) renderer.setScissorTest(false);
+    } finally {
+      renderer.setRenderTarget(before);
+    }
   }
 }
 

@@ -17,9 +17,10 @@ All three come from the one Vite build; nothing is built twice by hand.
 
 ## Cutting a release
 
-1. Bump `version` in `package.json`, commit, push to `main`.
-2. `git tag v1.2.0` then `git push origin v1.2.0`.
-3. The Release workflow builds the launcher for Windows, Linux and macOS (x64 and arm64), runs the launcher's tests against the embedded game, builds the single file, and attaches everything plus `SHA256SUMS.txt` to a new GitHub Release.
+1. Add a `## vX.Y.Z` entry at the top of `CHANGELOG.md` following the template comment at the top of the file (one-line summary, optional `### Highlights`, and `### Changes` grouped by area). Preview the assembled GitHub Release body anytime with `node tools/releaseNotes.mjs vX.Y.Z`.
+2. Bump `version` in `package.json`, commit, push to `main`.
+3. `git tag v1.3.0` then `git push origin v1.3.0`.
+4. The Release workflow builds the launcher for Windows, Linux and macOS (x64 and arm64), runs the launcher's tests against the embedded game, builds the single file, assembles the standardized release notes from `CHANGELOG.md` (appending **How to Play**, the **Full Changelog** compare link, and the font licence footer; falling back to auto-generated notes if no section matches), and publishes the GitHub Release titled `vX.Y.Z` with all artifacts and `SHA256SUMS.txt`.
 
 Running the workflow by hand from the Actions tab builds the same files as a downloadable artifact without publishing a release.
 

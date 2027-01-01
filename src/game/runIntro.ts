@@ -1,16 +1,15 @@
 // =============================================================================
 // RUN INTRO: when a run's first round begins, the mall PA chimes and makes a (useless) announcement, so every run
-// opens with a beat instead of just "ROUND 1". For Boss Rush, gameplay owns the Round 1 arrival countdown here
-// (update(dt)), emits 'bossRushOpeningLightUp', shows the Opening Title Card once, and plays the deferred PA intro.
-// The lines are config (feel.runIntro).
+// opens with a beat instead of just "ROUND 1". It only LISTENS ('roundStart' and, for Boss Rush, the
+// 'bossRushOpeningLightUp' beat emitted by game/createGame.ts) and shows a banner + chime, so it changes nothing
+// about the game. The lines are config (feel.runIntro).
 //
-//   wireRunIntro({ events, hud, sound, random, modeLine, arenaLine }) -> handle (callable unsubscribe + { update, dispose })
+//   wireRunIntro({ events, hud, sound, random, modeLine, arenaLine }) -> unsubscribe()
 //     modeLine   optional () => { kicker, text } | null: a mode's own opener (arena, Boss Rush...) instead of a random line
 //     arenaLine  backward-compatible alias for modeLine
 // =============================================================================
 
 import { feel } from '../config/feel.ts';
-import { bossRush } from '../config/bossRush.ts';
 import { emitPaAnnouncement, paRandom } from './announcer.ts';
 import type { AnnouncerHud, AnnouncerSound } from './announcer.ts';
 import type { EventBus } from './events.ts';
@@ -33,12 +32,6 @@ export interface RunIntroConfig {
   lines: readonly string[];
 }
 
-/** Boss Rush opening beat config (config/bossRush.ts show.openingShow). */
-export interface RunIntroOpeningConfig {
-  arrivalSeconds: number;
-  card: Record<string, unknown> | null;
-}
-
 /** Options supplied to wireRunIntro. */
 export interface RunIntroOptions {
   events: EventBus;
@@ -46,16 +39,8 @@ export interface RunIntroOptions {
   sound: AnnouncerSound;
   random?: () => number;
   config?: RunIntroConfig;
-  opening?: RunIntroOpeningConfig;
   modeLine?: (() => RunIntroModeLine | null) | null;
   arenaLine?: () => RunIntroModeLine | null;
-}
-
-/** Callable cleanup handle returned by wireRunIntro, also exposing update(dt) and dispose(). */
-export interface RunIntroHandle {
-  (): void;
-  update(dt: number): void;
-  dispose(): void;
 }
 
 export function wireRunIntro({
@@ -64,36 +49,28 @@ export function wireRunIntro({
   sound,
   random = paRandom,
   config = feel.runIntro,
-  opening = bossRush.show.openingShow,
   modeLine = null,
   arenaLine = () => null,
-}: RunIntroOptions): RunIntroHandle {
+}: RunIntroOptions): () => void {
   const pickLine = modeLine ?? arenaLine;
   let pendingIntro: RunIntroModeLine | null = null;
-  let arrivalTimer = 0;
   let openingCardShown = false;
-  let lightUpEmitted = false;
 
   const clearOpening = (): void => {
     pendingIntro = null;
-    arrivalTimer = 0;
     openingCardShown = false;
-    lightUpEmitted = false;
   };
 
   const offRound = events.on('roundStart', ({ round }) => {
     if (round !== 1) {
       pendingIntro = null;
-      arrivalTimer = 0;
       return;
     }
     const own = pickLine();
     if (own?.deferToLightUp) {
-      // Boss Rush: hold the intro PA & Opening Title Card until gameplay's arrival countdown completes (~1.8 s after arrival).
+      // Boss Rush: hold the intro PA until createGame.ts emits 'bossRushOpeningLightUp' after arrivalSeconds.
       pendingIntro = own;
-      arrivalTimer = 0;
       openingCardShown = false;
-      lightUpEmitted = false;
       return;
     }
     if (!own && !config.lines.length) return;
@@ -108,7 +85,6 @@ export function wireRunIntro({
   });
 
   const offLightUp = events.on('bossRushOpeningLightUp', ({ card = null, cardShown = false }) => {
-    lightUpEmitted = true;
     if (!cardShown && !openingCardShown && card && hud?.showBoutCard) {
       openingCardShown = true;
       hud.showBoutCard(card);
@@ -129,17 +105,10 @@ export function wireRunIntro({
   const offLoaded = events.on('runLoaded', clearOpening);
   const offOvertime = events.on('overtimeStart', clearOpening);
   const offDeath = events.on('playerDeath', clearOpening);
+  const offLead = events.on('bossEntranceLead', clearOpening);
+  const offBossSpawn = events.on('bossSpawn', clearOpening);
 
-  const update = (dt: number): void => {
-    if (!pendingIntro || lightUpEmitted) return;
-    arrivalTimer += dt;
-    if (arrivalTimer >= opening.arrivalSeconds) {
-      lightUpEmitted = true;
-      events.emit('bossRushOpeningLightUp', { card: opening.card, cardShown: false });
-    }
-  };
-
-  const dispose = (): void => {
+  return () => {
     clearOpening();
     offRound();
     offLightUp();
@@ -147,7 +116,7 @@ export function wireRunIntro({
     offLoaded();
     offOvertime();
     offDeath();
+    offLead();
+    offBossSpawn();
   };
-
-  return Object.assign(dispose, { update, dispose });
 }

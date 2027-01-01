@@ -519,9 +519,8 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     }));
     offs.push(events.on('bossRushOpeningLightUp', () => {
       if (state?.mode !== 'bossRush') return;
-      if (openingLightUpStarted) return;
+      if (!openingActive || openingLightUpStarted) return;
       const os = cfg.openingShow;
-      openingActive = true;
       openingLightUpStarted = true;
       openingLightUpTimer = 0;
       openingTimer = Math.max(openingTimer, os?.arrivalSeconds ?? 1.8);

@@ -267,4 +267,16 @@ test('drawOnce restores visibility, layers, scissor, and render target even if r
   assert.throws(() => drawOnce(renderer, w, [w.inGroup], null), /webgl context lost/);
   assert.equal(renderer.scissorTest, false, 'screen draw restores scissorTest even on throw');
   assert.equal(snapshot(), before);
+
+  // Even if setScissorTest(false) itself throws during cleanup, scene state and render target still restore.
+  const failingScissor = fakeRenderer();
+  failingScissor.target = 'previous';
+  failingScissor.render = () => { throw new Error('webgl context lost'); };
+  failingScissor.setScissorTest = (on) => {
+    failingScissor.scissorTest = on;
+    if (!on) throw new Error('scissor cleanup failed');
+  };
+  assert.throws(() => drawOnce(failingScissor, w, [w.hiddenMesh, w.inGroup], null), /scissor cleanup failed/);
+  assert.equal(snapshot(), before, 'scene graph properties restore before WebGL cleanup calls');
+  assert.equal(failingScissor.target, 'previous', 'render target still restores even when setScissorTest throws');
 });

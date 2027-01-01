@@ -43,9 +43,20 @@ jobs:
         with:
           name: sunset-galleria-release
           path: release/*
+      - name: Build release notes
+        id: notes
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if node tools/releaseNotes.mjs "${GITHUB_REF_NAME}" --out release-notes.md --repo "${GITHUB_REPOSITORY}"; then
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ github.ref_name }}
           files: release/*
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.has_notes == 'true' && 'release-notes.md' || '' }}
+          generate_release_notes: ${{ steps.notes.outputs.has_notes != 'true' }}

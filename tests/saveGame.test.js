@@ -8,6 +8,8 @@ import { weapons } from '../src/config/weapons.ts';
 import { TIER_IDS, withTier } from '../src/weapons/upgrades.ts';
 import { save as saveConfig } from '../src/config/save.ts';
 import { getDefaultStorage } from '../src/core/storage.ts';
+import { createSaveGame } from '../src/game/saveGame.ts';
+import { createEvents } from '../src/game/events.ts';
 import { createCareerStats } from '../src/game/careerStats.ts';
 import { featuresOf } from '../src/game/features/index.ts';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.ts';
@@ -802,4 +804,39 @@ test('getDefaultStorage: null with no browser storage, the mock when globalThis.
   const mock = memoryStorage();
   globalThis.localStorage = mock;
   assert.equal(getDefaultStorage(), mock);
+});
+
+test('getDefaultStorage propagates SecurityError from blocked browser window.localStorage so Save & Quit reports blocked', (t) => {
+  const beforeGlobal = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const beforeWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  t.after(() => {
+    if (beforeGlobal) Object.defineProperty(globalThis, 'localStorage', beforeGlobal);
+    else delete globalThis.localStorage;
+    if (beforeWindow) Object.defineProperty(globalThis, 'window', beforeWindow);
+    else delete globalThis.window;
+  });
+
+  // Simulate a browser where localStorage is not an own property of globalThis and window.localStorage throws SecurityError.
+  delete globalThis.localStorage;
+  const fakeWindow = {};
+  Object.defineProperty(fakeWindow, 'localStorage', {
+    configurable: true,
+    get() { throw new Error('SecurityError: storage blocked'); },
+  });
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: fakeWindow });
+
+  assert.throws(() => getDefaultStorage(), /SecurityError/);
+
+  const saves = createSaveGame({
+    steps: [['round', () => 1, () => {}]],
+    events: createEvents(),
+    stats: { health: 100, maxHealth: 100 },
+    state: { over: false },
+    rounds: { round: 1 },
+    resetRun: () => {},
+  });
+  saves.markRoundStart();
+  saves.update();
+  assert.deepEqual(saves.canSave(), { ok: false, reason: saveConfig.reasons.blocked });
+  assert.equal(saves.saveAndQuit(), false);
 });

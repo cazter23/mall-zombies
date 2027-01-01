@@ -26,7 +26,7 @@ function readNodeGetter(get: () => unknown): unknown {
     process.emitWarning = ((warning: unknown, ...rest: unknown[]) => {
       const message = typeof warning === 'string' ? warning : warning instanceof Error ? warning.message : '';
       if (message.includes('localStorage is not available')) return;
-      return (emitWarning as unknown as (...args: unknown[]) => void).call(process, warning, ...rest);
+      return Reflect.apply(emitWarning, process, [warning, ...rest]);
     }) as typeof process.emitWarning;
     return get.call(globalThis);
   } finally {
@@ -47,11 +47,7 @@ export function getDefaultStorage(): StorageLike | null {
     return (desc.get.call(globalThis) as StorageLike | null | undefined) ?? null;
   }
   if (typeof window !== 'undefined') {
-    try {
-      return window.localStorage ?? null;
-    } catch {
-      return null; // SecurityError / blocked storage
-    }
+    return window.localStorage ?? null;
   }
   return null;
 }

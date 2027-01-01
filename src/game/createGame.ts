@@ -1099,6 +1099,8 @@ export function createGame({
   events.on('runLoaded', clearOpeningArrival);
   events.on('overtimeStart', clearOpeningArrival);
   events.on('playerDeath', clearOpeningArrival);
+  events.on('bossEntranceLead', clearOpeningArrival);
+  events.on('bossSpawn', clearOpeningArrival);
   events.on('ritualCollect', ({ certificate }) => hud.showCertificate(certificate), { order: EVENT_ORDER.POST_PA }); // (after its PA line)
 
   powerUps = createPowerUps({

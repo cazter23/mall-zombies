@@ -11,8 +11,9 @@ tsconfig.json           TypeScript configuration (`noEmit`, `allowJs`, `strict`,
 vite.config.js          Dev server only: compiles the game at server start (warmup) and skips .claude, dist, dist-single, references and scratch. Paths are
                         absolute from this checkout, so a worktree keeps its own hot reload.
 play.cmd                Double-click version of `npm run play` (tools/play.mjs).
+CHANGELOG.md            Standardized player-facing release notes per `vX.Y.Z` tag (assembled into GitHub Releases by `tools/releaseNotes.mjs`).
 .github/workflows/      pages.yml: deploys the game to GitHub Pages (base /mall-zombies/) on every push to main. release.yml: on a v* tag, builds the
-                        launcher for every platform + the single file and attaches them to a GitHub Release. docs/release.md.
+                        launcher for every platform + the single file, assembles notes from `CHANGELOG.md`, and publishes a GitHub Release titled `vX.Y.Z`. docs/release.md.
 launcher/               The Go program a release ships (tools/buildLauncher.mjs builds it): main.go serves the embedded game (game/ = a copy of dist/, git-ignored)
                         on 127.0.0.1 and states the MIME types itself; browser.go opens it as a Chromium app window or the default browser; main_test.go.
 src/                    The game. Everything the browser loads starts at boot.js.
@@ -1185,6 +1186,8 @@ tools/                  Dev scripts and pages (never bundled into the game). The
                         went on, node --cpu-prof), --no-grid (collision without the grid), --root <folder> (time another checkout with the same script).
   play.mjs              `npm run play` (and play.cmd): opens the single-file build in Firefox (the Windows default for .html may be another browser), rebuilding
                         it first only if the code changed; a failed rebuild keeps the last good build. sourceFiles, isStale, openInBrowser.
+  releaseNotes.mjs      `node tools/releaseNotes.mjs <vX.Y.Z> [--out <file>]`: extracts a tag's section from `CHANGELOG.md` and appends the shared How to Play,
+                        Full Changelog compare link, and font licence footer for `.github/workflows/release.yml`. parseChangelog, renderReleaseNotes.
   runTests.mjs          `npm test`: node --test with a cap on how many test files run at once (DEFAULT_JOBS 4, MALL_TEST_JOBS to change), so no run starts
                         node's default of one process per CPU thread (~9 GB when every file builds the mall); `npm test -- tests/x.test.js` runs only those
                         files. A run of more than 8 files takes a lock file in the system temp folder, shared by every worktree and tool, and waits while

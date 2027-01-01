@@ -498,3 +498,34 @@ test('Boss Rush Round 1 introduction: calm arrival -> gameplay emits light-up, b
   assert.equal(show.openingPhase, 'none');
   assert.equal(show.openingLitBulbs, bossRush.show.marquee.slots.length);
 });
+
+test('Boss Rush Round 1 early bossEntranceLead cancels pending opening countdown and prevents late title card hijack', (t) => {
+  const { g, hud, scene, tick } = fixture(t, { mode: 'bossRush' });
+  const played = [];
+  const sound = { play: (name) => played.push(name) };
+  const lightUpEvents = [];
+  const offLightUp = g.events.on('bossRushOpeningLightUp', (payload) => lightUpEvents.push(payload));
+  const offIntro = wireRunIntro({ events: g.events, hud, sound, modeLine: () => bossRush.pa.intro });
+  const show = createBossRushShow({ scene, map: g.map, effects: g.effects, events: g.events, state: g.state, sound, hud, rounds: g.rounds, getRules: () => g.rules, doc: null });
+  t.after(() => { offIntro(); offLightUp(); show.dispose(); });
+
+  hud.calls.length = 0;
+  // Round 1 starts and enters the 1.8 s calm arrival window.
+  tick(1);
+  show.update(0.1);
+  assert.equal(show.openingPhase, 'arrival');
+
+  // Skip the break early (triggers bossEntranceLead before arrivalSeconds elapses).
+  g.rounds.endBreak(0);
+  tick(2);
+  show.update(0.1);
+  assert.equal(show.openingPhase, 'none', 'bossEntranceLead clears the Round 1 opening phase');
+
+  // Advance well past arrivalSeconds: no late bossRushOpeningLightUp or Opening Title Card may fire.
+  tick(Math.ceil((bossRush.show.openingShow.arrivalSeconds + 1.0) / dt));
+  show.update(0.2);
+  assert.equal(lightUpEvents.length, 0, 'cancelled arrival never emits a late bossRushOpeningLightUp');
+  const openingCards = hud.calls.filter(([m, card]) => m === 'showBoutCard' && card?.title === 'MANAGEMENT REVIEW');
+  assert.equal(openingCards.length, 0, 'Opening Title Card never overwrites an active boss entrance');
+  assert.equal(show.openingPhase, 'none', 'bossRushShow stays out of opening mode');
+});
