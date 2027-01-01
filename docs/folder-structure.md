@@ -353,7 +353,7 @@ src/                    The game. Everything the browser loads starts at boot.js
   zombies/              Zombies: behaviour, crowd, navigation, models. Types and tuning: config/zombies.ts; health and mix: config/economy.ts.
     bosses/             One behaviour + look per boss (config/bosses.ts; game/bossDirector.ts schedules them). A behaviour is created with the zombie and
                         reports phases (onPhase); the shared zombie.ts charge, buffs, holds and control hook do the rest.
-      anchorTenant.js   createAnchorTenantBehavior(...): THE ANCHOR TENANT (secret Boss Rush Round 6 eldritch boss): hovering orbit, Clearance Rifts,
+      anchorTenant.ts   createAnchorTenantBehavior(...): THE ANCHOR TENANT (secret Boss Rush Round 6 eldritch boss): hovering orbit, Clearance Rifts,
                         Dead-Channel Bolts, Phase 2+ Broadcast Beam & Spatial Blink + Signal Nova, and 3-phase Mannequin manifestations.
       anchorTenantArt.js Procedural CanvasTexture art kit for THE ANCHOR TENANT (Channel 86 CRT eye, static overlays, and broadcast telegraphs).
       anchorTenantModel.js createAnchorTenantModel(type): standalone procedural 1986 neon-and-CRT cosmic horror model (no zombie skeleton; config/anchorTenantLook.js).
@@ -380,7 +380,7 @@ src/                    The game. Everything the browser loads starts at boot.js
       influencerArt.js  Procedural CanvasTexture art kit for Skylar: LIVE / SIGNAL LOST stream overlays, drone ring graphic, shutter-iris reticle, and vaporwave trail.
       influencerModel.js dressInfluencer(type, parts) / poseInfluencer(type, zombie, rig, parts, walkPhase, clock): Skylar's 1986 neon aerobic look,
                         3D Ring-Light Selfie Rig, holographic stream overlay, and Signal Lost phone-tapping stagger pose.
-      janitor.js        createJanitorBehavior({ zombie, scene, colliders, player, health, zombies, events, effects, sound, soundStage, onPhase, coord }): Mopwater Murray:
+      janitor.ts        createJanitorBehavior({ zombie, scene, colliders, player, health, zombies, events, effects, sound, soundStage, onPhase, coord }): Mopwater Murray:
                         one authoritative attack state machine (Slosh Toss with painted Wet Floor signs & organic soapy puddles -> committed Scrub Rush with
                         scrolling hazard-stripe chevrons -> wipeout slip-crash chunk + exposed down), frontal push-mop brace (0.55x body; 1x head/flank),
                         Backpack Bleach Tank burst (spills a fresh slick), close-range locked sweep, Phase 2 wall/floor-clipped 3D foam wave, and 3D spatial audio.
@@ -388,7 +388,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         rush lane, painted landing ring, feathered sweep arc, bubbly suds wave wall, MURRAY name badge, and brass pressure gauge dial.
       janitorModel.js   Murray's custodial details (name badge, brass key ring, rubber gloves), tapered mop bucket + wringer + suds, cylindrical push-mop
                         with cotton fringe, twin-canister glass Bleach Sprayer (`computeJanitorPose` / `computeJanitorTankWorldMatrix`), and state poses.
-      lastCustomer.js   createLastCustomerBehavior(...): Lorraine Pruitt (The Last Customer): Express Lane bull-rush with frontal cart armor and matador
+      lastCustomer.ts   createLastCustomerBehavior(...): Lorraine Pruitt (The Last Customer): Express Lane bull-rush with frontal cart armor and matador
                         wall-crash punish (spilled sale boxes + exposed stagger), jumpable Price Check Purse Slam CLEARANCE ring, Mall Walker backup,
                         and Speechless climax (handReturn / Return to Sender).
       lastCustomerArt.js Procedural CanvasTexture art kit for Lorraine: 10-foot trailing receipt banner, Express Lane floor corridor, CLEARANCE ring,

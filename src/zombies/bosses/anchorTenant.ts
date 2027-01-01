@@ -21,13 +21,119 @@
 
 import * as THREE from 'three';
 import { bossRush } from '../../config/bossRush.ts';
+import type { AnchorTenantBossConfig, AnchorTenantRelaysConfig } from '../../config/bosses.ts';
 import { anchorTenantLook } from '../../config/anchorTenantLook.js';
+import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
+import type { ColliderList } from '../../player/vault.ts';
 import { overlapsSolid } from '../../world/collision.ts';
+import type { Zombie, ZombieHitbox } from '../zombie.ts';
+import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import {
   createRiftSigilTexture,
   createBeamHaloTexture,
   createNovaRingTexture,
 } from './anchorTenantArt.js';
+
+export type AnchorRelayState = 'idle' | 'active' | 'shattered';
+
+export interface AnchorRelayHitbox extends ZombieHitbox {
+  kind: 'crtRelay';
+  relayIndex: number;
+}
+
+export interface AnchorRelay {
+  index: number;
+  baseAngle: number;
+  angle: number;
+  localPos: THREE.Vector3;
+  worldPos: THREE.Vector3;
+  state: AnchorRelayState;
+  hp: number;
+  maxHp: number;
+  respawnTimer: number;
+  tetherMesh: THREE.Mesh;
+  hitbox: AnchorRelayHitbox;
+}
+
+export interface AnchorRift {
+  pos: THREE.Vector3;
+  age: number;
+  chargeSeconds: number;
+  eruptSeconds: number;
+  erupted: boolean;
+  hitPlayer: boolean;
+  ringMesh: THREE.Mesh;
+  ringMat: THREE.MeshBasicMaterial;
+  coreMesh: THREE.Mesh;
+  coreMat: THREE.MeshBasicMaterial;
+  pillarMesh: THREE.Mesh;
+  pillarMat: THREE.MeshBasicMaterial;
+}
+
+export interface AnchorBolt {
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  age: number;
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+}
+
+export interface AnchorNova {
+  origin: THREE.Vector3;
+  radius: number;
+  startRadius: number;
+  maxRadius: number;
+  speed: number;
+  ringWidth: number;
+  jumpClearanceY: number;
+  damaging: boolean;
+  hitPlayer: boolean;
+  age: number;
+  duration: number;
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  crestMesh: THREE.Mesh | null;
+  crestMat: THREE.MeshBasicMaterial | null;
+}
+
+interface AnchorBeamState {
+  phase: 'telegraph' | 'sweep';
+  timer: number;
+  duration: number;
+  yaw: number;
+  pitch: number;
+  tickTimer: number;
+}
+
+interface AnchorBlinkState {
+  timer: number;
+  dest: THREE.Vector3;
+  markerMesh: THREE.Mesh;
+  markerMat: THREE.MeshBasicMaterial;
+}
+
+interface AnchorTenantZombie extends Zombie {
+  type: AnchorTenantBossConfig;
+  eldritchPhase: number;
+  eldritchCast: boolean;
+  enraged: boolean;
+  anchorBacklash: boolean;
+  anchorRelays: AnchorRelay[] | null;
+}
+
+interface AnchorTenantPlayer extends ZombieManagerPlayer {}
+
+/** The behaviour handle returned by createAnchorTenantBehavior. */
+export interface AnchorTenantBehavior extends BossBehavior {
+  readonly phase: number;
+  readonly rifts: AnchorRift[];
+  readonly bolts: AnchorBolt[];
+  readonly novas: AnchorNova[];
+  readonly relays: AnchorRelay[];
+  readonly beamActive: boolean;
+  readonly backlashActive: boolean;
+  readonly surfaceSpeed: number;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ray = new THREE.Ray();
@@ -41,7 +147,7 @@ const tmpClamp = new THREE.Vector3();
 const ATRIUM_BOUNDS = { minX: 11.2, maxX: 28.8, minZ: 10.2, maxZ: 27.6 };
 const FOUNTAIN = { x: 20.0, z: 18.6, clearRadius: 3.7 };
 
-function lineBlocked(from, to, colliders) {
+function lineBlocked(from: THREE.Vector3, to: THREE.Vector3, colliders: ColliderList): boolean {
   tmpDir.subVectors(to, from);
   const dist = tmpDir.length();
   if (dist < 1e-4) return false;
@@ -55,7 +161,7 @@ function lineBlocked(from, to, colliders) {
   return false;
 }
 
-function raycastDistance(origin, dir, maxDist, colliders) {
+function raycastDistance(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number, colliders: ColliderList): number {
   ray.origin.copy(origin);
   ray.direction.copy(dir);
   let best = maxDist;
@@ -69,9 +175,12 @@ function raycastDistance(origin, dir, maxDist, colliders) {
   return best;
 }
 
-export function createAnchorTenantBehavior({
-  zombie, scene, colliders, player, rounds, zombies, map, events, effects, sound, getRules, onPhase,
-}) {
+export function createAnchorTenantBehavior(options: BossBehaviorOptions): AnchorTenantBehavior {
+  const {
+    scene, colliders, rounds, map, events, effects, sound, getRules, onPhase,
+  } = options;
+  const zombie = options.zombie as AnchorTenantZombie;
+  const player = options.player as AnchorTenantPlayer;
   const cfg = zombie.type;
   const riftCfg = cfg.rifts;
   const boltCfg = cfg.bolts;
@@ -80,7 +189,8 @@ export function createAnchorTenantBehavior({
   const hoverCfg = cfg.hover;
 
   // Channel Relay & Dead-Air Backlash tuning (reads from zombie.type.relays with clean defaults)
-  const relayCfg = {
+  const rawRelays: Partial<AnchorTenantRelaysConfig & { orbitRadius?: number }> = cfg.relays ?? {};
+  const relayCfg: AnchorTenantRelaysConfig & { orbitRadius: number } = {
     count: 3,
     minPhase: 2,
     orbitRadius: anchorTenantLook.subMonitors.orbitRadius * 1.12,
@@ -95,7 +205,7 @@ export function createAnchorTenantBehavior({
     backlashSeconds: 2.6,
     backlashDamageMultiplier: 1.6,
     weakpointDamageMultiplier: 1.35,
-    ...(cfg.relays ?? {}),
+    ...rawRelays,
   };
 
   // Dual-rail Broadcast Beam telegraph duration (~1.2 s) & Jumpable Signal Nova defaults
@@ -126,24 +236,24 @@ export function createAnchorTenantBehavior({
   let relayClock = 0;
   let beamSparkTimer = 0;
   let beamHaloSpin = 0;
-  let activeBeam = null; // { phase: 'telegraph' | 'sweep', timer, duration, yaw, pitch, tickTimer }
-  let activeBlink = null; // { timer, dest: Vector3, markerMesh, markerMat }
+  let activeBeam: AnchorBeamState | null = null;
+  let activeBlink: AnchorBlinkState | null = null;
 
-  const rifts = []; // [{ pos: Vector3, age, chargeSeconds, eruptSeconds, erupted, hitPlayer, ringMesh, ringMat, coreMesh, coreMat, pillarMesh, pillarMat }]
-  const bolts = []; // [{ pos: Vector3, vel: Vector3, age, mesh, mat }]
-  const novas = []; // [{ origin, radius, startRadius, maxRadius, speed, ringWidth, jumpClearanceY, damaging, hitPlayer, age, duration, mesh, mat, crestMesh, crestMat }]
+  const rifts: AnchorRift[] = [];
+  const bolts: AnchorBolt[] = [];
+  const novas: AnchorNova[] = [];
 
   // Shared disposable geometries/materials/textures for eldritch FX
-  const ownedGeos = [];
-  const ownedMats = [];
-  const ownedTexs = [];
-  const keepGeo = (g) => (ownedGeos.push(g), g);
-  const keepMat = (m) => (ownedMats.push(m), m);
-  const keepTex = (t) => (t ? (ownedTexs.push(t), t) : null);
+  const ownedGeos: THREE.BufferGeometry[] = [];
+  const ownedMats: THREE.Material[] = [];
+  const ownedTexs: THREE.Texture[] = [];
+  const keepGeo = <T extends THREE.BufferGeometry>(g: T): T => (ownedGeos.push(g), g);
+  const keepMat = <T extends THREE.Material>(m: T): T => (ownedMats.push(m), m);
+  const keepTex = <T extends THREE.Texture>(t: T | null): T | null => (t ? (ownedTexs.push(t), t) : null);
 
-  const riftSigilTex = keepTex(createRiftSigilTexture());
-  const beamHaloTex = keepTex(createBeamHaloTexture());
-  const novaRingTex = keepTex(createNovaRingTexture());
+  const riftSigilTex = keepTex<THREE.CanvasTexture>(createRiftSigilTexture());
+  const beamHaloTex = keepTex<THREE.CanvasTexture>(createBeamHaloTexture());
+  const novaRingTex = keepTex<THREE.CanvasTexture>(createNovaRingTexture());
 
   const fxRoot = new THREE.Group();
   fxRoot.name = 'anchorTenantFx';
@@ -241,7 +351,7 @@ export function createAnchorTenantBehavior({
 
   // --- Orbiting "Channel Relay" CRT Monitors (3 relays shared with anchorTenantModel) ---
   const relayCount = relayCfg.count;
-  const relays = Array.from({ length: relayCount }, (_, i) => {
+  const relays: AnchorRelay[] = Array.from({ length: relayCount }, (_, i) => {
     const baseAngle = (i / relayCount) * Math.PI * 2;
     const tetherMesh = new THREE.Mesh(tetherGeo, tetherMat);
     tetherMesh.visible = false;
@@ -256,7 +366,7 @@ export function createAnchorTenantBehavior({
         Math.sin(baseAngle) * relayCfg.orbitRadius,
       ),
       worldPos: new THREE.Vector3(),
-      state: 'idle', // 'idle' | 'active' | 'shattered'
+      state: 'idle',
       hp: Math.max(1, zombie.maxHealth * relayCfg.healthFraction),
       maxHp: Math.max(1, zombie.maxHealth * relayCfg.healthFraction),
       respawnTimer: 0,
@@ -271,22 +381,22 @@ export function createAnchorTenantBehavior({
   });
   zombie.anchorRelays = relays;
 
-  function setExtraHitboxActive(hb, active) {
+  function setExtraHitboxActive(hb: ZombieHitbox, active: boolean): void {
     const idx = zombie.hitboxes.indexOf(hb);
     if (active && idx < 0) zombie.hitboxes.push(hb);
     else if (!active && idx >= 0) zombie.hitboxes.splice(idx, 1);
   }
 
-  function eyeOrigin(out = new THREE.Vector3()) {
+  function eyeOrigin(out = new THREE.Vector3()): THREE.Vector3 {
     return out.set(zombie.position.x, zombie.position.y + anchorTenantLook.hoverY, zombie.position.z);
   }
 
-  function hasActiveRelay() {
+  function hasActiveRelay(): boolean {
     return relays.some((r) => r.state === 'active');
   }
 
-  function syncBossBarState() {
-    const tone = backlashTimer > 0
+  function syncBossBarState(): void {
+    const tone: 'guard' | 'warn' | 'exposed' = backlashTimer > 0
       ? 'exposed'
       : (activeBeam || activeBlink || hasActiveRelay())
         ? 'warn'
@@ -294,7 +404,7 @@ export function createAnchorTenantBehavior({
     zombie.bossBarState = { notice: '', tone };
   }
 
-  function syncExtraHitboxes(baseY = zombie.position.y) {
+  function syncExtraHitboxes(baseY = zombie.position.y): void {
     const alive = !disposed && zombie.isAlive;
     const cosY = Math.cos(zombie.yaw);
     const sinY = Math.sin(zombie.yaw);
@@ -325,7 +435,7 @@ export function createAnchorTenantBehavior({
     }
   }
 
-  function activateRelays(count = 1, duration = relayCfg.overloadWindowSeconds) {
+  function activateRelays(count = 1, duration = relayCfg.overloadWindowSeconds): number {
     if (phase < relayCfg.minPhase || backlashTimer > 0 || !zombie.isAlive) return 0;
     let activated = 0;
     const desired = Math.min(count, relayCount);
@@ -350,7 +460,7 @@ export function createAnchorTenantBehavior({
     return activated;
   }
 
-  function deactivateActiveRelays() {
+  function deactivateActiveRelays(): void {
     for (const r of relays) {
       if (r.state === 'active') r.state = 'idle';
       r.tetherMesh.visible = false;
@@ -359,7 +469,7 @@ export function createAnchorTenantBehavior({
     syncExtraHitboxes();
   }
 
-  function hideBeamVisuals() {
+  function hideBeamVisuals(): void {
     beamMesh.visible = false;
     beamCoreMesh.visible = false;
     railLeftMesh.visible = false;
@@ -368,7 +478,7 @@ export function createAnchorTenantBehavior({
     beamImpactMesh.visible = false;
   }
 
-  function triggerDeadAirBacklash(relay, triggerSource, triggerWeaponId) {
+  function triggerDeadAirBacklash(relay: AnchorRelay, triggerSource: string | undefined, triggerWeaponId: string | null | undefined): void {
     if (disposed || !zombie.isAlive) return;
     relay.state = 'shattered';
     relay.respawnTimer = relayCfg.respawnSeconds;
@@ -415,8 +525,8 @@ export function createAnchorTenantBehavior({
     syncBossBarState();
   }
 
-  function classifyRelayHit(point) {
-    let best = null;
+  function classifyRelayHit(point: THREE.Vector3 | null | undefined): AnchorRelay | null {
+    let best: AnchorRelay | null = null;
     let bestDist = Infinity;
     for (const r of relays) {
       if (r.state !== 'active') continue;
@@ -459,16 +569,21 @@ export function createAnchorTenantBehavior({
     return null;
   };
 
-  function cooldownRate() {
-    return phase >= 3 ? (cfg.enrage.cooldownRate ?? 1.4) : phase === 2 ? 1.15 : 1.0;
+  function cooldownRate(): number {
+    return phase >= 3 ? (cfg.enrage?.cooldownRate ?? 1.4) : phase === 2 ? 1.15 : 1.0;
   }
 
-  function triggerNovaRing(pos, hex, maxRadius = blinkCfg.novaRadius, {
-    duration = null,
-    damaging = false,
-    speed = novaSpeed,
-    startRadius = novaStartRadius,
-  } = {}) {
+  function triggerNovaRing(
+    pos: THREE.Vector3,
+    hex: number,
+    maxRadius = blinkCfg.novaRadius,
+    {
+      duration = null,
+      damaging = false,
+      speed = novaSpeed,
+      startRadius = novaStartRadius,
+    }: { duration?: number | null; damaging?: boolean; speed?: number; startRadius?: number } = {},
+  ): void {
     const effDuration = duration ?? Math.max(0.35, (maxRadius - startRadius) / Math.max(0.5, speed));
     const mat = new THREE.MeshBasicMaterial({
       color: novaRingTex ? 0xffffff : hex,
@@ -485,8 +600,8 @@ export function createAnchorTenantBehavior({
     mesh.scale.set(startRadius, 1, startRadius);
     fxRoot.add(mesh);
 
-    let crestMesh = null;
-    let crestMat = null;
+    let crestMesh: THREE.Mesh | null = null;
+    let crestMat: THREE.MeshBasicMaterial | null = null;
     if (damaging) {
       crestMat = new THREE.MeshBasicMaterial({
         color: hex,
@@ -522,14 +637,14 @@ export function createAnchorTenantBehavior({
     });
   }
 
-  function spawnMannequins(count) {
+  function spawnMannequins(count: number): void {
     if (!rounds?.spawnBackup) return;
     for (let i = 0; i < count; i++) {
       rounds.spawnBackup(cfg.summons.type, { ignoreQuota: true, noRewards: true });
     }
   }
 
-  function enterPhase(nextPhase, phaseEvent) {
+  function enterPhase(nextPhase: number, phaseEvent: string): void {
     phase = nextPhase;
     zombie.eldritchPhase = nextPhase;
     if (nextPhase >= 3) zombie.enraged = true;
@@ -568,7 +683,7 @@ export function createAnchorTenantBehavior({
     onPhase?.(phaseEvent);
   }
 
-  function spawnRiftAt(x, y, z) {
+  function spawnRiftAt(x: number, y: number, z: number): void {
     const ringMat = new THREE.MeshBasicMaterial({
       color: riftCfg.color, transparent: true, opacity: 0.85,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
@@ -607,7 +722,10 @@ export function createAnchorTenantBehavior({
     });
   }
 
-  function hitMeta(origin) {
+  function hitMeta(origin: THREE.Vector3 | null | undefined): {
+    attackerPosition: { x: number; z: number };
+    hitDirection: { x: number; z: number } | null;
+  } {
     const pos = origin ?? zombie.position;
     let dx = pos.x - player.position.x;
     let dz = pos.z - player.position.z;
@@ -623,7 +741,7 @@ export function createAnchorTenantBehavior({
     };
   }
 
-  function floorUnder(cx, cy, cz) {
+  function floorUnder(cx: number, cy: number, cz: number): { x: number; y: number; z: number } | null {
     const margin = riftCfg.radius * 0.45;
     let bestY = -Infinity;
     for (const box of colliders) {
@@ -639,7 +757,7 @@ export function createAnchorTenantBehavior({
     return { x: cx, y: bestY, z: cz };
   }
 
-  function resolveRiftSpot(x, targetY, z) {
+  function resolveRiftSpot(x: number, targetY: number, z: number): { x: number; y: number; z: number } | null {
     const inAtrium = map?.arena === bossRush.stage.id;
     let cx = inAtrium ? Math.max(ATRIUM_BOUNDS.minX, Math.min(ATRIUM_BOUNDS.maxX, x)) : x;
     let cz = inAtrium ? Math.max(ATRIUM_BOUNDS.minZ, Math.min(ATRIUM_BOUNDS.maxZ, z)) : z;
@@ -664,7 +782,7 @@ export function createAnchorTenantBehavior({
     return null;
   }
 
-  function castClearanceRifts() {
+  function castClearanceRifts(): void {
     const count = riftCfg.countByPhase[Math.min(phase - 1, riftCfg.countByPhase.length - 1)] ?? 1;
     const baseX = player.position.x + (player.velocity?.x ?? 0) * riftCfg.leadSeconds;
     const baseZ = player.position.z + (player.velocity?.z ?? 0) * riftCfg.leadSeconds;
@@ -688,7 +806,7 @@ export function createAnchorTenantBehavior({
     sound?.play?.('voidRiftCharge');
   }
 
-  function fireDeadChannelBolts() {
+  function fireDeadChannelBolts(): void {
     const origin = eyeOrigin();
     const target = new THREE.Vector3(player.position.x, player.position.y + 1.15, player.position.z);
     const toPlayer = target.sub(origin);
@@ -722,7 +840,7 @@ export function createAnchorTenantBehavior({
     sound?.play?.('voidRiftBurst');
   }
 
-  function startBroadcastBeam() {
+  function startBroadcastBeam(): void {
     const origin = eyeOrigin();
     const tx = player.position.x - origin.x;
     const ty = player.position.y + 1.05 - origin.y;
@@ -744,10 +862,10 @@ export function createAnchorTenantBehavior({
     syncBossBarState();
   }
 
-  function pickBlinkDestination() {
+  function pickBlinkDestination(): THREE.Vector3 {
     const inAtrium = map?.arena === bossRush.stage.id;
     const pool = inAtrium
-      ? blinkCfg.spots.map((s) => new THREE.Vector3(...s))
+      ? blinkCfg.spots.map((s) => new THREE.Vector3(s[0], s[1], s[2]))
       : [
           player.position.clone().add(new THREE.Vector3(8, 0, 0)),
           player.position.clone().add(new THREE.Vector3(-8, 0, 0)),
@@ -766,7 +884,7 @@ export function createAnchorTenantBehavior({
     return best.clone();
   }
 
-  function startSpatialBlink() {
+  function startSpatialBlink(): void {
     const dest = pickBlinkDestination();
     const markerMat = new THREE.MeshBasicMaterial({
       color: blinkCfg.color, transparent: true, opacity: 0.45,
@@ -780,7 +898,7 @@ export function createAnchorTenantBehavior({
     syncBossBarState();
   }
 
-  function executeBlink(dest) {
+  function executeBlink(dest: THREE.Vector3): void {
     const oldOrigin = eyeOrigin();
     effects?.splat(oldOrigin, UP, cfg.splatColors, 32);
     zombie.position.copy(dest);
@@ -802,7 +920,7 @@ export function createAnchorTenantBehavior({
     sound?.play?.('voidRiftBurst');
   }
 
-  function updateRelays(dt) {
+  function updateRelays(dt: number): void {
     const speedMult = backlashTimer > 0 ? 0.25 : phase >= 3 ? 1.45 : phase === 2 ? 1.15 : 0.85;
     relayClock += dt * relayCfg.orbitSpeed * speedMult;
 
@@ -837,7 +955,7 @@ export function createAnchorTenantBehavior({
     syncExtraHitboxes();
   }
 
-  function updateRifts(dt) {
+  function updateRifts(dt: number): void {
     for (let i = rifts.length - 1; i >= 0; i--) {
       const r = rifts[i];
       r.age += dt;
@@ -879,7 +997,7 @@ export function createAnchorTenantBehavior({
     }
   }
 
-  function updateBolts(dt) {
+  function updateBolts(dt: number): void {
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
       b.age += dt;
@@ -905,7 +1023,7 @@ export function createAnchorTenantBehavior({
     }
   }
 
-  function updateBeam(dt) {
+  function updateBeam(dt: number): void {
     if (!activeBeam) return;
     const origin = eyeOrigin();
     const tx = player.position.x - origin.x;
@@ -1031,7 +1149,7 @@ export function createAnchorTenantBehavior({
     }
   }
 
-  function updateNovas(dt) {
+  function updateNovas(dt: number): void {
     for (let i = novas.length - 1; i >= 0; i--) {
       const n = novas[i];
       n.age += dt;
@@ -1039,7 +1157,7 @@ export function createAnchorTenantBehavior({
       if (t >= 1) {
         n.mesh.removeFromParent();
         n.mat.dispose();
-        if (n.crestMesh) {
+        if (n.crestMesh && n.crestMat) {
           n.crestMesh.removeFromParent();
           n.crestMat.dispose();
         }
@@ -1050,7 +1168,7 @@ export function createAnchorTenantBehavior({
       n.radius = n.startRadius + t * (n.maxRadius - n.startRadius);
       n.mesh.scale.set(n.radius, 1, n.radius);
       n.mat.opacity = 0.9 * (1 - t * 0.75);
-      if (n.crestMesh) {
+      if (n.crestMesh && n.crestMat) {
         n.crestMesh.scale.set(n.radius, Math.max(0.25, 1 - t * 0.5), n.radius);
         n.crestMat.opacity = 0.58 * (1 - t * 0.8);
       }
@@ -1102,7 +1220,7 @@ export function createAnchorTenantBehavior({
     }
 
     const inAtrium = map?.arena === bossRush.stage.id;
-    const speed = hoverCfg.chaseSpeed * (phase >= 3 ? (cfg.enrage.speedMultiplier ?? 1.22) : 1) * zombie.slowFraction;
+    const speed = hoverCfg.chaseSpeed * (phase >= 3 ? (cfg.enrage?.speedMultiplier ?? 1.22) : 1) * zombie.slowFraction;
 
     if (inAtrium) {
       // Smoothly glide along an Atrium court orbit outside the fountain (unless perched over the fountain/balcony).
@@ -1159,7 +1277,7 @@ export function createAnchorTenantBehavior({
     return true;
   };
 
-  function cleanupFx() {
+  function cleanupFx(): void {
     for (const r of rifts) {
       r.ringMesh.removeFromParent(); r.ringMat.dispose();
       r.coreMesh.removeFromParent(); r.coreMat.dispose();
@@ -1170,7 +1288,7 @@ export function createAnchorTenantBehavior({
     bolts.length = 0;
     for (const n of novas) {
       n.mesh.removeFromParent(); n.mat.dispose();
-      if (n.crestMesh) { n.crestMesh.removeFromParent(); n.crestMat.dispose(); }
+      if (n.crestMesh && n.crestMat) { n.crestMesh.removeFromParent(); n.crestMat.dispose(); }
     }
     novas.length = 0;
     if (activeBlink) {
@@ -1198,7 +1316,7 @@ export function createAnchorTenantBehavior({
     get beamActive() { return Boolean(activeBeam); },
     get backlashActive() { return backlashTimer > 0; },
     surfaceSpeed: 1,
-    update(dt) {
+    update(dt: number): void {
       updateRifts(dt);
       updateBolts(dt);
       updateNovas(dt);
@@ -1299,7 +1417,7 @@ export function createAnchorTenantBehavior({
 
       syncBossBarState();
     },
-    dispose() {
+    dispose(): void {
       disposed = true;
       zombie.control = null;
       zombie.controlled = false;

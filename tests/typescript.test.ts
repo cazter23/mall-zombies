@@ -57,6 +57,9 @@ import { chooseFilmingSpot } from '../src/zombies/bosses/filmingSpots.ts';
 import type { InfluencerBehavior } from '../src/zombies/bosses/influencer.ts';
 import type { GuardBehavior } from '../src/zombies/bosses/guard.ts';
 import type { ManagerBehavior } from '../src/zombies/bosses/manager.ts';
+import type { JanitorBehavior } from '../src/zombies/bosses/janitor.ts';
+import type { LastCustomerBehavior } from '../src/zombies/bosses/lastCustomer.ts';
+import type { AnchorTenantBehavior } from '../src/zombies/bosses/anchorTenant.ts';
 import { createGame } from '../src/game/createGame.ts';
 import type { CreateGameOptions, GameHud, GameInstance, GameSound, GameState, GameViewmodel } from '../src/game/createGame.ts';
 import type { HudController } from '../src/ui/hud.ts';
@@ -339,7 +342,7 @@ test('Phase 5 TypeScript modules interoperate with strict types at compile and r
   });
   assert.equal(stage.levelAt({ x: 2, y: 1, z: 0 }), 'clear');
 
-  // 6A-1: boss behaviors & filming spots
+  // 6A-1 & 6A-2: all six boss behaviors & filming spots
   const filmingSpot = chooseFilmingSpot({
     nav,
     player: { position: new THREE.Vector3(0, 0, 0), eyeHeight: 1.6 },
@@ -348,7 +351,16 @@ test('Phase 5 TypeScript modules interoperate with strict types at compile and r
     config: bossTypes.influencer.filming,
   });
   assert.ok(filmingSpot && filmingSpot.path.length > 0);
-  const checkBehaviorTypes = (b: InfluencerBehavior | GuardBehavior | ManagerBehavior | null) => b !== null;
+  const checkBehaviorTypes = (
+    b:
+      | InfluencerBehavior
+      | GuardBehavior
+      | ManagerBehavior
+      | JanitorBehavior
+      | LastCustomerBehavior
+      | AnchorTenantBehavior
+      | null,
+  ) => b !== null;
   assert.equal(checkBehaviorTypes(null), false);
 
   // 6B: createGame orchestrator exports strict seams and instance types

@@ -190,6 +190,16 @@ function updateClippedWallGeometry(geo, sectorRadii, radius, width, crestHeight)
 /**
  * Create a lightweight ground-wave manager owned by a boss behavior.
  * Respects `player.reviveGrace` and jump height (`jumpClearanceY`).
+ *
+ * @param {object} options
+ * @param {THREE.Scene} options.scene
+ * @param {object} options.player
+ * @param {object | null} [options.health]
+ * @param {object | null} [options.events]
+ * @param {object | null} [options.sound]
+ * @param {object | null} [options.soundStage]
+ * @param {object | null} [options.effects]
+ * @param {import('../world/collision.ts').ColliderList | null} [options.colliders]
  */
 export function createGroundWaves({ scene, player, health = null, events = null, sound = null, soundStage = null, effects = null, colliders = null }) {
   const group = new THREE.Group();
@@ -214,6 +224,30 @@ export function createGroundWaves({ scene, player, health = null, events = null,
 
   return {
     get list() { return waves; },
+    /**
+     * @param {object} waveOptions
+     * @param {number} waveOptions.x
+     * @param {number} waveOptions.y
+     * @param {number} waveOptions.z
+     * @param {number} [waveOptions.startRadius]
+     * @param {number} [waveOptions.maxRadius]
+     * @param {number} [waveOptions.speed]
+     * @param {number} [waveOptions.ringWidth]
+     * @param {number} [waveOptions.crestHeight]
+     * @param {number} [waveOptions.jumpClearanceY]
+     * @param {number} [waveOptions.damage]
+     * @param {number} [waveOptions.color]
+     * @param {number} [waveOptions.rimColor]
+     * @param {number} [waveOptions.surfaceOffset]
+     * @param {object | null} [waveOptions.source]
+     * @param {((wave: object) => void) | null} [waveOptions.onHit]
+     * @param {string | null} [waveOptions.soundName]
+     * @param {boolean} [waveOptions.clipped]
+     * @param {number} [waveOptions.sectors]
+     * @param {number} [waveOptions.floorTolerance]
+     * @param {import('../world/collision.ts').ColliderList | null} [waveOptions.waveColliders]
+     * @param {THREE.Texture | null} [waveOptions.wallTexture]
+     */
     spawn({
       x, y, z,
       startRadius = 1.0,

@@ -13,12 +13,12 @@ import type { BossId, BossTypesConfig } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
 import type { BossRushStageSpawn } from '../config/bossRush.ts';
 import { economy, maxAliveForRound, zombieCountForRound } from '../config/economy.ts';
-import { createJanitorBehavior } from '../zombies/bosses/janitor.js';
+import { createJanitorBehavior } from '../zombies/bosses/janitor.ts';
 import { createManagerBehavior } from '../zombies/bosses/manager.ts';
 import { createGuardBehavior } from '../zombies/bosses/guard.ts';
 import { createInfluencerBehavior } from '../zombies/bosses/influencer.ts';
-import { createLastCustomerBehavior } from '../zombies/bosses/lastCustomer.js';
-import { createAnchorTenantBehavior } from '../zombies/bosses/anchorTenant.js';
+import { createLastCustomerBehavior } from '../zombies/bosses/lastCustomer.ts';
+import { createAnchorTenantBehavior } from '../zombies/bosses/anchorTenant.ts';
 import { createEncounterCoordinator } from '../zombies/bosses/encounterCoord.ts';
 import type {
   ActiveBossSpawnZone,
@@ -78,7 +78,7 @@ export interface BossPatch {
   halo?: THREE.Object3D | null;
 }
 
-/** A boss encounter behaviour created with its zombie (zombies/bosses/*.js). */
+/** A boss encounter behaviour created with its zombie (zombies/bosses/*.ts). */
 export interface BossBehavior {
   readonly patches?: readonly BossPatch[];
   readonly surfaceSpeed?: number;
@@ -209,15 +209,13 @@ export interface BossDirector {
   reset(): void;
 }
 
-// The behaviour modules are still plain JS; their inferred signatures narrow null-defaulted options
-// (health, soundStage, coord) to null | undefined, so view them through the typed factory contract.
 const behaviors: Record<BossId, BossBehaviorFactory> = {
-  janitor: createJanitorBehavior as object as BossBehaviorFactory,
+  janitor: createJanitorBehavior,
   manager: createManagerBehavior,
   guard: createGuardBehavior,
   influencer: createInfluencerBehavior,
-  lastCustomer: createLastCustomerBehavior as object as BossBehaviorFactory,
-  anchorTenant: createAnchorTenantBehavior as object as BossBehaviorFactory,
+  lastCustomer: createLastCustomerBehavior,
+  anchorTenant: createAnchorTenantBehavior,
 };
 
 export function bossIntroRounds(

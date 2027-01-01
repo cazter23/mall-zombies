@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { moveAndCollide, overlapsSolid, hasHeadroom, rampHeightAt } from '../../world/collision.ts';
 import { cellFor, raycastColliders } from '../../world/colliderGrid.ts';
 import { feel } from '../../config/feel.ts';
+import type { JanitorBossConfig } from '../../config/bosses.ts';
+import type { BossBehavior, BossBehaviorOptions, BossPatch } from '../../game/bossDirector.ts';
+import type { ColliderList } from '../../player/vault.ts';
 import { createGroundWaves } from '../../fx/groundWave.js';
+import type { Zombie, ZombieHitbox, ZombieUpdateContext } from '../zombie.ts';
+import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import { computeJanitorTankWorldMatrix } from './janitorModel.js';
 import {
   createWetPuddleTexture,
@@ -13,12 +18,174 @@ import {
   createSudsWaveTexture,
 } from './janitorArt.js';
 
+export type JanitorAttackState =
+  | 'approach'
+  | 'bucketWindup'
+  | 'bucketFlight'
+  | 'rushTrack'
+  | 'rushLocked'
+  | 'rushing'
+  | 'skidding'
+  | 'down'
+  | 'sweepWindup'
+  | 'sweeping'
+  | 'waveWindup'
+  | 'waveActive'
+  | 'recovery'
+  | 'refill'
+  | 'phaseShift';
+
+export type JanitorRecoveryCause = 'dry' | 'abort' | 'bucket' | 'sweep' | 'wave' | 'tankStagger';
+export type JanitorTankState = 'ready' | 'ruptured' | 'refilling';
+
+export interface JanitorPoseState {
+  attackState: JanitorAttackState;
+  elapsed: number;
+  duration: number;
+  recoveryCause: JanitorRecoveryCause;
+  fallSide: number;
+  fallSeconds: number;
+  getUpSeconds: number;
+}
+
+export interface JanitorCommittedPlan {
+  id: number;
+  startX: number;
+  startZ: number;
+  floorY: number;
+  dirX: number;
+  dirZ: number;
+  travelDist: number;
+  totalEndDist: number;
+  halfWidth: number;
+  mopReach: number;
+  pinnedSlickId: number | null;
+  escapeSide: number;
+  escapeX: number;
+  escapeZ: number;
+  lockSeconds: number;
+  traveled: number;
+  skidTraveled: number;
+  skidTargetDist: number;
+  hitPlayer: boolean;
+  isFirst: boolean;
+}
+
+export interface JanitorLob {
+  start: THREE.Vector3;
+  target: THREE.Vector3;
+  radius: number;
+  age: number;
+  windupDuration: number;
+  flightDuration: number;
+  launched: boolean;
+  blob: THREE.Group | null;
+  outerRing: THREE.Mesh;
+  skirt: THREE.Mesh;
+  fillDisk: THREE.Mesh;
+}
+
+export interface JanitorSlickSnapshot {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  remaining: number;
+  pinnedBy: number | null;
+}
+
+export interface JanitorDebugSnapshot {
+  attackState: JanitorAttackState;
+  attackId: number;
+  phase: number;
+  pendingPhase2: boolean;
+  stateElapsed: number;
+  stateDuration: number;
+  recoveryCause: JanitorRecoveryCause;
+  tankState: JanitorTankState;
+  tankHp: number;
+  tankMaxHp: number;
+  abortsCount: number;
+  lockedPlan: JanitorCommittedPlan | null;
+  slicks: JanitorSlickSnapshot[];
+  hasActiveLob: boolean;
+  activeWaves: number;
+  reservationOwner: string | null;
+}
+
+interface JanitorPatch extends BossPatch {
+  mesh: THREE.Mesh;
+  cone: THREE.Group;
+  halo: THREE.Mesh;
+  baited: boolean;
+}
+
+interface JanitorFlyingCone {
+  cone: THREE.Group;
+  vx: number;
+  vy: number;
+  vz: number;
+  rotSpeed: number;
+  age: number;
+  maxAge: number;
+}
+
+interface JanitorEscapeCorridor {
+  side: number;
+  escapeX: number;
+  escapeZ: number;
+  requiredClear: number;
+  neededTime: number;
+  lockSeconds: number;
+}
+
+interface JanitorPlayer extends ZombieManagerPlayer {
+  readonly grounded?: boolean;
+  readonly reviveGrace?: boolean;
+  readonly stats?: {
+    readonly walkSpeed?: number;
+    readonly strafeSpeed?: number;
+    readonly surfaceSpeed?: number;
+    readonly jumpVelocity?: number;
+  } | null;
+}
+
+interface JanitorZombie extends Zombie {
+  type: JanitorBossConfig;
+  enraged: boolean;
+  bossFlinchScale: number | null;
+  janitorAttackState: JanitorAttackState | null;
+  janitorDownPose: number;
+  janitorFallSide: number;
+  janitorDownExposed: boolean;
+  janitorTankState: JanitorTankState | null;
+  janitorTankRatio: number;
+  janitorPoseState: JanitorPoseState | null;
+  janitorDebug: (() => JanitorDebugSnapshot) | null;
+}
+
+/** The behaviour handle returned by createJanitorBehavior. */
+export interface JanitorBehavior extends BossBehavior {
+  readonly surfaceSpeed: number;
+  readonly patches: readonly JanitorPatch[];
+  readonly flyingLobs: JanitorLob[];
+  readonly groundWaves: unknown[];
+  readonly attackState: JanitorAttackState;
+  readonly phase: number;
+  readonly tankState: JanitorTankState;
+  readonly tankHp: number;
+  debugSnapshot(): JanitorDebugSnapshot;
+  updateActiveEffects(dt: number): void;
+  update(dt: number): number;
+}
+
 const UP = new THREE.Vector3(0, 1, 0);
 const rayScratch = new THREE.Ray();
 const hitScratch = new THREE.Vector3();
 const probeVec = new THREE.Vector3();
 
-function distPointToSegXZ(px, pz, ax, az, bx, bz) {
+function distPointToSegXZ(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const vx = bx - ax;
   const vz = bz - az;
   const lenSq = vx * vx + vz * vz;
@@ -27,7 +194,7 @@ function distPointToSegXZ(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
 }
 
-function raySegmentWallBlocked(ax, az, bx, bz, y, colliders) {
+function raySegmentWallBlocked(ax: number, az: number, bx: number, bz: number, y: number, colliders: ColliderList): boolean {
   const dx = bx - ax;
   const dz = bz - az;
   const dist = Math.hypot(dx, dz);
@@ -37,7 +204,7 @@ function raySegmentWallBlocked(ax, az, bx, bz, y, colliders) {
   return Boolean(raycastColliders(colliders, rayScratch, dist, hitScratch, { skipContainingOrigin: true }));
 }
 
-function hasSupportedFloorPoint(x, y, z, colliders, floorTolerance) {
+function hasSupportedFloorPoint(x: number, y: number, z: number, colliders: ColliderList, floorTolerance: number): number | null {
   const boxes = cellFor(colliders, x, z, 0.15)?.boxes ?? colliders;
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
@@ -56,7 +223,7 @@ function hasSupportedFloorPoint(x, y, z, colliders, floorTolerance) {
   return null;
 }
 
-function hasSupportedFloorDisk(x, y, z, radius, colliders, floorTolerance) {
+function hasSupportedFloorDisk(x: number, y: number, z: number, radius: number, colliders: ColliderList, floorTolerance: number): number | null {
   const centerY = hasSupportedFloorPoint(x, y, z, colliders, floorTolerance);
   if (centerY === null) return null;
   const samples = 8;
@@ -73,9 +240,12 @@ function hasSupportedFloorDisk(x, y, z, radius, colliders, floorTolerance) {
 //  - Secondary loop: Dry sidestep -> flank oversized Backpack Bleach Tank (12% burst + spills a fresh Wet Floor Sign slick under Murray).
 //  - Frontal push-mop brace (0.65x body deflection with grey 'guarded' hitmarker; headshots & flank/rear stay 1.0x) teaches players at the crosshair.
 //  - Eye-level 3D world telegraphs (standing yellow A-frame Wet Floor signs, 3D raised rush curbs, parabolic slosh arc, 0.40m 3D foam wave wall) + 3D spatial audio.
-export function createJanitorBehavior({
-  zombie, scene, colliders, player, health = null, zombies = null, events = null, effects = null, sound = null, soundStage = null, onPhase, coord = null,
-}) {
+export function createJanitorBehavior(options: BossBehaviorOptions): JanitorBehavior {
+  const {
+    scene, colliders, health = null, zombies = null, events = null, effects = null, sound = null, soundStage = null, onPhase, coord = null,
+  } = options;
+  const zombie = options.zombie as JanitorZombie;
+  const player = options.player as JanitorPlayer;
   const wetCfg = zombie.type.wetFloor;
   const bucketCfg = zombie.type.bucketToss;
   const rushCfg = zombie.type.rush;
@@ -84,9 +254,8 @@ export function createJanitorBehavior({
   const sudsCfg = zombie.type.sudsWave;
   const enrageCfg = zombie.type.enrage;
   const guardCfg = zombie.type.guard ?? null;
-  const notices = zombie.type.notices ?? {};
 
-  function playCue(name, position = null) {
+  function playCue(name: string, position: THREE.Vector3 | null = null): void {
     if (!name) return;
     if (soundStage) {
       soundStage.play(name, position
@@ -112,16 +281,16 @@ export function createJanitorBehavior({
   fxGroup.userData.dynamic = true;
   scene.add(fxGroup);
 
-  const puddleTex = createWetPuddleTexture();
-  const signTex = createWetFloorSignTexture();
-  const rushLaneTex = createRushLaneTexture();
-  const landingRingTex = createLandingRingTexture();
-  const sweepArcTex = createSweepArcTexture();
-  const sudsWaveTex = createSudsWaveTexture();
+  const puddleTex: THREE.CanvasTexture | null = createWetPuddleTexture();
+  const signTex: THREE.CanvasTexture | null = createWetFloorSignTexture();
+  const rushLaneTex: THREE.CanvasTexture | null = createRushLaneTexture();
+  const landingRingTex: THREE.CanvasTexture | null = createLandingRingTexture();
+  const sweepArcTex: THREE.CanvasTexture | null = createSweepArcTexture();
+  const sudsWaveTex: THREE.CanvasTexture | null = createSudsWaveTexture();
 
   const unitFillGeo = new THREE.CircleGeometry(1, wetCfg.segments);
   const unitRimGeo = new THREE.RingGeometry(1 - wetCfg.rimWidth / wetCfg.radius, 1, wetCfg.segments);
-  const patchFillMat = puddleTex
+  const patchFillMat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial = puddleTex
     ? new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: puddleTex,
@@ -166,7 +335,7 @@ export function createJanitorBehavior({
     polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
   });
 
-  function createWetFloorCone() {
+  function createWetFloorCone(): { cone: THREE.Group; halo: THREE.Mesh } {
     const cone = new THREE.Group();
     cone.name = 'janitorWetFloorCone';
     const front = new THREE.Mesh(conePanelGeo, conePanelMats);
@@ -194,7 +363,9 @@ export function createJanitorBehavior({
   const lobFoamMat = new THREE.MeshStandardMaterial({
     color: 0xeefcff, emissive: 0x56dff0, emissiveIntensity: 0.35, roughness: 0.25, flatShading: true,
   });
-  const lobOuterGeo = landingRingTex ? new THREE.CircleGeometry(1, wetCfg.segments) : new THREE.RingGeometry(0.88, 1.0, wetCfg.segments);
+  const lobOuterGeo: THREE.BufferGeometry = landingRingTex
+    ? new THREE.CircleGeometry(1, wetCfg.segments)
+    : new THREE.RingGeometry(0.88, 1.0, wetCfg.segments);
   const lobSkirtGeo = new THREE.CylinderGeometry(1, 1, 0.07, wetCfg.segments, 1, true);
   const lobOuterMat = new THREE.MeshBasicMaterial({
     color: landingRingTex ? 0xffffff : (wetCfg.outerRim ?? 0xffd23f),
@@ -223,12 +394,12 @@ export function createJanitorBehavior({
     return b;
   });
 
-  function createLobSplashCluster() {
+  function createLobSplashCluster(): THREE.Group {
     const cluster = new THREE.Group();
     cluster.name = 'janitorBucketBlob';
     cluster.userData.dynamic = true;
     cluster.add(new THREE.Mesh(lobSphereGeo, lobSphereMat));
-    const offsets = [[0.14, 0.08, 0.05], [-0.13, 0.06, -0.06], [0.04, -0.11, 0.12], [-0.07, -0.08, -0.12]];
+    const offsets: readonly (readonly [number, number, number])[] = [[0.14, 0.08, 0.05], [-0.13, 0.06, -0.06], [0.04, -0.11, 0.12], [-0.07, -0.08, -0.12]];
     for (const [ox, oy, oz] of offsets) {
       const p = new THREE.Mesh(lobPuffGeo, lobFoamMat);
       p.position.set(ox, oy, oz);
@@ -331,15 +502,15 @@ export function createJanitorBehavior({
   const groundWaves = createGroundWaves({ scene, player, health, events, sound, soundStage, effects, colliders });
 
   // Flying/spinning cones knocked airborne when Murray wipes out on a Wet Floor sign.
-  const flyingCones = []; // [{ cone, vx, vy, vz, rotSpeed, age, maxAge }]
+  const flyingCones: JanitorFlyingCone[] = [];
   let fxClock = 0;
 
   // Authoritative encounter state
-  let attackState = 'approach';
+  let attackState: JanitorAttackState = 'approach';
   let attackId = 0;
   let stateElapsed = 0;
   let stateDuration = 0;
-  let recoveryCause = 'dry'; // 'dry' | 'abort' | 'bucket' | 'sweep' | 'wave'
+  let recoveryCause: JanitorRecoveryCause = 'dry';
   let phase = 1;
   let pendingPhase2 = false;
   let firstBucketDone = false;
@@ -354,21 +525,21 @@ export function createJanitorBehavior({
 
   // Discrete slicks & active bucket lob
   let nextSlickId = 1;
-  const patches = []; // [{ id, position, radius, mesh, remaining, pinnedBy }]
-  let activeLob = null; // { start, target, radius, age, duration, blob, outerRing, fillDisk }
+  const patches: JanitorPatch[] = [];
+  let activeLob: JanitorLob | null = null;
   let surfaceSpeed = 1;
 
   // Committed rush plan
   let rushDirX = 0;
   let rushDirZ = -1;
-  let committedPlan = null; // { id, startX, startZ, floorY, dirX, dirZ, travelDist, totalEndDist, halfWidth, mopReach, pinnedSlickId, escapeSide, escapeX, escapeZ, lockSeconds, traveled, skidTraveled, skidTargetDist, hitPlayer, isFirst }
+  let committedPlan: JanitorCommittedPlan | null = null;
   let sweepYaw = 0;
   let sweepHitPlayer = false;
 
   // Optional shoulder Bleach Tank state
   const tankMaxHp = Math.max(1, zombie.maxHealth * tankCfg.healthFraction);
   let tankHp = tankMaxHp;
-  let tankState = 'ready'; // 'ready' | 'ruptured' | 'refilling'
+  let tankState: JanitorTankState = 'ready';
 
   const [tw, th, td] = tankCfg.size;
   const tankLocalBox = new THREE.Box3(
@@ -377,18 +548,18 @@ export function createJanitorBehavior({
   );
   const tankToWorld = new THREE.Matrix4();
   const tankToLocal = new THREE.Matrix4();
-  const tankHitbox = { part: 'weakpoint', box: new THREE.Box3(), localBox: tankLocalBox, toLocal: tankToLocal, toWorld: tankToWorld };
+  const tankHitbox: ZombieHitbox = { part: 'weakpoint', box: new THREE.Box3(), localBox: tankLocalBox, toLocal: tankToLocal, toWorld: tankToWorld };
 
-  function maxPatchesAllowed() {
+  function maxPatchesAllowed(): number {
     return phase >= 2 ? (wetCfg.phase2MaxPatches ?? 4) : wetCfg.maxPatches;
   }
 
-  function isStableDown() {
+  function isStableDown(): boolean {
     if (attackState !== 'down') return false;
     return stateElapsed >= rushCfg.downFallSeconds && stateElapsed < rushCfg.downFallSeconds + rushCfg.downStableSeconds;
   }
 
-  function currentDownPose() {
+  function currentDownPose(): number {
     if (attackState !== 'down') return 0;
     const fallDur = rushCfg.downFallSeconds;
     const getUpDur = rushCfg.downGetUpSeconds;
@@ -398,7 +569,7 @@ export function createJanitorBehavior({
     return 1;
   }
 
-  function setAttackState(next, duration = 0) {
+  function setAttackState(next: JanitorAttackState, duration = 0): void {
     attackState = next;
     stateElapsed = 0;
     stateDuration = duration;
@@ -420,7 +591,7 @@ export function createJanitorBehavior({
     syncPoseAndHud();
   }
 
-  function releaseSlickPin(id = committedPlan?.pinnedSlickId) {
+  function releaseSlickPin(id: number | null | undefined = committedPlan?.pinnedSlickId): void {
     if (!id) return;
     const patch = patches.find((p) => p.id === id);
     if (patch && (!committedPlan || patch.pinnedBy === committedPlan.id)) {
@@ -428,12 +599,12 @@ export function createJanitorBehavior({
     }
   }
 
-  function releaseReservations() {
+  function releaseReservations(): void {
     coord?.clearSpawnZones(zombie);
     coord?.releaseCritical(zombie);
   }
 
-  function clearActiveLob() {
+  function clearActiveLob(): void {
     if (!activeLob) return;
     activeLob.blob?.removeFromParent();
     activeLob.outerRing?.removeFromParent();
@@ -443,16 +614,16 @@ export function createJanitorBehavior({
     activeLob = null;
   }
 
-  function updateSurfaceSpeed() {
+  function updateSurfaceSpeed(): void {
     const { x, y, z } = player.position;
-    const wet = player.grounded && patches.some((p) =>
+    const wet = Boolean(player.grounded) && patches.some((p) =>
       Math.abs(y - p.position.y) <= wetCfg.floorTolerance
       && Math.hypot(x - p.position.x, z - p.position.z) <= p.radius,
     );
     surfaceSpeed = wet ? wetCfg.speedFraction : 1;
   }
 
-  function removePatchAt(index, splash = false, launchDir = null) {
+  function removePatchAt(index: number, splash = false, launchDir: { x: number; z: number } | null = null): void {
     const [p] = patches.splice(index, 1);
     if (!p) return;
     p.mesh.removeFromParent();
@@ -480,8 +651,8 @@ export function createJanitorBehavior({
     updateSurfaceSpeed();
   }
 
-  function findValidSlickSpot(tx, ty, tz) {
-    const candidates = [[0, 0]];
+  function findValidSlickSpot(tx: number, ty: number, tz: number): { position: THREE.Vector3; radius: number } | null {
+    const candidates: [number, number][] = [[0, 0]];
     for (const dist of [0.8, 1.5]) {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
@@ -507,7 +678,7 @@ export function createJanitorBehavior({
     return null;
   }
 
-  function createSlickAt(position, radius) {
+  function createSlickAt(position: THREE.Vector3, radius: number): JanitorPatch {
     const cap = maxPatchesAllowed();
     while (patches.length >= cap) {
       const evictIdx = patches.findIndex((p) => p.pinnedBy === null);
@@ -537,7 +708,7 @@ export function createJanitorBehavior({
     cone.position.set(position.x, position.y, position.z);
     cone.rotation.y = Math.atan2(player.position.x - position.x, player.position.z - position.z);
     group.add(cone);
-    const patch = {
+    const patch: JanitorPatch = {
       id: nextSlickId++, position: position.clone(), radius, mesh, cone, halo,
       remaining: wetCfg.seconds, pinnedBy: null, baited: false,
     };
@@ -548,9 +719,9 @@ export function createJanitorBehavior({
 
   // --- Fairness & Safety Planning --------------------------------------------
 
-  function getLivingBlockers() {
+  function getLivingBlockers(): Zombie[] {
     const list = zombies?.zombies ?? [];
-    const out = [];
+    const out: Zombie[] = [];
     for (let i = 0; i < list.length; i++) {
       const z = list[i];
       if (!z.isAlive || z === zombie || z.state === 'spawning') continue;
@@ -559,7 +730,7 @@ export function createJanitorBehavior({
     return out;
   }
 
-  function isPointBlockedByBody(x, y, z, playerRadius, blockers) {
+  function isPointBlockedByBody(x: number, y: number, z: number, playerRadius: number, blockers: readonly Zombie[]): boolean {
     for (let i = 0; i < blockers.length; i++) {
       const b = blockers[i];
       if (b.position.y >= y + feel.player.height || b.position.y + b.type.height <= y) continue;
@@ -569,7 +740,15 @@ export function createJanitorBehavior({
     return false;
   }
 
-  function validateEscapeCorridor(planStartX, planStartZ, floorY, dirX, dirZ, halfWidth, baseLockSeconds) {
+  function validateEscapeCorridor(
+    planStartX: number,
+    planStartZ: number,
+    _floorY: number,
+    dirX: number,
+    dirZ: number,
+    halfWidth: number,
+    baseLockSeconds: number,
+  ): JanitorEscapeCorridor | null {
     const px = player.position.x;
     const pz = player.position.z;
     const py = player.position.y;
@@ -602,7 +781,7 @@ export function createJanitorBehavior({
       };
     }
 
-    let best = null;
+    let best: JanitorEscapeCorridor | null = null;
     for (const side of [1, -1]) {
       const sx = perpX * side;
       const sz = perpZ * side;
@@ -647,8 +826,15 @@ export function createJanitorBehavior({
     return best;
   }
 
-  function findFirstSlickOnSegment(startX, startZ, floorY, dirX, dirZ, maxDist) {
-    let best = null;
+  function findFirstSlickOnSegment(
+    startX: number,
+    startZ: number,
+    floorY: number,
+    dirX: number,
+    dirZ: number,
+    maxDist: number,
+  ): { patch: JanitorPatch; hitAlong: number } | null {
+    let best: { patch: JanitorPatch; hitAlong: number } | null = null;
     const expand = zombie.type.radius;
     for (let i = 0; i < patches.length; i++) {
       const p = patches[i];
@@ -669,7 +855,7 @@ export function createJanitorBehavior({
     return best;
   }
 
-  function planRush(dirX, dirZ, { isFirst = false } = {}) {
+  function planRush(dirX: number, dirZ: number, { isFirst = false }: { isFirst?: boolean } = {}): JanitorCommittedPlan | null {
     const startX = zombie.position.x;
     const startZ = zombie.position.z;
     const floorY = zombie.position.y;
@@ -705,7 +891,7 @@ export function createJanitorBehavior({
     // Predict slick contact & skid stop, verifying endpoint has supported space and shooting sightline from escape side.
     const slickHit = findFirstSlickOnSegment(startX, startZ, floorY, dirX, dirZ, travelDist);
     let totalEndDist = travelDist;
-    let pinnedSlickId = null;
+    let pinnedSlickId: number | null = null;
     if (slickHit) {
       const skidEnd = Math.min(maxClearDist, slickHit.hitAlong + rushCfg.skidMaxMeters);
       const endX = startX + dirX * skidEnd;
@@ -741,7 +927,7 @@ export function createJanitorBehavior({
     };
   }
 
-  function syncLaneVisual(plan, locked) {
+  function syncLaneVisual(plan: JanitorCommittedPlan | null, locked: boolean): void {
     const startX = plan ? plan.startX : zombie.position.x;
     const startZ = plan ? plan.startZ : zombie.position.z;
     const floorY = plan ? plan.floorY : zombie.position.y;
@@ -798,7 +984,7 @@ export function createJanitorBehavior({
     }
   }
 
-  function syncSweepVisual(locked) {
+  function syncSweepVisual(locked: boolean): void {
     sweepGroup.visible = true;
     sweepGroup.position.set(zombie.position.x, zombie.position.y + wetCfg.surfaceOffset + 0.02, zombie.position.z);
     sweepGroup.rotation.set(0, sweepYaw, 0);
@@ -808,7 +994,14 @@ export function createJanitorBehavior({
     sweepRibMat.opacity = locked ? 0.58 : 0.30;
   }
 
-  function checkRushSegmentHit(prevX, prevZ, curX, curZ, plan, ctx) {
+  function checkRushSegmentHit(
+    prevX: number,
+    prevZ: number,
+    curX: number,
+    curZ: number,
+    plan: JanitorCommittedPlan,
+    ctx: ZombieUpdateContext | null | undefined,
+  ): void {
     if (plan.hitPlayer || ctx?.canAttack === false || player.reviveGrace) return;
     if (Math.abs(player.position.y - zombie.position.y) > 1.2) return;
     const px = player.position.x;
@@ -826,7 +1019,7 @@ export function createJanitorBehavior({
     ctx?.onPlayerHit?.(rushCfg.damage, zombie);
   }
 
-  function checkSlickContactDuringRush(prevX, prevZ, curX, curZ) {
+  function checkSlickContactDuringRush(prevX: number, prevZ: number, curX: number, curZ: number): number {
     const floorY = zombie.position.y;
     const expand = zombie.type.radius;
     for (let i = 0; i < patches.length; i++) {
@@ -838,7 +1031,7 @@ export function createJanitorBehavior({
     return -1;
   }
 
-  function abortRush() {
+  function abortRush(): void {
     abortsCount += 1;
     releaseSlickPin();
     releaseReservations();
@@ -849,7 +1042,7 @@ export function createJanitorBehavior({
     setAttackState('recovery', rushCfg.abortRecoverSeconds);
   }
 
-  function enterDownState() {
+  function enterDownState(): void {
     releaseSlickPin();
     releaseReservations();
     committedPlan = null;
@@ -873,7 +1066,7 @@ export function createJanitorBehavior({
     }
   }
 
-  function enterBoundaryNext() {
+  function enterBoundaryNext(): void {
     releaseSlickPin();
     releaseReservations();
     committedPlan = null;
@@ -885,7 +1078,7 @@ export function createJanitorBehavior({
         effects.splat(zombie.position.clone().setY(zombie.position.y + 1.2), UP, enrageCfg.colors, 40);
       }
       onPhase?.('enrage');
-      setAttackState('phaseShift', enrageCfg.phaseShiftSeconds ?? 1.0);
+      setAttackState('phaseShift', enrageCfg?.phaseShiftSeconds ?? 1.0);
       return;
     }
     if (tankState === 'ruptured') {
@@ -899,7 +1092,7 @@ export function createJanitorBehavior({
 
   // --- Tank Hitbox & Damage Hooks --------------------------------------------
 
-  function syncTankHitbox(baseY = zombie.position.y) {
+  function syncTankHitbox(baseY = zombie.position.y): void {
     const active = tankState === 'ready' && zombie.isAlive && zombie.state !== 'spawning';
     const idx = zombie.hitboxes.indexOf(tankHitbox);
     if (!active) {
@@ -912,7 +1105,7 @@ export function createJanitorBehavior({
     if (idx < 0) zombie.hitboxes.push(tankHitbox);
   }
 
-  function ruptureTank(triggerSource, triggerWeaponId) {
+  function ruptureTank(triggerSource: string | undefined, triggerWeaponId: string | null | undefined): void {
     if (tankState !== 'ready' || !zombie.isAlive || disposed) return;
     // Single-fire latch BEFORE nested takeHit to prevent recursion.
     tankState = 'ruptured';
@@ -1007,14 +1200,14 @@ export function createJanitorBehavior({
     return null;
   };
 
-  function checkHalfHealthQueue() {
+  function checkHalfHealthQueue(): void {
     if (phase < 2 && !pendingPhase2 && zombie.isAlive && zombie.state !== 'spawning'
-      && zombie.health <= zombie.maxHealth * enrageCfg.threshold) {
+      && enrageCfg && zombie.health <= zombie.maxHealth * enrageCfg.threshold) {
       pendingPhase2 = true;
     }
   }
 
-  function syncPoseAndHud() {
+  function syncPoseAndHud(): void {
     const downPose = currentDownPose();
     zombie.janitorAttackState = attackState;
     zombie.janitorDownPose = downPose;
@@ -1062,7 +1255,7 @@ export function createJanitorBehavior({
 
   // --- Attack Selection in Approach ------------------------------------------
 
-  function hasUsableSlickNearby() {
+  function hasUsableSlickNearby(): boolean {
     const floorY = zombie.position.y;
     return patches.some((p) =>
       Math.abs(p.position.y - floorY) <= rushCfg.floorTolerance
@@ -1070,7 +1263,7 @@ export function createJanitorBehavior({
     );
   }
 
-  function trySelectAttack() {
+  function trySelectAttack(): boolean {
     if (activeLob || groundWaves.list.length > 0) return false;
 
     // 1. Pending phase shift or tank refill at boundary
@@ -1130,7 +1323,7 @@ export function createJanitorBehavior({
     return false;
   }
 
-  function tryStartBucket(dx, dz, dist) {
+  function tryStartBucket(dx: number, dz: number, dist: number): boolean {
     // Place setup slicks cleanly in the lane between Murray and player (55% of distance), with modest lead.
     const vx = player.velocity?.x ?? 0;
     const vz = player.velocity?.z ?? 0;
@@ -1188,7 +1381,7 @@ export function createJanitorBehavior({
     return true;
   }
 
-  function tryStartWave(dist, dy) {
+  function tryStartWave(dist: number, dy: number): boolean {
     if (dy > sudsCfg.floorTolerance) { waveCooldown = sudsCfg.retrySeconds; return false; }
     if (dist < sudsCfg.minPlayerRange || dist > sudsCfg.maxRadius + 1.5) {
       waveCooldown = sudsCfg.retrySeconds;
@@ -1636,7 +1829,7 @@ export function createJanitorBehavior({
     return false;
   };
 
-  function updateActiveEffects(dt) {
+  function updateActiveEffects(dt: number): void {
     fxClock += dt;
     if (rushLaneTex && (attackState === 'rushTrack' || attackState === 'rushing')) {
       rushLaneTex.offset.y = (rushLaneTex.offset.y - dt * (attackState === 'rushing' ? 2.8 : 1.35)) % 1;
@@ -1683,7 +1876,7 @@ export function createJanitorBehavior({
     updateSurfaceSpeed();
   }
 
-  function debugSnapshot() {
+  function debugSnapshot(): JanitorDebugSnapshot {
     return {
       attackState,
       attackId,
@@ -1727,7 +1920,7 @@ export function createJanitorBehavior({
     get tankHp() { return tankHp; },
     debugSnapshot,
     updateActiveEffects,
-    update(dt) {
+    update(dt: number): number {
       if (disposed) return 1;
       updateActiveEffects(dt);
       checkHalfHealthQueue();
@@ -1735,7 +1928,7 @@ export function createJanitorBehavior({
       syncPoseAndHud();
       return surfaceSpeed;
     },
-    dispose() {
+    dispose(): void {
       if (disposed) return;
       disposed = true;
       releaseSlickPin();

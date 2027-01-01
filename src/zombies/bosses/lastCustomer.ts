@@ -17,7 +17,16 @@
 
 import * as THREE from 'three';
 import { feel } from '../../config/feel.ts';
+import type {
+  LastCustomerBossConfig,
+  LastCustomerCartArmorConfig,
+  LastCustomerPurseSlamConfig,
+  LastCustomerWallCrashConfig,
+} from '../../config/bosses.ts';
+import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
 import { returnToSender } from '../../weapons/returnToSender.js';
+import type { Zombie } from '../zombie.ts';
+import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import { createBossEnrage } from './enrage.ts';
 import {
   createClearanceRingTexture,
@@ -25,15 +34,72 @@ import {
   createSaleBoxTexture,
 } from './lastCustomerArt.js';
 
+interface LastCustomerZombie extends Zombie {
+  type: LastCustomerBossConfig;
+  enraged: boolean;
+  bossFlinchScale: number | null;
+  lorrainePoseState: string | null;
+  lorraineExposed: boolean;
+  lorraineCartArmored: boolean;
+  lorrainePurseProgress: number;
+}
+
+interface LastCustomerPlayer extends ZombieManagerPlayer {
+  velocity: THREE.Vector3;
+}
+
+export type LastCustomerPursePhase = 'windup' | 'recover' | null;
+
+export interface LastCustomerClearanceRing {
+  group: THREE.Group;
+  planeMat: THREE.MeshBasicMaterial;
+  rimMat: THREE.MeshBasicMaterial;
+  origin: THREE.Vector3;
+  groundY: number;
+  radius: number;
+  maxRadius: number;
+  speed: number;
+  ringWidth: number;
+  jumpClearanceY: number;
+  floorTolerance: number;
+  damage: number;
+  pushSpeed: number;
+  liftSpeed: number;
+  hitPlayer: boolean;
+}
+
+export interface LastCustomerSpilledBox {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshStandardMaterial;
+  vx: number;
+  vy: number;
+  vz: number;
+  rx: number;
+  ry: number;
+  groundY: number;
+  age: number;
+  maxAge: number;
+}
+
+/** The behaviour handle returned by createLastCustomerBehavior. */
+export interface LastCustomerBehavior extends BossBehavior {
+  readonly wallCrashLeft: number;
+  readonly pursePhase: LastCustomerPursePhase;
+  readonly rings: LastCustomerClearanceRing[];
+  readonly spilledBoxes: LastCustomerSpilledBox[];
+  triggerPurseSlam(): boolean;
+  updateActiveEffects(dt: number): void;
+}
+
 const UP = new THREE.Vector3(0, 1, 0);
 
-const DEFAULT_CART_ARMOR = {
+const DEFAULT_CART_ARMOR: LastCustomerCartArmorConfig = {
   frontalCos: 0.35,
   bodyMultiplier: 0.50,
   sparkColors: [0xdde4ee, 0xffd23f, 0xffffff],
 };
 
-const DEFAULT_WALL_CRASH = {
+const DEFAULT_WALL_CRASH: LastCustomerWallCrashConfig = {
   punishSeconds: 2.8,
   damageMultiplier: 1.75,
   chunkFraction: 0.06,
@@ -41,7 +107,7 @@ const DEFAULT_WALL_CRASH = {
   spillColors: [0xd9443f, 0xf284ca, 0x5b8fc7, 0xffd23f, 0xf1e3c6],
 };
 
-const DEFAULT_PURSE_SLAM = {
+const DEFAULT_PURSE_SLAM: LastCustomerPurseSlamConfig = {
   windupSeconds: 0.95,
   recoverSeconds: 0.65,
   cooldownSeconds: 7.5,
@@ -61,17 +127,20 @@ const DEFAULT_PURSE_SLAM = {
   count: 42,
 };
 
-export function createLastCustomerBehavior({
-  zombie, scene = null, colliders = null, zombies, rounds, map, player,
-  events = null, onPhase, interactions, effects = null, sound = null,
-  soundStage = null, state, getRules = null, coord = null,
-}) {
+export function createLastCustomerBehavior(options: BossBehaviorOptions): LastCustomerBehavior {
+  const {
+    scene = null, zombies, rounds, map,
+    events = null, onPhase, interactions, effects = null, sound = null,
+    soundStage = null, state, getRules = null, coord = null,
+  } = options;
+  const zombie = options.zombie as LastCustomerZombie;
+  const player = options.player as LastCustomerPlayer | null | undefined;
   const cfg = zombie.type.backup;
   const rush = zombie.type.speechlessRush;
   const hand = zombie.type.handReturn;
-  const cartArmor = { ...DEFAULT_CART_ARMOR, ...(zombie.type.cartArmor ?? {}) };
-  const wallCrash = { ...DEFAULT_WALL_CRASH, ...(zombie.type.wallCrash ?? {}) };
-  const purseCfg = { ...DEFAULT_PURSE_SLAM, ...(zombie.type.purseSlam ?? {}) };
+  const cartArmor: LastCustomerCartArmorConfig = { ...DEFAULT_CART_ARMOR, ...(zombie.type.cartArmor ?? {}) };
+  const wallCrash: LastCustomerWallCrashConfig = { ...DEFAULT_WALL_CRASH, ...(zombie.type.wallCrash ?? {}) };
+  const purseCfg: LastCustomerPurseSlamConfig = { ...DEFAULT_PURSE_SLAM, ...(zombie.type.purseSlam ?? {}) };
   const enrageCfg = zombie.type.enrage ?? null;
 
   const zonePoints = map.spawnPoints.filter(({ zone }) => zone === cfg.zone);
@@ -79,7 +148,7 @@ export function createLastCustomerBehavior({
   const rushSource = {};
   const enrage = createBossEnrage({ zombie, effects, sound, onPhase, getRules });
 
-  function playCue(name, position = null) {
+  function playCue(name: string, position: THREE.Vector3 | null = null): void {
     if (!name) return;
     if (soundStage) {
       soundStage.play(name, position
@@ -99,7 +168,7 @@ export function createLastCustomerBehavior({
   scene?.add(fxGroup);
 
   // Scrolling red/gold "EXPRESS LANE" charge corridor telegraph
-  const laneTex = createExpressLaneTexture();
+  const laneTex: THREE.CanvasTexture | null = createExpressLaneTexture();
   const laneGeo = new THREE.PlaneGeometry(1, 1);
   const laneMat = new THREE.MeshBasicMaterial({
     color: laneTex ? 0xffffff : 0xd92d3a,
@@ -137,23 +206,26 @@ export function createLastCustomerBehavior({
   fxGroup.add(slamWarnMesh);
 
   // Expanding golden "CLEARANCE" shockwave ring shared geometry & texture
-  const clearanceTex = createClearanceRingTexture();
+  const clearanceTex: THREE.CanvasTexture | null = createClearanceRingTexture();
   const ringPlaneGeo = new THREE.PlaneGeometry(2, 2);
   const ringRimGeo = new THREE.RingGeometry(0.88, 1.0, 36);
-  const activeRings = []; // [{ group, planeMat, rimMat, origin, groundY, radius, maxRadius, speed, ringWidth, jumpClearanceY, floorTolerance, damage, hitPlayer }]
+  const activeRings: LastCustomerClearanceRing[] = [];
 
   // Wall-crash spilled 3D painted sale boxes
   const boxGeo = new THREE.BoxGeometry(0.28, 0.22, 0.24);
-  const saleTexA = createSaleBoxTexture('50% OFF', '#d92d3a');
-  const saleTexB = createSaleBoxTexture('FINAL SALE', '#b02a72');
-  const saleTexC = createSaleBoxTexture('CLEARANCE', '#2b6cb0');
-  const spillTextures = [saleTexA, saleTexB, saleTexC];
-  const spilledBoxes = []; // [{ mesh, mat, vx, vy, vz, rx, ry, groundY, age, maxAge }]
+  const saleTexA: THREE.CanvasTexture | null = createSaleBoxTexture('50% OFF', '#d92d3a');
+  const saleTexB: THREE.CanvasTexture | null = createSaleBoxTexture('FINAL SALE', '#b02a72');
+  const saleTexC: THREE.CanvasTexture | null = createSaleBoxTexture('CLEARANCE', '#2b6cb0');
+  const spillTextures: (THREE.CanvasTexture | null)[] = [saleTexA, saleTexB, saleTexC];
+  const spilledBoxes: LastCustomerSpilledBox[] = [];
 
   // Encounter state
-  let threshold = 0, pending = 0, left = 0, rushPending = false;
+  let threshold = 0;
+  let pending = 0;
+  let left = 0;
+  let rushPending = false;
   let wallCrashLeft = 0;
-  let pursePhase = null; // null | 'windup' | 'recover'
+  let pursePhase: LastCustomerPursePhase = null;
   let purseTimer = 0;
   let purseDuration = 1;
   let purseCooldown = purseCfg.initialCooldownSeconds;
@@ -162,7 +234,7 @@ export function createLastCustomerBehavior({
   let lastChargeLeft = 0;
   let fxClock = 0;
 
-  function spawnSpilledBoxes() {
+  function spawnSpilledBoxes(): void {
     const count = Math.max(1, wallCrash.spillCount ?? 5);
     const fwdX = -Math.sin(zombie.yaw);
     const fwdZ = -Math.cos(zombie.yaw);
@@ -202,7 +274,7 @@ export function createLastCustomerBehavior({
     }
   }
 
-  function updateSpilledBoxes(dt) {
+  function updateSpilledBoxes(dt: number): void {
     for (let i = spilledBoxes.length - 1; i >= 0; i--) {
       const b = spilledBoxes[i];
       b.age += dt;
@@ -230,7 +302,7 @@ export function createLastCustomerBehavior({
     }
   }
 
-  function spawnClearanceRing() {
+  function spawnClearanceRing(): LastCustomerClearanceRing {
     const origin = zombie.position.clone();
     const groundY = origin.y;
     const g = new THREE.Group();
@@ -269,7 +341,7 @@ export function createLastCustomerBehavior({
     g.scale.set(purseCfg.startRadius, 1, purseCfg.startRadius);
     fxGroup.add(g);
 
-    const ring = {
+    const ring: LastCustomerClearanceRing = {
       group: g,
       planeMat,
       rimMat,
@@ -292,7 +364,7 @@ export function createLastCustomerBehavior({
     return ring;
   }
 
-  function updateRings(dt) {
+  function updateRings(dt: number): void {
     for (let i = activeRings.length - 1; i >= 0; i--) {
       const ring = activeRings[i];
       ring.radius += ring.speed * dt;
@@ -338,7 +410,7 @@ export function createLastCustomerBehavior({
     }
   }
 
-  function triggerWallCrash() {
+  function triggerWallCrash(): void {
     if (disposed || !zombie.isAlive || zombie.state === 'speechless') return;
     wallCrashLeft = wallCrash.punishSeconds;
     pursePhase = null;
@@ -364,7 +436,7 @@ export function createLastCustomerBehavior({
     }
   }
 
-  function startPurseSlam() {
+  function startPurseSlam(): boolean {
     if (disposed || !zombie.isAlive || zombie.state === 'speechless' || wallCrashLeft > 0) return false;
     const windupMul = zombie.enraged ? (enrageCfg?.windupMultiplier ?? 0.85) : 1;
     const minWindup = enrageCfg?.minWindupSeconds ?? 0.4;
@@ -380,7 +452,7 @@ export function createLastCustomerBehavior({
     return true;
   }
 
-  function updateExpressLane(dt) {
+  function updateExpressLane(dt: number): void {
     const show = wallCrashLeft <= 0 && !pursePhase && (zombie.state === 'chargeTelegraph' || zombie.state === 'charging');
     laneMesh.visible = show;
     if (!show) return;
@@ -405,8 +477,8 @@ export function createLastCustomerBehavior({
     }
   }
 
-  function syncVisualState() {
-    let poseState = zombie.state;
+  function syncVisualState(): void {
+    let poseState: string = zombie.state;
     if (zombie.state === 'speechless') poseState = 'speechless';
     else if (wallCrashLeft > 0) poseState = 'wallCrashed';
     else if (pursePhase === 'windup') poseState = 'purseWindup';
@@ -427,7 +499,7 @@ export function createLastCustomerBehavior({
       : 0.55;
 
     // Tone-only boss bar state (zero hint text)
-    const tone = zombie.lorraineExposed
+    const tone: 'guard' | 'warn' | 'exposed' = zombie.lorraineExposed
       ? 'exposed'
       : (zombie.lorraineCartArmored || pursePhase === 'windup')
         ? 'warn'
@@ -436,7 +508,7 @@ export function createLastCustomerBehavior({
   }
 
   // Frontal cart armor while charging + 1.75x exposed punish during wall-crash flail
-  zombie.onBeforeHit = ({ damage, part, source, direction, point: hitPoint, mechanic }) => {
+  zombie.onBeforeHit = ({ part, source, direction, point: hitPoint, mechanic }) => {
     if (disposed || !zombie.isAlive) return null;
     if (mechanic) return { damageMultiplier: 1, feedback: 'weakpoint' };
 
@@ -515,7 +587,7 @@ export function createLastCustomerBehavior({
     use: () => returnToSender(zombie, { effects, sound, point: point.copy(zombie.position).setY(zombie.position.y + hand.height) }),
   });
 
-  function rallySpeechlessProtectors() {
+  function rallySpeechlessProtectors(): void {
     if (!rush) return;
     for (const z of zombies?.zombies ?? []) {
       if (z === zombie || !z.isAlive || z.type.boss) continue;
@@ -527,7 +599,7 @@ export function createLastCustomerBehavior({
     }
   }
 
-  function updateActiveEffects(dt) {
+  function updateActiveEffects(dt: number): void {
     if (disposed) return;
     fxClock += dt;
     updateRings(dt);
@@ -543,7 +615,7 @@ export function createLastCustomerBehavior({
     get spilledBoxes() { return spilledBoxes; },
     triggerPurseSlam: () => startPurseSlam(),
     updateActiveEffects,
-    update(dt) {
+    update(dt: number): void {
       if (disposed) return;
       updateActiveEffects(dt);
       if (zombie.state === 'spawning' && zombie.health > zombie.type.damageFloor) {
@@ -675,7 +747,7 @@ export function createLastCustomerBehavior({
 
       syncVisualState();
     },
-    dispose() {
+    dispose(): void {
       if (disposed) return;
       disposed = true;
       enrage.dispose();

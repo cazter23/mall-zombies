@@ -592,7 +592,7 @@ export interface LastCustomerHandReturnConfig {
 export interface LastCustomerBackupConfig {
   thresholds: number[];
   count: number;
-  type: string;
+  type: ZombieTypeId;
   zone: string;
 }
 
@@ -722,7 +722,7 @@ export interface AnchorTenantRelaysConfig {
 }
 
 export interface AnchorTenantSummonsConfig {
-  type: string;
+  type: ZombieTypeId;
   phase2Count: number;
   phase3Count: number;
 }
