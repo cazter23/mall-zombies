@@ -1,7 +1,7 @@
 // Build-A-Blaster's Birth Certificate: a printed form that drops onto the screen when you collect a finished gun. It is a notice, not a
 // menu: you are mid-fight, so nothing pauses and it clears itself (presentation only: its timer touches no gameplay).
-import { ui } from '../config/ui.js';
-import { certificateSubtitle } from '../config/workshop.js';
+import { ui } from '../config/ui.ts';
+import { certificateSubtitle } from '../config/workshop.ts';
 
 export function createBirthCertificate({ autoHide = true } = {}) {
   const element = document.createElement('div');

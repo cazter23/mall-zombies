@@ -1,6 +1,6 @@
 // =============================================================================
 // WEAR-O-MATIC: the clothes vending machine (the map feature kind 'wardrobeMachine', game/features/wardrobeFixtures.js; arena survival
-// only: config/arenas.js wardrobeMachine). A hot-pink cousin of the RESTOCK-O-MATIC (mall/restockMachine.js) against a wall: a lit
+// only: config/arenas.ts wardrobeMachine). A hot-pink cousin of the RESTOCK-O-MATIC (mall/restockMachine.js) against a wall: a lit
 // name, and behind the glass four shelves, one per Wardrobe slot (head at the top, accessories at the bottom), each holding that
 // slot's items in their own colours. Decoration plus ONE solid collider; everything lights itself (unlit glow, no real lights).
 //
@@ -10,7 +10,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { wardrobeItems, wardrobeSlots, wardrobeMachine } from '../../config/wardrobe.js';
+import { wardrobeItems, wardrobeSlots, wardrobeMachine } from '../../config/wardrobe.ts';
 
 export const WEAR_O_MATIC = {
   width: 1.3,

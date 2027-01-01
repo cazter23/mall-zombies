@@ -5,7 +5,7 @@
 //   'runMode' Directed / Classic choice over the title flyover (config/closingTime.ts modes). The remembered mode is focused
 //              (setRunMode). A mode button emits 'startRun' and the chooser STAYS UP until play really starts: `startRequested`
 //              is true from that press until the next show() (ui/runStart.js). Its third choice, Extra Modes, opens:
-//   'arenaMode' the arenas (config/arenas.js): one button each with its line and best round (setArenaBests); an arena button
+//   'arenaMode' the arenas (config/arenas.ts): one button each with its line and best round (setArenaBests); an arena button
 //              emits 'startRun' with { arena } like a mode button. Back (button, B, Esc) returns to 'runMode' on Extra Modes.
 //              The last arena chosen (setArenaChoice) makes Extra Modes the focused choice, and that arena inside it.
 //   'pause'    PAUSED + this run so far (round, points, time, kills): Resume / Restart run / Settings /
@@ -33,18 +33,18 @@
 // =============================================================================
 
 import { economy } from '../config/economy.ts';
-import { gunSkin, locker as lockerCfg } from '../config/skins.js';
-import { challengeBoard as boardCfg } from '../config/challengeBoard.js';
-import { guide as guideCfg } from '../config/guide.js';
+import { gunSkin, locker as lockerCfg } from '../config/skins.ts';
+import { challengeBoard as boardCfg } from '../config/challengeBoard.ts';
+import { guide as guideCfg } from '../config/guide.ts';
 import { closingTime } from '../config/closingTime.ts';
-import { arenas, arenaById } from '../config/arenas.js';
+import { arenas, arenaById } from '../config/arenas.ts';
 import { bossRush } from '../config/bossRush.ts';
 import { receiptArtHtml, returnSlipHtml, bossRushReceiptArtHtml, bossRushSlipHtml, overtimeCouponHtml } from './receiptArt.js';
 import { createOutfitRail } from './outfitRail.js';
-import { outfitRail as outfitCfg } from '../config/wardrobe.js';
-import { menuFeel } from '../config/settings.js';
-import { survivorLine } from '../config/workshop.js';
-import { getDeathReport } from '../config/deathReports.js';
+import { outfitRail as outfitCfg } from '../config/wardrobe.ts';
+import { menuFeel } from '../config/settings.ts';
+import { survivorLine } from '../config/workshop.ts';
+import { getDeathReport } from '../config/deathReports.ts';
 import { createFocusList, menuNav, scrollPage, TICK } from './menuFocus.js';
 import { hintHtml, glyphHtml } from './glyphs.js';
 import { sunny, courtesyLine, returnLine, hiringLine, modeSigns } from './sunny.js';
@@ -238,7 +238,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     </div>
     ${modeSigns()}
   `);
-  // EXTRA MODES (config/arenas.js): arena survival, one button per arena with its line and the best round filed in it.
+  // EXTRA MODES (config/arenas.ts): arena survival, one button per arena with its line and the best round filed in it.
   const arenaMode = el('div', 'screen title-screen launch hidden', `
     <div class="title-fade"></div>
     <div class="title-shade"></div>
@@ -505,7 +505,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
 
   // Buttons: click (or A) runs the action. A "confirm" button needs a second press within a few seconds.
   const armed = new Map(); // button -> timeout id
-  let receiptGuardUntil = 0; // (config/settings.js menuFeel.receiptGuardSeconds)
+  let receiptGuardUntil = 0; // (config/settings.ts menuFeel.receiptGuardSeconds)
   // `keyed`: a key pressed the focused button (the browser's click with no mouse behind it).
   function press(button, pad, keyed = false) {
     if (button.disabled || button.hidden) return;
@@ -825,7 +825,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       markPreferredMode();
     },
 
-    // The arena chosen last (an id from config/arenas.js), or null when the last run was Directed / Classic / Boss Rush: the chooser then
+    // The arena chosen last (an id from config/arenas.ts), or null when the last run was Directed / Classic / Boss Rush: the chooser then
     // focuses Extra Modes, and the arena list this arena. Unknown ids count as none.
     setArenaChoice(id) {
       preferredArena = arenaById(id) ? id : null;

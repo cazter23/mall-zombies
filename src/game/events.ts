@@ -60,7 +60,7 @@
 //   'kioskStock'  { siteId, stock, pick, pa }            Kevin's cart opened for the run or moved to a new site: where he is, the
 //                                                        block's three products and his Pick (PA stays silent when he stays put)
 //   'kioskMoved'  { siteId, area, moved }                Kevin's site on a move-round 'roundStart' (moved false: he stays where he is); area = the PA's name
-//   'kioskHawk'   { siteId, kind, line }                 Kevin shouted (game/features/kiosk.js; config/kiosk.js hawk): kind 'lines' (you're
+//   'kioskHawk'   { siteId, kind, line }                 Kevin shouted (game/features/kiosk.js; config/kiosk.ts hawk): kind 'lines' (you're
 //                                                        near his open cart), 'duck' (a zombie sent him under it) or 'back' (he's up again);
 //                                                        his cart shows `line` in a speech bubble (presentation only)
 //   'regenStart'  {}                                     health began climbing back (once per recovery: player/health.ts)
@@ -138,7 +138,7 @@
 //                                                        first opening this run, pa = its welcome then (ifQuiet: dropped if
 //                                                        another PA line is up). Never on a load or debug open-all
 //   'barrierOpening' { door, doorId, areaId, bought, profile }  each barrier that purchase set rolling; bought = the one paid at,
-//                                                        the others are free connections (the light show). profile: config/shutters.js
+//                                                        the others are free connections (the light show). profile: config/shutters.ts
 //   'barrierOpened'  { door, doorId, areaId, bought, profile, near }  that barrier clunked fully open (near = within the nudge range)
 //   'wardrobeChange' { slot, worn, removed }              apparel equipped, item ids (removed is null for an empty slot)
 //   'outfitPulse' { id, slot }                            a worn item just did its job (game/outfitRail.js): its tag on the outfit rail swings
@@ -183,7 +183,7 @@
 //   'challengeProgress' { gunId, skinId, count, needed }  a challenge counter changed (game/challenges.js)
 //   'skinUnlocked' { gunId, skinId, shared, pa }                  a skin was earned; PA and HUD toast listen here
 //   'challengeLive' { gunId, skinId, value, needed, failed }  a feat's attempt in progress changed (game/challenges.js): value = how it
-//                                                        stands (config/skins.js `track` words it), failed = it was just lost (the
+//                                                        stands (config/skins.ts `track` words it), failed = it was just lost (the
 //                                                        challenge tracker strikes it through); the next attempt reports failed false
 //   'runReset'    {}                                     after Play again reset everything
 //   'runSaved'    { round }                              Save & Quit wrote the slot (game/saveGame.ts); the run ends next (main.js)
@@ -191,6 +191,16 @@
 // =============================================================================
 
 import type * as THREE from 'three';
+import type { BossEncoreBannerConfig, BossPhasesConfig } from '../config/bosses.ts';
+import type {
+  MascotTypeConfig,
+  ZombieBannerConfig,
+  ZombieSoundConfig,
+  ZombieSoundsConfig,
+  ZombieTheftConfig,
+  ZombieTheftPaConfig,
+} from '../config/zombies.ts';
+import type { ZombieControlHook, ZombieSoundContext, ZombieUpdateContext } from '../zombies/zombie.ts';
 
 /** Minimal structural shape for a horizontal 2D vector (knockback, attack direction, XZ position). */
 export interface Vec2XZ {
@@ -198,7 +208,7 @@ export interface Vec2XZ {
   z: number;
 }
 
-/** PA announcement object passed through gameplay events to `game/announcer.js`. */
+/** PA announcement object passed through gameplay events to `game/announcer.ts`. */
 export interface PaAnnouncement {
   kicker?: string;
   text: string;
@@ -210,14 +220,16 @@ export interface PaAnnouncement {
   archiveOnly?: boolean;
 }
 
-/** Structural shape for a shootable / zombie actor passed in event payloads (until zombie.js is migrated). */
+/** Structural shape for a shootable / zombie actor passed in event payloads. */
 export interface ZombieLike {
   position: THREE.Vector3;
   isAlive: boolean;
   health?: number;
   maxHealth?: number;
   noRewards?: boolean;
-  model?: { root: THREE.Object3D };
+  killedByWeaponId?: string | null;
+  woundedBy?: ReadonlySet<string>;
+  model?: { root: THREE.Object3D; hasBag?: boolean };
   type?: {
     id?: string;
     name?: string;
@@ -227,8 +239,34 @@ export interface ZombieLike {
     eldritch?: boolean;
     height?: number;
     guaranteedDrop?: boolean;
+    gold?: boolean;
     reward?: string;
+    sounds?: ZombieSoundsConfig;
+    introBanner?: ZombieBannerConfig;
+    defeatBanner?: ZombieBannerConfig;
+    encoreBanner?: BossEncoreBannerConfig;
+    introSound?: string;
+    phases?: BossPhasesConfig;
+    mascot?: MascotTypeConfig;
+    pa?: ZombieTheftPaConfig;
+    theft?: ZombieTheftConfig;
+    theftSounds?: { theft?: string; recovered?: string; escaped?: string };
   } | null;
+  // The Barcode Scanner's mark (game/rungUp.ts) and the Shoplifter's getaway (game/shoplifting.ts).
+  applyRungUp?(seconds: number, multiplier: number): boolean;
+  rungUpTimer?: number;
+  rungUpBonus?: number;
+  loot?: number;
+  fleeTimer?: number;
+  fleeSoundTimer?: number;
+  removed?: boolean;
+  slowFraction?: number;
+  staggerTimer?: number;
+  state?: string | null;
+  setState?(state: string): void;
+  walkToward?(dirX: number, dirZ: number, speed: number, dt: number, ctx: Pick<ZombieUpdateContext, 'colliders'>): void;
+  playSound?(sound: ZombieSoundConfig | null | undefined, ctx: ZombieSoundContext): void;
+  control?: ZombieControlHook | null;
 }
 
 /** Structural shape for a map door / barrier passed in door-opening events. */
@@ -242,7 +280,6 @@ export interface DoorLike {
     finish?: { profile?: string };
     [key: string]: unknown;
   };
-  [key: string]: unknown;
 }
 
 /** Immutable run summary snapshot emitted on `runWon` and `runEnd`. */
@@ -259,6 +296,7 @@ export interface RunSummaryLike {
   won?: boolean;
   assisted?: boolean;
   mode?: string;
+  closingMode?: string;
   [key: string]: unknown;
 }
 
@@ -484,7 +522,7 @@ export interface PowerUpDropEvent {
 export interface PowerUpCollectEvent {
   id: string;
   name: string;
-  pa: PaAnnouncement | string;
+  pa: PaAnnouncement;
   sound?: string;
 }
 
@@ -585,7 +623,7 @@ export type ReturnQuestStep = 'policy' | 'damaged' | 'ticket' | 'called' | 'coll
 
 export interface ReturnQuestEvent {
   step: ReturnQuestStep;
-  stage: number;
+  stage: string;
   pa?: PaAnnouncement;
 }
 
@@ -898,12 +936,12 @@ export interface BuildFiredEvent {
 export interface BagDropEvent {
   id: string;
   position: THREE.Vector3;
-  pa: PaAnnouncement | string;
+  pa: PaAnnouncement;
 }
 
 export interface BagTakenEvent {
   id: string;
-  pa: PaAnnouncement | string;
+  pa: PaAnnouncement;
 }
 
 export type ClawCapsuleEntry =

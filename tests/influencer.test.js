@@ -123,7 +123,7 @@ test('phone flash is telegraphed, emits only when facing the phone, and Comfort 
   tick(2);assert.equal(flashes.length,1);
   const previous=bossComfort.dimPhoneFlash;
   t.after(()=>{bossComfort.dimPhoneFlash=previous;});
-  const {settingDefs,settingPresets}=await import('../src/config/settings.js');
+  const {settingDefs,settingPresets}=await import('../src/config/settings.ts');
   const setting=settingDefs.find(s=>s.id==='dimPhoneFlash');
   setting.apply(true);assert.deepEqual(flashPresentation(flashes[0]),{color:'#000',opacity:cfg.flash.dimOpacity});
   setting.apply(false);assert.deepEqual(flashPresentation(flashes[0]),{color:'#fff',opacity:cfg.flash.opacity});

@@ -7,7 +7,7 @@ import { padInput } from './helpers/padInput.js';
 menuDom(); // config/settings reads the display density once when imported
 const { createScreens } = await import('../src/ui/screens.js');
 const { createSettingsMenu } = await import('../src/ui/settingsMenu.js');
-const { settingDefs, settingPresets, settingsTabs } = await import('../src/config/settings.js');
+const { settingDefs, settingPresets, settingsTabs } = await import('../src/config/settings.ts');
 const { createSettings } = await import('../src/game/settings.ts');
 const { createRunStart } = await import('../src/ui/runStart.js');
 const { closingTime } = await import('../src/config/closingTime.ts');

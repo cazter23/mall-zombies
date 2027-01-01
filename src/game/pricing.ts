@@ -145,7 +145,7 @@ const BASE: Record<PriceCategory, BasePriceFn> = {
   claw: (id) => ownValue<number>(economy.claw, id), // GRAB-A-GUN ('grab': the pay step only)
   kiosk: (id) => ownValue<number>(economy.kiosk, id),
   closing: (id) => ownValue<number>(economy.closing, id),
-  hazard: (id) => ownValue<number>(economy.hazards, id), // Environmental hazards (config/hazards.js)
+  hazard: (id) => ownValue<number>(economy.hazards, id), // Environmental hazards (config/hazards.ts)
   secondChance: () => economy.secondChance.price,
 };
 

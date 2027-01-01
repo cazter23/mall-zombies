@@ -1,4 +1,4 @@
-import { ui } from '../config/ui.js';
+import { ui } from '../config/ui.ts';
 
 // Run-local paperwork. Retain queued/preempted instructions as well as messages
 // that reached the intercom; pausing hides the intercom but never clears this file.

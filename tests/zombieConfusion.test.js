@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { weapons } from '../src/config/weapons.ts';
-import { workshopStuffings, workshopHearts, workshopRitual } from '../src/config/workshop.js';
+import { workshopStuffings, workshopHearts, workshopRitual } from '../src/config/workshop.ts';
 import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { zombieConfusion } from '../src/config/zombies.ts';
 import { gunPower } from '../src/weapons/gunStats.ts';

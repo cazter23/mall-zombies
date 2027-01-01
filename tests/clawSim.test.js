@@ -1,10 +1,10 @@
-// GRAB-A-GUN's odds (tools/clawOdds.js, printed by npm run sim:claw): the plan's rules hold for the current config/clawMachine.js
+// GRAB-A-GUN's odds (tools/clawOdds.js, printed by npm run sim:claw): the plan's rules hold for the current config/clawMachine.ts
 // and price. The wall stays the cheaper way to any one specific gun, even with perfect timing; a site lasts about the plan's grabs;
 // better timing wins better guns. Smaller runs than the report (seeded, so the numbers are the same every time).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POOL, MODES, simulate, clawCostPerGun, wallRouteCost, CLAW_ENTRY, seeded } from '../tools/clawOdds.js';
-import { clawMachine as cfg } from '../src/config/clawMachine.js';
+import { clawMachine as cfg } from '../src/config/clawMachine.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 

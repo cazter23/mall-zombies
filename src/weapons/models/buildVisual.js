@@ -6,7 +6,7 @@
 // surface it finds (seamStitches).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { workshopStuffings, qualityById } from '../../config/workshop.js';
+import { workshopStuffings, qualityById } from '../../config/workshop.ts';
 import { gunStyle } from '../../config/gunStyle.js';
 
 const PATCH = { height: .03, length: .05, thickness: .002 };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createImpactMarks } from '../src/fx/impactMarks.js';
-import { impacts } from '../src/config/impacts.js';
+import { impacts } from '../src/config/impacts.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
 import { seededRandom } from '../src/world/textures.js';

@@ -9,7 +9,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { workshopRitual as cfg } from '../../config/workshop.js';
+import { workshopRitual as cfg } from '../../config/workshop.ts';
 
 const color = new THREE.Color();
 

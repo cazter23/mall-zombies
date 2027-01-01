@@ -683,6 +683,23 @@ export interface MascotGoldTypeConfig extends ResolvedMascotTypeConfig {
 }
 
 // Round-1 zombie: a slow, shambling shopper.
+export type MascotVariantsConfig = {
+  sirWaffles: MascotVariantConfig;
+  captainCoupon: MascotVariantConfig & { reclaim: MascotReclaimConfig };
+  poppyCorn: MascotVariantConfig & { popBlast: MascotPopBlastConfig };
+  scoops: MascotVariantConfig & { melt: MascotMeltConfig };
+  twisty: MascotVariantConfig & { saltPatch: MascotSaltPatchConfig };
+};
+
+export type ZombieTypesConfig = {
+  shopper: ZombieTypeConfig;
+  shoplifter: ZombieTypeConfig & { theft: ZombieTheftConfig };
+  mallWalker: ZombieTypeConfig & { winded: ZombieWindedConfig };
+  cartPusher: ZombieTypeConfig & { charge: ZombieChargeConfig };
+  mannequin: ZombieTypeConfig;
+  mascot: ResolvedMascotTypeConfig;
+};
+
 const shopper: ZombieTypeConfig = {
   id: 'shopper',
   speed: 2.0, // m/s, a shamble: 40% of the player's walking speed (5). The base ("walk") gait.
@@ -778,7 +795,7 @@ const shopper: ZombieTypeConfig = {
   deathSplatCount: 30, // extra burst when a zombie dies
 
   // Sounds (config/audio.js), placed at the zombie (game/soundStage.ts). Each entry: name, maxDistance (m: silent past it),
-  // profile (config/spatialAudio.js profiles: how it falls off and how much it matters when voices run out), and for the
+  // profile (config/spatialAudio.ts profiles: how it falls off and how much it matters when voices run out), and for the
   // periodic ones (shuffle, groan, approach: zombies/zombie.ts periodicSounds) interval (s), jitter (+/- fraction), chance,
   // optional vocalChance (fraction of zombies that ever emit it, rolled once per zombie), and minGap (seconds between plays
   // across the whole crowd, overriding zombieCrowd.soundMinGapSeconds).
@@ -793,7 +810,7 @@ const shopper: ZombieTypeConfig = {
 // not your sprint) but fragile (65% health: economy.zombieMix), a bit slimmer to hit, and WINDED
 // after every swing: it stops, hands on knees, panting, then follows at half speed for a moment.
 // That pause is your opening. Anything not listed here is the same as the Shopper.
-const mallWalker: ZombieTypeConfig = {
+const mallWalker: ZombieTypeConfig & { winded: ZombieWindedConfig } = {
   ...shopper,
   id: 'mallWalker',
   speed: 5.4, // m/s: faster than your walk (5) and backpedal (3.5), slower than your sprint (8)
@@ -866,7 +883,7 @@ const mallWalker: ZombieTypeConfig = {
 // hit is lighter, but a hit STEALS your points (theft below; game/shoplifting.js): then it runs off through the mall, away from you,
 // with a gold loot marker over it (fx/lootView.js). Kill it before it gets away and the points come back (and its kill pays as usual);
 // if it's still alive after fleeSeconds it's gone, and so are they. Anything not listed here is the same as the Shopper.
-const shoplifter: ZombieTypeConfig = {
+const shoplifter: ZombieTypeConfig & { theft: ZombieTheftConfig } = {
   ...shopper,
   id: 'shoplifter',
   speed: 3.6, // m/s: a jog, under your backpedal (5 x 0.78 = 3.9): it doesn't outrun you, it waits for you to get careless
@@ -923,7 +940,7 @@ const shoplifter: ZombieTypeConfig = {
 // head down), then CHARGES in a straight line. The direction locks at the end of the telegraph, so a sidestep
 // dodges it. A miss means it overshoots and crashes (into a wall or skids out): stunned over its cart and taking
 // extra damage. That's your opening. Tanky (1.8x health: economy.zombieMix). Anything not listed = the Shopper.
-const cartPusher: ZombieTypeConfig = {
+const cartPusher: ZombieTypeConfig & { charge: ZombieChargeConfig } = {
   ...shopper,
   id: 'cartPusher',
   speed: 2.0, // walks at a shopper's shamble...
@@ -1102,7 +1119,7 @@ const mascotBase: Omit<ZombieTypeConfig, 'mascot'> & { mascot: MascotSharedConfi
 //            head hitbox), color (its foam) and that kind's own pieces
 //   + the costume's own tuning block (the one beat it changes), read as zombie.type.mascot.<block>
 export const mascotPicking: MascotPickingConfig = { homeWeight: 3 };
-export const mascotVariants: Record<MascotVariantId, MascotVariantConfig> = {
+export const mascotVariants: MascotVariantsConfig = {
   // The Food Court's foam breakfast knight: the baseline, no twist.
   sirWaffles: {
     name: 'Sir Waffles',
@@ -1477,7 +1494,7 @@ export const mascotGoldTypes: Record<MascotVariantId, MascotGoldTypeConfig> = Ob
 ) as Record<MascotVariantId, MascotGoldTypeConfig>;
 
 // zombieTypes.mascot is Sir Waffles (the round-10 costume): what an unpicked Mascot wears, and the type's intro banner.
-export const zombieTypes: Record<Exclude<ZombieTypeId, 'mascot'>, ZombieTypeConfig> & { mascot: ResolvedMascotTypeConfig } = {
+export const zombieTypes: ZombieTypesConfig = {
   shopper,
   shoplifter,
   mallWalker,
@@ -1554,7 +1571,7 @@ export const zombieSpawn: ZombieSpawnConfig = {
   reuseCooldownSeconds: 3, // prefer other local markers; relax only if all safe local ones are cooling
 };
 
-// Build-A-Blaster's Glitter (zombies/confusion.ts). How long and how hard come from the stuffing (config/workshop.js).
+// Build-A-Blaster's Glitter (zombies/confusion.ts). How long and how hard come from the stuffing (config/workshop.ts).
 export const zombieConfusion: ZombieConfusionConfig = {
   rangeMeters: 6, // how far it looks for another zombie to fight
   retargetSeconds: .4,

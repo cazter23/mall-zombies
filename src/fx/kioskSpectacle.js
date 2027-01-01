@@ -1,5 +1,5 @@
 // =============================================================================
-// KIOSK KEVIN'S SPECTACLE (browser side; phase 8 of docs/archive/kiosk-kevin-plan.md; looks: config/kiosk.js spectacle).
+// KIOSK KEVIN'S SPECTACLE (browser side; phase 8 of docs/archive/kiosk-kevin-plan.md; looks: config/kiosk.ts spectacle).
 // Everything here is for the eyes: it LISTENS to the game's events and draws, and nothing in the game reads it back.
 //   Kevin      every cart's animation (maps/mall/kioskCart.js animate: the lid, Kevin ducking and waving and turning to you)
 //              and his shouts ('kioskHawk': the speech bubble over him, and a short "hey!")
@@ -19,7 +19,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { kiosk as cfg } from '../config/kiosk.js';
+import { kiosk as cfg } from '../config/kiosk.ts';
 import { drawType } from '../world/typeKit.js';
 
 const S = cfg.spectacle;

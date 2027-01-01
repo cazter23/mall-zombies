@@ -915,7 +915,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .stats-run td { padding: 8px; border-bottom: 1px solid var(--print-rule); }
 .stats-run b { color: var(--raspberry); }
 .stats-won { margin-left: 6px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 3px; color: var(--raspberry); font-size: 9px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
-.stats-arena { margin-left: 6px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 3px; color: var(--mint); font-size: 9px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; } /* an arena run in the recent list (config/arenas.js) */
+.stats-arena { margin-left: 6px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 3px; color: var(--mint); font-size: 9px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; } /* an arena run in the recent list (config/arenas.ts) */
 .title-panel .arena-best { display: inline-block; margin-top: 3px; color: var(--mint); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; } /* Extra Modes: the best round under each arena */
 
 /* Facilities console and illustrated handbook keep familiar, operable controls. */
@@ -1217,7 +1217,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 /* The Staff Survival Guide (ui/guide.js). Deliberately unlike the other menus: a vinyl ring binder, a printed company
    sheet on its rings, and a survivor's additions on top (pen, tally marks, a sticky note, rubber stamps, a taped photo).
-   Colours: config/guide.js theme (--guide-*). Readable sizes follow the Text size setting (--ui-text-scale). */
+   Colours: config/guide.ts theme (--guide-*). Readable sizes follow the Text size setting (--ui-text-scale). */
 .guide-screen { overflow-y: auto; overflow-x: hidden; align-items: safe center; --gt: var(--ui-text-scale, 1); } /* (x: the turning sheet swings past the edge) */
 .guide-binder {
   position: relative; width: min(1180px, 95vw); margin: auto; padding: 22px 30px 18px;

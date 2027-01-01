@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createMapKit } from '../src/world/mapKit.js';
 import { createShutter } from '../src/world/shutter.js';
-import { shutters, shutterFinish } from '../src/config/shutters.js';
+import { shutters, shutterFinish } from '../src/config/shutters.ts';
 import { feel } from '../src/config/feel.ts';
 import { batchStatic } from '../src/world/staticBatch.js';
 
@@ -31,7 +31,7 @@ test('a rolling curtain feeds into a stationary housing without squashing slats,
     t.group.updateMatrixWorld(true);
     const p = s.mesh.geometry.attributes.position, uv = s.mesh.geometry.attributes.uv;
     const y = Array.from({ length: p.count }, (_, i) => p.getY(i));
-    // (drawn eased: half the roll's time shows more than half the curtain gone, config/shutters.js opening.rollEase)
+    // (drawn eased: half the roll's time shows more than half the curtain gone, config/shutters.ts opening.rollEase)
     const remaining = 3 - s.drawnRaise;
     assert.ok(s.drawnRaise > 1.5 && s.drawnRaise < 3);
     assert.ok(Math.abs(Math.max(...y) - Math.min(...y) - remaining) < 1e-5);

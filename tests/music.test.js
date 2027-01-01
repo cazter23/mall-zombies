@@ -10,7 +10,7 @@ import { feel } from '../src/config/feel.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 import { audio } from '../src/config/audio.js';
 import { createSound } from '../src/audio/sound.js';
-import { createAmbience } from '../src/game/ambience.js';
+import { createAmbience } from '../src/game/ambience.ts';
 import { createSettings } from '../src/game/settings.ts';
 import * as THREE from 'three';
 

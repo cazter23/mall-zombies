@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { weapons } from '../../src/config/weapons.ts';
-import { skins } from '../../src/config/skins.js';
+import { skins } from '../../src/config/skins.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../../src/weapons/models/index.js';
 
 function canvasDocument() {

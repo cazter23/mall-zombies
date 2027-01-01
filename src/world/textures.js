@@ -4,7 +4,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { shutters } from '../config/shutters.js';
+import { shutters } from '../config/shutters.ts';
 import { paintTenantSign } from './tenantSigns.js';
 import { drawType } from './typeKit.js';
 import { signStyles, TRANSPARENT_SIGN_STYLES } from './signStyles.js';

@@ -1,10 +1,10 @@
 // The title screen's Challenges tab: every challenge (game/challengeCatalog.js) with its progress, and a pin on each. Up to
-// config/challengeBoard.js maxPins pins; the challenge tracker (ui/challengeTracker.js) shows them in a run when it is turned on.
+// config/challengeBoard.ts maxPins pins; the challenge tracker (ui/challengeTracker.js) shows them in a run when it is turned on.
 // Plain DOM, built like the locker (ui/locker.js): a list of groups on the left (a heading per category), the chosen group's challenges
 // on the right; keyboard and pad move through every button, Enter / A presses one.
 import { sunny } from './sunny.js';
-import { challengeCatalog } from '../game/challengeCatalog.js';
-import { challengeBoard as cfg } from '../config/challengeBoard.js';
+import { challengeCatalog } from '../game/challengeCatalog.ts';
+import { challengeBoard as cfg } from '../config/challengeBoard.ts';
 import { padBook } from './menuFocus.js';
 import { hintHtml } from './glyphs.js';
 

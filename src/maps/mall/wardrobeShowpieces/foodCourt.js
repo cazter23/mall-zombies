@@ -12,12 +12,12 @@
 //                    hides Good Sports' west half from the entrance, so the finger stands clear of it where the entrance sees it)
 //
 // All three face +Z (into the court). Each adds at most one plain collider (the ramp, the bin, a sign post); everything else
-// is decoration. Placement numbers come from config/wardrobe.js (`at`); the survey that chose them is in docs/map.md.
+// is decoration. Placement numbers come from config/wardrobe.ts (`at`); the survey that chose them is in docs/map.md.
 // =============================================================================
 import * as THREE from 'three';
 import { makeSignTexture } from '../../../world/textures.js';
 import { printedMaterial, signPixels } from '../../../world/mapKit.js';
-import { wardrobeItems } from '../../../config/wardrobe.js';
+import { wardrobeItems } from '../../../config/wardrobe.ts';
 import { createShowpiece } from './showpiece.js';
 
 const ink = 0x2e2332;

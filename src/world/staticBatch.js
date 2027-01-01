@@ -21,7 +21,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { perf } from '../config/performance.js';
+import { perf } from '../config/performance.ts';
 
 const center = new THREE.Vector3();
 const bounds = new THREE.Box3();

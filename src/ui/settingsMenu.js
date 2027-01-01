@@ -1,11 +1,11 @@
 // =============================================================================
 // SETTINGS MENU
-// Builds the options screen from the list in config/settings.js (tabs on top,
+// Builds the options screen from the list in config/settings.ts (tabs on top,
 // one row per setting). Works with the mouse, the keyboard (Esc closes) and a
 // controller (padNav: D-pad, A, B, LB/RB for tabs).
 // =============================================================================
 
-import { settingsTabs, settingPresets, menuFeel, displayPixelRatio } from '../config/settings.js';
+import { settingsTabs, settingPresets, menuFeel, displayPixelRatio } from '../config/settings.ts';
 import { createModal } from './modal.js';
 import { menuNav, TICK } from './menuFocus.js';
 import { hintHtml } from './glyphs.js';
@@ -121,7 +121,7 @@ export function createSettingsMenu(settings, { onOpenControls = null, onTurn = n
     return { def, node, refresh };
   }
 
-  // A tab's presets (config/settings.js settingPresets): one row of buttons that set several settings at once.
+  // A tab's presets (config/settings.ts settingPresets): one row of buttons that set several settings at once.
   // Controller: Left/Right on this row applies the previous/next preset.
   function buildPresetRow(presets) {
     const node = el('div', 'settings-row settings-presets');

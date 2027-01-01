@@ -1,6 +1,6 @@
 // =============================================================================
 // GRAB-A-GUN ODDS (tools/clawSim.mjs prints them: npm run sim:claw; tests/clawSim.test.js guards the plan's rules).
-// A focused simulation of the claw machine from config/clawMachine.js and the game's own roll (game/features/clawMachine.js:
+// A focused simulation of the claw machine from config/clawMachine.ts and the game's own roll (game/features/clawMachine.js:
 // rollCapsules, prizePool, plushChanceFor, sweepSeconds): NOT a whole-game economy. Nothing carried (so no Refurbished prizes),
 // the shelf price (no sales), and the walk between sites is free.
 //
@@ -16,7 +16,7 @@
 //   wallRouteCost(gunId) -> the cheapest doors + the gun off its wall, from the start room
 // =============================================================================
 
-import { clawMachine as cfg } from '../src/config/clawMachine.js';
+import { clawMachine as cfg } from '../src/config/clawMachine.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { rollCapsules, prizePool, plushChanceFor, sweepSeconds, sweepPosition, laneAt } from '../src/game/features/clawMachine.js';

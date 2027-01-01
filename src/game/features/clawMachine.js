@@ -1,5 +1,5 @@
 // =============================================================================
-// GRAB-A-GUN, the claw machine (map feature kind 'clawMachine'; numbers in config/clawMachine.js; the plan:
+// GRAB-A-GUN, the claw machine (map feature kind 'clawMachine'; numbers in config/clawMachine.ts; the plan:
 // docs/archive/claw-machine-plan.md). The mystery box, but you work it:
 //   idle      hold interact to pay (g.pricing 'claw' 'grab'). Three capsules fall into the pit, one per lane, each named on
 //             the screen and the ticket.
@@ -46,12 +46,12 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { clawMachine as cfg } from '../../config/clawMachine.js';
+import { clawMachine as cfg } from '../../config/clawMachine.ts';
 import { weapons } from '../../config/weapons.ts';
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { attachmentById, attachmentFits, attachmentsOf, tierById, tierOf, withAttachment } from '../../weapons/upgrades.ts';
 import { upgrades } from '../../config/upgrades.ts';
-import { buildOf, paLine } from '../../config/workshop.js';
+import { buildOf, paLine } from '../../config/workshop.ts';
 import { unlockAttachment } from './attachmentCounter.js';
 import { createClawSunny } from './clawSunny.js';
 import { gunBusyReason } from '../interactions.ts';

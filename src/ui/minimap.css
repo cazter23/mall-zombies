@@ -1,4 +1,4 @@
-/* The mall directory (ui/minimap.js; colours and sizes: config/minimap.js). The look of the mall's own directory signs
+/* The mall directory (ui/minimap.js; colours and sizes: config/minimap.ts). The look of the mall's own directory signs
    (maps/mall/atriumDetails.js): a plum case in a brass frame with screw heads, a teal mall-signage header in cream serif,
    and a faint glass glare. The floors are canvas; this frames them and lays out the store index. */
 .minimap { position: absolute; inset: 0; pointer-events: none; }

@@ -10,7 +10,7 @@ import { createMapKit } from '../src/world/mapKit.js';
 import { createLookKit } from '../src/maps/mall/lookKit.js';
 import { buildCinemaServiceDetails } from '../src/maps/mall/cinemaServiceDetails.js';
 import { batchStatic } from '../src/world/staticBatch.js';
-import { createAmbience } from '../src/game/ambience.js';
+import { createAmbience } from '../src/game/ambience.ts';
 
 const Y = 6.3;
 function make() {

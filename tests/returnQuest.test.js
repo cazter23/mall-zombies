@@ -1,17 +1,17 @@
-// THE RETURN: the hidden quest that issues Return to Sender (game/returnQuest.js, config/returnQuest.js), its NO REFUNDS
+// THE RETURN: the hidden quest that issues Return to Sender (game/returnQuest.js, config/returnQuest.ts), its NO REFUNDS
 // signs (game/features/refundSign.js), the Returns Desk's quest prompts and label slot (game/features/returnsDesk.js),
 // and the three return labels. The desk's ammo sale and its place among the other prompts: tests/closingTime.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { returnQuest as cfg, returnLabel } from '../src/config/returnQuest.js';
+import { returnQuest as cfg, returnLabel } from '../src/config/returnQuest.ts';
 import { closingTime } from '../src/config/closingTime.ts';
-import { clawMachine } from '../src/config/clawMachine.js';
+import { clawMachine } from '../src/config/clawMachine.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.ts';
 import { audio } from '../src/config/audio.js';
 import { createEvents } from '../src/game/events.ts';
-import { createReturnQuest } from '../src/game/returnQuest.js';
+import { createReturnQuest } from '../src/game/returnQuest.ts';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import { featuresOf } from '../src/game/features/index.js';
 import { PRICE_CATEGORIES } from '../src/game/pricing.ts';

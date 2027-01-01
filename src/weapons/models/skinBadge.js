@@ -1,5 +1,5 @@
 // =============================================================================
-// SKIN BADGE: the name tag on the Employee of the Month skin (config/skins.js `badge`, numbers in skinBadges).
+// SKIN BADGE: the name tag on the Employee of the Month skin (config/skins.ts `badge`, numbers in skinBadges).
 //
 //   applySkinBadge(root, def, skinId, mounts) -> the badge mesh, or null (no badge on this skin, or no spot for it on this gun)
 //
@@ -11,7 +11,7 @@
 // once per skin and shared; without a canvas (Node) the plate is plain.
 // =============================================================================
 import * as THREE from 'three';
-import { gunSkin, skinBadges as cfg } from '../../config/skins.js';
+import { gunSkin, skinBadges as cfg } from '../../config/skins.ts';
 
 const css = color => '#' + color.toString(16).padStart(6, '0');
 const textures = new Map(); // skin id -> CanvasTexture, shared by every gun and every preview

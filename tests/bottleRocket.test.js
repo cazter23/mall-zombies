@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
-import { clawMachine } from '../src/config/clawMachine.js';
+import { clawMachine } from '../src/config/clawMachine.ts';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
-import { getDeathReport, deathReports } from '../src/config/deathReports.js';
+import { getDeathReport, deathReports } from '../src/config/deathReports.ts';
 import { buildWeaponModel } from '../src/weapons/models/index.js';
 
 const rk = weapons.bottleRocket;

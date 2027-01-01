@@ -16,15 +16,15 @@ import { createOrderFormView } from './orderForm.js';
 import { createFittingRoomView } from './fittingRoomPicker.js';
 import { createBagMarker } from './bagMarker.js';
 import { createBirthCertificate } from './birthCertificate.js';
-import { gunLabel, buildOf, workshopStuffings } from '../config/workshop.js';
+import { gunLabel, buildOf, workshopStuffings } from '../config/workshop.ts';
 import { tierById, tierOf } from '../weapons/upgrades.ts';
 import { createAnnouncements } from './announcements.js';
-import { ui } from '../config/ui.js';
-import { gunSkin, skinNotices } from '../config/skins.js';
+import { ui } from '../config/ui.ts';
+import { gunSkin, skinNotices } from '../config/skins.ts';
 import { weapons } from '../config/weapons.ts';
 import { upgrades } from '../config/upgrades.ts';
 import { iconSvg } from './outfitIcons.js';
-import { wardrobeLook } from '../config/wardrobe.js';
+import { wardrobeLook } from '../config/wardrobe.ts';
 import { createOutfitRail } from './outfitRail.js';
 import { createBossFlashView } from './bossFlash.js';
 import { createNoticeHistory } from './noticeHistory.js';
@@ -1211,6 +1211,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     },
 
     // The running Flash Sale (or pending teaser) or null. Only touches the DOM when text or visual state changes.
+    /** @param {object | null} sale @param {object | null} [pending] */
     setFlashSale(sale, pending = null) {
       const shown = sale ?? pending;
       const isDoorbuster = shown?.kind === 'doorbuster';

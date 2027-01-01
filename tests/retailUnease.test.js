@@ -6,7 +6,7 @@ import { buildRetailUnease } from '../src/game/features/retailUnease.js';
 import { retailUnease as cfg } from '../src/config/retailUnease.js';
 import { look } from '../src/config/look.js';
 import { atmosphere } from '../src/config/environment.js';
-import { createAmbience } from '../src/game/ambience.js';
+import { createAmbience } from '../src/game/ambience.ts';
 import { batchStatic } from '../src/world/staticBatch.js';
 
 function scene() {

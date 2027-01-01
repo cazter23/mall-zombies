@@ -3,7 +3,7 @@
 // Hold interact at the mirror and this opens: your four slots side by side, each listing what you own for it. Pick a slot, pick an
 // item, confirm to put it on. It stays open so you can change several slots; every owned item is at most two presses away
 // (one move, one confirm). Changing is free and is never a purchase that spends a discount.
-// SHOP MODE (`shop`: the arenas' WEAR-O-MATIC, config/wardrobe.js wardrobeMachine): every slot lists EVERY item, not only what you
+// SHOP MODE (`shop`: the arenas' WEAR-O-MATIC, config/wardrobe.ts wardrobeMachine): every slot lists EVERY item, not only what you
 // own. Confirming one you own changes into it, free, as above; confirming one you don't buys it at shop.category's price (g.pricing,
 // so the convenience fee and any Apparel sale apply) and puts it on; short of points, it says no and nothing happens.
 // Like Build-A-Blaster's order form (workshopOrderForm.js) the world does NOT stop: while it is open the player stands still
@@ -19,7 +19,7 @@
 //   picker.open() / close() / update(dt) / reset() / isOpen / view
 // =============================================================================
 
-import { wardrobeItems, wardrobeSlots, fittingRoomPicker as cfg } from '../../config/wardrobe.js';
+import { wardrobeItems, wardrobeSlots, fittingRoomPicker as cfg } from '../../config/wardrobe.ts';
 import { feel } from '../../config/feel.ts';
 import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.ts';
 

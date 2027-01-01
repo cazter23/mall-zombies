@@ -8,7 +8,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { moveAndCollide, overlapsSolid, hasHeadroom, markCollidersChanged } from '../src/world/collision.ts';
 import { cellFor, checkColliderGrid, boxesAtXZ, raycastColliders } from '../src/world/colliderGrid.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
-import { perf } from '../src/config/performance.js';
+import { perf } from '../src/config/performance.ts';
 import { weapons } from '../src/config/weapons.ts';
 
 // A small seeded generator (never Math.random: three makes object ids with it while the map is built).
@@ -30,7 +30,7 @@ function plainCopy(colliders) {
   return plain;
 }
 
-/** Ask often enough that the list is sorted (config/performance.js buildAfterQueries). */
+/** Ask often enough that the list is sorted (config/performance.ts buildAfterQueries). */
 function warm(colliders) {
   for (let i = 0; i <= perf.collisionGrid.buildAfterQueries; i++) cellFor(colliders, 0, 0, 0.3);
 }

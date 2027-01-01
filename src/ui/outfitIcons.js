@@ -1,6 +1,6 @@
 // =============================================================================
 // OUTFIT ICONS: the little SVG pictures on the outfit rail's price tags (no image files). 24 x 24 boxes, drawn in `currentColor`
-// (the tag's ink); `iconSvg(id)` takes an item's `icon` id from config/wardrobe.js, `slotSvg(slot)` is the dashed silhouette an
+// (the tag's ink); `iconSvg(id)` takes an item's `icon` id from config/wardrobe.ts, `slotSvg(slot)` is the dashed silhouette an
 // empty slot shows. Details that should read as cut-outs use `stroke` in the tag's colour (var(--tag)).
 // =============================================================================
 
@@ -41,7 +41,7 @@ const silhouettes = {
   accessory: `<path d="M3.5 9.5h17v6h-17zM10.5 9.5v6M13.5 9.5v6" fill="none"/>`,
 };
 
-/** An item icon (an `icon` id from config/wardrobe.js) as SVG markup; an unknown id gets a plain tag shape. */
+/** An item icon (an `icon` id from config/wardrobe.ts) as SVG markup; an unknown id gets a plain tag shape. */
 export function iconSvg(id) {
   const body = icons[id] ?? '<rect x="5" y="5" width="14" height="14" rx="2"/>';
   return `<svg class="tag-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${body}</svg>`;

@@ -17,9 +17,9 @@ import * as THREE from 'three';
 import { weapons } from '../../config/weapons.ts';
 import { upgrades } from '../../config/upgrades.ts';
 import { economy } from '../../config/economy.ts';
-import { workshopStuffings, workshopHearts, workshopRitual, qualityById, buildOf } from '../../config/workshop.js';
-import { wardrobeItems, wardrobeSlots } from '../../config/wardrobe.js';
-import { kiosk, productOf } from '../../config/kiosk.js';
+import { workshopStuffings, workshopHearts, workshopRitual, qualityById, buildOf } from '../../config/workshop.ts';
+import { wardrobeItems, wardrobeSlots } from '../../config/wardrobe.ts';
+import { kiosk, productOf } from '../../config/kiosk.ts';
 import { withTier, withRenewals, withAttachment, tierOf, renewalsOf, attachmentsOf, attachmentFits, buildModifiers } from '../../weapons/upgrades.ts';
 import { createBenchForm } from './benchForm.js';
 

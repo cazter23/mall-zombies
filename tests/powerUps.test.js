@@ -16,10 +16,10 @@ import { bossComfort, bossVouchers } from '../src/config/bosses.ts';
 import { createBossFlashView } from '../src/ui/bossFlash.js';
 import { createIncentiveHud } from '../src/ui/incentiveHud.js';
 import { createHud } from '../src/ui/hud.js';
-import { settingDefs } from '../src/config/settings.js';
+import { settingDefs } from '../src/config/settings.ts';
 import { menuDom } from './helpers/menuDom.js';
 import { hitDamage, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
-import { clearanceBonus, createIncentiveEffects } from '../src/game/incentiveEffects.js';
+import { clearanceBonus, createIncentiveEffects } from '../src/game/incentiveEffects.ts';
 
 function fixture(overrides = {}) {
   const events = createEvents();

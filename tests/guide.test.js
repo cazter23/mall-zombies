@@ -1,15 +1,15 @@
-// The Staff Survival Guide: its pages (config/guide.js), its permanent record (game/guideSave.js) and its counters
+// The Staff Survival Guide: its pages (config/guide.ts), its permanent record (game/guideSave.js) and its counters
 // (game/guide.js). The screen is in tests/guideScreen.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { guideEntries, guideSections, guideEntry, guideEntryId, guideStage, guideStorage, guideNotices, guideDebug, incentiveEntries, incentiveEntry } from '../src/config/guide.js';
+import { guideEntries, guideSections, guideEntry, guideEntryId, guideStage, guideStorage, guideNotices, guideDebug, incentiveEntries, incentiveEntry } from '../src/config/guide.ts';
 import { zombieTypes, mascotTypes, mascotGoldTypes } from '../src/config/zombies.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 import { economy } from '../src/config/economy.ts';
 import { createEvents } from '../src/game/events.ts';
-import { createGuideSave } from '../src/game/guideSave.js';
-import { createGuide } from '../src/game/guide.js';
+import { createGuideSave } from '../src/game/guideSave.ts';
+import { createGuide } from '../src/game/guide.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 
 const walker = guideEntry('mallWalker');

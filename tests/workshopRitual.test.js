@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { weapons } from '../src/config/weapons.ts';
-import { workshopRitual as cfg, buildOf, qualityFor } from '../src/config/workshop.js';
+import { workshopRitual as cfg, buildOf, qualityFor } from '../src/config/workshop.ts';
 import { economy, zombieCountForRound } from '../src/config/economy.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
 

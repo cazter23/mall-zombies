@@ -1,5 +1,5 @@
 // =============================================================================
-// SUNNY RUNS AWAY (built by game/features/clawMachine.js; numbers in config/clawMachine.js sunny; his model: world/sunnyModel.js).
+// SUNNY RUNS AWAY (built by game/features/clawMachine.js; numbers in config/clawMachine.ts sunny; his model: world/sunnyModel.js).
 // When a grab lands on the plush, the machine refunds and closes as always, with its next site already picked. Then Sunny:
 //   out    climbs out of the chute and down to the floor in front
 //   look   looks left and right
@@ -20,7 +20,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { clawMachine } from '../../config/clawMachine.js';
+import { clawMachine } from '../../config/clawMachine.ts';
 import { buildSunnyModel, disposeSunnyModel } from '../../world/sunnyModel.js';
 
 const cfg = clawMachine.sunny;

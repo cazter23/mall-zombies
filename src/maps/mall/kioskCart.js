@@ -1,5 +1,5 @@
 // =============================================================================
-// KIOSK KEVIN'S CARTS (one per site in config/kiosk.js `sites`; game/features/kiosk.js keeps ONE live).
+// KIOSK KEVIN'S CARTS (one per site in config/kiosk.ts `sites`; game/features/kiosk.js keeps ONE live).
 // Six products sit in three paired trays behind a rolling shutter. Kevin pops up as it clears the counter.
 // Built in the cart's own frame: u runs across the front (to the right of a shopper facing it), v from the middle towards
 // the front; `faces` turns that frame to the world (axis-aligned, so the collider stays a Box3).
@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { cartArtwork, cartPrint, paintShutter, paintShutterSlats } from './kioskArt.js';
-import { kiosk, productOf } from '../../config/kiosk.js';
+import { kiosk, productOf } from '../../config/kiosk.ts';
 import { economy } from '../../config/economy.ts';
 import { look } from '../../config/look.js';
 import { createBeacon } from '../../fx/beacon.js';

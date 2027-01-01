@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { weapons } from '../src/config/weapons.ts';
-import { comboName, workshopHearts, workshopStuffings } from '../src/config/workshop.js';
-import { workshopRitual as cfg, workshopNames, buildOf, gunLabel, paLine, certificateSubtitle } from '../src/config/workshop.js';
+import { comboName, workshopHearts, workshopStuffings } from '../src/config/workshop.ts';
+import { workshopRitual as cfg, workshopNames, buildOf, gunLabel, paLine, certificateSubtitle } from '../src/config/workshop.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 
 const Y = LAYOUT.hallway.height + .3;

@@ -10,9 +10,9 @@
 //   rail.set([{ slot, id, lines }])              dress several
 //   rail.clear()                                 every slot empty
 //   rail.pulse(slot)                             swing and flash that tag (restarts if it is already swinging)
-// Colours come from config/wardrobe.js (`color`), the swing and flash from retail.css (.outfit-tag.pulse).
+// Colours come from config/wardrobe.ts (`color`), the swing and flash from retail.css (.outfit-tag.pulse).
 // =============================================================================
-import { wardrobeItems, wardrobeSlots, outfitRail as cfg } from '../config/wardrobe.js';
+import { wardrobeItems, wardrobeSlots, outfitRail as cfg } from '../config/wardrobe.ts';
 import { iconSvg, slotSvg } from './outfitIcons.js';
 
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;

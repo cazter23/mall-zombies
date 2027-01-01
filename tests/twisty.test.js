@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { mascotGoldTypes, mascotTypes, mascotVariants } from '../src/config/zombies.ts';
-import { createSaltTrail } from '../src/game/saltTrail.js';
+import { createSaltTrail } from '../src/game/saltTrail.ts';
 import { createMascotModel } from '../src/zombies/mascotModel.js';
 import { mascotDebutIn, pickMascotVariant } from '../src/zombies/mascotVariants.ts';
 
@@ -435,7 +435,7 @@ test('a second bare-headed Twisty crunches independently from the first', (t) =>
 });
 
 test("Twisty's Survival Guide notes accurately describe salt slow and sprint drain", async () => {
-  const { guideEntry } = await import('../src/config/guide.js');
+  const { guideEntry } = await import('../src/config/guide.ts');
   const text = guideEntry('twisty').notes.join(' ');
   assert.doesNotMatch(text, /won't hurt or slow/i);
   assert.match(text, new RegExp(`${Math.round(patchCfg.speedFraction * 100)}%`));

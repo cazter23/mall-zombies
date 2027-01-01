@@ -13,7 +13,7 @@ import { headlessGame } from '../tests/helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
 import { withTier, buildModifiers } from '../src/weapons/upgrades.ts';
 import { zombieHealthFor, economy } from '../src/config/economy.ts';
-import { workshopRitual, workshopStuffings, workshopHearts } from '../src/config/workshop.js';
+import { workshopRitual, workshopStuffings, workshopHearts } from '../src/config/workshop.ts';
 
 const GUN = process.argv[2] ?? 'nailGun';
 const ROUNDS = (process.argv[3] ?? '8,12,16').split(',').map(Number);

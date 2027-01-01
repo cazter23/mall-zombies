@@ -10,7 +10,7 @@ import { bindings, buttonLabels, menuHints, menuNav as navCfg, controlsHelp } fr
 menuDom(); // (config/settings reads the display density once when imported; the screens build DOM)
 const { promptDevice, buttonLabel, hintParts, hintHtml, glyphHtml, setPromptDevice } = await import('../src/ui/glyphs.js');
 const { createScreens } = await import('../src/ui/screens.js');
-const { menuFeel } = await import('../src/config/settings.js');
+const { menuFeel } = await import('../src/config/settings.ts');
 
 const DT = 1 / 60;
 const ticks = (seconds) => Math.round(seconds / DT);

@@ -5,7 +5,7 @@
 // The gun is no longer sold here and the closing checklist no longer gates it: the quest issues it, free.
 import * as THREE from 'three';
 import { closingTime } from '../../config/closingTime.ts';
-import { returnQuest as questCfg } from '../../config/returnQuest.js';
+import { returnQuest as questCfg } from '../../config/returnQuest.ts';
 import { weapons } from '../../config/weapons.ts';
 import { gunBusyReason } from '../interactions.ts';
 

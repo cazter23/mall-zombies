@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { createTankDeaths } from './tankDeath.ts';
 import { setBakedGeometryCacheLimit, flushBakedGeometryCache } from './shopperBake.js';
-import { perf } from '../config/performance.js';
+import { perf } from '../config/performance.ts';
 import { feel } from '../config/feel.ts';
 import { mascotGold, mascotGoldTypes, mascotTypes, zombieTypes, zombieCrowd, zombieFailsafe, zombieSpawn } from '../config/zombies.ts';
 import type { MascotVariantId, ZombieSoundConfig } from '../config/zombies.ts';

@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildMall, LAYOUT } from '../src/maps/mall/mall.js';
 import { storeRoom } from '../src/maps/mall/stores.js';
-import { clawMachine } from '../src/config/clawMachine.js';
-import { kiosk } from '../src/config/kiosk.js';
+import { clawMachine } from '../src/config/clawMachine.ts';
+import { kiosk } from '../src/config/kiosk.ts';
 
 const ctx = new Proxy({}, {
   get: (target, key) => (key in target ? target[key] : (target[key] = () => ctx)),

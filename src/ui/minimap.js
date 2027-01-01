@@ -1,12 +1,12 @@
 // =============================================================================
-// MINIMAP: the mall directory board (config/minimap.js; the floor plan and live state: game/minimapPlan.js).
+// MINIMAP: the mall directory board (config/minimap.ts; the floor plan and live state: game/minimapPlan.js).
 // TAP the minimap button: a small map in the corner, turning with you, shows or hides (remembered as a setting).
 // HOLD it: the whole directory, both floors side by side (yours larger, under a lit LEVEL tab), north-up, with a numbered
 // store index, while held. Both are canvas drawings made from the plan and the state (the directory on each frame it is
 // held, the corner map config.corner.redrawsPerSecond times a second); nothing here reads the game directly. The look is the mall's own directory sign: plum case, brass, teal header, each area in its shutter colour.
 // =============================================================================
 
-import { minimap as config } from '../config/minimap.js';
+import { minimap as config } from '../config/minimap.ts';
 
 const C = config.colors;
 const W = config.words;

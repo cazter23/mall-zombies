@@ -39,9 +39,9 @@ import type { BossId } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
 import { createBossDirector } from './bossDirector.ts';
 import type { BossDirector, BossDirectorMap } from './bossDirector.ts';
-import { configureBossVouchers } from './bossVouchers.js';
-import { createShutterSounds } from './shutterSounds.js';
-import { createDoorOpenings } from './doorOpenings.js';
+import { configureBossVouchers } from './bossVouchers.ts';
+import { createShutterSounds } from './shutterSounds.ts';
+import { createDoorOpenings } from './doorOpenings.ts';
 import { mascotGold, zombieSoundCues } from '../config/zombies.ts';
 import { weapons, melee as meleeWeapons } from '../config/weapons.ts';
 import type { WeaponId } from '../config/weapons.ts';
@@ -54,7 +54,8 @@ import { createPlayerHealth } from '../player/health.ts';
 import type { PlayerDeathSource, PlayerHealth } from '../player/health.ts';
 import { createEffects } from '../fx/effects.js';
 import { createContactShadows } from '../fx/contactShadows.js';
-import { createAmbience } from './ambience.js';
+import { createAmbience } from './ambience.ts';
+import type { AmbienceVoice } from './ambience.ts';
 import { createSoundStage } from './soundStage.ts';
 import type { SoundStage, SoundStageMap, SoundStageSound } from './soundStage.ts';
 import { createPowerUps } from './powerUps.ts';
@@ -83,42 +84,50 @@ import { createAimAssist } from '../weapons/aimAssist.ts';
 import type { AimAssistController } from '../weapons/aimAssist.ts';
 import { createBalls } from '../weapons/ballistics.ts';
 import type { BallisticsController } from '../weapons/ballistics.ts';
-import { createEquipment } from './equipment.js';
-import { createBagDrops } from './bagDrops.js';
+import { createEquipment } from './equipment.ts';
+import type { EquipmentSnapshot } from './equipment.ts';
+import { createBagDrops } from './bagDrops.ts';
 import { createZombieManager } from '../zombies/zombieManager.ts';
 import type { ZombieManager, ZombieManagerNavigationOptions, ZombieSpawnPoint } from '../zombies/zombieManager.ts';
 import type { Zombie } from '../zombies/zombie.ts';
-import { createMascotCostumes } from './mascotCostumes.js';
+import { createMascotCostumes } from './mascotCostumes.ts';
 import { createSurfaceSlows } from './surfaceSlows.ts';
 import type { SurfaceSlows } from './surfaceSlows.ts';
 import { createEvents } from './events.ts';
-import type { EventBus, GameEventMap, HitEvent } from './events.ts';
+import type { EventBus, GameEventMap, HitEvent, PaAnnouncement } from './events.ts';
 import { createPricing } from './pricing.ts';
 import type { PriceVoucher, Pricing, PricingSnapshot } from './pricing.ts';
-import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, reachableInTime } from './flashSales.js';
-import { createAnnouncer } from './announcer.js';
-import { createDebugCommands } from './debugCommands.js';
-import { createWarranty } from './warranty.js';
-import { createSecondChance } from './secondChance.js';
-import { createWardrobe } from './wardrobe.js';
-import { createOutfitRail } from './outfitRail.js';
+import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, reachableInTime } from './flashSales.ts';
+import type { FlashSaleSnapshot } from './flashSales.ts';
+import { createAnnouncer } from './announcer.ts';
+import { createDebugCommands } from './debugCommands.ts';
+import { createWarranty } from './warranty.ts';
+import type { WarrantySnapshot } from './warranty.ts';
+import { createSecondChance } from './secondChance.ts';
+import type { SecondChanceSnapshot } from './secondChance.ts';
+import { createWardrobe } from './wardrobe.ts';
+import type { WardrobeSnapshot } from './wardrobe.ts';
+import { createOutfitRail } from './outfitRail.ts';
+import type { OutfitRailSnapshot } from './outfitRail.ts';
 import { createRunStats } from './runStats.ts';
 import type { RunStats, RunStatsSnapshot } from './runStats.ts';
-import { createSkinSave } from './skinSave.js';
-import { createSkins } from './skins.js';
-import { createChallenges } from './challenges.js';
-import { createGuideSave } from './guideSave.js';
-import { createGuide } from './guide.js';
-import { createLostFound } from './lostFound.js';
-import { createReturnQuest } from './returnQuest.js';
+import { createSkinSave } from './skinSave.ts';
+import { createSkins } from './skins.ts';
+import type { SkinsSnapshot } from './skins.ts';
+import { createChallenges } from './challenges.ts';
+import { createGuideSave } from './guideSave.ts';
+import { createGuide } from './guide.ts';
+import { createLostFound } from './lostFound.ts';
+import { createReturnQuest } from './returnQuest.ts';
+import type { ReturnQuestSnapshot } from './returnQuest.ts';
 import { createWallet, pointsForHit } from './wallet.ts';
 import type { Wallet, WalletSnapshot } from './wallet.ts';
 import { createRounds } from './rounds.ts';
 import type { RoundsController, RoundsSnapshot } from './rounds.ts';
-import { createClockIn } from './clockIn.js';
-import { createStragglers } from './stragglers.js';
-import { createRungUp } from './rungUp.js';
-import { createShoplifting } from './shoplifting.js';
+import { createClockIn } from './clockIn.ts';
+import { createStragglers } from './stragglers.ts';
+import { createRungUp } from './rungUp.ts';
+import { createShoplifting } from './shoplifting.ts';
 import { createInteractions } from './interactions.ts';
 import type { InteractionsController } from './interactions.ts';
 import { buildFeatures, featuresOf } from './features/index.js';
@@ -127,7 +136,7 @@ import { createSaveGame } from './saveGame.ts';
 import type { SaveGame, SaveStep, SaveStorage } from './saveGame.ts';
 import { DEFAULT_RUN_RULES, bossHealthRoundFor, resolveRunRules, runRulesEqual } from './runRules.ts';
 import type { RunRules, RunRuleOverrides } from './runRules.ts';
-import { comboName } from '../config/workshop.js';
+import { comboName } from '../config/workshop.ts';
 import type { InputController } from '../core/input.ts';
 import type { CareerRunSummary } from './careerStats.ts';
 
@@ -206,6 +215,8 @@ export interface GameState {
 
 /** Browser-supplied HUD seam consumed by createGame (tests pass a stand-in). */
 export interface GameHud extends PlayerGunHud {
+  supportsAnnouncementHooks?: boolean;
+  showAnnouncement(announcement: PaAnnouncement, hooks?: { onStart?: () => void } | null): boolean | void;
   pointsPopup(amount: number, style?: string): void;
   setDead(dead: boolean): void;
   showResults(summary: Readonly<GameRunSummary>): void;
@@ -228,6 +239,10 @@ export interface GameSound extends PlayerGunSound, MeleeSound, SoundStageSound {
   playDeathMusic?(options?: { receiptAt?: number }): void;
   stopDeathMusic?(): void;
   stopPA?(): void;
+  playPA?(text: string, options?: { delay?: number; important?: boolean }): void;
+  setAmbience?(voices: AmbienceVoice[]): void;
+  playAmbient?(name: string, options: { volume: number; pan: number }): void;
+  resetMusic?(): void;
 }
 
 /** Browser-supplied viewmodel seam consumed by createGame (tests pass a stand-in). */
@@ -271,6 +286,19 @@ export interface GameMapArenaDef {
   [key: string]: unknown;
 }
 
+export interface GameMapFeature {
+  kind: string;
+  name?: string;
+  zone: string;
+  position: THREE.Vector3;
+  normal?: THREE.Vector3 | null;
+  weapon?: string;
+  attachment?: string;
+  item?: string;
+  sites?: readonly { zone: string; [key: string]: unknown }[];
+  [key: string]: unknown;
+}
+
 export interface GameMap extends SoundStageMap, BossDirectorMap {
   group: THREE.Group;
   playerSpawn: PlayerTeleportTarget;
@@ -281,7 +309,7 @@ export interface GameMap extends SoundStageMap, BossDirectorMap {
   arenas?: Record<string, GameMapArenaDef | undefined>;
   arena?: string | null;
   navigation?: ZombieManagerNavigationOptions;
-  features?: readonly Record<string, unknown>[];
+  features?: readonly GameMapFeature[];
   titleShots: readonly { name?: string; [key: string]: unknown }[];
   benchmarkShots: readonly { name?: string; [key: string]: unknown }[];
   horror?: { state?: Record<string, unknown> };
@@ -631,7 +659,7 @@ export function createGame({
   const state: GameState = {
     mode: 'standard', // 'standard' | 'arena' | 'bossRush' (g.setMode / g.setArena). Fresh-run resets keep it.
     closingMode: 'directed', // Title confirmation selects the mode; fresh-run resets keep it.
-    // ARENA SURVIVAL (config/arenas.js): null = the whole mall, or the arena id the run is locked in (g.setArena). Fresh-run resets keep it.
+    // ARENA SURVIVAL (config/arenas.ts): null = the whole mall, or the arena id the run is locked in (g.setArena). Fresh-run resets keep it.
     arena: null,
     get closingQuest() { return runRules.closingQuest === 'auto' ? (!this.arena && this.mode === 'standard') : Boolean(runRules.closingQuest); }, // Closing Time exists (an arena or custom mode can disable it)
     get showClosingGuidance() { return this.closingMode === 'directed' && this.closingQuest; },
@@ -934,7 +962,7 @@ export function createGame({
     if (!health.isReviveProtected) player.addViewKick(-feel.fall.viewJoltDegrees * DEG_TO_RAD); // (not when this fall just spent it)
   };
   // Your own rocket's burst (the Bottle Rocket Bazooka; weapons/blast.ts worked out selfDamage: capped below a one-shot, 0 behind a wall or in the
-  // Hi-Vis Vest). Like a fall it goes straight to health, past armour; the death receipt names it (config/deathReports.js ownBlast).
+  // Hi-Vis Vest). Like a fall it goes straight to health, past armour; the death receipt names it (config/deathReports.ts ownBlast).
   events.on('gunBlast', ({ selfDamage, weaponId }) => {
     if (runFrozen() || !(selfDamage > 0) || health.isReviveProtected) return;
     health.takeDamage(selfDamage, { type: 'ownBlast', weaponId });
@@ -1136,15 +1164,15 @@ export function createGame({
     }),
     // Only an item you can get to in time: its route cost to you (the zombies' nav field, which leads to the player)
     // within reachShareOfWindow of the Doorbuster's window at your sprint speed.
-    reachable: (target: unknown) => reachableInTime(target, (p: { x: number; y: number; z: number }) => zombies.nav.distanceToTarget(p.x, p.z, p.y),
+    reachable: (target) => reachableInTime(target, (p) => zombies.nav.distanceToTarget(p.x, p.z, p.y),
       stats.sprintSpeed * economy.flashSales.doorbuster.durationSeconds * economy.flashSales.doorbuster.reachShareOfWindow),
     getRound: () => rounds.round,
     canSpawnRush: () => zombies.aliveCount < maxAliveForRound(Math.max(1, rounds.round)),
-    nearSpawnPoints: (target: unknown) => nearOpenSpawnPoints(map, (target as { position: THREE.Vector3 }).position, economy.flashSales.doorbuster.rush.nearestMarkers),
-    onRushSpawn: (points: unknown) => zombies.spawn('shopper', null, { spawnPoints: points as ZombieSpawnPoint[] }),
+    nearSpawnPoints: (target) => nearOpenSpawnPoints(map, target.position, economy.flashSales.doorbuster.rush.nearestMarkers),
+    onRushSpawn: (points) => zombies.spawn('shopper', null, { spawnPoints: points }),
   });
   events.on('roundDiscard', () => flashSales.clearRush());
-  // Developer shortcuts (config/debug.js lists the keys; main.js turns key presses into debug.run(id)).
+  // Developer shortcuts (config/debug.ts lists the keys; main.js turns key presses into debug.run(id)).
   const debugCommands = createDebugCommands({
     map, zombies, rounds, wallet, gun, health, player, arena, flashSales, bosses, wardrobe, features, equipment, challenges, closing, state,
     setMode: (mode?: GameMode, options?: GameSetModeOptions) => setMode(mode, options),
@@ -1310,13 +1338,13 @@ export function createGame({
       stats.instantKill = false;
       stats.surfaceSpeed = 1;
     }],
-    ['wardrobe', () => wardrobe.serialize(), (data) => wardrobe.restore(data)],
-    ['secondChance', () => secondChance.serialize(), (data) => secondChance.restore(data)],
+    ['wardrobe', () => wardrobe.serialize(), (data) => wardrobe.restore(data as WardrobeSnapshot)],
+    ['secondChance', () => secondChance.serialize(), (data) => secondChance.restore(data as SecondChanceSnapshot)],
     ['armour', () => health.armour, (layers) => health.restoreArmour(layers as readonly number[])], // Bubble Wrap (health itself is transient: stats.health is saved)
     ['runStats', () => runStats.serialize(), (data) => runStats.restore(data as RunStatsSnapshot)],
     ['challenges', () => challenges.serialize(), (data) => challenges.restore(data)],
-    ['skins', () => skins.serialize(), (data) => skins.restore(data as Record<string, unknown>)],
-    ['equipment', () => equipment.serialize(), (data) => equipment.restore(data as Record<string, unknown>)],
+    ['skins', () => skins.serialize(), (data) => skins.restore(data as SkinsSnapshot)],
+    ['equipment', () => equipment.serialize(), (data) => equipment.restore(data as EquipmentSnapshot)],
     ['gun', () => ({ ...gun.serialize(), attachments: ownedAttachments(gun) }), (data) => {
       const saved = data as SavedGunData;
       gun.restore(saved, weapons);
@@ -1324,7 +1352,7 @@ export function createGame({
     }],
     ['wallet', () => wallet.serialize(), (data) => wallet.restore(data as WalletSnapshot)],
     ['pricing', () => pricing.serialize(), (data) => pricing.restore(data as PricingSnapshot)],
-    ['flashSales', () => flashSales.serialize(), (data) => flashSales.restore(data)],
+    ['flashSales', () => flashSales.serialize(), (data) => flashSales.restore(data as FlashSaleSnapshot)],
     ['rounds', () => rounds.serialize(), (data) => {
       const saved = data as RoundsSnapshot;
       rounds.restore(saved);
@@ -1352,10 +1380,10 @@ export function createGame({
       for (const door of map.doors) if (saved.doors.includes(door.id) && !door.isOpen) door.open({ instant: true });
     }],
     ['features', () => features.serialize(), (data) => features.restore(data as Record<string, unknown>)], // (after the gun and map: an order needs its gun away)
-    ['outfitRail', () => outfitRail.serialize(), (data) => outfitRail.restore(data)],
-    ['warranty', () => warranty.serialize(), (data) => warranty.restore(data)], // (after the gun)
+    ['outfitRail', () => outfitRail.serialize(), (data) => outfitRail.restore(data as OutfitRailSnapshot)],
+    ['warranty', () => warranty.serialize(), (data) => warranty.restore(data as WarrantySnapshot)], // (after the gun)
     ['closing', () => closing.serialize(), (data) => closing.restore(data as ClosingTimeSnapshot)], // the checklist and any key still on the floor
-    ['returnQuest', () => returnQuest.serialize(), (data) => returnQuest.restore(data)], // signs down, the ticket, labels held and fitted
+    ['returnQuest', () => returnQuest.serialize(), (data) => returnQuest.restore(data as ReturnQuestSnapshot)], // signs down, the ticket, labels held and fitted
     // The run's mode (Classic / Directed) and its outcome so far: a debug run stays one, and a run saved in overtime is still
     // a won run (its win and overtime start are kept, so the receipt after Continue is right).
     ['runOutcome', () => ({ assisted: state.assisted, closingMode: state.closingMode, won: state.won, winSummary, overtimeFrom }), (data) => {

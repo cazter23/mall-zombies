@@ -5,7 +5,7 @@
 //
 // Single source of truth for Boss Rush tuning, copy, and the Grand Atrium stage
 // layout (built by maps/mall/arenas.js alongside Arena Survival without changing
-// config/arenas.js ARENA_IDS).
+// config/arenas.ts ARENA_IDS).
 // =============================================================================
 
 import type { RunRuleOverrides } from '../game/runRules.ts';

@@ -9,7 +9,7 @@ import './helpers/headlessGame.js'; // (first: it stubs the browser globals sett
 import { createDetailCulling, isSmallDetail } from '../src/fx/detailCulling.js';
 import { signPixels } from '../src/world/mapKit.js';
 import { look } from '../src/config/look.js';
-import { settingPresets } from '../src/config/settings.js';
+import { settingPresets } from '../src/config/settings.ts';
 
 const map = new THREE.Texture();
 function plane(name, w, h, x, z, material = new THREE.MeshBasicMaterial({ map })) {

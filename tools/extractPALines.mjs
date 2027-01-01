@@ -9,24 +9,24 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-import * as arenas from '../src/config/arenas.js';
+import * as arenas from '../src/config/arenas.ts';
 import * as bosses from '../src/config/bosses.ts';
 import * as bossRush from '../src/config/bossRush.ts';
-import * as clawMachine from '../src/config/clawMachine.js';
+import * as clawMachine from '../src/config/clawMachine.ts';
 import * as closingTime from '../src/config/closingTime.ts';
 import * as economy from '../src/config/economy.ts';
 import * as feel from '../src/config/feel.ts';
-import * as guide from '../src/config/guide.js';
-import * as kiosk from '../src/config/kiosk.js';
-import * as lostFound from '../src/config/lostFound.js';
+import * as guide from '../src/config/guide.ts';
+import * as kiosk from '../src/config/kiosk.ts';
+import * as lostFound from '../src/config/lostFound.ts';
 import * as powerUps from '../src/config/powerUps.ts';
-import * as returnQuest from '../src/config/returnQuest.js';
+import * as returnQuest from '../src/config/returnQuest.ts';
 import * as save from '../src/config/save.ts';
-import * as shutters from '../src/config/shutters.js';
-import * as skins from '../src/config/skins.js';
+import * as shutters from '../src/config/shutters.ts';
+import * as skins from '../src/config/skins.ts';
 import * as upgrades from '../src/config/upgrades.ts';
-import * as wardrobe from '../src/config/wardrobe.js';
-import * as workshop from '../src/config/workshop.js';
+import * as wardrobe from '../src/config/wardrobe.ts';
+import * as workshop from '../src/config/workshop.ts';
 import * as zombies from '../src/config/zombies.ts';
 
 const MODULES = {

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { menuDom } from './helpers/menuDom.js';
-import { buildMinimapPlan, minimapState } from '../src/game/minimapPlan.js';
-import { minimap as config } from '../src/config/minimap.js';
+import { buildMinimapPlan, minimapState } from '../src/game/minimapPlan.ts';
+import { minimap as config } from '../src/config/minimap.ts';
 import { bindings, controlsHelp } from '../src/config/controls.ts';
-import { settingDefs } from '../src/config/settings.js';
+import { settingDefs } from '../src/config/settings.ts';
 
 // The fixed plan from the real mall, built once (the map is the slow part).
 const t = headlessGame();
@@ -40,7 +40,7 @@ test('every shutter is on the board, on the floor of its doorway', () => {
   assert.deepEqual(upstairs, ['atriumPromenade', 'cinema']);
 });
 
-test('places: only the kinds config/minimap.js lists, never lost property or quest signs; wall buys carry their gun', () => {
+test('places: only the kinds config/minimap.ts lists, never lost property or quest signs; wall buys carry their gun', () => {
   const mapKinds = new Set(g.map.features.map((f) => f.kind));
   for (const kind of Object.keys(config.places)) assert.ok(mapKinds.has(kind), `${kind} is not a feature kind in the mall`);
   const placed = new Set(plan.places.map((p) => p.kind));

@@ -14,8 +14,8 @@
 // A big still mesh (a static batch) is also not ray-tested triangle by triangle: it gets a triangle grid the first time
 // a ray needs it (fx/triangleGrid.js, impacts.grid), or at start-up in the browser (prepare()).
 import * as THREE from 'three';
-import { impacts } from '../config/impacts.js';
-import { perf } from '../config/performance.js';
+import { impacts } from '../config/impacts.ts';
+import { perf } from '../config/performance.ts';
 import { seededRandom } from '../world/textures.js';
 import { buildImpactModel } from './impactModels.js';
 import { canGrid, buildTriangleGrid, gridRaycast } from './triangleGrid.js';

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { runBot, stepLabel } from './economyBot.js';
 import { SENSIBLE } from './economyPlans.js';
 import { closingTimeSim as cfg } from '../src/config/closingTimeSim.js';
-import { hazards } from '../src/config/hazards.js';
+import { hazards } from '../src/config/hazards.ts';
 
 // Keep the established early loadout, including an early build; do a paid
 // Restuff after collecting the Signature. Save for duties before Renewals.
@@ -105,7 +105,7 @@ export function questDriver({ g, input, t, interactAt, holdGun, tryStep, bought 
       if (r.ok) { bought('quest:build', r.cost); log.push({ ...now(), name: 'questBuild', cost: r.cost }); }
     }
     if (buyReturns && !g.gun.owns('returnToSender') && !g.closing.missingDuties.length) {
-      // Since 11 November the desk no longer sells the gun: a hidden quest issues it, free (config/returnQuest.js). The bot does not
+      // Since 11 November the desk no longer sells the gun: a hidden quest issues it, free (config/returnQuest.ts). The bot does not
       // play the quest; at the moment it used to buy the gun (the duties done) it skips to "your number is called" and collects.
       if (!['collect', 'done'].includes(g.returnQuest.stage)) g.returnQuest.debug('called');
       holdGun('priceGun');

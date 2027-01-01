@@ -14,8 +14,8 @@ import './ui/menus.css';
 import { createNoticesMenu } from './ui/noticesMenu.js';
 import * as THREE from 'three';
 import { feel } from './config/feel.ts';
-import { debug } from './config/debug.js';
-import { ui } from './config/ui.js';
+import { debug } from './config/debug.ts';
+import { ui } from './config/ui.ts';
 import { startLoop } from './core/loop.ts';
 import { createIdleSaver } from './core/idleSaver.ts';
 import { Input } from './core/input.ts';
@@ -27,7 +27,7 @@ import { createHud } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
 import { createRadioTicker } from './ui/radioTicker.js';
 import { tapeWear } from './audio/mallMusic.js';
-import { buildMinimapPlan, minimapState } from './game/minimapPlan.js';
+import { buildMinimapPlan, minimapState } from './game/minimapPlan.ts';
 import { createDamageIndicatorQueue } from './ui/damageDirection.js';
 import { weapons, melee as meleeWeapons } from './config/weapons.ts';
 import { createViewmodel } from './weapons/viewmodel.js';
@@ -40,21 +40,22 @@ import type { FinaleStage } from './audio/scoreSelect.ts';
 import { paClips } from './audio/paClips.js';
 import { sfxClips } from './audio/sfxClips.js';
 import { createSettings, hasSavedSettings, readSavedSetting } from './game/settings.ts';
-import { debugModeOn } from './game/debugMode.js';
+import { debugModeOn } from './game/debugMode.ts';
 import { createRangeReadout } from './ui/rangeReadout.js';
 import { createBenchFormView } from './ui/benchForm.js';
 import { createMovementReadout } from './ui/movementReadout.js';
-import { settingPresets } from './config/settings.js';
+import { settingPresets } from './config/settings.ts';
 import { createSettingsMenu } from './ui/settingsMenu.js';
 import { createControlsMenu } from './ui/controlsMenu.js';
 import { createGame } from './game/createGame.ts';
 import type { GameMap, GameRunSummary } from './game/createGame.ts';
 import type { ZombieLike } from './game/events.ts';
-import type { PowerUpEffect, PowerUpPickup } from './game/powerUps.ts';
+import type { PowerUpPickup } from './game/powerUps.ts';
+import type { IncentiveEffect } from './game/incentiveEffects.ts';
 import { tierById, tierOf, renewalsOf, attachmentsOf } from './weapons/upgrades.ts';
 import { upgrades } from './config/upgrades.ts';
 import { gunStyle } from './config/gunStyle.js';
-import { buildOf, qualityById, workshopStuffings } from './config/workshop.js';
+import { buildOf, qualityById, stuffingById } from './config/workshop.ts';
 import { PRICE_CATEGORIES } from './game/pricing.ts';
 import type { PriceCategory } from './game/pricing.ts';
 import { createSaleTagView } from './fx/saleTagView.js';
@@ -74,13 +75,13 @@ import { createKioskSpectacle } from './fx/kioskSpectacle.js';
 import { createVanLights } from './fx/vanLights.js';
 import { createBossRushShow } from './fx/bossRushShow.js';
 import { closingTime } from './config/closingTime.ts';
-import { arenas as arenaConfig, arenaById } from './config/arenas.js';
+import { arenas as arenaConfig, arenaById } from './config/arenas.ts';
 import { bossRush } from './config/bossRush.ts';
 import { createLightPool, collectPointLights } from './fx/lightPool.js';
 import { batchStatic, freezeStatic, movedWhileFrozen } from './world/staticBatch.js';
 import { sheenEnvironment, applyMetalSheen, applyMetalSheenTracked, scaleMetalSheen } from './fx/metalSheen.js';
-import { createAutoGraphics } from './game/autoGraphics.js';
-import { wireRunIntro } from './game/runIntro.js';
+import { createAutoGraphics } from './game/autoGraphics.ts';
+import { wireRunIntro } from './game/runIntro.ts';
 import { atmosphere } from './config/environment.js';
 import { createPostProcessing } from './fx/postProcessing.js';
 import { createZoneGrading, gradeZoneAt } from './fx/zoneGrading.js';
@@ -92,14 +93,14 @@ import { createIncrementalWarmupZombies } from './zombies/warmupModels.js';
 import { look } from './config/look.js';
 import { powerUps } from './config/powerUps.ts';
 import { createCareerStats } from './game/careerStats.ts';
-import { createSkinSave } from './game/skinSave.js';
+import { createSkinSave } from './game/skinSave.ts';
 import { createLocker } from './ui/locker.js';
-import { createChallengePins } from './game/challengePins.js';
+import { createChallengePins } from './game/challengePins.ts';
 import { createChallengeBoard } from './ui/challengeBoard.js';
 import { connectChallengeTracker } from './ui/challengeTracker.js';
-import { createGuideSave } from './game/guideSave.js';
+import { createGuideSave } from './game/guideSave.ts';
 import { createGuideScreen } from './ui/guide.js';
-import { guide as guideCfg } from './config/guide.js';
+import { guide as guideCfg } from './config/guide.ts';
 import { fonts } from './config/fonts.js';
 import { waitForFonts } from './core/fontsReady.ts';
 
@@ -176,7 +177,7 @@ const viewmodel = createViewmodel(Object.values(weapons), meleeWeapons.boxCutter
 });
 const postProcessing = createPostProcessing({ renderer, scene, camera, viewmodel });
 
-// DEBUG MODE (config/debug.js): off for players; on for the dev server, an address ending in ?debug, or the saved Settings switch.
+// DEBUG MODE (config/debug.ts): off for players; on for the dev server, an address ending in ?debug, or the saved Settings switch.
 // Decided once, here: the test range is built with the map.
 const savedDebugMode = readSavedSetting('debugMode');
 const debugOn = debugModeOn({ dev: import.meta.env.DEV, search: location.search, saved: typeof savedDebugMode === 'boolean' ? savedDebugMode : undefined });
@@ -252,7 +253,7 @@ function buttonLabel(action: string): string {
 const DEG_TO_RAD = Math.PI / 180;
 
 // Debug keys (raw key codes are only used here, never in gameplay). Run by the game each live tick, just before the
-// player moves. config/debug.js lists the keys; each press becomes g.debug.run(id) (game/debugCommands.js).
+// player moves. config/debug.ts lists the keys; each press becomes g.debug.run(id) (game/debugCommands.js).
 // (The window's own key is handled below, so it also works on the title and pause screens, not just while playing.)
 const browserOnly = new Set(['panel', 'benchmark']); // (handled by the keydown listener below, on any screen)
 const debugCodes = [...new Set(debug.commands.filter((c) => !browserOnly.has(c.id)).map((c) => c.key))];
@@ -266,7 +267,7 @@ function handleDebugKeys() {
   }
 }
 
-// Settings (config/settings.js is the list; changes apply to the game and are saved in the browser).
+// Settings (config/settings.ts is the list; changes apply to the game and are saved in the browser).
 // Created after the HUD and sound so each setting's apply() can reach them.
 // The light pool (fx/lightPool.js): on lower Graphics settings a few real lights follow the camera round the map's lamps.
 const lightPool = createLightPool({ scene, sources: collectPointLights(map.group, g.arena?.group) });
@@ -744,12 +745,11 @@ const upgradeBuildScratch: { color: number; accent: number | null; label: string
 const upgradeRowScratch: { renewals: number; build: typeof upgradeBuildScratch | null; slots: typeof upgradeSlotsScratch } = {
   renewals: 0, build: null, slots: upgradeSlotsScratch,
 };
-const powerUpsScratch: { pickup: PowerUpPickup | null; effects: PowerUpEffect[] | null } = { pickup: null, effects: null };
+const powerUpsScratch: { pickup: PowerUpPickup | null; effects: IncentiveEffect[] | null } = { pickup: null, effects: null };
 const menuLabelsScratch = { confirm: '', back: '', move: '', switch: '' };
 const pocketsKeysScratch = { lethal: '', tactical: '' };
 const emptyClosingMarkers = {};
 const stragglersScratch: Array<{ x: number; z: number; floor: number }> = [];
-const stuffingsById = workshopStuffings as Record<string, { color?: number; name?: string } | undefined>;
 const heartColorsById = gunStyle.heart.colors as Record<string, number | undefined>;
 const isPriceCategory = (kind: string): kind is PriceCategory => (PRICE_CATEGORIES as readonly string[]).includes(kind);
 
@@ -899,9 +899,10 @@ function render(alpha: number, frameTime: number) {
     const build = buildOf(mods), fitted = attachmentsOf(mods);
     upgradeRowScratch.renewals = renewalsOf(mods);
     if (build) {
-      upgradeBuildScratch.color = stuffingsById[build.stuffing]?.color ?? 0xffffff;
+      const stuffing = stuffingById(build.stuffing);
+      upgradeBuildScratch.color = stuffing?.color ?? 0xffffff;
       upgradeBuildScratch.accent = heartColorsById[build.heart] ?? null;
-      upgradeBuildScratch.label = `${qualityById(build.quality)?.name ?? ''} ${stuffingsById[build.stuffing]?.name ?? ''}`.trim();
+      upgradeBuildScratch.label = `${qualityById(build.quality)?.name ?? ''} ${stuffing?.name ?? ''}`.trim();
       upgradeRowScratch.build = upgradeBuildScratch;
     } else {
       upgradeRowScratch.build = null;
@@ -1056,7 +1057,7 @@ const loop = startLoop({
   render,
 });
 
-// Idle saver (core/idleSaver.js, config/idle.js): while nobody is playing (title, pause and results screens) the game draws
+// Idle saver (core/idleSaver.js, config/idle.ts): while nobody is playing (title, pause and results screens) the game draws
 // slowly, then stops, and suspends its audio. Never during a live run, a benchmark, or the first launch's graphics measurement
 // (unless that window is hidden, when the measurement is skipping frames anyway).
 const idleSaver = createIdleSaver({

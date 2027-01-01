@@ -67,7 +67,7 @@ test('late hours (the horror layer\'s decay) multiply onto each area\'s grade: a
 });
 
 test('Zone lighting is a costed Graphics setting every preset sets, and it writes look.runtime', async () => {
-  const { settingDefs, settingPresets } = await import('../src/config/settings.js');
+  const { settingDefs, settingPresets } = await import('../src/config/settings.ts');
   const entry = settingDefs.find((s) => s.id === 'zoneGrading');
   assert.equal(entry.tab, 'Graphics');
   assert.ok(entry.cost);

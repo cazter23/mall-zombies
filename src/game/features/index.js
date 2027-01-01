@@ -53,8 +53,8 @@ const builders = {
   nightSafe: buildNightSafe,
   escapeVan: buildEscapeVan,
   returnsDesk: buildReturnsDesk,
-  lostProperty: buildLostProperty, // one piece of lost property to find and log (config/lostFound.js)
-  refundSign: buildRefundSign, // a NO REFUNDS floor sign to shoot: step 1 of the Return to Sender quest (config/returnQuest.js)
+  lostProperty: buildLostProperty, // one piece of lost property to find and log (config/lostFound.ts)
+  refundSign: buildRefundSign, // a NO REFUNDS floor sign to shoot: step 1 of the Return to Sender quest (config/returnQuest.ts)
 };
 
 export const FEATURE_KINDS = Object.keys(builders);

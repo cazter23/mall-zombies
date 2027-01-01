@@ -1,4 +1,4 @@
-// The idle saver (core/idleGovernor.js decides, core/idleSaver.js acts, core/loop.js obeys, config/idle.js is the numbers):
+// The idle saver (core/idleGovernor.js decides, core/idleSaver.js acts, core/loop.js obeys, config/idle.ts is the numbers):
 // while the game is not running it draws slowly, then stops and mutes, and any input wakes it. Never during a live run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,8 +6,8 @@ import './helpers/headlessGame.js'; // (first: it stubs the browser globals sett
 import { startLoop } from '../src/core/loop.ts';
 import { createIdleGovernor } from '../src/core/idleGovernor.ts';
 import { createIdleSaver } from '../src/core/idleSaver.ts';
-import { idle } from '../src/config/idle.js';
-import { settingDefs } from '../src/config/settings.js';
+import { idle } from '../src/config/idle.ts';
+import { settingDefs } from '../src/config/settings.ts';
 
 const cfg = () => structuredClone(idle);
 

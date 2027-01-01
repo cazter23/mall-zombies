@@ -1,6 +1,6 @@
 // =============================================================================
 // GRAB-A-GUN's CABINET (the machine itself is the map feature kind 'clawMachine', game/features/clawMachine.js; numbers in
-// config/clawMachine.js). A hot-pink arcade claw machine against a wall, built from blocks like the RESTOCK-O-MATIC
+// config/clawMachine.ts). A hot-pink arcade claw machine against a wall, built from blocks like the RESTOCK-O-MATIC
 // (mall/restockMachine.js):
 //   base      the screen (live: the feature writes the lanes, the timer, the prize), the big red DROP button, a coin door, the
 //             prize chute (a hinged flap and a tray) and a kick plate with the small print; Sunny on both sides
@@ -29,7 +29,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { clawMachine } from '../../config/clawMachine.js';
+import { clawMachine } from '../../config/clawMachine.ts';
 import { drawType } from '../../world/typeKit.js';
 import { printedMaterial } from '../../world/mapKit.js';
 

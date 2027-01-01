@@ -1,9 +1,9 @@
-// Settings presets (config/settings.js settingPresets): every preset only sets real settings of its own tab, to values
+// Settings presets (config/settings.ts settingPresets): every preset only sets real settings of its own tab, to values
 // those settings accept (inside a slider's range, one of a select's options, a boolean for a toggle).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
-import { settingDefs, settingPresets, settingsTabs, nativeRenderRatio } from '../src/config/settings.js';
+import { settingDefs, settingPresets, settingsTabs, nativeRenderRatio } from '../src/config/settings.ts';
 
 test('every preset sets real settings of its own tab to values they accept', () => {
   for (const [tab, presets] of Object.entries(settingPresets)) {

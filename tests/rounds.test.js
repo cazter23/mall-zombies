@@ -4,9 +4,9 @@ import { createRounds } from '../src/game/rounds.ts';
 import { zombieCountForRound, economy } from '../src/config/economy.ts';
 import { menuDom } from './helpers/menuDom.js';
 import { headlessGame } from './helpers/headlessGame.js';
-import { hasStatNumber } from '../src/config/effectWords.js';
+import { hasStatNumber } from '../src/config/effectWords.ts';
 import { bindings, buttonLabels } from '../src/config/controls.ts';
-import { createClockIn } from '../src/game/clockIn.js';
+import { createClockIn } from '../src/game/clockIn.ts';
 import { createEvents } from '../src/game/events.ts';
 
 test('remainingInWave tracks remaining zombies accurately and reflects break quota', () => {

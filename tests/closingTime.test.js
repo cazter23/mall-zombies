@@ -4,19 +4,19 @@ import { Scene, Vector3 } from 'three';
 import { dt, headlessGame, snapshot } from './helpers/headlessGame.js';
 import { bossTypes, bossTiming, bossVouchers } from '../src/config/bosses.ts';
 import { closingTime } from '../src/config/closingTime.ts';
-import { returnQuest } from '../src/config/returnQuest.js';
+import { returnQuest } from '../src/config/returnQuest.ts';
 import { CAREER_STATS_KEY, CAREER_STATS_VERSION, createCareerStats } from '../src/game/careerStats.ts';
 import { chooseBossSchedule } from '../src/game/bossDirector.ts';
-import { getDeathReport, deathReports } from '../src/config/deathReports.js';
+import { getDeathReport, deathReports } from '../src/config/deathReports.ts';
 import { economy, zombieCountForRound, zombieHealthFor } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.ts';
-import { hazards } from '../src/config/hazards.js';
+import { hazards } from '../src/config/hazards.ts';
 import { dealHazardDamage } from '../src/game/features/hazards.js';
 import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import { withTier } from '../src/weapons/upgrades.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { workshopRitual } from '../src/config/workshop.js';
+import { workshopRitual } from '../src/config/workshop.ts';
 import { powerUps as pickupConfig } from '../src/config/powerUps.ts';
 import { parkingLot } from '../src/config/parkingLot.js';
 import { overlapsSolid, rampHeightAt } from '../src/world/collision.ts';
@@ -905,7 +905,7 @@ test('win receipt offers both choices, then restores the death receipt for an ov
   press('KeyF', holdTicks);
 
   const { document } = menuDom();
-  let clock = 0; // ms (the receipt ignores keys and controller buttons for a moment after it appears: config/settings.js menuFeel)
+  let clock = 0; // ms (the receipt ignores keys and controller buttons for a moment after it appears: config/settings.ts menuFeel)
   const screens = createScreens({ now: () => clock });
   const button = (action) => document.querySelector(`[data-action="${action}"]`);
   const heading = document.querySelector('.receipt-shift-heading');

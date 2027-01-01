@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { feel } from '../src/config/feel.ts';
-import { hazards } from '../src/config/hazards.js';
+import { hazards } from '../src/config/hazards.ts';
 import { receiptLinesFor } from '../src/ui/screens.js';
 
 function atCustomerService(testContext, options) {

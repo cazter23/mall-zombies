@@ -377,7 +377,7 @@ export const closingTime: ClosingTimeConfig = {
   },
   returnsDesk: {
     name: 'Returns Desk', weaponId: 'returnToSender', ammoName: 'Return to Sender ammo',
-    // (The desk no longer sells the gun or waits for the duties: the Return quest issues it, config/returnQuest.js.)
+    // (The desk no longer sells the gun or waits for the duties: the Return quest issues it, config/returnQuest.ts.)
     refill: 'refill', equip: 'Equip Return to Sender for ammo', away: 'At Build-A-Blaster',
     busy: 'Finish switching weapons first', full: 'Ammo full',
     redirect: 'Return to Sender ammo is sold at the Returns Desk · Customer Service',

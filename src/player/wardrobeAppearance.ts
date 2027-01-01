@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { wardrobeLook } from '../config/wardrobe.js';
+import { wardrobeLook } from '../config/wardrobe.ts';
 import type { EventBus, WardrobeChangeEvent } from '../game/events.ts';
 
 // The wool tile is generated once per viewmodel/body. A wavy braid and fine ribs read as cable knit.

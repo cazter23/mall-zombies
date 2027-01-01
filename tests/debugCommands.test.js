@@ -1,4 +1,4 @@
-// The debug keys (config/debug.js `commands` -> game/debugCommands.js): one table of keys, run as plain functions on the
+// The debug keys (config/debug.ts `commands` -> game/debugCommands.js): one table of keys, run as plain functions on the
 // real game. Checked: the table (unique keys, none clashing with gameplay, every id implemented), every command's effect
 // in the real game/mall, god mode and the window state surviving Play again, and the debug window (ui/debugPanel.js).
 // Also DEBUG MODE (game/debugMode.js): off for players, and the mall's light does not depend on the test range it builds.
@@ -6,17 +6,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { menuDom } from './helpers/menuDom.js';
-import { debug, keyLabel } from '../src/config/debug.js';
+import { debug, keyLabel } from '../src/config/debug.ts';
 import { bindings } from '../src/config/controls.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentsOf, withAttachment } from '../src/weapons/upgrades.ts';
-import { createDebugCommands } from '../src/game/debugCommands.js';
+import { createDebugCommands } from '../src/game/debugCommands.ts';
 import { createDebugPanel } from '../src/ui/debugPanel.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
-import { debugModeOn } from '../src/game/debugMode.js';
+import { debugModeOn } from '../src/game/debugMode.ts';
 import * as THREE from 'three';
 
 const WALL_GUNS = Object.keys(weapons).filter((id) => id !== 'stapleGun');

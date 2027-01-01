@@ -25,8 +25,8 @@
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
-import { workshopRitual } from '../src/config/workshop.js';
-import { clawMachine } from '../src/config/clawMachine.js';
+import { workshopRitual } from '../src/config/workshop.ts';
+import { clawMachine } from '../src/config/clawMachine.ts';
 
 const tiers = (gun, count) => Array.from({ length: count }, () => ({ type: 'tier', gun }));
 

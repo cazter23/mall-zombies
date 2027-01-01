@@ -1,4 +1,4 @@
-// GRAB-A-GUN, the claw machine (game/features/clawMachine.js, its cabinet maps/mall/clawCabinet.js, config/clawMachine.js),
+// GRAB-A-GUN, the claw machine (game/features/clawMachine.js, its cabinet maps/mall/clawCabinet.js, config/clawMachine.ts),
 // played through REAL input in the headless game: the odds, the timed press (keyboard and controller), payment, and that a
 // grab can never hang or leave anything behind (walking away, death, Play again).
 import test from 'node:test';
@@ -6,19 +6,19 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { rollCapsules, sweepPosition, laneAt, sweepSeconds, prizePool, describeCarried, plushChanceFor, takeOutcome } from '../src/game/features/clawMachine.js';
-import { clawMachine as cfg } from '../src/config/clawMachine.js';
+import { clawMachine as cfg } from '../src/config/clawMachine.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { bossVouchers } from '../src/config/bosses.ts';
 import { createWallet } from '../src/game/wallet.ts';
-import { createFlashSales } from '../src/game/flashSales.js';
+import { createFlashSales } from '../src/game/flashSales.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
 import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentFits, attachmentsOf, withAttachment } from '../src/weapons/upgrades.ts';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.js';
-import { workshopRitual, buildOf } from '../src/config/workshop.js';
+import { workshopRitual, buildOf } from '../src/config/workshop.ts';
 
 // A small seeded random (tests pass it to the pure functions; Math.random is never seeded).
 function seeded(seed) {

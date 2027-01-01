@@ -59,6 +59,57 @@ import type { GuardBehavior } from '../src/zombies/bosses/guard.ts';
 import type { ManagerBehavior } from '../src/zombies/bosses/manager.ts';
 import { createGame } from '../src/game/createGame.ts';
 import type { CreateGameOptions, GameHud, GameInstance, GameSound, GameState, GameViewmodel } from '../src/game/createGame.ts';
+import { ARENA_IDS, arenaById, arenas } from '../src/config/arenas.ts';
+import { CAREER_STATS_VERSION } from '../src/config/careerStats.ts';
+import { challengeBoard } from '../src/config/challengeBoard.ts';
+import { clawMachine } from '../src/config/clawMachine.ts';
+import { getDeathReport } from '../src/config/deathReports.ts';
+import { debug, keyLabel } from '../src/config/debug.ts';
+import { describeEffects, fillSize, hasStatNumber, sizeWord } from '../src/config/effectWords.ts';
+import { guideEntries, guideEntry, guideEntryId, guideStage } from '../src/config/guide.ts';
+import { hazards } from '../src/config/hazards.ts';
+import { idle } from '../src/config/idle.ts';
+import { impacts } from '../src/config/impacts.ts';
+import { kiosk, pickFor, productOf, stockFor } from '../src/config/kiosk.ts';
+import { lostFound, lostItem } from '../src/config/lostFound.ts';
+import { minimap } from '../src/config/minimap.ts';
+import { perf } from '../src/config/performance.ts';
+import { returnLabel, returnQuest } from '../src/config/returnQuest.ts';
+import type { AutoGraphicsConfig, SettingPresetsConfig } from '../src/config/settings.ts';
+import { shutterFinish, shutters } from '../src/config/shutters.ts';
+import { challengeText, gunSkin, skins } from '../src/config/skins.ts';
+import { spatialAudio } from '../src/config/spatialAudio.ts';
+import { ui } from '../src/config/ui.ts';
+import { wardrobeItems, wardrobeSlots } from '../src/config/wardrobe.ts';
+import {
+  buildOf,
+  certificateSubtitle,
+  comboName,
+  gunLabel,
+  heartBlockReason,
+  paLine,
+  qualityFor,
+  stuffingBlurb,
+  stuffingById,
+  workshopRitual,
+} from '../src/config/workshop.ts';
+import { debugModeOn } from '../src/game/debugMode.ts';
+import { pickPaLine } from '../src/game/announcer.ts';
+import { createAutoGraphics } from '../src/game/autoGraphics.ts';
+import { createChallengePins } from '../src/game/challengePins.ts';
+import { LOST_FOUND_PIN, catalogEntry, challengeCatalog } from '../src/game/challengeCatalog.ts';
+import { createGuideSave } from '../src/game/guideSave.ts';
+import { createSkinSave } from '../src/game/skinSave.ts';
+import { createSkins } from '../src/game/skins.ts';
+import { createWardrobe } from '../src/game/wardrobe.ts';
+import { createSecondChance } from '../src/game/secondChance.ts';
+import { createRungUp } from '../src/game/rungUp.ts';
+import { createFloorPickups, pickupDirection } from '../src/game/floorPickups.ts';
+import { equipmentPower } from '../src/game/equipment/equipmentDamage.ts';
+import { buildMinimapPlan } from '../src/game/minimapPlan.ts';
+import { createFlashSales } from '../src/game/flashSales.ts';
+import { createChallenges } from '../src/game/challenges.ts';
+import { createDebugCommands } from '../src/game/debugCommands.ts';
 
 interface TsConfigShape {
   compilerOptions: {
@@ -278,4 +329,135 @@ test('Phase 5 TypeScript modules interoperate with strict types at compile and r
   });
   assert.equal(typeof checkCreateGameSignature, 'function');
   assert.equal(typeof checkSeamTypes, 'function');
+});
+
+test('Phase 7 config TypeScript modules interoperate with strict types and stay runtime-mutable', () => {
+  // 7A: gameplay & system configs
+  assert.equal(arenaById(ARENA_IDS[0])?.id, arenas.list[0].id);
+  assert.equal(getDeathReport({ type: 'hazard', id: 'fountain' }).cause.includes('fountain'), true);
+  assert.equal(getDeathReport({ type: 'hazard' }).cause, getDeathReport({ type: 'hazard', id: 'unknown' }).cause);
+  assert.equal(keyLabel('Backquote'), '`');
+  assert.equal(sizeWord(1.25), 'noticeably');
+  assert.equal(sizeWord(Number.NaN), 'much');
+  assert.equal(fillSize('Reloads {size} faster', 1.25), 'Reloads noticeably faster');
+  assert.deepEqual(
+    describeEffects([{ effect: 'reload', text: 'Reloads {size} faster' }, { text: 'No number', good: false }], { reload: 1.5 }),
+    [{ text: 'Reloads much faster', good: true }, { text: 'No number', good: false }],
+  );
+  assert.equal(hasStatNumber('25% faster'), true);
+  assert.equal(hazards.fountain.id, 'fountain');
+  assert.equal(hazards.projector.id, 'projector');
+  assert.ok(impacts.maxMarks > 0);
+  assert.ok(perf.collisionGrid.cellSize > 0);
+  assert.equal(shutterFinish('startShutter').profile, 'rattly');
+  assert.ok(shutters.opening.profiles.rattly.rollInterval > 0);
+  assert.ok(ui.weaponRoles.stapleGun.length > 0);
+
+  // Runtime-mutable configs stay writable (settings / debug write to them live)
+  const prevSpatialMode = spatialAudio.mode;
+  spatialAudio.mode = 'speakers';
+  spatialAudio.mode = prevSpatialMode;
+  const prevIdleDelay = idle.delay;
+  idle.delay = 'short';
+  idle.delay = prevIdleDelay;
+  const prevShowMarkers = debug.showMarkers;
+  debug.showMarkers = !prevShowMarkers;
+  debug.showMarkers = prevShowMarkers;
+  const checkSettingsConfigTypes = (a: AutoGraphicsConfig | null, p: SettingPresetsConfig | null) => ({ a, p });
+  assert.equal(checkSettingsConfigTypes(null, null).a, null);
+
+  // 7B: feature, progression & UI configs
+  assert.equal(CAREER_STATS_VERSION, 2);
+  assert.ok(challengeBoard.maxPins >= 1);
+  assert.ok(clawMachine.lanes >= 3);
+  assert.ok(guideEntries.length > 0);
+  const shoplifterGuide = guideEntry('shoplifter');
+  assert.ok(shoplifterGuide);
+  assert.equal(guideEntryId(zombieTypes.shoplifter), 'shoplifter');
+  assert.equal(guideStage(shoplifterGuide, { seen: true, kills: shoplifterGuide.tipAt }), 3);
+  assert.ok(productOf(stockFor(kiosk.openingRound)[0]));
+  assert.equal(typeof pickFor(kiosk.openingRound), 'string');
+  assert.equal(lostItem(lostFound.items[0].id)?.id, lostFound.items[0].id);
+  assert.ok(minimap.corner.size > 0);
+  assert.ok(returnLabel(Object.keys(returnQuest.labels)[0]));
+  const starterSkin = gunSkin('stapleGun', skins.stapleGun[0].id);
+  assert.ok(starterSkin);
+  assert.ok(challengeText(starterSkin.challenge, 'Staple Gun').includes('Staple Gun'));
+  assert.equal(wardrobeSlots.head, 'Head');
+  assert.equal(wardrobeItems.paperHat.slot, 'head');
+  assert.ok(stuffingById('smoothie')?.color);
+  assert.equal(stuffingById('unknown'), undefined);
+  assert.ok(stuffingBlurb('smoothie').includes('noticeably'));
+  assert.equal(heartBlockReason('reload', { fuel: true }), 'No reload');
+  assert.equal(comboName({ stuffing: 'smoothie', heart: 'headshot' }), 'Brain Freeze');
+  assert.equal(qualityFor(0).id, workshopRitual.qualities[0].id);
+  const sampleBuild = { name: 'Gerald', stuffing: 'smoothie', heart: 'headshot', quality: 'regular' };
+  assert.equal(buildOf([{ id: 'build', build: sampleBuild }])?.name, 'Gerald');
+  assert.equal(gunLabel({ name: 'Nail Gun', modList: [{ id: 'build', build: sampleBuild }] }), 'Gerald · Nail Gun');
+  assert.equal(certificateSubtitle('Extra Stuffed', 'Nail Gun'), 'an Extra Stuffed Nail Gun');
+  assert.equal(paLine(workshopRitual.pa.collect, { name: 'Gerald' }).text.includes('Gerald'), true);
+});
+
+test('Phase 8 src/game TypeScript modules interoperate with strict types at compile and runtime', () => {
+  assert.equal(debugModeOn({ dev: false, search: '?debug', saved: false }), true);
+  assert.equal(debugModeOn({ dev: false, search: '', saved: false }), false);
+  assert.equal(pickPaLine(['One', 'Two'], () => 0), 'One');
+  assert.equal(pickPaLine([]), '');
+
+  const autoGfx = createAutoGraphics({ firstLaunch: true, choose: () => {} });
+  assert.equal(autoGfx.done, false);
+
+  const pins = createChallengePins({ storage: null });
+  assert.equal(pins.ids.length, 0);
+  const categories = challengeCatalog();
+  assert.ok(categories.length >= 2);
+  assert.ok(catalogEntry(LOST_FOUND_PIN));
+
+  const guideSave = createGuideSave({ storage: null });
+  assert.equal(guideSave.found('badge'), false);
+
+  const skinSave = createSkinSave({ storage: null });
+  const skinStore = createSkins({ save: skinSave });
+  assert.equal(skinStore.skinFor('stapleGun'), 'default');
+
+  const bus = createEvents();
+  const stats = createPlayerStats();
+  const wallet = createWallet();
+  const wardrobe = createWardrobe({ stats, player: { sprintMeter: 1 }, events: bus });
+  wardrobe.buy('paperHat');
+  assert.equal(wardrobe.wearing('head'), 'paperHat');
+
+  const secondChance = createSecondChance({
+    health: { revive: () => {} },
+    zombies: { staggerNearby: () => {} },
+    player: { position: new THREE.Vector3(), height: 1.8 },
+    events: bus,
+  });
+  assert.equal(secondChance.status, 'available');
+
+  const rungUp = createRungUp({ events: bus, wallet });
+  rungUp.dispose();
+
+  const floor = createFloorPickups([new THREE.Box3(new THREE.Vector3(-5, -1, -5), new THREE.Vector3(5, 0, 5))]);
+  assert.ok(floor.findPosition(new THREE.Vector3(0, 0.5, 0)));
+  const dir = pickupDirection(
+    { position: new THREE.Vector3(0, 0, 0), yaw: 0 },
+    new THREE.Vector3(0, 0, -5),
+    { floorGap: 2, up: 'Up', down: 'Down' },
+  );
+  assert.equal(dir.meters, 5);
+
+  assert.ok(equipmentPower(1) > 0);
+  assert.equal(buildMinimapPlan({ zones: {}, doors: [] }), null);
+
+  const pricing = createPricing();
+  const sales = createFlashSales({ pricing, events: bus, random: () => 0 });
+  assert.equal(sales.active, null);
+  sales.restore({ untilNext: 2, pending: null, active: null });
+  assert.equal(sales.serialize().untilNext, 2);
+
+  const challenges = createChallenges({ save: skinSave, events: bus, state: { assisted: false, over: false } });
+  assert.equal(challenges.serialize().earned.length, 0);
+
+  assert.equal(typeof createDebugCommands, 'function');
 });

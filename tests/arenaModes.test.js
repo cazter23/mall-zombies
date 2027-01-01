@@ -1,17 +1,17 @@
-// ARENA SURVIVAL (config/arenas.js, maps/mall/arenas.js, g.setArena; the plan: docs/archive/arena-modes-plan.md): a run locked in one
+// ARENA SURVIVAL (config/arenas.ts, maps/mall/arenas.js, g.setArena; the plan: docs/archive/arena-modes-plan.md): a run locked in one
 // part of the mall. Each arena starts in the right place, its exits never open, zombies spawn only there and reach you, its
 // fixtures work, Save & Quit keeps the arena, and a whole-mall run is exactly what it was.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
-import { arenas, ARENA_IDS } from '../src/config/arenas.js';
+import { arenas, ARENA_IDS } from '../src/config/arenas.ts';
 import { featuresOf } from '../src/game/features/index.js';
 import * as THREE from 'three';
 import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { clawMachine as clawCfg } from '../src/config/clawMachine.js';
+import { clawMachine as clawCfg } from '../src/config/clawMachine.ts';
 
 function memoryStorage() {
   const items = new Map();

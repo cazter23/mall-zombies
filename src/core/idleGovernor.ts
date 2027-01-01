@@ -1,7 +1,7 @@
 // =============================================================================
 // IDLE GOVERNOR: the decision half of the idle saver (core/idleSaver.js does the browser half). Pure: no timers, no DOM.
 // It is told what happened ("an input", "the window lost focus") and the time, and says which stage the game should be in:
-//   'awake' | 'dim' | 'asleep'    (thresholds: config/idle.js, read live so the settings menu takes effect at once)
+//   'awake' | 'dim' | 'asleep'    (thresholds: config/idle.ts, read live so the settings menu takes effect at once)
 //
 //   const idleGovernor = createIdleGovernor({ config, eligible: () => bool, onChange: (stage, previous) => {} })
 //   touch(now)             an input happened (ignored while the window is not focused: hovering over it is not playing it)
@@ -11,21 +11,17 @@
 // so the countdown begins the moment the game stops running.
 // =============================================================================
 
+import type { IdleConfig, IdleDelayConfig } from '../config/idle.ts';
+
 export type IdleStage = 'awake' | 'dim' | 'asleep';
 
-export interface IdleDelay {
-  dim: number;
-  sleep: number;
-}
+export type IdleDelay = IdleDelayConfig;
 
-export interface IdleGovernorConfig {
-  enabled: boolean;
+/** The idle config pieces the governor reads (the delay name is looked up live, with `normal` as the fallback). */
+export type IdleGovernorConfig = Pick<IdleConfig, 'enabled'> & {
   delay: string;
-  delays: {
-    normal: IdleDelay;
-    [name: string]: IdleDelay;
-  };
-}
+  delays: Record<string, IdleDelayConfig>;
+};
 
 export interface IdleGovernorOptions {
   config: IdleGovernorConfig;

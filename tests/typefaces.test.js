@@ -69,7 +69,7 @@ test('every bundled family ships with its licence: the full text in src/fonts/li
 
 test('no module writes a raw font string: text asks for a role', () => {
   // HUD / minimap text (DOM + the minimap canvas) is outside the 3D-world type system.
-  const allowed = new Set(['src/config/typefaces.js', 'src/config/fonts.js', 'src/config/minimap.js', 'src/world/typeKit.js', 'src/ui/minimap.js']);
+  const allowed = new Set(['src/config/typefaces.js', 'src/config/fonts.js', 'src/config/minimap.ts', 'src/world/typeKit.js', 'src/ui/minimap.js']);
   const generic = /\b(Arial|Helvetica|Georgia|Times New Roman|Courier|Comic Sans|Impact|Trebuchet|monospace|sans-serif|cursive|Segoe)\b/;
   const names = Object.keys(families).map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   const literal = new RegExp(`['"\`][^'"\`\\n]*(\\d+px\\s|"(${names})")`);

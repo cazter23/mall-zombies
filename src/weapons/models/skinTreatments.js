@@ -1,5 +1,5 @@
 // =============================================================================
-// SKIN TREATMENTS: the shared glow and motion of slot 3 (feat) skins. A skin's `treatment` (config/skins.js, numbers in skinTreatments)
+// SKIN TREATMENTS: the shared glow and motion of slot 3 (feat) skins. A skin's `treatment` (config/skins.ts, numbers in skinTreatments)
 // lights the meshes painted in one palette ROLE with emissive light and animates it from the model's own animate(): no lights, no new
 // meshes (so no draw calls). Four kinds, shared by all eleven feat skins:
 //   pulse      the role breathes, all together
@@ -14,7 +14,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { gunSkin } from '../../config/skins.js';
+import { gunSkin } from '../../config/skins.ts';
 import { gunPaletteKeys } from '../../config/gunPalettes.js';
 import { resolveGunColors } from '../skinPalette.js';
 

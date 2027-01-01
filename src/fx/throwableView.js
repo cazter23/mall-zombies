@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { buildProductModel } from '../world/kioskProducts.js';
 import { applyMetalSheen } from './metalSheen.js';
-import { kiosk } from '../config/kiosk.js';
+import { kiosk } from '../config/kiosk.ts';
 
 const MODEL_IDS = { bottle: 'sodaBomb', cake: 'sparklerCake', card: 'glitterBomb', sentry: 'sentry' };
 const SPUTTER_SECONDS = kiosk.spectacle.sentry.sputterSeconds; // the Sentry's last seconds: its batteries going

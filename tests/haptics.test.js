@@ -5,7 +5,7 @@ import { createEvents } from '../src/game/events.ts';
 import { createHaptics } from '../src/core/haptics.ts';
 import { createGamepad } from '../src/core/gamepad.ts';
 import { haptics as defaults } from '../src/config/haptics.ts';
-import { settingDefs } from '../src/config/settings.js';
+import { settingDefs } from '../src/config/settings.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { Input } from '../src/core/input.ts';
 

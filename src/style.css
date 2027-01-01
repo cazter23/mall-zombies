@@ -2008,7 +2008,7 @@ kbd {
   }
 }
 
-/* Debug window (config/debug.js, ui/debugPanel.js): a small read-only list of the debug keys, never takes clicks */
+/* Debug window (config/debug.ts, ui/debugPanel.js): a small read-only list of the debug keys, never takes clicks */
 .debug-panel {
   position: fixed;
   top: 108px;

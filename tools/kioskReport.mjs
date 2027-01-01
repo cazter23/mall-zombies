@@ -4,10 +4,10 @@
 // equipment power, Soda Bomb kills by round and zombie type, the Sparkler Cake's burn, Bubble Wrap hits to death, the
 // SPIN-O-MATIC Sentry's damage a second against the Price Gun, damage per point against wall ammo, and every price as a share of
 // what a round pays (docs/economy-report.md). Run it before and after changing a price in economy.kiosk or a number in
-// config/kiosk.js; `npm run sim:economy -- --quick` then plays the bot with Kevin in its buy order (the 'kiosk' run set).
+// config/kiosk.ts; `npm run sim:economy -- --quick` then plays the bot with Kevin in its buy order (the 'kiosk' run set).
 // =============================================================================
 
-import { kiosk } from '../src/config/kiosk.js';
+import { kiosk } from '../src/config/kiosk.ts';
 import { economy, zombieHealthFor, zombieHealthForRound } from '../src/config/economy.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { weapons } from '../src/config/weapons.ts';

@@ -1,5 +1,5 @@
 // =============================================================================
-// ARENAS (Extra Modes: config/arenas.js; the plan: docs/archive/arena-modes-plan.md): what each arena adds to the mall, and the switch
+// ARENAS (Extra Modes: config/arenas.ts; the plan: docs/archive/arena-modes-plan.md): what each arena adds to the mall, and the switch
 // that turns one on. Nothing here is there in a normal run.
 //
 // Each arena's own fixtures are built into ITS OWN hidden group (userData.dynamic: the static batcher and freezer leave it
@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { createMapKit } from '../../world/mapKit.js';
 import { markCollidersChanged } from '../../world/collision.ts';
-import { arenas as config } from '../../config/arenas.js';
+import { arenas as config } from '../../config/arenas.ts';
 import { bossRush } from '../../config/bossRush.ts';
 import { upgrades } from '../../config/upgrades.ts';
 import { createMallProps } from './props.js';
@@ -160,7 +160,7 @@ export function buildArenas({ group, colliders, zones, areaUnlocks, spawnPoints,
       colliders: own,
       kit,
     };
-    // The fixtures: an arena-only RESTOCK-O-MATIC, Customer Service, wall guns, a WEAR-O-MATIC (each only where config/arenas.js has one).
+    // The fixtures: an arena-only RESTOCK-O-MATIC, Customer Service, wall guns, a WEAR-O-MATIC (each only where config/arenas.ts has one).
     const built = build(kit, arena);
     for (const feature of built) entry.features.push({ ...feature, arena: arena.id, zone: feature.zone ?? arena.zones[0] });
     list[arena.id] = entry;

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
-import { settingDefs, settingPresets } from '../src/config/settings.js';
+import { settingDefs, settingPresets } from '../src/config/settings.ts';
 import { atmosphere } from '../src/config/environment.js';
 import { createSettings } from '../src/game/settings.ts';
 

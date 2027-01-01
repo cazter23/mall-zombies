@@ -18,7 +18,9 @@
 // =============================================================================
 
 import { upgrades } from '../config/upgrades.ts';
-import { describeEffects } from '../config/effectWords.js';
+import { describeEffects } from '../config/effectWords.ts';
+import type { DescribedEffectLineConfig } from '../config/effectWords.ts';
+import type { WorkshopBuildConfig } from '../config/workshop.ts';
 import type {
   UpgradeAttachment,
   UpgradeAttachmentSlot,
@@ -41,27 +43,17 @@ export type {
 };
 
 /** A described upgrade line, upsides first. */
-export interface EffectLine {
-  text: string;
-  good: boolean;
-}
+export type EffectLine = DescribedEffectLineConfig;
 
 /** A Build-A-Blaster build stored on a mod. */
-export interface UpgradeBuild {
-  stuffing?: string | null;
-  [key: string]: unknown;
-}
+export type UpgradeBuild = WorkshopBuildConfig;
 
 /** A carried gun's upgrade/build mod (a gunStats.GunMod with the build shape). */
 export interface UpgradeMod extends GunMod {
   build?: UpgradeBuild;
 }
 
-/** The story/effects words for an upgrade's line. */
-export type DescribeEffects = (lines?: UpgradeLine[], effects?: UpgradeEffects) => EffectLine[];
-
 const config = upgrades;
-const describe: DescribeEffects = describeEffects;
 
 export const TIER_IDS: string[] = config.tiers.map((t) => t.id);
 
@@ -76,21 +68,21 @@ export function attachmentById(id: string): UpgradeAttachment {
   return config.attachments[id];
 }
 
-/** What an attachment does, in words: [{ text, good }] (upsides first). The numbers behind it are never shown (config/effectWords.js). */
+/** What an attachment does, in words: [{ text, good }] (upsides first). The numbers behind it are never shown (config/effectWords.ts). */
 export function attachmentLines(id: string): EffectLine[] {
   const a = attachmentById(id);
-  return describe(a.lines, a.effects);
+  return describeEffects(a.lines, a.effects);
 }
 
 /** What a warranty tier does, in words. */
 export function tierLines(id: string): EffectLine[] {
   const t = tierById(id);
-  return describe(t.lines, t.effects);
+  return describeEffects(t.lines, t.effects);
 }
 
 /** What a Warranty Renewal adds, in words. */
 export function renewalLines(): EffectLine[] {
-  return describe(config.renewals.lines, config.renewals.effects);
+  return describeEffects(config.renewals.lines, config.renewals.effects);
 }
 
 export function tierOf(mods: readonly UpgradeMod[] = []): string {
@@ -186,7 +178,7 @@ export function attachmentFits(base: WeaponDefinition, id: string): boolean {
 
 /**
  * A finished Build-A-Blaster gun's stat changes: its shots streak in the stuffing's colour, and the build itself powers the gun up by its
- * quality's `gun` effects (config/workshop.js qualities: damage, magazine), the same effects an Extended Warranty uses, so the two stack.
+ * quality's `gun` effects (config/workshop.ts qualities: damage, magazine), the same effects an Extended Warranty uses, so the two stack.
  */
 export function buildModifiers(base: WeaponDefinition, color: number, effects: UpgradeEffects = {}): GunStatModifier[] {
   const tracer: GunStatModifier[] = base.pellets?.tracerColors

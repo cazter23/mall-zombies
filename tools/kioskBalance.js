@@ -1,6 +1,6 @@
 // =============================================================================
 // KIOSK KEVIN BALANCE MATHS (tools/kioskReport.mjs prints it: npm run kiosk; tests/kioskBalance.test.js holds the phase 7 bar).
-// Pure maths from the game's own config and functions (config/kiosk.js, config/economy.ts, game/equipment/equipmentDamage.js,
+// Pure maths from the game's own config and functions (config/kiosk.ts, config/economy.ts, game/equipment/equipmentDamage.js,
 // tools/balance.js for the guns): nothing is played. What equipment does, by round and zombie type, and what it costs measured
 // in what a round pays.
 //
@@ -19,11 +19,11 @@
 //   zombiesPerPocket(id, round)    zombies' worth of health one full pocket takes out of a crowd (damaging products only)
 // =============================================================================
 
-import { kiosk } from '../src/config/kiosk.js';
+import { kiosk } from '../src/config/kiosk.ts';
 import { economy, zombieHealthFor, zombieHealthForRound } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.ts';
-import { equipmentPower, blastFalloff } from '../src/game/equipment/equipmentDamage.js';
+import { equipmentPower, blastFalloff } from '../src/game/equipment/equipmentDamage.ts';
 import { sustainedDps } from './balance.js';
 
 // docs/economy-report.md, section 2, "Good: earned" (the mean of 8 runs), rounds 1 to 30.

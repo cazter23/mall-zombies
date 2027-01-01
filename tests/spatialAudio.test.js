@@ -1,4 +1,4 @@
-// 3D zombie sound (config/spatialAudio.js, audio/spatial.js, audio/sound.js positional voices, game/soundStage.ts): a zombie's
+// 3D zombie sound (config/spatialAudio.ts, audio/spatial.js, audio/sound.js positional voices, game/soundStage.ts): a zombie's
 // sound reaches its panner where the zombie is (left is left, behind is behind, upstairs is up) and follows it; walls and floors
 // muffle it by the room-culling areas and portals; the voice cap holds in a crowd (a cue still gets through), the rest is the
 // crowd bed; steps change with the floor; a sound rings in the room it is in; the 3D sound settings save. (How it SOUNDS is for
@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { spatialAudio } from '../src/config/spatialAudio.js';
+import { spatialAudio } from '../src/config/spatialAudio.ts';
 import { zombieTypes, zombieSoundCues } from '../src/config/zombies.ts';
 import { audio } from '../src/config/audio.js';
 import { toListener, distanceGain, segmentHitsBox } from '../src/audio/spatial.js';
@@ -50,7 +50,7 @@ function fakeAudio() {
   return { AudioContext, nodes, context: () => ctx };
 }
 
-/** Runs fn(sound, fake) with a fresh engine on a fake context; config/spatialAudio.js is put back after. */
+/** Runs fn(sound, fake) with a fresh engine on a fake context; config/spatialAudio.ts is put back after. */
 function withEngine(fn) {
   const f = fakeAudio(), previous = window.AudioContext, saved = { mode: spatialAudio.mode, quality: spatialAudio.quality };
   window.AudioContext = f.AudioContext;
@@ -274,7 +274,7 @@ test('zombies sound from themselves: a swing winding up within reach plays the l
 
 test('the 3D sound settings save and apply: Headphones / Speakers on the Audio tab, Zombie sound voices on Graphics (Potato: Fewer)', async () => {
   const { createSettings } = await import('../src/game/settings.ts');
-  const { settingPresets, settingDefs } = await import('../src/config/settings.js');
+  const { settingPresets, settingDefs } = await import('../src/config/settings.ts');
   const store = new Map();
   const previous = globalThis.localStorage;
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };

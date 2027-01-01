@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAnnouncements, announcementSeconds } from '../src/ui/announcements.js';
-import { ui } from '../src/config/ui.js';
+import { ui } from '../src/config/ui.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 import { featuresOf } from '../src/game/features/index.js';
 import { economy } from '../src/config/economy.ts';

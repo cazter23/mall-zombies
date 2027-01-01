@@ -1,11 +1,11 @@
 // =============================================================================
 // GRAB-A-GUN ODDS REPORT:  npm run sim:claw   (optional: npm run sim:claw -- 1500  to try another grab price)
-// Reproduces docs/archive/claw-machine-plan.md's odds tables from config/clawMachine.js (the simulation: tools/clawOdds.js):
+// Reproduces docs/archive/claw-machine-plan.md's odds tables from config/clawMachine.ts (the simulation: tools/clawOdds.js):
 // what a grab wins at each timing, how long a site lasts and how it closes, the wall value of a prize, and what one
 // specific gun costs from the claw against its wall. Run it after changing the prize weights, plush odds, stock or price.
 // =============================================================================
 
-import { clawMachine as cfg } from '../src/config/clawMachine.js';
+import { clawMachine as cfg } from '../src/config/clawMachine.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { MODES, POOL, TIMED_ERROR_SECONDS, CLAW_ENTRY, simulate, clawCostPerGun, wallRouteCost, wallPrice } from './clawOdds.js';

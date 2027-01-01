@@ -25,7 +25,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { skins, challengeText } from '../src/config/skins.js';
+import { skins, challengeText } from '../src/config/skins.ts';
 import { weapons } from '../src/config/weapons.ts';
 
 const here = fileURLToPath(import.meta.url);

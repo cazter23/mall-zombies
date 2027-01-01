@@ -1,12 +1,12 @@
 // The Staff Survival Guide screen (off the title): every zombie type and boss, one page each, filled in from the
 // permanent record (game/guideSave.js), then the lost property that has been logged and the summary it unlocks. Plain DOM, driven by the main loop like the weapon locker, so the title's idle
-// saver also stops the turning model. All words and numbers: config/guide.js.
+// saver also stops the turning model. All words and numbers: config/guide.ts.
 import * as THREE from 'three';
-import { guide as cfg, guideEntries, guideSections, guideStage, incentiveEntries } from '../config/guide.js';
+import { guide as cfg, guideEntries, guideSections, guideStage, incentiveEntries } from '../config/guide.ts';
 import { powerUps } from '../config/powerUps.ts';
 import { Zombie } from '../zombies/zombie.ts';
-import { lostFound } from '../config/lostFound.js';
-import { lostFoundProgress } from '../game/lostFound.js';
+import { lostFound } from '../config/lostFound.ts';
+import { lostFoundProgress } from '../game/lostFound.ts';
 import { buildLostPropertyModel } from '../game/features/lostProperty.js';
 import { buildIncentiveModel } from '../fx/powerUpView.js';
 import { incentiveIconSvg } from './incentiveHud.js';
@@ -52,7 +52,7 @@ export function createGuidePreview(host, { makeRenderer = (options) => new THREE
     subject.model.update(dt, subject, 1);
   }
   return {
-    /** Show a zombie type, a piece of lost property (an item of config/lostFound.js), or nothing (null: not seen yet). */
+    /** Show a zombie type, a piece of lost property (an item of config/lostFound.ts), or nothing (null: not seen yet). */
     show(type) {
       clear();
       if (!type) return;

@@ -1,11 +1,11 @@
 // The challenge tracker: the pinned challenges (game/challengePins.js), under the round counter, for a few seconds whenever one of them moves.
 // Off unless the player turns it on (Settings › Comfort, 'challengeTracker'). A feat's lost attempt is struck through with "Failed" and a
-// soft sound, then drops off until its next attempt starts. Numbers and words: config/challengeBoard.js tracker.
+// soft sound, then drops off until its next attempt starts. Numbers and words: config/challengeBoard.ts tracker.
 //   createChallengeTracker()    the view (ui/hud.js puts its element in the left stack): show(lines, { changed, failed }), clear(),
 //                               setEnabled(on). Timers are its own (setTimeout), like the HUD's other toasts.
 //   connectChallengeTracker({ events, tracker, pins, save, challenges, sound })   main.js: which events move which line (DOM-free logic)
-import { challengeBoard } from '../config/challengeBoard.js';
-import { catalogEntry, skinPinId, LOST_FOUND_PIN } from '../game/challengeCatalog.js';
+import { challengeBoard } from '../config/challengeBoard.ts';
+import { catalogEntry, skinPinId, LOST_FOUND_PIN } from '../game/challengeCatalog.ts';
 
 const cfg = challengeBoard.tracker;
 

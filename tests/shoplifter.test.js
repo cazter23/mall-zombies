@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { economy } from '../src/config/economy.ts';
-import { theftAmount } from '../src/game/shoplifting.js';
+import { theftAmount } from '../src/game/shoplifting.ts';
 
 const shoplifter = zombieTypes.shoplifter;
 const { theft } = shoplifter;

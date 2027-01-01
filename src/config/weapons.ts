@@ -1262,7 +1262,7 @@ export const weapons = {
   // sight of it takes `damage` x the blast falloff (weapons/gunStats.ts hitDamage with blastDistance). One rocket in the tube and a slow reload, so it is a
   // poor duellist (below the Price Gun on one zombie, tests/balance.test.js) and the best clump-breaker there is.
   // IT HURTS YOU TOO: inside the radius your own blast takes blast.self.share of your max health (with the falloff), never more than maxShare, so it can't
-  // kill you from full health; behind a wall it can't reach you. The Hi-Vis Vest (config/wardrobe.js, stats.ownBlastDamage 0.01) cancels it.
+  // kill you from full health; behind a wall it can't reach you. The Hi-Vis Vest (config/wardrobe.ts, stats.ownBlastDamage 0.01) cancels it.
   bottleRocket: {
     id: 'bottleRocket', name: 'Bottle Rocket Bazooka', fireMode: 'semi', clawOnly: true,
     weight: 'veryHeavy', // how it handles: gunWeights below

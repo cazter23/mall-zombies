@@ -1,10 +1,10 @@
-// Shopping bags (game/bagDrops.js; numbers config/kiosk.js bagDrops): a zombie with a shopping bag sometimes drops it, with one thing from
+// Shopping bags (game/bagDrops.js; numbers config/kiosk.ts bagDrops): a zombie with a shopping bag sometimes drops it, with one thing from
 // Kiosk Kevin's cart inside, only ever something you have room for. Walk over it to take it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { kiosk, productOf } from '../src/config/kiosk.js';
+import { kiosk, productOf } from '../src/config/kiosk.ts';
 
 const cfg = kiosk.bagDrops;
 

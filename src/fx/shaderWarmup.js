@@ -24,7 +24,7 @@
 // No game state is touched. Browser only (main.js); the logic is tested with a stand-in renderer (tests/shaderWarmup.test.js).
 // =============================================================================
 
-import { perf } from '../config/performance.js';
+import { perf } from '../config/performance.ts';
 
 export const WARM_LAYER = 31; // the camera layer used for a warm-up draw: only the batch's objects (and every light) are on it
 

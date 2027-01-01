@@ -29,7 +29,7 @@ import { createPen } from './pen.js';
 import { buildMovementCourse } from './movementCourse.js';
 import { createMoveTracker } from './moveTracker.js';
 import { BACK_OF_HOUSE, blockWallMaterial, worldUVs, dressInterior } from './backOfHouse.js';
-import { debug } from '../../config/debug.js';
+import { debug } from '../../config/debug.ts';
 import { zombieHealthForRound } from '../../config/economy.ts';
 
 const ARENA = {
@@ -42,7 +42,7 @@ const ARENA = {
 };
 
 // The gallery hall, range-local metres: through an opening in the north wall (half-width), this deep, these walls; the firing line
-// (a counter in the middle, F sets the targets' round) just inside. Targets stand config/debug.js gallery.distances beyond it.
+// (a counter in the middle, F sets the targets' round) just inside. Targets stand config/debug.ts gallery.distances beyond it.
 const HALL = { halfWidth: 7, depth: 54, wallHeight: BACK_OF_HOUSE.ceilingHeight, firingLine: -32, counter: { halfWidth: 1.5, depth: 0.5, height: 1.0 } };
 
 // The armory bench, range-local metres: a counter right of the spawn, its buy side facing north (toward the range).

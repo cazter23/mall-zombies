@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/headlessGame.js'; // (stubs the browser globals settings.js reads)
-import { createAutoGraphics, pickGraphicsPreset } from '../src/game/autoGraphics.js';
-import { autoGraphics, settingPresets } from '../src/config/settings.js';
+import { createAutoGraphics, pickGraphicsPreset } from '../src/game/autoGraphics.ts';
+import { autoGraphics, settingPresets } from '../src/config/settings.ts';
 import { hasSavedSettings } from '../src/game/settings.ts';
 
 const feed = (auto, fps, seconds, extra = {}) => {

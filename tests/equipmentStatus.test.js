@@ -8,10 +8,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
-import { kiosk } from '../src/config/kiosk.js';
-import { equipmentPower } from '../src/game/equipment/equipmentDamage.js';
+import { kiosk } from '../src/config/kiosk.ts';
+import { equipmentPower } from '../src/game/equipment/equipmentDamage.ts';
 import { pointsForHit } from '../src/game/wallet.ts';
-import { hasStatNumber } from '../src/config/effectWords.js';
+import { hasStatNumber } from '../src/config/effectWords.ts';
 
 const glitter = kiosk.products.glitterBomb;
 const cake = kiosk.products.sparklerCake;

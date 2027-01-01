@@ -16,7 +16,7 @@
 // underfoot) -> level (distance x occlusion) -> PannerNode (HRTF on headphones, equal-power on speakers) -> the world bus,
 // and its room send leaves after the lowpass for the reverb of the room the SOUND is in (the room you are in, or one of a
 // few extra convolvers). updateSpatial() re-places every live positional voice once a frame (they follow a moving zombie).
-// Only config/spatialAudio.js `voices` are positional at once: a play scoring lower than every live one is dropped, a
+// Only config/spatialAudio.ts `voices` are positional at once: a play scoring lower than every live one is dropped, a
 // higher one steals the lowest. setCrowd() drives one looped murmur for the rest of the horde (audio/crowdBed.js).
 // docs/spatial-audio.md has the whole picture.
 //
@@ -26,7 +26,7 @@
 // =============================================================================
 
 import { audio } from '../config/audio.js';
-import { spatialAudio } from '../config/spatialAudio.js';
+import { spatialAudio } from '../config/spatialAudio.ts';
 import { voiceScore, lowestVoice } from './spatial.js';
 import { crowdBedPcm } from './crowdBed.js';
 import { soundUpgrades } from '../config/gunSounds.js';
@@ -454,7 +454,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     if (voice.positional) { const k = positional.indexOf(voice.positional); if (k !== -1) positional.splice(k, 1); }
   }
 
-  // ---- Positional voices (config/spatialAudio.js) ---------------------------------------------------------------
+  // ---- Positional voices (config/spatialAudio.ts) ---------------------------------------------------------------
   const positional = []; // { voice, panner, filter, level, sendGain, send, spatial, score } for every live positional voice
   const placed = { x: 0, y: 0, z: -1, gain: 1, cutoffHz: 20000, sendScale: 1, room: null };
   function readSpatial() {
@@ -1380,7 +1380,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
       idleRemoteRooms(now);
     },
     setCrowd,
-    /** Settings (3D sound, Zombie sound voices): re-reads config/spatialAudio.js mode and quality. Live panners switch too. */
+    /** Settings (3D sound, Zombie sound voices): re-reads config/spatialAudio.ts mode and quality. Live panners switch too. */
     setSpatial() {
       spatialState = { ...readSpatial(), dropped: spatialState.dropped };
       const model = panningModel();

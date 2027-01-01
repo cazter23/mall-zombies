@@ -1,5 +1,5 @@
 // =============================================================================
-// SOUND STAGE: where every zombie sound comes from (config/spatialAudio.js; docs/spatial-audio.md). DOM-free, so the
+// SOUND STAGE: where every zombie sound comes from (config/spatialAudio.ts; docs/spatial-audio.md). DOM-free, so the
 // headless tests run it; audio/sound.js does the Web Audio side.
 //   stage.play(name, { emitter, def, volume })   a zombie's sound (emitter = the zombie, or anything with a .position;
 //                                                def = its config/zombies.js entry: profile, maxDistance). Placed at the
@@ -17,7 +17,15 @@
 // =============================================================================
 
 import { audio } from '../config/audio.js';
-import { spatialAudio } from '../config/spatialAudio.js';
+import { spatialAudio } from '../config/spatialAudio.ts';
+import type {
+  SpatialAudioConfig,
+  SpatialAudioCrowdConfig,
+  SpatialAudioOcclusionConfig,
+  SpatialAudioOcclusionEntryConfig,
+  SpatialAudioProfileConfig,
+  SpatialAudioSurfaceConfig,
+} from '../config/spatialAudio.ts';
 import { gradeZoneAt } from '../fx/zoneGrading.js';
 import { toListener, distanceGain, occlusionOf, worseLevel, segmentHitsBox } from '../audio/spatial.js';
 
@@ -34,53 +42,23 @@ export interface SoundStageListener extends SoundStagePoint {
   pitch: number;
 }
 
-/** A distance falloff profile from config/spatialAudio.js. */
-export interface SpatialProfileConfig {
-  ref: number;
-  rolloff: number;
-  max: number;
-  fade?: number;
-  priority: number;
-  minGain?: number;
-  [key: string]: unknown;
-}
+/** A distance falloff profile from config/spatialAudio.ts. */
+export type SpatialProfileConfig = SpatialAudioProfileConfig;
 
 /** One occlusion level's gain and low-pass cutoff. */
-export interface SpatialOcclusionEntry {
-  gain: number;
-  cutoffHz: number;
-}
+export type SpatialOcclusionEntry = SpatialAudioOcclusionEntryConfig;
 
-/** The walls-and-floors occlusion settings from config/spatialAudio.js. */
-export interface SpatialOcclusionConfig {
-  clear: SpatialOcclusionEntry;
-  neighbour: SpatialOcclusionEntry;
-  far: SpatialOcclusionEntry;
-  closed: SpatialOcclusionEntry;
-  floorGapMeters: number;
-  doorwayPadding: number;
-}
+/** The walls-and-floors occlusion settings from config/spatialAudio.ts. */
+export type SpatialOcclusionConfig = SpatialAudioOcclusionConfig;
 
-/** One floor surface's pitch and muffle from config/spatialAudio.js. */
-export interface SpatialSurfaceConfig {
-  pitch: number;
-  cutoffHz: number;
-  gain: number;
-}
+/** One floor surface's pitch and muffle from config/spatialAudio.ts. */
+export type SpatialSurfaceConfig = SpatialAudioSurfaceConfig;
 
-/** The horde crowd bed settings from config/spatialAudio.js. */
-export interface SpatialCrowdConfig {
-  minZombies: number;
-  range: number;
-  maxGain: number;
-  knee: number;
-  distance: number;
-  updateSeconds: number;
-  [key: string]: unknown;
-}
+/** The horde crowd bed settings from config/spatialAudio.ts. */
+export type SpatialCrowdConfig = SpatialAudioCrowdConfig;
 
 /** The spatial audio config used by createSoundStage. */
-export type SoundStageSpatialConfig = typeof spatialAudio;
+export type SoundStageSpatialConfig = SpatialAudioConfig;
 
 /** The audio config pieces the sound stage reads. */
 export interface SoundStageAudioConfig {
@@ -237,7 +215,7 @@ export interface SoundStage {
   play(name: string, options?: SoundStagePlayOptions): SoundStageSoundHandle | null | undefined;
   place(
     pointIn: SoundStagePoint,
-    profile?: SpatialProfileConfig,
+    profile?: SpatialAudioProfileConfig,
     out?: SoundStagePlaceResult,
     opts?: SoundStagePlaceOptions,
   ): SoundStagePlaceResult;
@@ -255,7 +233,7 @@ export interface SoundStageOptions {
   player: SoundStagePlayer;
   sound: SoundStageSound;
   zombies?: () => readonly SoundStageZombie[];
-  cfg?: SoundStageSpatialConfig;
+  cfg?: SpatialAudioConfig;
 }
 
 const STEP_PROFILES = new Set(['step', 'heavy']); // (from the feet, and coloured by the floor underfoot)
@@ -264,15 +242,15 @@ function createPlaceResult(): SoundStagePlaceResult {
   return { x: 0, y: 0, z: 0, distance: 0, level: 'clear', gain: 1, cutoffHz: 20000, sendScale: 0, room: 'hall', surface: null };
 }
 
-function toListenerTyped(listener: SoundStageListener, point: SoundStagePoint, out: SoundStagePoint, config: SoundStageSpatialConfig): void {
+function toListenerTyped(listener: SoundStageListener, point: SoundStagePoint, out: SoundStagePoint, config: SpatialAudioConfig): void {
   toListener(listener, point, out, config);
 }
 
-function distanceGainTyped(d: number, profile: SpatialProfileConfig): number {
+function distanceGainTyped(d: number, profile: SpatialAudioProfileConfig): number {
   return distanceGain(d, profile);
 }
 
-function occlusionOfTyped(level: SoundStageLevel, config: SoundStageSpatialConfig): SpatialOcclusionEntry {
+function occlusionOfTyped(level: SoundStageLevel, config: SpatialAudioConfig): SpatialAudioOcclusionEntryConfig {
   return occlusionOf(level, config);
 }
 
@@ -290,15 +268,15 @@ function gradeZoneAtTyped(zones: readonly SoundStageGradeZone[], point: SoundSta
 
 export function createSoundStage(options: SoundStageOptions): SoundStage {
   const { map, player, sound, zombies = () => [] } = options;
-  const cfg: SoundStageSpatialConfig = options.cfg ?? spatialAudio;
+  const cfg: SpatialAudioConfig = options.cfg ?? spatialAudio;
   const audioConfig: SoundStageAudioConfig = audio;
-  const profileOf = (id: string | null | undefined): SpatialProfileConfig | undefined => {
+  const profileOf = (id: string | null | undefined): SpatialAudioProfileConfig | undefined => {
     if (!id || !Object.hasOwn(cfg.profiles, id)) return undefined;
-    return cfg.profiles[id as keyof typeof cfg.profiles] as SpatialProfileConfig;
+    return cfg.profiles[id];
   };
-  const surfaceOfId = (id: string): SpatialSurfaceConfig | undefined => {
+  const surfaceOfId = (id: string): SpatialAudioSurfaceConfig | undefined => {
     if (!Object.hasOwn(cfg.surfaces, id)) return undefined;
-    return cfg.surfaces[id as keyof typeof cfg.surfaces] as SpatialSurfaceConfig;
+    return cfg.surfaces[id];
   };
   const areas = map.cullAreas ?? [];
   const portals = map.cullPortals ?? [];
@@ -429,12 +407,12 @@ export function createSoundStage(options: SoundStageOptions): SoundStage {
 
   const zoneAt = (point: SoundStagePoint): string | null => gradeZoneAtTyped(map.gradeZones ?? [], point);
   const roomAt = (zone: string | null): string => (zone !== null ? audioConfig.roomOf[zone] : undefined) ?? audioConfig.reverb.defaultRoom;
-  const surfaceAt = (zone: string | null): string => (zone !== null && Object.hasOwn(cfg.surfaceOf, zone) ? cfg.surfaceOf[zone as keyof typeof cfg.surfaceOf] : undefined) ?? 'tile';
+  const surfaceAt = (zone: string | null): string => (zone !== null && Object.hasOwn(cfg.surfaceOf, zone) ? cfg.surfaceOf[zone] : undefined) ?? 'tile';
 
   /** Where a point sounds from, for a profile: listener-space position, level after distance and walls, muffle, room. */
   function placeInto(
     point: SoundStagePoint,
-    profile: SpatialProfileConfig,
+    profile: SpatialAudioProfileConfig,
     out: SoundStagePlaceResult,
     { volume = 1, surface = null }: SoundStagePlaceOptions = {},
   ): SoundStagePlaceResult {
@@ -456,8 +434,8 @@ export function createSoundStage(options: SoundStageOptions): SoundStage {
   }
 
   // A sound's distances: its profile, with the config entry's own maxDistance (tuned per sound) as the far edge.
-  const merged = new WeakMap<SoundStageSoundDef, SpatialProfileConfig>();
-  function profileFor(def: SoundStageSoundDef | null): SpatialProfileConfig {
+  const merged = new WeakMap<SoundStageSoundDef, SpatialAudioProfileConfig>();
+  function profileFor(def: SoundStageSoundDef | null): SpatialAudioProfileConfig {
     const base = profileOf(def?.profile) ?? cfg.profiles.body;
     if (!def || !def.maxDistance) return base;
     let p = merged.get(def);
@@ -514,7 +492,7 @@ export function createSoundStage(options: SoundStageOptions): SoundStage {
   let crowdClock = 0;
   function updateCrowd(active: boolean): void {
     const c = cfg.crowd;
-    const voice: SpatialProfileConfig = { ...cfg.profiles.voice, max: c.range, minGain: 0 };
+    const voice: SpatialAudioProfileConfig = { ...cfg.profiles.voice, max: c.range, minGain: 0 };
     let weight = 0, count = 0, vx = 0, vy = 0, vz = 0, cut = 0;
     if (active) for (const z of zombies()) {
       if (!z.isAlive || z.removed) continue;

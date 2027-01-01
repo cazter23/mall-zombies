@@ -2,7 +2,8 @@ import type * as THREE from 'three';
 import type { BossId } from '../config/bosses.ts';
 import { closingTime as config } from '../config/closingTime.ts';
 import type { ClosingTimeDutyLine, ClosingTimeKeyLine, ClosingTimePaLine } from '../config/closingTime.ts';
-import { createFloorPickups, pickupDirection } from './floorPickups.js';
+import { createFloorPickups, pickupDirection } from './floorPickups.ts';
+import type { PickupDirection } from './floorPickups.ts';
 import type { EventBus } from './events.ts';
 import type { ColliderList } from '../player/vault.ts';
 
@@ -82,11 +83,7 @@ export interface ClosingTimePickup {
 }
 
 /** Direction info for a HUD key marker. */
-export interface ClosingTimeMarkerDirection {
-  meters: number;
-  bearing: number;
-  floor: string | null;
-}
+export type ClosingTimeMarkerDirection = PickupDirection;
 
 /** A key marker for the HUD. */
 export interface ClosingTimeMarker extends ClosingTimeMarkerDirection {
@@ -133,12 +130,6 @@ export interface ClosingTimeController {
   debug(mode?: string, bossId?: string, at?: THREE.Vector3): string;
 }
 
-interface ClosingFloorPickups {
-  findPosition(at: THREE.Vector3): THREE.Vector3 | null;
-  reached(player: ClosingTimePlayer, position: THREE.Vector3): boolean;
-  clearLine(a: THREE.Vector3, b: THREE.Vector3): boolean;
-}
-
 interface ClosingProgressDuty {
   open: (key: string, needed: number) => ClosingTimePaLine;
   complete: ClosingTimePaLine;
@@ -162,7 +153,7 @@ export function createClosingTime({
   stats = null,
   getOvertimeRound = () => 0,
 }: ClosingTimeOptions): ClosingTimeController {
-  const floor: ClosingFloorPickups = createFloorPickups(colliders);
+  const floor = createFloorPickups(colliders);
   const lines: [string, ClosingLine][] = Object.entries(config.lines);
   const lineById = new Map<string, ClosingLine>(lines);
   const dutyLabelById = new Map<string, string>(Object.entries(config.objective.duty));

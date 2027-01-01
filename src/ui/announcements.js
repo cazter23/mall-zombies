@@ -1,4 +1,4 @@
-import { ui } from '../config/ui.js';
+import { ui } from '../config/ui.ts';
 
 export function announcementSeconds(message) {
   const words = String(message.text ?? '').trim().split(/\s+/).filter(Boolean).length;
@@ -11,7 +11,7 @@ export function announcementSeconds(message) {
 // never lost: it does not count against the queue's size, it is never trimmed from it, and if a more important
 // message cuts it off while it is showing, it goes back to the head of the queue. Messages without the flag queue,
 // trim and preempt exactly as before.
-// A message flagged `ifQuiet` (an area's welcome when its door is bought: config/shutters.js) never stacks: if anything
+// A message flagged `ifQuiet` (an area's welcome when its door is bought: config/shutters.ts) never stacks: if anything
 // is showing or waiting, it is dropped and push() returns false. Otherwise push() returns true.
 export function createAnnouncements({ show, hide, schedule = setTimeout, cancel = clearTimeout }) {
   let current = null;

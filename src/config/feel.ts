@@ -729,7 +729,7 @@ export const feel: FeelConfig = {
   // has spawned and at most `threshold` remain alive for `delaySeconds` without a kill. Bosses count toward `aliveCount`
   // but are never highlighted or pinged (they already carry a boss bar).
   stragglers: {
-    enabled: true,         // Comfort setting toggle (config/settings.js -> stragglerHelper)
+    enabled: true,         // Comfort setting toggle (config/settings.ts -> stragglerHelper)
     threshold: 2,          // activate once alive <= this (matches economy.rounds.lastShoppers.count)
     delaySeconds: 8,       // quiet seconds since the last kill before the outline + minimap pings turn on
     pa: {

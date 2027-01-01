@@ -1,5 +1,5 @@
 // Kiosk Kevin phase 6 (docs/archive/kiosk-kevin-plan.md): the SPIN-O-MATIC Sentry (game/equipment/sentry.js, game/equipment.js,
-// config/kiosk.js products.sentry), in the REAL game (tests/helpers/headlessGame.js). Checked: thrown with G it deploys where it
+// config/kiosk.ts products.sentry), in the REAL game (tests/helpers/headlessGame.js). Checked: thrown with G it deploys where it
 // lands and adds no collider; it shoots the nearest zombie it can see with the hitscan from its own muzzle, never through a wall,
 // never Sunny, a dummy or the dead; its kills pay through 'kill' only (source 'equipment', weaponId 'sentry': no 'hit', no +10, no
 // meter); bosses are hit normally; one out at a time; it falls apart after its lifetime; it stops when paused and is gone on death
@@ -8,10 +8,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
-import { kiosk, pickFor, stockFor } from '../src/config/kiosk.js';
-import { equipmentPower } from '../src/game/equipment/equipmentDamage.js';
+import { kiosk, pickFor, stockFor } from '../src/config/kiosk.ts';
+import { equipmentPower } from '../src/game/equipment/equipmentDamage.ts';
 import { pointsForHit } from '../src/game/wallet.ts';
-import { hasStatNumber } from '../src/config/effectWords.js';
+import { hasStatNumber } from '../src/config/effectWords.ts';
 
 const sentry = kiosk.products.sentry;
 const turret = sentry.turret;

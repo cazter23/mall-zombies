@@ -9,13 +9,13 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { menuDom } from './helpers/menuDom.js';
 import { bossRush } from '../src/config/bossRush.ts';
 import { DEFAULT_RUN_RULES, resolveRunRules } from '../src/game/runRules.ts';
-import { createSkinSave } from '../src/game/skinSave.js';
-import { closingRewards } from '../src/config/skins.js';
+import { createSkinSave } from '../src/game/skinSave.ts';
+import { closingRewards } from '../src/config/skins.ts';
 import { bossTypes, bossVouchers } from '../src/config/bosses.ts';
 import { economy, zombieHealthFor } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { attachmentsOf } from '../src/weapons/upgrades.ts';
-import { clawMachine as clawCfg } from '../src/config/clawMachine.js';
+import { clawMachine as clawCfg } from '../src/config/clawMachine.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
 import { createCareerStats } from '../src/game/careerStats.ts';
 

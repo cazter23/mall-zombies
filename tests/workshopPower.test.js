@@ -8,7 +8,7 @@ import { LAYOUT } from '../src/maps/mall/mall.js';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { economy } from '../src/config/economy.ts';
-import { workshopRitual, workshopStuffings, workshopHearts, stuffingLook, buildOf } from '../src/config/workshop.js';
+import { workshopRitual, workshopStuffings, workshopHearts, stuffingLook, buildOf } from '../src/config/workshop.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { buildModifiers, withTier } from '../src/weapons/upgrades.ts';
 import { statusGlow } from '../src/zombies/statusTint.js';

@@ -8,7 +8,7 @@
 // falloff...). weapons/upgrades.ts turns effects into the exact stat changes for one gun.
 //
 // WORDS ONLY: the multipliers below are never shown. What a tier or attachment does is told in `lines` next to it (one short line per upside
-// or downside; `effect` says which multiplier sizes the {size} token, bands in config/effectWords.js).
+// or downside; `effect` says which multiplier sizes the {size} token, bands in config/effectWords.ts).
 //
 // EFFECTS (all multipliers; 1 = unchanged):
 //   damage        damage per hit (per pellet / dart / nail)
@@ -22,7 +22,7 @@
 //   recoil        camera kick + gun-model kick
 // =============================================================================
 
-/** One player-facing line of an upgrade (config/effectWords.js). */
+/** One player-facing line of an upgrade (config/effectWords.ts). */
 export interface UpgradeLine {
   effect?: string;
   text: string;
@@ -93,7 +93,7 @@ export interface UpgradeConfig {
 
 export const upgrades: UpgradeConfig = {
   // EXTENDED WARRANTY: bought one tier at a time at the Customer Service desk, for the gun in your hand. The SUPPORT upgrade: a Build-A-Blaster build
-  // (config/workshop.js qualities) is the big one, so a warranty keeps any gun relevant and stacks with a build.
+  // (config/workshop.ts qualities) is the big one, so a warranty keeps any gun relevant and stacks with a build.
   // Each tier lets a gun kill in the same number of shots as a plain gun does at round 8, up to
   // `holdsUntilRound` (tests/upgrades.test.js checks that against economy's zombie health).
   // Each tier has a JOB: Deluxe is handling (a bigger magazine and a quicker reload), Premium is damage, Platinum is more damage plus a claim.

@@ -24,7 +24,7 @@ import { atriumDetails as ATRIUM_DRESSING } from '../../config/atrium.js';
 import { atriumShopOpenings } from './atriumStorefronts.js';
 import { atriumDetails } from '../../config/atrium.js';
 import { wayfinding } from '../../config/concourse.js';
-import { shutters } from '../../config/shutters.js';
+import { shutters } from '../../config/shutters.ts';
 import { retailUnease } from '../../config/retailUnease.js';
 
 const WALL = 0xf6e7d2; // warm cream

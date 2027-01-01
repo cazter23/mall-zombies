@@ -442,7 +442,7 @@ export const economy: EconomyConfig = {
     barcodeScanner: { weapon: 1750, ammo: 600 }, // a full 420 beam every scan, pierces 4, rings up what it hits (HOFFMAN'S; 13 November 2026 rework). Ammo was 900: the dearest refill for the fewest shots (docs/archive/balance-review.md, G5)
   },
 
-  // GRAB-A-GUN, the claw machine (config/clawMachine.js): one grab. 1,500 = what a site's first grab wins in wall value (it was 1,000 and
+  // GRAB-A-GUN, the claw machine (config/clawMachine.ts): one grab. 1,500 = what a site's first grab wins in wall value (it was 1,000 and
   // won 1.52x that: docs/economy-report.md, D).
   claw: { grab: 1500 },
 
@@ -470,7 +470,7 @@ export const economy: EconomyConfig = {
     fannyPack: 1500, foamFinger: 750, goldCard: 2000,
   },
 
-  // The WEAR-O-MATIC (arena survival only: config/arenas.js wardrobeMachine): any Wardrobe item at its price above times this,
+  // The WEAR-O-MATIC (arena survival only: config/arenas.ts wardrobeMachine): any Wardrobe item at its price above times this,
   // a convenience fee, rounded to discountRoundTo. Read through g.pricing.priceOf('wearOMatic', id).
   wearOMatic: { markup: 1.2 },
 
@@ -483,11 +483,11 @@ export const economy: EconomyConfig = {
   kiosk: { sodaBomb: 500, bubbleWrap: 500, airHorn: 500, sparklerCake: 400, glitterBomb: 750, sentry: 1500 },
 
   // Closing Time's quest prices (docs/archive/closing-time-plan.md): one Night Safe deposit. Read through g.pricing.priceOf('closing', id).
-  // returnsDesk: no longer a price anyone pays (the Return quest issues the gun free: config/returnQuest.js). It stays as the
+  // returnsDesk: no longer a price anyone pays (the Return quest issues the gun free: config/returnQuest.ts). It stays as the
   // gun's nominal worth, which the claw machine's report reads.
   closing: { nightSafe: 1000, validation: 5000, returnsDesk: 10000, returnsAmmo: 2500 },
 
-  // Environmental hazards (docs/archive/hazards-plan.md, config/hazards.js): pay-to-trigger mall traps with cooldowns.
+  // Environmental hazards (docs/archive/hazards-plan.md, config/hazards.ts): pay-to-trigger mall traps with cooldowns.
   hazards: {
     fountain: 750,
     fryer: 750,
@@ -498,7 +498,7 @@ export const economy: EconomyConfig = {
 
   // FLASH SALES (game/flashSales.js): the mall PA announces a discount on one group of prices for a while. Times are
   // play time (not while paused or dead). `groups`: id, label, categories (pricing categories, game/pricing.ts),
-  // weight (how likely), and the PA lines ({pct} = the discount). A sale is a PRICE, so it is the one place a percentage is still shown (the words-only rule covers what upgrades DO: config/effectWords.js). A group is skipped when it would be useless right
+  // weight (how likely), and the PA lines ({pct} = the discount). A sale is a PRICE, so it is the one place a percentage is still shown (the words-only rule covers what upgrades DO: config/effectWords.ts). A group is skipped when it would be useless right
   // now (every door already open, every wall gun owned, every gun already Platinum).
   flashSales: {
     enabled: true,

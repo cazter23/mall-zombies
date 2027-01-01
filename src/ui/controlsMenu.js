@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { controlsHelp } from '../config/controls.ts';
-import { keyLabel } from '../config/debug.js';
+import { keyLabel } from '../config/debug.ts';
 import { buildControlsDiagram } from './controlsDiagram.js';
 import { createModal } from './modal.js';
 import { menuNav, scrollPage, TICK } from './menuFocus.js';
@@ -38,7 +38,7 @@ export function createControlsMenu({ debugKeys = false } = {}) {
   card.append(el('h2', 'settings-title', 'Controls'), tabBar, viewBar, view);
 
   // Debug hints (only for the debug features that are switched on).
-  // The debug keys are a table (config/debug.js) listed in the debug window (ui/debugPanel.js): just point at it.
+  // The debug keys are a table (config/debug.ts) listed in the debug window (ui/debugPanel.js): just point at it.
   if (debugKeys) { // (debug mode with its keys: main.js)
     const hint = `${keyLabel('Backquote')} shows the debug window listing every debug key`;
     card.append(el('p', 'controls-debug', `Debug: ${hint}`));

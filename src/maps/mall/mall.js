@@ -34,19 +34,19 @@ import { createAreaUnlocks } from '../../world/areaUnlocks.js';
 import { markCollidersChanged } from '../../world/collision.ts';
 import { createMallProps } from './props.js';
 import { COLORS } from './palette.js';
-import { debug } from '../../config/debug.js';
+import { debug } from '../../config/debug.ts';
 import { feel } from '../../config/feel.ts';
 import { economy } from '../../config/economy.ts';
-import { lostFound } from '../../config/lostFound.js';
-import { returnQuest } from '../../config/returnQuest.js';
-import { wardrobeItems, wardrobeAnchor } from '../../config/wardrobe.js';
+import { lostFound } from '../../config/lostFound.ts';
+import { returnQuest } from '../../config/returnQuest.ts';
+import { wardrobeItems, wardrobeAnchor } from '../../config/wardrobe.ts';
 import { buildWardrobeDisplay } from './wardrobeDisplays.js';
 import { foodCourtShowpieces } from './wardrobeShowpieces/foodCourt.js';
 import { groundFloorShowpieces } from './wardrobeShowpieces/groundFloor.js';
 import { upperFloorShowpieces } from './wardrobeShowpieces/upperFloor.js';
 import { upgrades } from '../../config/upgrades.ts';
-import { shutters } from '../../config/shutters.js';
-import { hazards } from '../../config/hazards.js';
+import { shutters } from '../../config/shutters.ts';
+import { hazards } from '../../config/hazards.ts';
 import { buildStores, storeOpenings } from './stores.js';
 import { buildStartRoomDetails } from './startRoomDetails.js';
 import { buildMegaMartDetails, MART_FIXTURES } from './megaMartDetails.js';
@@ -55,8 +55,8 @@ import { buildMallAtmosphere } from './atmosphere.js';
 import { buildRestockMachine } from './restockMachine.js';
 import { buildClawCabinet } from './clawCabinet.js';
 import { buildKioskCart } from './kioskCart.js';
-import { kiosk } from '../../config/kiosk.js';
-import { clawMachine } from '../../config/clawMachine.js';
+import { kiosk } from '../../config/kiosk.ts';
+import { clawMachine } from '../../config/clawMachine.ts';
 import { buildLevelTwo } from './levelTwo.js';
 import { buildAtrium } from './atrium.js';
 import { buildHallwayLook } from './hallwayLook.js';
@@ -711,9 +711,9 @@ export function buildMall(scene, colliders) {
   const cinemaAmmo = buildRestockMachine({ kit, center: LAYOUT.cinema.restockMachine.x,
     wallAt: LAYOUT.cinema.lobby.maxZ - LAYOUT.cinema.restockMachine.wallInset, facing: -1, floorY: upperY });
 
-  // GRAB-A-GUN (game/features/clawMachine.js): its cabinets (mall/clawCabinet.js), one per site in config/clawMachine.js.
+  // GRAB-A-GUN (game/features/clawMachine.js): its cabinets (mall/clawCabinet.js), one per site in config/clawMachine.ts.
   const clawSites = clawMachine.sites.map((s) => ({ id: s.id, zone: s.zone, cabinet: buildClawCabinet({ kit, back: s.back, faces: s.faces, floorY: s.floorY }) }));
-  // Kiosk Kevin (game/features/kiosk.js): a cart at every site in config/kiosk.js (mall/kioskCart.js), one live at a time.
+  // Kiosk Kevin (game/features/kiosk.js): a cart at every site in config/kiosk.ts (mall/kioskCart.js), one live at a time.
   const kioskSites = kiosk.sites.map((s) => ({ id: s.id, zone: s.zone, where: s.where, floorY: s.floorY, cart: buildKioskCart(kit, s) }));
 
   sign('EXIT  ·  MAIN HALL', {
@@ -1242,17 +1242,17 @@ export function buildMall(scene, colliders) {
       { id: 'parkingLot', grades: ['parkingLot'], neons: ['parkingLot'] },
     ],
   };
-  // The Return to Sender quest's NO REFUNDS floor signs (config/returnQuest.js).
+  // The Return to Sender quest's NO REFUNDS floor signs (config/returnQuest.ts).
   for (const sign of returnQuest.signs) {
     features.push({ kind: 'refundSign', name: `refundSign_${sign.id}`, zone: sign.zone, sign: sign.id, position: new THREE.Vector3(...sign.at), normal: new THREE.Vector3(0, 1, 0) });
   }
-  // Lost and Found: one piece of lost property per area, at fixed spots (config/lostFound.js).
+  // Lost and Found: one piece of lost property per area, at fixed spots (config/lostFound.ts).
   for (const item of lostFound.items) {
     features.push({ kind: 'lostProperty', name: `lost_${item.id}`, zone: item.zone, item: item.id, position: new THREE.Vector3(...item.at), normal: new THREE.Vector3(0, 1, 0) });
   }
   features.push({ kind: 'horror', name: 'horror_director', zone: 'startRoom', position: playerSpawn.position.clone(), normal: new THREE.Vector3(0, 0, -1), seed: 1986 });
 
-  // ARENA SURVIVAL (maps/mall/arenas.js, config/arenas.js): each arena's own fixtures, spawns and start, hidden in a normal run.
+  // ARENA SURVIVAL (maps/mall/arenas.js, config/arenas.ts): each arena's own fixtures, spawns and start, hidden in a normal run.
   const arenas = buildArenas({ group, colliders, zones, areaUnlocks, spawnPoints, features });
 
   return {

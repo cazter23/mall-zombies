@@ -1,5 +1,5 @@
 // =============================================================================
-// KIOSK KEVIN'S CART (map feature kind 'kiosk'; numbers in config/kiosk.js; the plan: docs/archive/kiosk-kevin-plan.md).
+// KIOSK KEVIN'S CART (map feature kind 'kiosk'; numbers in config/kiosk.ts; the plan: docs/archive/kiosk-kevin-plan.md).
 // Kevin sells six products from the opening round while his site's zone is open. Tickets and interactions use the
 // same live prices. Kevin's Pick (one extra charge or layer) is the product on sale that
 // has waited longest for it across blocks, never the Sentry, and stays the same for the whole block (pickFor).
@@ -22,8 +22,8 @@
 // feature: { kind: 'kiosk', name, zone, position, normal, sites: [{ id, zone, where, floorY, cart: { position, stand, normal, slots, show } }] }
 //   (zone/position/normal: the first site's, where every run starts)
 // =============================================================================
-import { kiosk, productOf, stockFor, pickFor } from '../../config/kiosk.js';
-import { paRandom, pickPaLine } from '../announcer.js';
+import { kiosk, productOf, stockFor, pickFor } from '../../config/kiosk.ts';
+import { paRandom, pickPaLine } from '../announcer.ts';
 
 const nameOf = (id) => productOf(id)?.name ?? kiosk.bubbleWrap.name;
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { weapons, melee } from '../src/config/weapons.ts';
-import { clawMachine } from '../src/config/clawMachine.js';
+import { clawMachine } from '../src/config/clawMachine.ts';
 import { economy } from '../src/config/economy.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { createViewmodel } from '../src/weapons/viewmodel.js';

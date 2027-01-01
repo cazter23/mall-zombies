@@ -27,17 +27,17 @@
 
 import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
-import { gunSkin } from '../config/skins.js';
+import { gunSkin } from '../config/skins.ts';
 import { makeBoxMesh, buildDeformedBoxGeometry } from '../player/body.ts';
-import { wardrobeLook, wardrobeItems } from '../config/wardrobe.js';
+import { wardrobeLook, wardrobeItems } from '../config/wardrobe.ts';
 import { createSleeveStyler } from '../player/wardrobeAppearance.ts';
 import { buildCuffedArmSegment } from './models/arms.js';
 import { createSpring, createSpring3 } from '../core/spring.ts';
 import { samplePose } from '../core/keyframes.ts';
 import { buildWeaponModel } from './models/index.js';
 import { createMuzzleFlash } from './muzzleFlash.js';
-import { buildOf, workshopStuffings } from '../config/workshop.js';
-import { kiosk } from '../config/kiosk.js';
+import { buildOf, workshopStuffings } from '../config/workshop.ts';
+import { kiosk } from '../config/kiosk.ts';
 import { createUpgradeVisuals } from './models/upgradeParts.js';
 import { tierOf, attachmentsOf, renewalsOf } from './upgrades.ts';
 import { applyMetalSheen } from '../fx/metalSheen.js';

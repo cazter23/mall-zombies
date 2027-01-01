@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (stubs the browser globals the mall reads)
 import { createBenchmark, summarizeBenchmark } from '../src/fx/benchmark.js';
-import { debug } from '../src/config/debug.js';
+import { debug } from '../src/config/debug.ts';
 
 test('summary: averages, 95th percentile, worst, per shot and the slowest shot', () => {
   const frames = [];

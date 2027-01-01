@@ -1,7 +1,7 @@
 // =============================================================================
 // STUFFINGS AND HEARTS: what a finished Build-A-Blaster gun does (built by game/features/workshop.js).
 // A build pairs a Stuffing (WHAT happens) with a Heart (WHEN it happens), and the two never know about each other, so any
-// pair works: a new one of either = one entry in config/workshop.js + one function in STUFFINGS or HEARTS below.
+// pair works: a new one of either = one entry in config/workshop.ts + one function in STUFFINGS or HEARTS below.
 //   Hearts read 'shot', 'reload' and 'kill' events. Each Heart lists the events it wants; it returns { target } or { point } when it fires, or null.
 //   Stuffings get that spot plus `power` (the build's quality x the Heart's strength) and `gunSecond` (workshop damage scale:
 //   one second of this gun's fire, weapons/gunStats.ts gunPower).
@@ -10,7 +10,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { workshopHearts, workshopReach, workshopStuffings, stuffingLook, buildOf, qualityById } from '../../config/workshop.js';
+import { workshopHearts, workshopReach, workshopStuffings, stuffingLook, buildOf, qualityById } from '../../config/workshop.ts';
 import { castShot } from '../../weapons/hitscan.ts';
 import { gunPower } from '../../weapons/gunStats.ts';
 

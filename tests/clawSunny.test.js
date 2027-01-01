@@ -1,4 +1,4 @@
-// Sunny runs away (game/features/clawSunny.js, built by game/features/clawMachine.js; config/clawMachine.js sunny), in the real game:
+// Sunny runs away (game/features/clawSunny.js, built by game/features/clawMachine.js; config/clawMachine.ts sunny), in the real game:
 // the next site is picked at the plush, he walks there from every site through open areas only (or a lap when none is open) and
 // climbs in, and the cabinet shakes; the round starting first doesn't stop him; shooting or slashing him pops him for tickets and
 // re-picks the site; he is never a zombie (no kill, no +10, no power-up credit) and aim assist and the vault ignore him.
@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
-import { clawMachine as cfg } from '../src/config/clawMachine.js';
+import { clawMachine as cfg } from '../src/config/clawMachine.ts';
 import { assistable } from '../src/weapons/aimAssist.ts';
 import { blocksVault } from '../src/player/vault.ts';
 

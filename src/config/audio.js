@@ -242,7 +242,7 @@ export const audio = {
       { type: 'noise', filter: 'bandpass', freq: 650, q: 2, gain: 0.3, attack: 0.04, decay: 0.45 },
       { type: 'tone', wave: 'triangle', freq: 170, freqEnd: 95, gain: 0.12, attack: 0.03, decay: 0.35, delay: 0.12 },
     ] },
-    // BUYING A DOOR (config/shutters.js opening.profiles picks one of each per kind of barrier): an unlock as the
+    // BUYING A DOOR (config/shutters.ts opening.profiles picks one of each per kind of barrier): an unlock as the
     // purchase lands, the motor catching, a roll tick while it rises, and the heavy end clunk when it is fully up.
     // Store roll-down grille: a key turn and a latch.
     shutterLatch: { volume: 0.34, layers: [
@@ -418,7 +418,7 @@ export const audio = {
       { type: 'noise', filter: 'highpass', freq: 5200, q: .7, gain: .35, attack: .001, decay: .09 },
     ] },
 
-    // Kiosk Kevin's Soda Bomb bursting (config/kiosk.js): a deep pop, a fizzing spray, a hiss that trails off.
+    // Kiosk Kevin's Soda Bomb bursting (config/kiosk.ts): a deep pop, a fizzing spray, a hiss that trails off.
     sodaBurst: { volume: .9, parts: {
       burst: [
         { type: 'tone', wave: 'sine', freq: 140, freqEnd: 40, gain: 1, attack: .001, decay: .22 },
@@ -807,7 +807,7 @@ export const audio = {
       ],
     },
 
-    // Wardrobe showpiece motifs (config/wardrobe.js showpieces): the mall chime family, 2-3 soft bell notes per item, hummed while the item is unsold.
+    // Wardrobe showpiece motifs (config/wardrobe.ts showpieces): the mall chime family, 2-3 soft bell notes per item, hummed while the item is unsold.
     motifGlasses: {
       volume: 0.4,
       layers: [

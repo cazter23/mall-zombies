@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { powerUps as defaults } from '../config/powerUps.ts';
 import { bossVouchers } from '../config/bosses.ts';
 import type { BossRewardId, BossVoucherConfig, BossVoucherId } from '../config/bosses.ts';
-import { createFloorPickups } from './floorPickups.js';
-import { createIncentiveEffects } from './incentiveEffects.js';
+import { createFloorPickups } from './floorPickups.ts';
+import { createIncentiveEffects } from './incentiveEffects.ts';
+import type { IncentiveEffect, IncentiveEffectsController } from './incentiveEffects.ts';
 import { DEFAULT_RUN_RULES } from './runRules.ts';
 import type { RunRules } from './runRules.ts';
 import type { EventBus, ZombieLike } from './events.ts';
@@ -69,23 +70,6 @@ export interface PowerUpOwedReward {
   position: THREE.Vector3;
 }
 
-/** An active temporary benefit or target mark (from game/incentiveEffects.js). */
-export interface PowerUpEffect {
-  id: string;
-  position: THREE.Vector3;
-  remaining: number;
-  elapsed: number;
-  charges?: number;
-  radius?: number;
-  bossReward?: boolean;
-  modifiers?: Record<string, number>;
-  healing?: number;
-  targets?: ZombieLike[];
-  held?: boolean;
-  pulse?: number;
-  [key: string]: unknown;
-}
-
 /** The Employee of the Hour meter snapshot emitted on 'powerUpMeter'. */
 export interface PowerUpMeterState {
   progress: number;
@@ -118,25 +102,7 @@ export interface PowerUpsSnapshot {
 }
 
 /** The floor pickup helpers powerUps uses. */
-export interface FloorPickupApi {
-  findPosition(at: THREE.Vector3): THREE.Vector3 | null;
-  clearLine(a: THREE.Vector3, b: THREE.Vector3): boolean;
-  reached(player: PowerUpPlayer, position: THREE.Vector3): boolean;
-}
-
-/** The incentive benefit controller powerUps owns. */
-export interface PowerUpBenefits {
-  readonly active: PowerUpEffect[];
-  useful(id: string): boolean;
-  start(id: string, position: THREE.Vector3, bossReward?: boolean): boolean;
-  detonateClearance(position: THREE.Vector3): void;
-  stripModifiers<T extends object>(targetStats: T): T;
-  cleanSpill(position: THREE.Vector3): boolean;
-  clearBossRewards(): void;
-  update(dt: number): void;
-  reset(reason?: string): void;
-  dispose(): void;
-}
+export type FloorPickupApi = ReturnType<typeof createFloorPickups>;
 
 export interface PowerUpPlayer {
   position: THREE.Vector3;
@@ -181,7 +147,7 @@ export interface PowerUpInteractions {
 }
 
 export interface PowerUpView {
-  update(pickup: PowerUpPickup | null, dt?: number, effects?: readonly PowerUpEffect[]): void;
+  update(pickup: PowerUpPickup | null, dt?: number, effects?: readonly IncentiveEffect[]): void;
   dispose(): void;
 }
 
@@ -195,7 +161,7 @@ export interface PowerUpsOptions {
   state: PowerUpRunState;
   stats: PlayerStats;
   pricing?: Pricing | null;
-  wallet?: Pick<Wallet, 'points' | 'earn'> | null;
+  wallet?: Pick<Wallet, 'points' | 'earn' | 'award'> | null;
   interactions?: PowerUpInteractions | null;
   config?: PowerUpConfig;
   random?: () => number;
@@ -207,14 +173,14 @@ export interface PowerUpsOptions {
 /** The power-up controller returned by createPowerUps. */
 export interface PowerUpsController {
   readonly pickup: PowerUpPickup | null;
-  readonly effects: PowerUpEffect[];
+  readonly effects: IncentiveEffect[];
   readonly progress: number;
   readonly dropsThisRound: number;
   readonly round: number;
   readonly available: boolean;
   readonly lastWasJackpot: boolean;
   cleanSpill(position: THREE.Vector3): void;
-  stripEffectModifiers<T extends object>(targetStats: T): T;
+  stripEffectModifiers(targetStats: PlayerStats): PlayerStats;
   debugDrop(id: string, at?: THREE.Vector3): boolean;
   update(dt: number): void;
   serialize(): PowerUpsSnapshot;
@@ -259,7 +225,7 @@ export function createPowerUps({
   const allIds = (): string[] => Object.keys(types);
   const commonIds = (): string[] => allIds().filter(id => types[id].tier !== 'jackpot');
   const jackpotIds = (): string[] => allIds().filter(id => types[id].tier === 'jackpot');
-  const { findPosition, clearLine, reached } = createFloorPickups(colliders, config) as FloorPickupApi;
+  const { findPosition, clearLine, reached } = createFloorPickups(colliders, config);
   const nextThreshold = (): number => config.threshold.min + random() * (config.threshold.max - config.threshold.min);
   threshold = nextThreshold();
 
@@ -388,7 +354,7 @@ export function createPowerUps({
     return weightedPick(commons.length ? commons : commonIds());
   }
 
-  const benefits = createIncentiveEffects({ events, player, gun, zombies, stats, pricing, wallet, state, config, clearLine, findPosition, areaAt: areaAt as null, getRound: () => round }) as PowerUpBenefits;
+  const benefits: IncentiveEffectsController = createIncentiveEffects({ events, player, gun, zombies, stats, pricing, wallet, state, config, clearLine, findPosition, areaAt, getRound: () => round });
 
   function isVoucherMapEligible(id: string): boolean {
     const voucher = bossVouchers[id as BossVoucherId];

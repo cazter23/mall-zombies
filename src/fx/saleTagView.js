@@ -16,7 +16,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { economy } from '../config/economy.ts';
-import { collectSaleSpots } from '../game/flashSales.js';
+import { collectSaleSpots } from '../game/flashSales.ts';
 import { drawType } from '../world/typeKit.js';
 import { createBeacon } from './beacon.js';
 

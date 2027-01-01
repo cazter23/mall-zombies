@@ -1,5 +1,5 @@
 // =============================================================================
-// THE SHOOTING GALLERY (debug mode: part of the test range, maps/testRange/testRange.js; numbers: config/debug.js gallery)
+// THE SHOOTING GALLERY (debug mode: part of the test range, maps/testRange/testRange.js; numbers: config/debug.ts gallery)
 // A hall through the range's north wall: targets at 5 to 40 m from a firing line, and a counter where F sets the round the targets
 // stand in for (their health, and the round a gun with round scaling reads). It keeps the numbers the readout shows
 // (ui/rangeReadout.js draws `view`):

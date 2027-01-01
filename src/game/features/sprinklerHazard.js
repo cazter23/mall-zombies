@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { spillMap } from './hazardArt.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hazards } from '../../config/hazards.js';
+import { hazards } from '../../config/hazards.ts';
 import { createHazard, dealHazardDamage } from './hazards.js';
 
 const UP = new THREE.Vector3(0, 1, 0);

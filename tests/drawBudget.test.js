@@ -1,7 +1,7 @@
 // A PERFORMANCE BUDGET: how many things the mall asks the graphics card to draw from each benchmark shot, counted headless
 // the way the browser decides it (room culling, the doorway test, static batches, the camera's frustum). Draw calls are
 // what a weak computer chokes on, and they creep up one poster at a time, so this fails when a view goes over its budget
-// (config/performance.js drawBudget). The real numbers are a little higher (the gun, zombies, post-processing passes):
+// (config/performance.ts drawBudget). The real numbers are a little higher (the gun, zombies, post-processing passes):
 // the benchmark in the browser (Shift+B on the pause screen) gives those. If this fails after adding decoration, merge it
 // into a static batch, give it a room, or raise the budget on purpose.
 import test from 'node:test';
@@ -12,7 +12,7 @@ import { createRoomCulling } from '../src/fx/roomCulling.js';
 import { createDetailCulling } from '../src/fx/detailCulling.js';
 import { batchStatic, freezeStatic } from '../src/world/staticBatch.js';
 import { look } from '../src/config/look.js';
-import { perf } from '../src/config/performance.js';
+import { perf } from '../src/config/performance.ts';
 import { feel } from '../src/config/feel.ts';
 
 const frustum = new THREE.Frustum();

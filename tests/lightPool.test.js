@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (stubs the browser globals the mall reads)
 import { createLightPool, collectPointLights } from '../src/fx/lightPool.js';
-import { settingDefs, settingPresets } from '../src/config/settings.js';
+import { settingDefs, settingPresets } from '../src/config/settings.ts';
 
 function row(count, spacing = 10) {
   const scene = new THREE.Scene();

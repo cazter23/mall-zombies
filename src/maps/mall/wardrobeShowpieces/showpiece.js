@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { makeSignTexture } from '../../../world/textures.js';
 import { printedMaterial, signPixels } from '../../../world/mapKit.js';
-import { showpieces as cfg, wardrobeItems } from '../../../config/wardrobe.js';
+import { showpieces as cfg, wardrobeItems } from '../../../config/wardrobe.ts';
 
 export function createShowpiece({ kit, name, color, position, yaw }) {
   const root = new THREE.Group();

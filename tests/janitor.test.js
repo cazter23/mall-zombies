@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { bossTypes } from '../src/config/bosses.ts';
 import { powerUps } from '../src/config/powerUps.ts';
-import { workshopHearts, workshopStuffings } from '../src/config/workshop.js';
+import { workshopHearts, workshopStuffings } from '../src/config/workshop.ts';
 import { feel } from '../src/config/feel.ts';
 import { save as saveConfig } from '../src/config/save.ts';
 import { seededRandom } from '../src/world/textures.js';

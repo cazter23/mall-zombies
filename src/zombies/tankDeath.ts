@@ -1,7 +1,7 @@
 // A kill in the Build-A-Blaster room: the corpse lifts off, shrinks, and flies into the Stuffing Tank. The kill is paid on impact,
 // as always; this owns only the flight. The model is posed here each frame, so it never reaches the normal corpse animation.
 import * as THREE from 'three';
-import { workshopRitual } from '../config/workshop.js';
+import { workshopRitual } from '../config/workshop.ts';
 import type { Zombie } from './zombie.ts';
 
 const { tankDeathSeconds: seconds, tankDeathSpin: spin, tankDeathArc: arc } = workshopRitual.spectacle;

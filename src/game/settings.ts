@@ -1,10 +1,10 @@
 // =============================================================================
 // SETTINGS STORE
-// Holds the current value of every setting in config/settings.js, saves them in
+// Holds the current value of every setting in config/settings.ts, saves them in
 // the browser (localStorage) and applies them to the game. The menu talks to this.
 // =============================================================================
 
-import { settingDefs } from '../config/settings.js';
+import { settingDefs } from '../config/settings.ts';
 
 const STORAGE_KEY = 'mallZombies.settings';
 
@@ -12,24 +12,24 @@ const STORAGE_KEY = 'mallZombies.settings';
 export type SettingValue = string | number | boolean;
 
 /** One option of a select setting. */
-export interface SettingOption {
-  value: unknown;
+export interface SettingOption<Value extends SettingValue = SettingValue> {
+  value: Value;
   label: string;
 }
 
-/** One setting definition from config/settings.js. */
-export interface SettingDefinition {
+/** One setting definition from config/settings.ts, generic over its value type (boolean toggle, number slider, or a select's option values). */
+export interface SettingDefinition<Value extends SettingValue = SettingValue> {
   id: string;
   tab: string | null;
   label: string;
   type: string;
-  default: unknown;
+  default: Value;
   min?: number;
   max?: number;
   step?: number;
-  options?: readonly SettingOption[];
-  format?(value: unknown): string;
-  apply(value: unknown, ctx: SettingsContext): void;
+  options?: readonly SettingOption<Value>[];
+  format?(value: Value): string;
+  apply(value: Value, ctx: SettingsContext): void;
   cost?: string;
   hint?: string;
   advanced?: boolean;
@@ -76,7 +76,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 // Make a loaded/typed value safe for its setting (wrong type, out of range, unknown option).
-function sanitize(def: SettingDefinition, value: unknown): unknown {
+function sanitize(def: SettingDefinition, value: unknown): SettingValue {
   if (def.type === 'toggle') return typeof value === 'boolean' ? value : def.default;
   if (def.type === 'slider') {
     if (typeof value !== 'number' || !Number.isFinite(value)) return def.default;
@@ -85,7 +85,10 @@ function sanitize(def: SettingDefinition, value: unknown): unknown {
     if (def.max !== undefined) clamped = Math.min(def.max, clamped);
     return clamped;
   }
-  if (def.type === 'select') return def.options?.some((o) => o.value === value) ? value : def.default;
+  if (def.type === 'select') {
+    const match = def.options?.find((o) => o.value === value);
+    return match ? match.value : def.default;
+  }
   return def.default;
 }
 
@@ -110,7 +113,7 @@ export function readSavedSetting(id: string): unknown {
 
 export function createSettings(ctx: SettingsContext): SettingsController {
   const defs: readonly SettingDefinition[] = settingDefs;
-  const values: Record<string, unknown> = {};
+  const values: Record<string, SettingValue> = {};
   const listeners: SettingsListener[] = [];
 
   let saved: Record<string, unknown> = {};

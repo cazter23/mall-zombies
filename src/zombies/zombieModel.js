@@ -35,7 +35,7 @@ import { dressLastCustomer, poseLastCustomer } from './bosses/lastCustomerModel.
 import { bossSpectacle } from '../config/bosses.ts';
 import { cartLean } from './cartPose.ts';
 import { statusGlow } from './statusTint.js';
-import { workshopStuffings } from '../config/workshop.js';
+import { workshopStuffings } from '../config/workshop.ts';
 
 function deformIndexedBox(segX, segY, segZ, fn) {
   const geo = new THREE.BoxGeometry(1, 1, 1, segX, segY, segZ);

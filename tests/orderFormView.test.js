@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { orderSummary } from '../src/ui/orderForm.js';
-import { workshopStuffings, workshopHearts } from '../src/config/workshop.js';
+import { workshopStuffings, workshopHearts } from '../src/config/workshop.ts';
 
 test('every stuffing and heart pair makes one readable line', () => {
   for (const stuffing of Object.values(workshopStuffings)) {

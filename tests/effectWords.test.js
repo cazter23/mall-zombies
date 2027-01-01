@@ -1,22 +1,22 @@
-// The words-only rule (config/effectWords.js): players never see what an upgrade does as a number. This guards it: the size bands, and every
+// The words-only rule (config/effectWords.ts): players never see what an upgrade does as a number. This guards it: the size bands, and every
 // player-facing string that describes an effect (tiers, attachments, wardrobe tickets, stuffing blurbs, incentive hints, sale and boss PA lines, and
 // the real prompts the game builds from them) must have no digit followed by %, x, s, m, a degree sign or an arrow, and no spelled-out percentages.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
-import { sizeBands, sizeWord, changeOf, fillSize, describeEffects, hasStatNumber } from '../src/config/effectWords.js';
+import { sizeBands, sizeWord, changeOf, fillSize, describeEffects, hasStatNumber } from '../src/config/effectWords.ts';
 import { upgrades } from '../src/config/upgrades.ts';
-import { wardrobeItems } from '../src/config/wardrobe.js';
-import { orderForm, workshopStuffings, workshopHearts, stuffingBlurb } from '../src/config/workshop.js';
+import { wardrobeItems } from '../src/config/wardrobe.ts';
+import { orderForm, workshopStuffings, workshopHearts, stuffingBlurb } from '../src/config/workshop.ts';
 import { powerUps } from '../src/config/powerUps.ts';
 import { economy } from '../src/config/economy.ts';
 import { bossVouchers, bossTypes } from '../src/config/bosses.ts';
 import { attachmentCounterItem } from '../src/game/features/attachmentCounter.js';
 import { upgradeDeskItem } from '../src/game/features/upgradeDesk.js';
 import { TIER_IDS, attachmentLines, tierLines, renewalLines } from '../src/weapons/upgrades.ts';
-import { ui } from '../src/config/ui.js';
+import { ui } from '../src/config/ui.ts';
 import * as THREE from 'three';
-import { clawMachine } from '../src/config/clawMachine.js';
+import { clawMachine } from '../src/config/clawMachine.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { dt } from './helpers/headlessGame.js';
 

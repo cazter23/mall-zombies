@@ -1,5 +1,5 @@
 // =============================================================================
-// DEBUG WINDOW: a small read-only overlay listing every debug key (config/debug.js `commands`, by group) with live
+// DEBUG WINDOW: a small read-only overlay listing every debug key (config/debug.ts `commands`, by group) with live
 // numbers and the last result. Shown/hidden by the `panel` command (the ` key); it never takes clicks, so you can keep
 // playing with it open. Plain DOM, refreshed a few times a second (debug.panel.refreshSeconds) only while visible.
 //
@@ -8,7 +8,7 @@
 //   panel.element, panel.visible
 // =============================================================================
 
-import { debug, keyLabel } from '../config/debug.js';
+import { debug, keyLabel } from '../config/debug.ts';
 
 export function createDebugPanel({ commands = debug.commands, status, config = debug.panel }) {
   const root = document.createElement('div');

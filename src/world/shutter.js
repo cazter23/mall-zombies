@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
 import { markCollidersChanged } from './collision.ts';
-import { shutters } from '../config/shutters.js';
+import { shutters } from '../config/shutters.ts';
 
 export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, material, finish = shutters.finishes.public, colliders }) {
   const width = maxX - minX;
@@ -77,7 +77,7 @@ export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, 
 
   let state = 'closed'; // 'closed' | 'opening' | 'open' | 'closing'
   let raised = 0; // meters the shutter has REALLY rolled up (the collider follows this, exactly as before the open sequence)
-  // The open sequence (config/shutters.js opening): how it is DRAWN. Cosmetic only.
+  // The open sequence (config/shutters.ts opening): how it is DRAWN. Cosmetic only.
   const opening = shutters.opening;
   const profile = opening.profiles[finish.profile] ?? opening.profiles.roll;
   const baseX = mesh.position.x, baseZ = mesh.position.z;
@@ -139,7 +139,7 @@ export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, 
     mesh,
     frame,
     collider, // the solid slab filling the doorway (the interaction system sees through it to the buy spot)
-    finish, // (its opening profile: config/shutters.js)
+    finish, // (its opening profile: config/shutters.ts)
     get state() {
       return state;
     },

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
-import { clawMachine } from '../src/config/clawMachine.js';
+import { clawMachine } from '../src/config/clawMachine.ts';
 import { buildWallBuy } from '../src/game/features/wallBuy.js';
 import { scopeOverlay } from '../src/weapons/scope.js';
 import { zombieTypes } from '../src/config/zombies.ts';

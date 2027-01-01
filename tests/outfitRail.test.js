@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { wardrobeItems, wardrobeSlots, outfitRail as cfg } from '../src/config/wardrobe.js';
-import { triggers } from '../src/game/outfitRail.js';
+import { wardrobeItems, wardrobeSlots, outfitRail as cfg } from '../src/config/wardrobe.ts';
+import { triggers } from '../src/game/outfitRail.ts';
 import { ICON_IDS, iconSvg, slotSvg } from '../src/ui/outfitIcons.js';
 
 function scenario(t) {

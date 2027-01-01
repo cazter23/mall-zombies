@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { economy } from '../src/config/economy.ts';
 import { createAreaUnlocks } from '../src/world/areaUnlocks.js';
-import { shutters } from '../src/config/shutters.js';
+import { shutters } from '../src/config/shutters.ts';
 
 function started() {
   const t = headlessGame();

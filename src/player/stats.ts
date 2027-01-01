@@ -10,9 +10,9 @@
 import { feel } from '../config/feel.ts';
 import { weaponStatDefaults } from '../config/weapons.ts';
 import type { WeaponStatDefaults } from '../config/weapons.ts';
-import { kiosk } from '../config/kiosk.js';
+import { kiosk } from '../config/kiosk.ts';
 
-/** Bubble Wrap's starting armour numbers (from config/kiosk.js). */
+/** Bubble Wrap's starting armour numbers (from config/kiosk.ts). */
 export interface ArmourDefaults {
   maxArmourLayers: number;
   armourLayerStrength: number;
@@ -65,7 +65,7 @@ export interface PlayerStats extends Pick<WeaponStatDefaults, 'damageMultiplier'
   bossDamageMultiplier: number;
 }
 
-// Bubble Wrap (Kiosk Kevin): its numbers are in config/kiosk.js bubbleWrap.
+// Bubble Wrap (Kiosk Kevin): its numbers are in config/kiosk.ts bubbleWrap.
 export const armourDefaults: ArmourDefaults = { maxArmourLayers: kiosk.bubbleWrap.maxLayers, armourLayerStrength: kiosk.bubbleWrap.layerStrength };
 
 export function createPlayerStats(): PlayerStats {

@@ -41,7 +41,7 @@ import { resolveGunColors } from '../skinPalette.js';
 import { applySkinPattern } from './skinPattern.js';
 import { applySkinTreatment } from './skinTreatments.js';
 import { applySkinBadge } from './skinBadge.js';
-import { gunSkin } from '../../config/skins.js';
+import { gunSkin } from '../../config/skins.ts';
 
 const builders = {
   rivetRifle: { model: buildRivetRifleModel, display: buildRivetRifleDisplay },

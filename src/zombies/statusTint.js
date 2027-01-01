@@ -1,7 +1,7 @@
 // What a Build-A-Blaster effect on a zombie LOOKS like: a glow over its whole model (emissive), read each frame by zombieModel.js.
 // Burning flickers orange, Antifreeze's chill is icy blue, Smoothie is pink, Popcorn Butter a buttery yellow, and Glitter cycles through the rainbow.
-// Pure looks (numbers: config/workshop.js stuffingLook); nothing here touches gameplay.
-import { stuffingLook } from '../config/workshop.js';
+// Pure looks (numbers: config/workshop.ts stuffingLook); nothing here touches gameplay.
+import { stuffingLook } from '../config/workshop.ts';
 
 /**
  * Sets `out` (a THREE.Color) to the glow colour and returns how strong it is (0 = none; the caller leaves the model alone).

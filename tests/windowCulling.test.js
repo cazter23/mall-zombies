@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createRoomCulling, visibleAreas, CULLED_LAYER, OUTSIDE_LAYER } from '../src/fx/roomCulling.js';
 import { batchStatic, freezeStatic } from '../src/world/staticBatch.js';
-import { settingDefs, settingPresets } from '../src/config/settings.js';
+import { settingDefs, settingPresets } from '../src/config/settings.ts';
 import { look } from '../src/config/look.js';
 
 const CULLED = 1 << CULLED_LAYER;

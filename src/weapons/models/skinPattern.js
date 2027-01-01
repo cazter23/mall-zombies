@@ -1,5 +1,5 @@
 // =============================================================================
-// SKIN PATTERNS: the printed pattern of a slot 2 (role) skin (config/skins.js `pattern`, numbers in skinPatterns).
+// SKIN PATTERNS: the printed pattern of a slot 2 (role) skin (config/skins.ts `pattern`, numbers in skinPatterns).
 //
 //   applySkinPattern(root, def, skinId, mounts)   after a model or display is built in a skin: prints its body
 //
@@ -13,7 +13,7 @@
 // Every other face (front, back, underneath) samples the blank strip at the top, also body colour. Without a canvas (Node) nothing changes.
 // =============================================================================
 import * as THREE from 'three';
-import { gunSkin, skinPatterns as cfg } from '../../config/skins.js';
+import { gunSkin, skinPatterns as cfg } from '../../config/skins.ts';
 import { resolveGunColors } from '../skinPalette.js';
 import { drawType } from '../../world/typeKit.js';
 

@@ -1,9 +1,9 @@
-// A NO REFUNDS floor sign (config/returnQuest.js `signs`; the map lists one feature per sign, `sign` = its id).
+// A NO REFUNDS floor sign (config/returnQuest.ts `signs`; the map lists one feature per sign, `sign` = its id).
 // Step 1 of the Return to Sender quest (game/returnQuest.js): shoot every one. A yellow A-frame that can be shot (or
 // cut) and falls flat. It pays nothing, is not a zombie, and has no collision: you and they walk through it.
 // What it shows always follows the quest's own state, so Play again and Save & Quit stand it up or lay it down.
 import * as THREE from 'three';
-import { returnQuest as cfg } from '../../config/returnQuest.js';
+import { returnQuest as cfg } from '../../config/returnQuest.ts';
 import { makeSignTexture } from '../../world/textures.js';
 import { signPixels } from '../../world/mapKit.js';
 
@@ -12,7 +12,7 @@ const plane = new THREE.PlaneGeometry(1, 1);
 
 export function buildRefundSign(feature, { scene, shootables, sound, returnQuest }) {
   const sign = cfg.signs.find(({ id }) => id === feature.sign);
-  if (!sign) throw new Error(`refundSign "${feature.name}": no sign "${feature.sign}" in config/returnQuest.js`);
+  if (!sign) throw new Error(`refundSign "${feature.name}": no sign "${feature.sign}" in config/returnQuest.ts`);
   const { board, print, hitbox } = cfg.sign;
 
   // Two leaning boards hinged at the top, a print on each outer face. `hinge` is what falls over.

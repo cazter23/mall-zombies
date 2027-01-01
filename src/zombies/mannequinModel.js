@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { statusGlow } from './statusTint.js';
-import { workshopStuffings } from '../config/workshop.js';
+import { workshopStuffings } from '../config/workshop.ts';
 
 const SLIP_ANGLE = workshopStuffings.popcornButter.puddle.slipAngle;
 

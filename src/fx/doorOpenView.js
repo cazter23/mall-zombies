@@ -1,5 +1,5 @@
 // =============================================================================
-// DOOR OPEN VIEW (browser side): what a bought door looks like as it goes up (config/shutters.js opening).
+// DOOR OPEN VIEW (browser side): what a bought door looks like as it goes up (config/shutters.ts opening).
 // Listens to game/doorOpenings.js:
 //   'barrierOpening'  dust puffs along the doorway's floor line; for the door you bought, light from the area you just
 //                     opened spills through (an additive card just inside the opening, revealed as the curtain lifts,
@@ -16,7 +16,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { shutters } from '../config/shutters.js';
+import { shutters } from '../config/shutters.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);

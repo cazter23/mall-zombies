@@ -30,7 +30,7 @@ import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
 import { zombieConfusion, zombieCrowd, zombieSoundCues } from '../config/zombies.ts';
 import type { ZombieSoundConfig, ZombieTypeConfig } from '../config/zombies.ts';
-import { workshopStuffings } from '../config/workshop.js';
+import { workshopStuffings } from '../config/workshop.ts';
 import { moveAndCollide } from '../world/collision.ts';
 import { createZombieModel } from './zombieModel.js';
 import { applyZombieRim } from './zombieRim.js';

@@ -2,13 +2,13 @@ import { printTexture } from './hazardArt.js';
 import { drawType } from '../../world/typeKit.js';
 // =============================================================================
 // HAZARD SWITCHES (docs/archive/hazards-plan.md): the thing you walk up to and throw, one model per hazard
-// (config/hazards.js `switchStyle`):
+// (config/hazards.ts `switchStyle`):
 //   'breaker'   the Electrified Fountain's industrial breaker box (knife switch, voltage needle, beacon)
 //   'valve'     the Fryer Blast's gas-line valve on a riser pipe (red handwheel that spins while it vents, oil gauge)
 //   'firePull'  the Fire Sprinklers' red wall pull station with a horn/strobe above it (the handle stays pulled)
 //   'paging'    the PA System Lure's paging panel (ALL CALL button, speaker grille, gooseneck mic, ON AIR lamp)
 //   'rheostat'  the Projector Overdrive's vintage Art Deco booth rheostat (brass frame, amp meter, overdrive lever)
-// Every one carries the same status read-out (config/hazards.js `switchStatus`): a lamp (green ready, a slow blink
+// Every one carries the same status read-out (config/hazards.ts `switchStatus`): a lamp (green ready, a slow blink
 // while it runs, amber while it recharges) and a strip that is full when ready, runs down while active and refills
 // over the cooldown.
 //
@@ -21,7 +21,7 @@ import { drawType } from '../../world/typeKit.js';
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hazards } from '../../config/hazards.js';
+import { hazards } from '../../config/hazards.ts';
 
 function box(w, h, d, x = 0, y = 0, z = 0) {
   const g = new THREE.BoxGeometry(w, h, d);

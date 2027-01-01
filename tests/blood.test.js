@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
 import { createEffects } from '../src/fx/effects.js';
 import { feel } from '../src/config/feel.ts';
-import { settingDefs } from '../src/config/settings.js';
+import { settingDefs } from '../src/config/settings.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 
 const FX = feel.effects.blood;

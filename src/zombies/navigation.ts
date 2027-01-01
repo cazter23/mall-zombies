@@ -25,7 +25,7 @@
 // =============================================================================
 
 import { zombieNav } from '../config/zombies.ts';
-import { perf } from '../config/performance.js';
+import { perf } from '../config/performance.ts';
 import { colliderSignature } from '../world/collision.ts';
 import type { ColliderList } from '../player/vault.ts';
 

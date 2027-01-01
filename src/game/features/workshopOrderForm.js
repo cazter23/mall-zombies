@@ -17,7 +17,7 @@
 //   form.open() / form.close() / form.update(dt) / form.isOpen / form.view
 // =============================================================================
 
-import { workshopStuffings, workshopHearts, stuffingBlurb, orderForm as cfg } from '../../config/workshop.js';
+import { workshopStuffings, workshopHearts, stuffingBlurb, orderForm as cfg } from '../../config/workshop.ts';
 import { gunStyle } from '../../config/gunStyle.js';
 import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.ts';
 

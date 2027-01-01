@@ -26,6 +26,8 @@
 
 import { blastFalloff } from './blast.ts';
 import { zombieHealthForRound } from '../config/economy.ts';
+import type { WorkshopBuildConfig } from '../config/workshop.ts';
+import type { MascotTypeConfig } from '../config/zombies.ts';
 
 export type WeaponFireMode = 'semi' | 'auto' | 'burst' | 'charge';
 export type WeaponWeight = 'light' | 'medium' | 'heavy' | 'veryHeavy';
@@ -290,7 +292,7 @@ export interface GunMod {
   tier?: string;
   attachment?: string;
   count?: number;
-  build?: Record<string, unknown>;
+  build?: WorkshopBuildConfig;
 }
 
 export type GunModState = readonly GunMod[];
@@ -308,7 +310,7 @@ export type HitPart = 'head' | 'body' | (string & {});
 export interface HitTargetType {
   id?: string;
   boss?: boolean;
-  mascot?: unknown;
+  mascot?: MascotTypeConfig;
   returnRequired?: boolean;
   returnToSenderFraction?: number;
 }

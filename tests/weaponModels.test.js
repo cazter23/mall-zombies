@@ -6,7 +6,7 @@ import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/inde
 import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
 import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentFits } from '../src/weapons/upgrades.ts';
-import { workshopStuffings } from '../src/config/workshop.js';
+import { workshopStuffings } from '../src/config/workshop.ts';
 
 const bounds = (o) => new THREE.Box3().setFromObject(o);
 const overlaps = (a, b) => ['x', 'y', 'z'].every((axis) =>

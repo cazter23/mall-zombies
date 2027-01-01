@@ -14,7 +14,7 @@ import type { PlayerStats } from './stats.ts';
 /** The stats fields health reads and writes. */
 export type PlayerHealthStats = Pick<PlayerStats, 'health' | 'maxHealth' | 'regenDelay' | 'regenRate'> & Partial<Pick<PlayerStats, 'maxArmourLayers' | 'armourLayerStrength'>>;
 
-/** What killed the player (read by the death receipt: config/deathReports.js). */
+/** What killed the player (read by the death receipt: config/deathReports.ts). */
 export interface PlayerDeathSource {
   type?: string;
   id?: string;

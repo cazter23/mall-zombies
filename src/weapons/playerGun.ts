@@ -25,7 +25,8 @@ import { feel } from '../config/feel.ts';
 import { gunWeights } from '../config/weapons.ts';
 import { Weapon } from './weapon.ts';
 import type { WeaponSnapshot } from './weapon.ts';
-import { buildOf } from '../config/workshop.js';
+import { buildOf } from '../config/workshop.ts';
+import type { WorkshopBuildConfig } from '../config/workshop.ts';
 import { castShot } from './hitscan.ts';
 import type { HitscanHit, HitscanResult, HitscanWorldHit, ShootableTarget, TargetHitInput, TargetHitResult } from './hitscan.ts';
 import { createAim, applyConeSpread, pelletSpreadDegrees } from './aim.ts';
@@ -36,7 +37,7 @@ import { findInCone, blowAway, createBlastPay } from './coneBlast.ts';
 import type { BlastPay } from './coneBlast.ts';
 import { createScopeSway } from './scope.js';
 import { findInBlast, selfBlastDamage } from './blast.ts';
-import { impacts } from '../config/impacts.js';
+import { impacts } from '../config/impacts.ts';
 import { soundVariantOf } from './upgrades.ts';
 import type { UpgradeMod } from './upgrades.ts';
 import { soundUpgrades } from '../config/gunSounds.js';
@@ -273,15 +274,7 @@ export interface PlayerGunSnapshot {
 }
 
 /** One Build-A-Blaster build carried on a gun. */
-export interface NamedBuild {
-  name?: string;
-  combo?: string;
-  stuffing?: string;
-  heart?: string;
-  quality?: string;
-  confirmed?: number;
-  [key: string]: unknown;
-}
+export type NamedBuild = WorkshopBuildConfig;
 
 /** An akimbo pair's per-hand trigger state. */
 export interface AkimboState {
@@ -1067,7 +1060,7 @@ export function createPlayerGun({
 
     // Your named Build-A-Blaster guns' builds, whether carried or back at the workshop.
     get namedBuilds() {
-      return [...slots, ...(away ? [away] : [])].map((s) => buildOf(s.mods)).filter((build) => build?.name);
+      return [...slots, ...(away ? [away] : [])].map((s) => buildOf(s.mods)).filter((build): build is WorkshopBuildConfig => !!build?.name);
     },
 
     // Is the Courtesy Loaner still in your loadout? (A bought gun can replace it.)

@@ -1,4 +1,4 @@
-// The test range's SHOOTING GALLERY (debug mode: maps/testRange/gallery.js, numbers config/debug.js gallery): targets at the configured
+// The test range's SHOOTING GALLERY (debug mode: maps/testRange/gallery.js, numbers config/debug.ts gallery): targets at the configured
 // distances, a counter that sets the round they stand in for (health and round scaling), and the readout's numbers from real shots:
 // each hit's damage, part, distance and range falloff, the hit rate by distance, and a kill's hit shots and time.
 import test from 'node:test';
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
-import { debug } from '../src/config/debug.js';
+import { debug } from '../src/config/debug.ts';
 import { feel } from '../src/config/feel.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieHealthForRound } from '../src/config/economy.ts';

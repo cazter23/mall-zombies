@@ -10,7 +10,7 @@
 import { feel } from '../../config/feel.ts';
 import { weapons } from '../../config/weapons.ts';
 import { economy } from '../../config/economy.ts';
-import { ui } from '../../config/ui.js';
+import { ui } from '../../config/ui.ts';
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { createWallBuyDisplay } from '../../world/wallBuy.js';
 

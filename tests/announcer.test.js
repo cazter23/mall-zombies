@@ -3,14 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
-import { createAnnouncer, pickPaLine } from '../src/game/announcer.js';
+import { createAnnouncer, pickPaLine } from '../src/game/announcer.ts';
 import { createEvents } from '../src/game/events.ts';
-import { createWarranty } from '../src/game/warranty.js';
+import { createWarranty } from '../src/game/warranty.ts';
 import { economy } from '../src/config/economy.ts';
 import { bossTiming, bossTypes } from '../src/config/bosses.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { hasStatNumber } from '../src/config/effectWords.js';
+import { hasStatNumber } from '../src/config/effectWords.ts';
 import { save as saveConfig } from '../src/config/save.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
 

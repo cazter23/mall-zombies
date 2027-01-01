@@ -22,7 +22,7 @@
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { buildModifiers } from '../../weapons/upgrades.ts';
 import { weapons } from '../../config/weapons.ts';
-import { workshopRitual as cfg, workshopStuffings, workshopHearts, heartBlockReason, workshopNames, todayCount, buildOf, comboName, qualityFor, nextQualityFor, stageFor, paLine } from '../../config/workshop.js';
+import { workshopRitual as cfg, workshopStuffings, workshopHearts, heartBlockReason, workshopNames, todayCount, buildOf, comboName, qualityFor, nextQualityFor, stageFor, paLine } from '../../config/workshop.ts';
 import * as THREE from 'three';
 import { createOrderForm } from './workshopOrderForm.js';
 import { gunBusyReason } from '../interactions.ts';

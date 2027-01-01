@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNoticeHistory } from '../src/ui/noticeHistory.js';
-import { ui } from '../src/config/ui.js';
+import { ui } from '../src/config/ui.ts';
 import './helpers/headlessGame.js';
-import { settingDefs } from '../src/config/settings.js';
+import { settingDefs } from '../src/config/settings.ts';
 import { createSettings } from '../src/game/settings.ts';
 
 test('run correspondence retains instructions and certificates, bounds its archive, and resets independently of PA visibility', () => {

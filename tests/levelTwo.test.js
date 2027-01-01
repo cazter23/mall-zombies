@@ -238,7 +238,7 @@ test('a zombie coming along either passage gets onto the escalator whatever its 
 });
 
 test('level 2 has its own ambience: its music and air-con play up there (once open), muffled by the slab from below', async () => {
-  const { createAmbience } = await import('../src/game/ambience.js');
+  const { createAmbience } = await import('../src/game/ambience.ts');
   const t = fixture({ repaired: true });
   const { g } = t;
   let mix = [];

@@ -11,7 +11,7 @@ import { createCareerStats } from '../src/game/careerStats.ts';
 import { featuresOf } from '../src/game/features/index.js';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.js';
 import { attachmentsOf } from '../src/weapons/upgrades.ts';
-import { buildOf } from '../src/config/workshop.js';
+import { buildOf } from '../src/config/workshop.ts';
 import * as THREE from 'three';
 
 function memoryStorage() {
@@ -434,7 +434,7 @@ test('the gun the Returns Desk issues uses the normal gun save step, retaining t
   g.returnQuest.debug('called'); // (the quest, up to "your number is called": tests/returnQuest.test.js)
   const desk = g.map.features.find(({ kind }) => kind === 'returnsDesk');
   run.standAt(desk.position.x + desk.normal.x * 1.2, desk.position.z + desk.normal.z * 1.2, Math.atan2(desk.normal.x, desk.normal.z) * 180 / Math.PI);
-  run.press('KeyF', Math.ceil(0.5 / dt) + 2); // (the desk's own hold: config/returnQuest.js desk.holdSeconds)
+  run.press('KeyF', Math.ceil(0.5 / dt) + 2); // (the desk's own hold: config/returnQuest.ts desk.holdSeconds)
   run.tick(60);
   assert.equal(g.gun.def.id, 'returnToSender');
   g.gun.weapon.magazine = 3; g.gun.weapon.reserve = 7;

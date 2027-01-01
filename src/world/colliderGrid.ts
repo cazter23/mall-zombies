@@ -14,12 +14,12 @@
 // WHEN IT IS REBUILT: when the list's length or version changes (world/collision.ts markCollidersChanged: a shutter opening,
 // a barrier). A box that is moved in place without a mark is caught by checkColliderGrid at the next tick, which compares
 // every box with what the grid was built from. `colliders.noGrid = true` switches it off for that list (the tests' reference).
-// Numbers: config/performance.js collisionGrid.
+// Numbers: config/performance.ts collisionGrid.
 // =============================================================================
 
 import type * as THREE from 'three';
 import type { ColliderList, VaultCollider } from '../player/vault.ts';
-import { perf } from '../config/performance.js';
+import { perf } from '../config/performance.ts';
 
 export type { ColliderList, VaultCollider };
 

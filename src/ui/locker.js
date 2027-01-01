@@ -1,6 +1,6 @@
 // Plain DOM, driven by the main loop so the title idle saver also stops the preview.
 import * as THREE from 'three';
-import { skins, gunSkin, challengeText, locker as cfg } from '../config/skins.js';
+import { skins, gunSkin, challengeText, locker as cfg } from '../config/skins.ts';
 import { look } from '../config/look.js';
 import { weapons } from '../config/weapons.ts';
 import { buildWeaponDisplay } from '../weapons/models/index.js';

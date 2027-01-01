@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
-import { wardrobeLook, wardrobeItems } from '../config/wardrobe.js';
+import { wardrobeLook, wardrobeItems } from '../config/wardrobe.ts';
 import { knitTile } from './wardrobeAppearance.ts';
 
 /** A mesh with a single standard material (what the body's helpers build). */

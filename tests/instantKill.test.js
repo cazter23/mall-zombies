@@ -130,7 +130,7 @@ test('no wall price: the wall-buy feature refuses it (claw or Returns Desk only)
 
 test('Build-A-Blaster on the wonder weapon: a stuffed Return to Sender still returns in one beam, its stuffing scales from the nominal damage (weaker than any wall automatic), and the Last Round heart fires on the round that empties it', async () => {
   const { buildModifiers } = await import('../src/weapons/upgrades.ts');
-  const { workshopStuffings, workshopRitual } = await import('../src/config/workshop.js');
+  const { workshopStuffings, workshopRitual } = await import('../src/config/workshop.ts');
   const { gunPower } = await import('../src/weapons/gunStats.ts');
   const priceGun = weapons.priceGun;
   assert.ok(gunPower(rts, stats) < 0.5 * gunPower(priceGun, stats), 'a stuffing scales from the nominal damage over the cycle: a mid gun\'s power, not a wonder weapon\'s');

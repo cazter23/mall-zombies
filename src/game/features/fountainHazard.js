@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { spillMap } from './hazardArt.js';
-import { hazards } from '../../config/hazards.js';
+import { hazards } from '../../config/hazards.ts';
 import { closingTime } from '../../config/closingTime.ts';
 import { createHazard, dealHazardDamage } from './hazards.js';
 

@@ -1,9 +1,9 @@
-// One piece of lost property (config/lostFound.js; the map lists one feature per item, `item` = its id).
+// One piece of lost property (config/lostFound.ts; the map lists one feature per item, `item` = its id).
 // A small model on the floor wearing a pulsing yellow property tag, a quiet cue sound while you are near and have not
 // logged it, and a hold-to-log prompt. Logging is permanent (game/lostFound.js): an item you already have stays where
 // it was, faded, with a still tag and no prompt, so the mall never looks emptier for having been searched.
 import * as THREE from 'three';
-import { lostFound, lostItem } from '../../config/lostFound.js';
+import { lostFound, lostItem } from '../../config/lostFound.ts';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const ball = new THREE.SphereGeometry(1, 10, 8);
@@ -49,7 +49,7 @@ export function buildLostPropertyModel(item) {
 
 export function buildLostProperty(feature, { scene, map, interactions, player, state, sound, soundStage = null, lostFound: log }) {
   const item = lostItem(feature.item);
-  if (!item) throw new Error(`lostProperty "${feature.name}": no item "${feature.item}" in config/lostFound.js`);
+  if (!item) throw new Error(`lostProperty "${feature.name}": no item "${feature.item}" in config/lostFound.ts`);
   const { look, cue, pickup } = lostFound;
   const { group, materials, tagMaterial } = buildLostPropertyModel(item);
   group.position.copy(feature.position);

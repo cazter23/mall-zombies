@@ -8,9 +8,9 @@ import './helpers/headlessGame.js'; // (stubs <canvas>)
 import { audio } from '../src/config/audio.js';
 import { gunSounds, soundUpgrades } from '../src/config/gunSounds.js';
 import { weapons, melee } from '../src/config/weapons.ts';
-import { kiosk } from '../src/config/kiosk.js';
+import { kiosk } from '../src/config/kiosk.ts';
 import { upgrades } from '../src/config/upgrades.ts';
-import { workshopStuffings } from '../src/config/workshop.js';
+import { workshopStuffings } from '../src/config/workshop.ts';
 import { normalizeRecipe, validateRecipe, resolveVariant, variantKey, driveCurve, softClipCurve } from '../src/audio/recipes.js';
 import { roomImpulse } from '../src/audio/roomImpulse.js';
 import { soundVariantOf } from '../src/weapons/upgrades.ts';

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { upgrades } from '../src/config/upgrades.ts';
-import { workshopStuffings, workshopHearts } from '../src/config/workshop.js';
+import { workshopStuffings, workshopHearts } from '../src/config/workshop.ts';
 import { gunStyle } from '../src/config/gunStyle.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { buildModifiers } from '../src/weapons/upgrades.ts';

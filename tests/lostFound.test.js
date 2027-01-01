@@ -1,16 +1,16 @@
-// Lost and Found: the items (config/lostFound.js), the record of what is logged (game/lostFound.js, kept in the
+// Lost and Found: the items (config/lostFound.ts), the record of what is logged (game/lostFound.js, kept in the
 // Survival Guide's save), and the pickup in the real game (game/features/lostProperty.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { lostFound, lostItem } from '../src/config/lostFound.js';
-import { guideStorage } from '../src/config/guide.js';
+import { lostFound, lostItem } from '../src/config/lostFound.ts';
+import { guideStorage } from '../src/config/guide.ts';
 import { feel } from '../src/config/feel.ts';
 import { audio } from '../src/config/audio.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { createEvents } from '../src/game/events.ts';
-import { createGuideSave } from '../src/game/guideSave.js';
-import { createLostFound, lostFoundProgress } from '../src/game/lostFound.js';
+import { createGuideSave } from '../src/game/guideSave.ts';
+import { createLostFound, lostFoundProgress } from '../src/game/lostFound.ts';
 import { buildLostPropertyModel } from '../src/game/features/lostProperty.js';
 import { featuresOf } from '../src/game/features/index.js';
 import { createNavigation } from '../src/zombies/navigation.ts';
@@ -236,10 +236,10 @@ test('near an item you have not logged its cue plays, louder up close, and not f
 
 test('the Challenges tab lists Lost and Found as one collection: the count from the guide record, never an item\'s name', async () => {
   const { menuDom } = await import('./helpers/menuDom.js');
-  const { challengeBoard: words } = await import('../src/config/challengeBoard.js');
-  const { challengeCatalog, catalogEntry, LOST_FOUND_PIN } = await import('../src/game/challengeCatalog.js');
-  const { createChallengePins } = await import('../src/game/challengePins.js');
-  const { createSkinSave } = await import('../src/game/skinSave.js');
+  const { challengeBoard: words } = await import('../src/config/challengeBoard.ts');
+  const { challengeCatalog, catalogEntry, LOST_FOUND_PIN } = await import('../src/game/challengeCatalog.ts');
+  const { createChallengePins } = await import('../src/game/challengePins.ts');
+  const { createSkinSave } = await import('../src/game/skinSave.ts');
   const { createChallengeBoard } = await import('../src/ui/challengeBoard.js');
   const { createChallengeTracker, connectChallengeTracker } = await import('../src/ui/challengeTracker.js');
 

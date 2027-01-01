@@ -27,7 +27,7 @@ import { look } from '../config/look.js';
 import { makeTileRoughness, makeTileBump } from './atmosphereTextures.js';
 import { makeTileTexture, makeSignTexture, makeShutterTexture } from './textures.js';
 import { createShutter } from './shutter.js';
-import { shutters, shutterFinish } from '../config/shutters.js';
+import { shutters, shutterFinish } from '../config/shutters.ts';
 import { createDoor } from './door.js';
 import { corridorLayout } from './corridor.js';
 import { markCollidersChanged, addRamp, removeRamp } from './collision.ts';

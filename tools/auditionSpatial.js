@@ -1,13 +1,13 @@
 // =============================================================================
 // AUDITION: 3D ZOMBIE SOUND (the top card of tools/audition.html). A top-down mini map with you in the middle (the arrow,
 // facing up = ahead): drag the zombie round you and hear it move, through the REAL engine's positional voices
-// (audio/sound.js, play with `spatial`) and the same maths the game uses (audio/spatial.js, config/spatialAudio.js).
+// (audio/sound.js, play with `spatial`) and the same maths the game uses (audio/spatial.js, config/spatialAudio.ts).
 // Toggles put it behind a wall, behind a closed shutter or upstairs; the floor menu changes what a footstep is on; Loop
 // replays the sound at its own interval; Walk a circle carries it round you; Crowd adds the horde's murmur where it is.
 // Measure 3D cost renders a busy round offline and prints how much of one core the audio takes.
 // =============================================================================
 
-import { spatialAudio } from '../src/config/spatialAudio.js';
+import { spatialAudio } from '../src/config/spatialAudio.ts';
 import { zombieTypes, zombieSoundCues } from '../src/config/zombies.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 import { audio } from '../src/config/audio.js';

@@ -5,7 +5,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { hazards } from '../../config/hazards.js';
+import { hazards } from '../../config/hazards.ts';
 import { buildHazardSwitch } from './hazardSwitches.js';
 
 const DEG_TO_RAD = Math.PI / 180;

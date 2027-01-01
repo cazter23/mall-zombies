@@ -7,7 +7,7 @@ import { createPlayerStats } from '../src/player/stats.ts';
 import { createAim } from '../src/weapons/aim.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.ts';
-import { settingDefs, settingPresets } from '../src/config/settings.js';
+import { settingDefs, settingPresets } from '../src/config/settings.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 const box = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(

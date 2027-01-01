@@ -1,14 +1,14 @@
 // =============================================================================
 // SPATIAL MATHS (pure: no Web Audio, no DOM; game/soundStage.ts, audio/sound.js and the audition page share it).
 //   toListener(listener, point, out)   a world point in the listener's space: +x right, +y up (x elevationScale), -z ahead
-//   distanceGain(d, profile)           how loud a profile is at d metres (config/spatialAudio.js profiles)
+//   distanceGain(d, profile)           how loud a profile is at d metres (config/spatialAudio.ts profiles)
 //   occlusionOf(level)                 { gain, cutoffHz } of 'clear' | 'neighbour' | 'far' | 'closed'
 //   voiceScore(priority, gain)         who keeps a voice when they run out (higher wins)
 //   lowestVoice(voices)                the voice with the lowest score (the one a better play steals)
 // The listener is { x, y, z, yaw, pitch } (the camera: yaw 0 faces -Z, as everywhere in the game).
 // =============================================================================
 
-import { spatialAudio } from '../config/spatialAudio.js';
+import { spatialAudio } from '../config/spatialAudio.ts';
 
 export const OCCLUSION_LEVELS = ['clear', 'neighbour', 'far', 'closed'];
 

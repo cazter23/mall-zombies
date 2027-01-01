@@ -1,4 +1,4 @@
-// Environmental hazards (docs/archive/hazards-plan.md, config/hazards.js, game/features/hazards.js,
+// Environmental hazards (docs/archive/hazards-plan.md, config/hazards.ts, game/features/hazards.js,
 // game/features/fountainHazard.js, game/features/fryerHazard.js, game/features/sprinklerHazard.js,
 // game/features/paLureHazard.js):
 // pay to trigger through g.pricing, active pulses with source 'hazard' (fountain shock + stagger +
@@ -13,10 +13,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
-import { hazards } from '../src/config/hazards.js';
+import { hazards } from '../src/config/hazards.ts';
 import { audio } from '../src/config/audio.js';
 import { economy } from '../src/config/economy.ts';
-import { hasStatNumber } from '../src/config/effectWords.js';
+import { hasStatNumber } from '../src/config/effectWords.ts';
 
 const cfg = hazards.fountain;
 const fryerCfg = hazards.fryer;

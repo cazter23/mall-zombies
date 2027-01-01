@@ -2,7 +2,7 @@
 // CROWD BED (pure: no Web Audio). The murmur of a horde, as one seamless loop of PCM: overlapping low groans (a few
 // harmonics with a wobble and a vowel-ish formant, each fading in and out) over a soft shuffle of low noise. Everything
 // wraps round the loop's end, so it repeats without a seam. audio/sound.js plays it through one panner as the stand-in
-// for every zombie that has no voice of its own (config/spatialAudio.js crowd).
+// for every zombie that has no voice of its own (config/spatialAudio.ts crowd).
 //   crowdBedPcm(sampleRate, { seconds, voices, seed }) -> Float32Array (mono, peak 0.9)
 // =============================================================================
 

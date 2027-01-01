@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
 import { headlessGame } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
-import { gunLabel, workshopStuffings } from '../src/config/workshop.js';
+import { gunLabel, workshopStuffings } from '../src/config/workshop.ts';
 import { upgrades } from '../src/config/upgrades.ts';
-import { ui } from '../src/config/ui.js';
+import { ui } from '../src/config/ui.ts';
 
 menuDom();
 const { createHud } = await import('../src/ui/hud.js');

@@ -10,7 +10,7 @@
 //   base      bright 80s pastels: mint, peach, lavender walls, cream terrazzo, white ceiling, chrome trim
 //   horror    in the details: a dead tube, goo on the shiny floor, a red emergency light by the staff door
 //
-// `runtime` is what the Graphics settings write (config/settings.js) and the map reads every tick (like
+// `runtime` is what the Graphics settings write (config/settings.ts) and the map reads every tick (like
 // atmosphere.ambient.enabled), so a change applies at once without rebuilding anything.
 // =============================================================================
 

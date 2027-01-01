@@ -1,5 +1,5 @@
 // Kiosk Kevin phase 1 (docs/archive/kiosk-kevin-plan.md): the two equipment pockets, their buttons and the Soda Bomb (game/equipment.js,
-// game/equipment/equipmentDamage.js, config/kiosk.js), in the REAL game (tests/helpers/headlessGame.js). Checked: real input on the
+// game/equipment/equipmentDamage.js, config/kiosk.ts), in the REAL game (tests/helpers/headlessGame.js). Checked: real input on the
 // keyboard and controller codes throws from the right pocket; no throw while switching, vaulting, swinging, in a menu, mid-throw or
 // dead; a throw blocks the gun and cancels a reload; the bottle bounces off zombies without hurting them; the blast pays only through
 // 'kill' (never 'hit', +10 or power-up credit) and never touches Sunny or a dummy; the power curve holds; melee moved off RB;
@@ -8,12 +8,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
-import { kiosk } from '../src/config/kiosk.js';
+import { kiosk } from '../src/config/kiosk.ts';
 import { bindings, controlsHelp, buttonLabels } from '../src/config/controls.ts';
-import { debug } from '../src/config/debug.js';
+import { debug } from '../src/config/debug.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieHealthForRound } from '../src/config/economy.ts';
-import { equipmentPower, blastFalloff } from '../src/game/equipment/equipmentDamage.js';
+import { equipmentPower, blastFalloff } from '../src/game/equipment/equipmentDamage.ts';
 import { pointsForHit } from '../src/game/wallet.ts';
 import { createThrowableView } from '../src/fx/throwableView.js';
 import { Input } from '../src/core/input.ts';

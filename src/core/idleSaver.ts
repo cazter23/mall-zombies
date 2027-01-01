@@ -1,5 +1,5 @@
 // =============================================================================
-// IDLE SAVER: the browser half of the idle mode (the decisions are core/idleGovernor.js; the numbers are config/idle.js).
+// IDLE SAVER: the browser half of the idle mode (the decisions are core/idleGovernor.js; the numbers are config/idle.ts).
 // Browser side only (main.js builds one); `win`, `doc`, the clock and the timers can be replaced so a test can drive it.
 //
 //   dim     loop.setMaxFps(config.dimFps)
@@ -14,7 +14,7 @@
 //   idleSaver.stage, idleSaver.tick(), idleSaver.dispose()
 // =============================================================================
 
-import { idle } from '../config/idle.js';
+import { idle } from '../config/idle.ts';
 import { createIdleGovernor } from './idleGovernor.ts';
 import type { IdleGovernor, IdleGovernorConfig, IdleStage } from './idleGovernor.ts';
 

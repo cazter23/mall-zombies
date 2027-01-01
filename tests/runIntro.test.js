@@ -2,7 +2,7 @@
 // lines. Only round 1, every run (Play again too), and it changes nothing about the game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wireRunIntro } from '../src/game/runIntro.js';
+import { wireRunIntro } from '../src/game/runIntro.ts';
 import { createEvents } from '../src/game/events.ts';
 import { feel } from '../src/config/feel.ts';
 import { headlessGame } from './helpers/headlessGame.js';

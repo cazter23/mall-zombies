@@ -446,7 +446,7 @@ export const soundUpgrades = {
   renewal: { volume: 1.01, scale: { body: { gain: 1.02 } } },
   maxRenewals: 5,
   // A Build-A-Blaster build adds its stuffing's flavour to every shot (the stuffing's own proc sound is separate:
-  // config/workshop.js stuffings[].sound).
+  // config/workshop.ts stuffings[].sound).
   stuffings: {
     fryerOil: { add: { flavour: [ // a sizzle and a few spitting pops
       at(0.01, air('highpass', 5000, 0.14, 0.22, { attack: 0.005 })),

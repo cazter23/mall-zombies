@@ -4,8 +4,8 @@ import { menuDom } from './helpers/menuDom.js';
 
 menuDom(); // window mock for module imports
 const { evaluatePerformance, receiptLinesFor, getDeathReport, createScreens } = await import('../src/ui/screens.js');
-const { deathReports } = await import('../src/config/deathReports.js');
-const { hasStatNumber } = await import('../src/config/effectWords.js');
+const { deathReports } = await import('../src/config/deathReports.ts');
+const { hasStatNumber } = await import('../src/config/effectWords.ts');
 const { createPlayerHealth } = await import('../src/player/health.ts');
 
 test('evaluatePerformance assigns UNAUTHORIZED OVERTIME on high round or long duration', () => {
@@ -283,8 +283,8 @@ test('headless game records lethal blow source in summary and renders in receipt
 });
 
 test('getDeathReport: a hazard switch that can hurt you has its own incident report', async () => {
-  const { hazards } = await import('../src/config/hazards.js');
-  const { deathReports } = await import('../src/config/deathReports.js');
+  const { hazards } = await import('../src/config/hazards.ts');
+  const { deathReports } = await import('../src/config/deathReports.ts');
   const hurting = Object.values(hazards).filter((h) => h && h.id && h.playerDamage > 0);
   assert.ok(hurting.length > 0, 'the Electrified Fountain hurts');
   for (const h of hurting) {

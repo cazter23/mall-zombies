@@ -1,4 +1,4 @@
-// The WEAR-O-MATIC (arena survival only: config/arenas.js wardrobeMachine, game/features/wardrobeFixtures.js buildWardrobeMachine,
+// The WEAR-O-MATIC (arena survival only: config/arenas.ts wardrobeMachine, game/features/wardrobeFixtures.js buildWardrobeMachine,
 // the fitting-room picker in shop mode): every Wardrobe item in one machine in Last Showing and Lot Full, at the rack price plus a
 // convenience fee; buy one and it goes on, change into one you own for free, short of points nothing happens. An Apparel sale marks it.
 import test from 'node:test';
@@ -7,10 +7,10 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { economy } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.ts';
-import { arenas } from '../src/config/arenas.js';
-import { wardrobeItems, wardrobeSlots } from '../src/config/wardrobe.js';
+import { arenas } from '../src/config/arenas.ts';
+import { wardrobeItems, wardrobeSlots } from '../src/config/wardrobe.ts';
 import { featuresOf } from '../src/game/features/index.js';
-import { collectSaleSpots } from '../src/game/flashSales.js';
+import { collectSaleSpots } from '../src/game/flashSales.ts';
 
 const holdTicks = Math.ceil(feel.interact.holdSeconds / dt) + 1;
 const APPAREL = economy.flashSales.groups.find((group) => group.id === 'apparel');

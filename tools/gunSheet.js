@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { weapons } from '../src/config/weapons.ts';
 import { buildWeaponModel } from '../src/weapons/models/index.js';
 import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
-import { workshopStuffings } from '../src/config/workshop.js';
+import { workshopStuffings } from '../src/config/workshop.ts';
 
 const params = new URLSearchParams(location.search);
 const gunId = params.get('gun') ?? 'stapleGun';

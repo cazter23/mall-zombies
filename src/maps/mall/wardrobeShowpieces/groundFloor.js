@@ -1,7 +1,7 @@
 // Ground-floor showpieces. Local +Z faces the buyer, with the solid base behind the prompt.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { showpieces } from '../../../config/wardrobe.js';
+import { showpieces } from '../../../config/wardrobe.ts';
 import { createFloorShowpiece } from './showpiece.js';
 
 const ink = 0x302536;
