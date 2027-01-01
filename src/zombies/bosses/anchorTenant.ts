@@ -27,6 +27,7 @@ import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.
 import type { ColliderList } from '../../world/collision.ts';
 import { overlapsSolid } from '../../world/collision.ts';
 import { boxesAtXZ, raycastColliders } from '../../world/colliderGrid.ts';
+import { testJumpableRingHit } from '../../fx/groundWave.js';
 import type { Zombie, ZombieHitbox } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import {
@@ -1151,6 +1152,7 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
         continue;
       }
 
+      const prevRadius = n.radius;
       n.radius = n.startRadius + t * (n.maxRadius - n.startRadius);
       n.mesh.scale.set(n.radius, 1, n.radius);
       n.mat.opacity = 0.9 * (1 - t * 0.75);
@@ -1162,21 +1164,26 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
       // Jumpable Signal Nova: hits grounded players when the expanding wave band sweeps across them;
       // jumping over the ring (dy >= jumpClearanceY) clears it cleanly with zero damage!
       if (n.damaging && !n.hitPlayer && zombie.isAlive) {
-        const dx = player.position.x - n.origin.x;
-        const dz = player.position.z - n.origin.z;
-        const flatDist = Math.hypot(dx, dz);
-        const dy = player.position.y - n.origin.y;
-        const inWaveBand = Math.abs(flatDist - n.radius) <= n.ringWidth
-          || (n.age <= dt * 2.5 && flatDist <= n.radius + n.ringWidth * 0.5);
-        const grounded = dy >= -0.5 && dy < n.jumpClearanceY;
-        if (inWaveBand && grounded) {
+        const hit = testJumpableRingHit({
+          originX: n.origin.x,
+          originY: n.origin.y,
+          originZ: n.origin.z,
+          targetX: player.position.x,
+          targetY: player.position.y,
+          targetZ: player.position.z,
+          innerRadius: n.age <= dt * 2.5 ? 0 : prevRadius - n.ringWidth,
+          outerRadius: n.radius + n.ringWidth,
+          jumpClearanceY: n.jumpClearanceY,
+          floorTolerance: 0.5,
+        });
+        if (hit) {
           n.hitPlayer = true;
-          const inv = flatDist > 1e-4 ? 1 / flatDist : 1;
+          const inv = hit.dist > 1e-4 ? 1 / hit.dist : 1;
           events.emit('playerHit', {
             damage: blinkCfg.novaDamage,
             zombie,
             source: 'signalNova',
-            knockback: { x: dx * inv * blinkCfg.novaPushSpeed, z: dz * inv * blinkCfg.novaPushSpeed },
+            knockback: { x: hit.dx * inv * blinkCfg.novaPushSpeed, z: hit.dz * inv * blinkCfg.novaPushSpeed },
             ...hitMeta(n.origin),
           });
         }

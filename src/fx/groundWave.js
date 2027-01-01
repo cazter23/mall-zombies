@@ -49,6 +49,64 @@ export function computeClippedWaveSectors({
   return radii;
 }
 
+/**
+ * Pure hit check for a jumpable expanding floor-ring hazard.
+ * Evaluates a swept radial band `[innerRadius, outerRadius]` so frame hitches
+ * never let a fast ring tunnel past a grounded player, while jumping above
+ * `jumpClearanceY` clears it cleanly.
+ *
+ * Returns `{ dx, dz, dist }` on hit, or `null` on miss (zero allocations on miss).
+ *
+ * @param {object} params
+ * @param {number} params.originX
+ * @param {number} params.originY
+ * @param {number} params.originZ
+ * @param {number} params.targetX
+ * @param {number} params.targetY
+ * @param {number} params.targetZ
+ * @param {number} params.innerRadius
+ * @param {number} params.outerRadius
+ * @param {number} params.jumpClearanceY
+ * @param {number} [params.floorTolerance]
+ * @param {Float32Array | number[] | null} [params.sectorRadii]
+ * @param {number} [params.sectorCapMargin]
+ * @param {number} [params.sectorOuterOffset]
+ * @returns {{ dx: number, dz: number, dist: number } | null}
+ */
+export function testJumpableRingHit({
+  originX, originY, originZ,
+  targetX, targetY, targetZ,
+  innerRadius, outerRadius,
+  jumpClearanceY,
+  floorTolerance = 0.35,
+  sectorRadii = null,
+  sectorCapMargin = 0.05,
+  sectorOuterOffset = 0.08,
+}) {
+  const dy = targetY - originY;
+  if (dy < -floorTolerance || dy >= jumpClearanceY) return null;
+
+  const dx = targetX - originX;
+  const dz = targetZ - originZ;
+  const dist = Math.hypot(dx, dz);
+
+  let effectiveOuter = outerRadius;
+  if (sectorRadii && sectorRadii.length > 0) {
+    let angle = Math.atan2(dz, dx);
+    if (angle < 0) angle += TWO_PI;
+    const si = Math.min(sectorRadii.length - 1, Math.floor((angle / TWO_PI) * sectorRadii.length));
+    const cap = sectorRadii[si];
+    if (dist > cap + sectorCapMargin) return null;
+    effectiveOuter = Math.min(cap, outerRadius) + sectorOuterOffset;
+  }
+
+  const effectiveInner = Math.max(0, innerRadius);
+  if (effectiveOuter <= effectiveInner || dist < effectiveInner || dist > effectiveOuter) {
+    return null;
+  }
+  return { dx, dz, dist };
+}
+
 function createClippedRingGeometry(sectors) {
   const geo = new THREE.BufferGeometry();
   const positions = new Float32Array(sectors * 6 * 3);
@@ -399,23 +457,20 @@ export function createGroundWaves({ scene, player, health = null, events = null,
         if (w.wallMat) w.wallMat.opacity = 0.78 * fade;
 
         if (!w.hitPlayer && player?.position) {
-          const dx = player.position.x - w.x;
-          const dz = player.position.z - w.z;
-          const dist = Math.hypot(dx, dz);
-          let blocked = false;
-          let cap = w.maxRadius;
-          if (w.clipped && w.sectorRadii) {
-            let angle = Math.atan2(dz, dx);
-            if (angle < 0) angle += TWO_PI;
-            const si = Math.min(w.sectorRadii.length - 1, Math.floor((angle / TWO_PI) * w.sectorRadii.length));
-            cap = w.sectorRadii[si];
-            if (dist > cap + 0.05) blocked = true;
-          }
-          const inner = w.clipped ? Math.max(0, prevRadius - w.ringWidth) : Math.max(0, prevRadius - w.ringWidth * 0.5);
-          const outer = w.clipped ? Math.min(cap, w.radius) + 0.08 : w.radius + w.ringWidth * 0.25;
-          const dy = player.position.y - w.y;
-          const groundedEnough = dy >= -0.35 && dy < w.jumpClearanceY;
-          if (!blocked && outer > inner && dist >= inner && dist <= outer && groundedEnough) {
+          const hit = testJumpableRingHit({
+            originX: w.x,
+            originY: w.y,
+            originZ: w.z,
+            targetX: player.position.x,
+            targetY: player.position.y,
+            targetZ: player.position.z,
+            innerRadius: w.clipped ? prevRadius - w.ringWidth : prevRadius - w.ringWidth * 0.5,
+            outerRadius: w.clipped ? w.radius : w.radius + w.ringWidth * 0.25,
+            jumpClearanceY: w.jumpClearanceY,
+            floorTolerance: 0.35,
+            sectorRadii: w.clipped ? w.sectorRadii : null,
+          });
+          if (hit) {
             w.hitPlayer = true;
             if (!player.reviveGrace) {
               if (w.damage > 0 && health && !health.dead) {

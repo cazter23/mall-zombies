@@ -36,14 +36,21 @@ function shown(object) {
   return true;
 }
 
+function isPinnableProgram(program) {
+  return Boolean(program && typeof program === 'object' && typeof program.usedTimes === 'number' && Number.isFinite(program.usedTimes));
+}
+
 /**
  * Keep the renderer's shaders: count one extra use on each program not seen before, so it is not destroyed when the last
- * material using it is disposed. Returns how many were newly kept. (renderer.info.programs is three's own live list.)
+ * material using it is disposed. Returns how many were newly kept. (renderer.info.programs is three's own live list;
+ * feature-detected so future Three.js internals changes degrade cleanly instead of crashing.)
  */
 export function keepPrograms(renderer, kept) {
+  const programs = renderer?.info?.programs;
+  if (!Array.isArray(programs)) return 0;
   let added = 0;
-  for (const program of renderer.info?.programs ?? []) {
-    if (kept.has(program)) continue;
+  for (const program of programs) {
+    if (!isPinnableProgram(program) || kept.has(program)) continue;
     kept.add(program);
     program.usedTimes++;
     added++;
@@ -53,15 +60,18 @@ export function keepPrograms(renderer, kept) {
 
 /** Give the kept shaders back: a program nothing else uses is destroyed, as three does when its last material goes. */
 export function releasePrograms(renderer, kept) {
-  const programs = renderer.info?.programs ?? [];
+  const programs = Array.isArray(renderer?.info?.programs) ? renderer.info.programs : null;
   for (const program of kept) {
+    if (!isPinnableProgram(program)) continue;
     if (--program.usedTimes > 0) continue;
-    const i = programs.indexOf(program);
-    if (i !== -1) {
-      programs[i] = programs[programs.length - 1];
-      programs.pop();
+    if (programs) {
+      const i = programs.indexOf(program);
+      if (i !== -1) {
+        programs[i] = programs[programs.length - 1];
+        programs.pop();
+      }
     }
-    program.destroy?.();
+    try { program.destroy?.(); } catch {}
   }
   kept.clear();
 }
@@ -92,23 +102,30 @@ export function drawOnce(renderer, view, objects, target) {
   camera.layers.set(WARM_LAYER);
 
   const before = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  if (target) {
-    undo.push([target, 'scissorTest', target.scissorTest]);
-    const { x, y, z, w } = target.scissor;
-    target.scissorTest = true;
-    target.scissor.set(0, 0, 1, 1);
-    renderer.setRenderTarget(target); // (again: the target's scissor is read when it is set)
-    renderer.render(scene, camera);
-    target.scissor.set(x, y, z, w);
-  } else {
-    renderer.setScissorTest(true);
-    renderer.setScissor(0, 0, 1, 1);
-    renderer.render(scene, camera);
-    renderer.setScissorTest(false);
+  let savedScissor = null;
+  let screenScissorOn = false;
+  try {
+    renderer.setRenderTarget(target);
+    if (target) {
+      undo.push([target, 'scissorTest', target.scissorTest]);
+      const { x, y, z, w } = target.scissor;
+      savedScissor = [x, y, z, w];
+      target.scissorTest = true;
+      target.scissor.set(0, 0, 1, 1);
+      renderer.setRenderTarget(target); // (again: the target's scissor is read when it is set)
+      renderer.render(scene, camera);
+    } else {
+      renderer.setScissorTest(true);
+      screenScissorOn = true;
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.render(scene, camera);
+    }
+  } finally {
+    if (savedScissor) target.scissor.set(savedScissor[0], savedScissor[1], savedScissor[2], savedScissor[3]);
+    if (screenScissorOn) renderer.setScissorTest(false);
+    for (let i = undo.length - 1; i >= 0; i--) undo[i][0][undo[i][1]] = undo[i][2];
+    renderer.setRenderTarget(before);
   }
-  for (let i = undo.length - 1; i >= 0; i--) undo[i][0][undo[i][1]] = undo[i][2];
-  renderer.setRenderTarget(before);
 }
 
 /**

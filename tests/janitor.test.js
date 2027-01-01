@@ -9,7 +9,7 @@ import { feel } from '../src/config/feel.ts';
 import { save as saveConfig } from '../src/config/save.ts';
 import { seededRandom } from '../src/world/textures.js';
 import { castShot } from '../src/weapons/hitscan.ts';
-import { computeClippedWaveSectors } from '../src/fx/groundWave.js';
+import { computeClippedWaveSectors, testJumpableRingHit } from '../src/fx/groundWave.js';
 import { createEncounterCoordinator } from '../src/zombies/bosses/encounterCoord.ts';
 
 const cfg = bossTypes.janitor;
@@ -821,4 +821,45 @@ test('the Janitor walks from every open mall zone, including upstairs and the pa
   boss.setState('chasing');
   arrive(boss, workshop, 'workshop');
   assert.ok(g.player.position.y > feel.movement.stepTolerance);
+});
+
+test('testJumpableRingHit catches swept frame-hitch passes, respects jump clearance, and honors sector clipping', () => {
+  // Fast ring jumping from r=2.0 to r=5.0 in one hitch still catches a grounded player at dist=3.5.
+  const hit = testJumpableRingHit({
+    originX: 0, originY: 0, originZ: 0,
+    targetX: 3.5, targetY: 0, targetZ: 0,
+    innerRadius: 2.0 - 0.5, outerRadius: 5.0 + 0.5,
+    jumpClearanceY: 0.45,
+  });
+  assert.ok(hit && Math.abs(hit.dist - 3.5) < 1e-6);
+  assert.equal(hit.dx, 3.5);
+  assert.equal(hit.dz, 0);
+
+  // Airborne player at or above jumpClearanceY clears cleanly.
+  assert.equal(testJumpableRingHit({
+    originX: 0, originY: 0, originZ: 0,
+    targetX: 3.5, targetY: 0.45, targetZ: 0,
+    innerRadius: 1.5, outerRadius: 5.5,
+    jumpClearanceY: 0.45,
+  }), null);
+
+  // Player well below floor tolerance misses cleanly.
+  assert.equal(testJumpableRingHit({
+    originX: 0, originY: 0, originZ: 0,
+    targetX: 3.5, targetY: -0.5, targetZ: 0,
+    innerRadius: 1.5, outerRadius: 5.5,
+    jumpClearanceY: 0.45,
+    floorTolerance: 0.35,
+  }), null);
+
+  // Clipped sector table blocks hits behind a wall cap (cap = 2.0m along +X).
+  const sectors = new Float32Array(8).fill(6.0);
+  sectors[0] = 2.0;
+  assert.equal(testJumpableRingHit({
+    originX: 0, originY: 0, originZ: 0,
+    targetX: 3.5, targetY: 0, targetZ: 0,
+    innerRadius: 1.5, outerRadius: 5.0,
+    jumpClearanceY: 0.45,
+    sectorRadii: sectors,
+  }), null);
 });

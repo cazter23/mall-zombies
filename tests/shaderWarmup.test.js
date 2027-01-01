@@ -231,3 +231,40 @@ test('the first-frame gate never keeps the title black: a stuck, failing or thro
   assert.equal(threw.ready, true, 'so does one that throws');
   assert.equal(throwing.target, 'mine', 'and the renderer is still left on its own target');
 });
+
+test('keepPrograms and releasePrograms degrade cleanly when Three.js internals differ', () => {
+  const kept = new Set();
+  // Missing info or non-array programs (e.g. a future Map/Set or WebGPURenderer) never throws.
+  assert.equal(keepPrograms({}, kept), 0);
+  assert.equal(keepPrograms({ info: { programs: new Map() } }, kept), 0);
+  releasePrograms({ info: { programs: new Map() } }, kept);
+
+  // Programs without a numeric usedTimes are skipped; valid ones still work and throwing destroy() is contained.
+  const odd = { id: 1 };
+  const badDestroy = { usedTimes: 1, destroy() { throw new Error('internal change'); } };
+  const renderer = { info: { programs: [odd, badDestroy] } };
+  assert.equal(keepPrograms(renderer, kept), 1);
+  assert.equal(kept.has(odd), false);
+  assert.equal(badDestroy.usedTimes, 2);
+  badDestroy.usedTimes -= 1;
+  assert.doesNotThrow(() => releasePrograms(renderer, kept));
+  assert.equal(kept.size, 0);
+});
+
+test('drawOnce restores visibility, layers, scissor, and render target even if render() throws', () => {
+  const renderer = fakeRenderer();
+  renderer.render = () => { throw new Error('webgl context lost'); };
+  const w = world();
+  const target = { scissorTest: false, scissor: new THREE.Vector4(0, 0, 800, 600) };
+  const snapshot = () => JSON.stringify([w.shownMesh, w.hiddenMesh, w.group, w.inGroup, w.groupLamp, w.lit, w.off]
+    .map((o) => [o.visible, o.layers.mask, o.frustumCulled]).concat([[w.camera.layers.mask, target.scissorTest, target.scissor.toArray()]]));
+  const before = snapshot();
+
+  assert.throws(() => drawOnce(renderer, w, [w.shownMesh, w.hiddenMesh, w.inGroup], target), /webgl context lost/);
+  assert.equal(snapshot(), before, 'target draw restores every object, camera, and target scissor flag');
+  assert.equal(renderer.target, null);
+
+  assert.throws(() => drawOnce(renderer, w, [w.inGroup], null), /webgl context lost/);
+  assert.equal(renderer.scissorTest, false, 'screen draw restores scissorTest even on throw');
+  assert.equal(snapshot(), before);
+});

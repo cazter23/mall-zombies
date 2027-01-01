@@ -25,6 +25,7 @@ import type {
 } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
 import { returnToSender } from '../../weapons/returnToSender.js';
+import { testJumpableRingHit } from '../../fx/groundWave.js';
 import type { Zombie } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import { createBossCuePlayer } from './bossAudio.ts';
@@ -359,6 +360,7 @@ export function createLastCustomerBehavior(options: BossBehaviorOptions): LastCu
   function updateRings(dt: number): void {
     for (let i = activeRings.length - 1; i >= 0; i--) {
       const ring = activeRings[i];
+      const prevRadius = ring.radius;
       ring.radius += ring.speed * dt;
       ring.group.scale.set(ring.radius, 1, ring.radius);
       ring.group.rotation.y += dt * 0.85;
@@ -368,18 +370,24 @@ export function createLastCustomerBehavior(options: BossBehaviorOptions): LastCu
       ring.rimMat.opacity = 0.85 * fade;
 
       if (!ring.hitPlayer && player && !state?.over) {
-        const dx = player.position.x - ring.origin.x;
-        const dz = player.position.z - ring.origin.z;
-        const dist = Math.hypot(dx, dz);
         const halfBand = ring.ringWidth * 0.5 + feel.player.radius;
-        const heightAbove = player.position.y - ring.groundY;
-        // Grounded players get tagged; jumping cleanly over jumpClearanceY clears the ring!
-        if (Math.abs(dist - ring.radius) <= halfBand
-          && heightAbove < ring.jumpClearanceY
-          && heightAbove > -ring.floorTolerance) {
+        // Grounded players get tagged across the swept band; jumping cleanly over jumpClearanceY clears the ring!
+        const hit = testJumpableRingHit({
+          originX: ring.origin.x,
+          originY: ring.groundY,
+          originZ: ring.origin.z,
+          targetX: player.position.x,
+          targetY: player.position.y,
+          targetZ: player.position.z,
+          innerRadius: prevRadius - halfBand,
+          outerRadius: ring.radius + halfBand,
+          jumpClearanceY: ring.jumpClearanceY,
+          floorTolerance: ring.floorTolerance,
+        });
+        if (hit) {
           ring.hitPlayer = true;
-          const nx = dist > 0.01 ? dx / dist : 0;
-          const nz = dist > 0.01 ? dz / dist : 1;
+          const nx = hit.dist > 0.01 ? hit.dx / hit.dist : 0;
+          const nz = hit.dist > 0.01 ? hit.dz / hit.dist : 1;
           player.velocity.x += nx * ring.pushSpeed;
           player.velocity.z += nz * ring.pushSpeed;
           player.velocity.y = Math.max(player.velocity.y, ring.liftSpeed);
