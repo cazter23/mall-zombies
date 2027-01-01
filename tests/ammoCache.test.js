@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ammoCacheItem, ammoScreenText, buildAmmoCache } from '../src/game/features/ammoCache.js';
-import { featuresOf } from '../src/game/features/index.js';
+import { ammoCacheItem, ammoScreenText, buildAmmoCache } from '../src/game/features/ammoCache.ts';
+import { featuresOf } from '../src/game/features/index.ts';
 import { createInteractions } from '../src/game/interactions.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { weapons } from '../src/config/weapons.ts';

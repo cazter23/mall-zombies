@@ -358,10 +358,10 @@ export function minimapState(plan: MinimapPlan, g: MinimapGameState, { guidance 
     shutters.push({ ...shutter, price: destination ? g.pricing.priceOf('door', destination) : null });
   }
   const features = g.features;
-  const kiosk = (features?.instanceOf?.('kiosk') ?? null) as { status?: { open?: boolean } | null; site?: { zone: string; cart?: { position: THREE.Vector3 } | null } | null } | null;
+  const kiosk = features?.instanceOf?.('kiosk') ?? null;
   const kioskSite = kiosk?.site ?? null;
   const cart = kiosk?.status?.open ? kioskSite?.cart?.position ?? null : null;
-  const clawInst = (features?.instanceOf?.('clawMachine') ?? null) as { site?: { zone: string; cabinet?: { position: THREE.Vector3 } | null } | null } | null;
+  const clawInst = features?.instanceOf?.('clawMachine') ?? null;
   const clawSite = clawInst?.site ?? null;
   const clawPos = clawSite?.cabinet?.position ?? null;
   const claw = clawPos && clawSite

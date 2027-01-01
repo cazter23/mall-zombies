@@ -312,7 +312,7 @@ export const todayCount = 3; // bins open per round
 export type WorkshopStuffingId = keyof WorkshopStuffingsConfig;
 export type WorkshopStuffingConfig = WorkshopStuffingsConfig[WorkshopStuffingId];
 
-function isStuffingId(id: string): id is WorkshopStuffingId {
+export function isStuffingId(id: string): id is WorkshopStuffingId {
   return Object.hasOwn(workshopStuffings, id);
 }
 

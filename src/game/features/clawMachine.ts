@@ -50,14 +50,146 @@ import { clawMachine as cfg } from '../../config/clawMachine.ts';
 import { weapons } from '../../config/weapons.ts';
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { attachmentById, attachmentFits, attachmentsOf, tierById, tierOf, withAttachment } from '../../weapons/upgrades.ts';
+import type { UpgradeMod } from '../../weapons/upgrades.ts';
 import { upgrades } from '../../config/upgrades.ts';
 import { buildOf, paLine } from '../../config/workshop.ts';
-import { unlockAttachment } from './attachmentCounter.js';
-import { createClawSunny } from './clawSunny.js';
+import { unlockAttachment } from './attachmentCounter.ts';
+import { createClawSunny } from './clawSunny.ts';
+import type { ClawSunnyController } from './clawSunny.ts';
 import { gunBusyReason } from '../interactions.ts';
+import type { InteractionItem, InteractionPurchase, InteractionsController } from '../interactions.ts';
+import type { Pricing } from '../pricing.ts';
+import type { PlayerGun, PlayerGunTarget } from '../../weapons/playerGun.ts';
+import type { WeaponDefinition } from '../../weapons/gunStats.ts';
+import type { EventBus, PaAnnouncement } from '../events.ts';
+import type { Wallet } from '../wallet.ts';
+
+export type ClawPhase = 'idle' | 'sweeping' | 'lifting' | 'ready' | 'closed';
+export type ClawClosedReason = 'plush' | 'soldOut';
+
+interface ClawRig {
+  group: THREE.Group;
+  laneU: readonly number[];
+  chuteU: number;
+  chute: { position: THREE.Vector3; normal: THREE.Vector3 };
+  flap: THREE.Object3D;
+  readonly clawU: number;
+  readonly clawDrop: number;
+  readonly clawOpen: number;
+  readonly live: boolean;
+  setCapsule(lane: number, color: number | null): void;
+  carry(lane: number): void;
+  setClaw(u: number, drop: number, open?: number, sway?: number): void;
+  setFlap(open: number): void;
+  setLive(live: boolean): void;
+  reset(): void;
+}
+
+export interface ClawScreenText {
+  title?: string;
+  lines?: string[];
+  dots?: (number | null)[];
+  highlight?: number | null;
+  note?: string;
+  tone?: string;
+}
+
+interface ClawScreen {
+  show(text: ClawScreenText): void;
+}
+
+export interface ClawCabinet {
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+  screen: ClawScreen;
+  rig: ClawRig;
+}
+
+export interface ClawSite {
+  id: string;
+  zone: string;
+  cabinet: ClawCabinet;
+}
+
+export interface ClawMachineFeature {
+  kind?: string;
+  name?: string;
+  zone: string;
+  position: THREE.Vector3;
+  normal?: THREE.Vector3 | null;
+  sites: readonly ClawSite[];
+}
+
+interface ClawEffects {
+  confetti(position: THREE.Vector3, normal: THREE.Vector3, config: { colors: number[]; count: number; speed: number; size: number }): void;
+  splat(point: THREE.Vector3, normal: THREE.Vector3, colors: readonly number[] | undefined, count: number): void;
+}
+
+interface ClawSound {
+  play(name: string, options?: { volume?: number }): unknown;
+}
+
+interface ClawSoundStage {
+  play(name: string, options: { position: THREE.Vector3; def: { profile: string; maxDistance: number } }): unknown;
+}
+
+interface ClawNavPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface ClawNavigation {
+  pathTo(from: ClawNavPoint, to: ClawNavPoint): ClawNavPoint[] | null;
+}
+
+export interface ClawMachineContext {
+  scene: THREE.Object3D;
+  map: { zones: Record<string, { open: boolean; label: string }>; ambience?: unknown[] };
+  events: EventBus;
+  pricing: Pricing;
+  interactions: InteractionsController;
+  gun: PlayerGun;
+  wallet: Pick<Wallet, 'refund' | 'earn'>;
+  state: { over: boolean; machineLockdown?: boolean };
+  sound?: ClawSound | null;
+  soundStage?: ClawSoundStage | null;
+  player?: { position: THREE.Vector3 } | null;
+  zombies?: { nav: ClawNavigation } | null;
+  shootables: PlayerGunTarget[];
+  effects?: ClawEffects | null;
+}
 
 /** The plush's capsule. */
-export const PLUSH = Object.freeze({ plush: true, id: null, capsule: 'plush' });
+export const PLUSH: ClawPlushCapsule = Object.freeze({ plush: true, id: null, capsule: 'plush' });
+
+export interface ClawPrizeCapsule {
+  id: string;
+  weight: number;
+  capsule: string;
+  refurbished: string | null;
+  spare: string | null;
+}
+
+export interface ClawPlushCapsule {
+  plush: true;
+  id: null;
+  capsule: 'plush';
+}
+
+export type ClawCapsule = ClawPrizeCapsule | ClawPlushCapsule;
+export type ClawCapsuleSlot = ClawCapsule | null;
+
+interface ClawPoolEntry {
+  id: string;
+  weight: number;
+  capsule: string;
+  spares?: readonly string[];
+  attachments?: readonly string[];
+}
+
+const isPlush = (capsule: ClawCapsule): capsule is ClawPlushCapsule => 'plush' in capsule;
+const isPrizeCapsule = (capsule: ClawCapsule): capsule is ClawPrizeCapsule => !isPlush(capsule);
 
 /**
  * Draw one capsule per lane by weight from `pool` ([{ id, weight, ... }]), with no repeats in one grab. With chance
@@ -67,11 +199,11 @@ export const PLUSH = Object.freeze({ plush: true, id: null, capsule: 'plush' });
  */
 const HIGH_CAPSULES = new Set(['purple', 'gold', 'rainbow']);
 
-export function rollCapsules(pool, plushChance = 0, random = Math.random, lanes = cfg.lanes, { guaranteeHigh = false } = {}) {
+export function rollCapsules(pool: readonly ClawPoolEntry[], plushChance = 0, random: () => number = Math.random, lanes: number = cfg.lanes, { guaranteeHigh = false }: { guaranteeHigh?: boolean } = {}): ClawCapsuleSlot[] {
   const plushLane = plushChance > 0 && random() < plushChance ? Math.floor(random() * lanes) : -1;
   const left = pool.filter((p) => p.weight > 0);
-  const out = [];
-  const drawFrom = (candidates) => {
+  const out: ClawCapsuleSlot[] = [];
+  const drawFrom = (candidates: readonly ClawPoolEntry[]): ClawPrizeCapsule | null => {
     const total = candidates.reduce((sum, p) => sum + p.weight, 0);
     if (!(total > 0)) return null;
     let roll = random() * total;
@@ -81,12 +213,12 @@ export function rollCapsules(pool, plushChance = 0, random = Math.random, lanes 
     const poolIdx = left.indexOf(chosen);
     if (poolIdx !== -1) left.splice(poolIdx, 1);
     const { attachments = null, spares = [], ...entry } = chosen;
-    const pick = (list) => (list?.length ? list[Math.floor(random() * list.length)] : null);
+    const pick = (list: readonly string[] | null | undefined): string | null => (list?.length ? list[Math.floor(random() * list.length)] : null);
     return { ...entry, refurbished: pick(attachments), spare: pick(spares) };
   };
   let guaranteedLane = -1;
   if (guaranteeHigh && left.some((p) => HIGH_CAPSULES.has(p.capsule))) {
-    const openLanes = [];
+    const openLanes: number[] = [];
     for (let i = 0; i < lanes; i++) if (i !== plushLane) openLanes.push(i);
     if (openLanes.length) guaranteedLane = openLanes[Math.floor(random() * openLanes.length)];
   }
@@ -103,40 +235,47 @@ export function rollCapsules(pool, plushChance = 0, random = Math.random, lanes 
 }
 
 /** Where the claw is across the lanes at `t` seconds into a sweep: 0 (first lane's edge) .. 1 (last lane's edge) and back. */
-export function sweepPosition(t, period) {
+export function sweepPosition(t: number, period: number): number {
   const phase = ((t % period) + period) % period / period;
   return phase < 0.5 ? phase * 2 : 2 - phase * 2;
 }
 
 /** The lane under the claw at a sweep position (each lane is an equal share of the travel). */
-export const laneAt = (position, lanes = cfg.lanes) => Math.min(lanes - 1, Math.max(0, Math.floor(position * lanes)));
+export const laneAt = (position: number, lanes: number = cfg.lanes): number => Math.min(lanes - 1, Math.max(0, Math.floor(position * lanes)));
 
 /** One trip there and back, on this site's `grabNumber`-th grab (1 = the first): quicker each grab, down to minSeconds. */
-export function sweepSeconds(grabNumber) {
+export function sweepSeconds(grabNumber: number): number {
   const { firstSeconds, stepSeconds, minSeconds } = cfg.sweep;
   return Math.max(minSeconds, firstSeconds - stepSeconds * (grabNumber - 1));
 }
 
 /** The chance a plush is in the pit on this site's `grabNumber`-th grab. */
-export const plushChanceFor = (grabNumber) => cfg.plushChance[Math.min(cfg.plushChance.length, grabNumber) - 1] ?? 0;
+export const plushChanceFor = (grabNumber: number): number => cfg.plushChance[Math.min(cfg.plushChance.length, grabNumber) - 1] ?? 0;
 
-const ATTACHMENT_IDS = Object.keys(upgrades.attachments);
+const ATTACHMENT_IDS: string[] = Object.keys(upgrades.attachments);
+const weaponsById: Record<string, WeaponDefinition> = weapons;
 /** The attachments that fit this gun (by its config entry), and of those, the ones whose slot is empty in `mods`. */
-const fitting = (id) => ATTACHMENT_IDS.filter((a) => attachmentFits(weapons[id], a));
-const freeFor = (id, mods) => fitting(id).filter((a) => !attachmentsOf(mods)[attachmentById(a).slot]);
+const fitting = (id: string): string[] => ATTACHMENT_IDS.filter((a) => attachmentFits(weaponsById[id], a));
+const freeFor = (id: string, mods: readonly UpgradeMod[]): string[] => fitting(id).filter((a) => !attachmentsOf(mods)[attachmentById(a).slot]);
+
+export interface ClawPrizePoolGun {
+  readonly away: { readonly def: { readonly id: string } } | null;
+  owns(id: string): boolean;
+  modsFor(id: string): readonly UpgradeMod[] | null;
+}
 
 /**
  * The guns a grab can offer you right now: every prize gun, never the Staple Gun or one at Build-A-Blaster. A gun you carry is
  * offered Refurbished (`attachments`: the ones it could come with), or not at all if no empty slot fits. `spares`: every
  * attachment that fits the gun (a late change at the take may need one).
  */
-export function prizePool(gun) {
-  const pool = [];
+export function prizePool(gun: ClawPrizePoolGun): ClawPoolEntry[] {
+  const pool: ClawPoolEntry[] = [];
   for (const [id, prize] of Object.entries(cfg.prizes)) {
-    if (!weapons[id] || id === 'stapleGun' || gun.away?.def.id === id) continue;
-    const entry = { id, weight: prize.weight, capsule: prize.capsule, spares: fitting(id) };
+    if (!weaponsById[id] || id === 'stapleGun' || gun.away?.def.id === id) continue;
+    const entry: ClawPoolEntry = { id, weight: prize.weight, capsule: prize.capsule, spares: fitting(id) };
     if (gun.owns(id)) {
-      const free = freeFor(id, gun.modsFor(id));
+      const free = freeFor(id, gun.modsFor(id) ?? []);
       if (!free.length) continue; // carried with nothing that fits: not offered this grab
       entry.attachments = free;
     }
@@ -145,22 +284,27 @@ export function prizePool(gun) {
   return pool;
 }
 
+export type ClawTakeOutcome =
+  | { kind: 'new'; attachment: null }
+  | { kind: 'refill'; attachment: null }
+  | { kind: 'refurbish'; attachment: string };
+
 /**
  * What taking `prize` gives you NOW (the loadout may have changed since the roll):
  *   'new'        not carried (any more): the gun, a plain copy (gun.give: a free slot, or it replaces the gun in hand)
  *   'refurbish'  carried, and the attachment's slot is still empty: a full refill plus that attachment
  *   'refill'     carried with that slot filled meanwhile (never replaced), or nothing to fit: a full refill
  */
-export function takeOutcome(gun, prize) {
+export function takeOutcome(gun: Pick<ClawPrizePoolGun, 'owns' | 'modsFor'>, prize: ClawPrizeCapsule): ClawTakeOutcome {
   const { id } = prize;
   if (!gun.owns(id)) return { kind: 'new', attachment: null };
-  const free = freeFor(id, gun.modsFor(id));
+  const free = freeFor(id, gun.modsFor(id) ?? []);
   const attachment = prize.refurbished ?? prize.spare; // (rolled Refurbished: only its own; a gun bought meanwhile: its spare)
   return attachment && free.includes(attachment) ? { kind: 'refurbish', attachment } : { kind: 'refill', attachment: null };
 }
 
 /** "Platinum Rivet Rifle with 2 attachments", '"Gerald" (Nail Gun)': what taking a prize would cost you. */
-export function describeCarried(def, mods = []) {
+export function describeCarried(def: WeaponDefinition, mods: readonly UpgradeMod[] = []): string {
   const tier = tierOf(mods);
   const name = `${tier === 'standard' ? '' : `${tierById(tier).name} `}${def.name}`;
   const fitted = Object.keys(attachmentsOf(mods)).length;
@@ -169,32 +313,90 @@ export function describeCarried(def, mods = []) {
   return build ? `"${build}" (${withParts})` : withParts;
 }
 
-const capsuleColor = (capsule) => (!capsule ? null : capsule.plush ? cfg.plush.color : cfg.capsules[capsule.capsule].color);
-const prizeName = (capsule) => (!capsule ? 'Empty' : capsule.plush ? cfg.plush.name
-  : capsule.refurbished ? `${weapons[capsule.id].name} + ${attachmentById(capsule.refurbished).name}` : weapons[capsule.id].name);
+const weaponName = (id: string): string => weaponsById[id].name ?? id;
+const capsuleColor = (capsule: ClawCapsuleSlot): number | null => (!capsule ? null : isPlush(capsule) ? cfg.plush.color : cfg.capsules[capsule.capsule].color);
+const prizeName = (capsule: ClawCapsuleSlot): string => (!capsule ? 'Empty' : isPlush(capsule) ? cfg.plush.name
+  : capsule.refurbished ? `${weaponName(capsule.id)} + ${attachmentById(capsule.refurbished).name}` : weaponName(capsule.id));
 
-const pick = (list) => (Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list);
+const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
-export function buildClawMachine(feature, { scene, map, events, pricing, interactions, gun, wallet, state, sound, soundStage = null, player,
-  zombies = null, shootables = [], effects = null }) {
+export interface ClawGrab {
+  number: number;
+  capsules: ClawCapsuleSlot[];
+  paid: number;
+  t: number;
+  period: number;
+  lane: number | null;
+  prize: ClawCapsuleSlot;
+  timer: number;
+}
+
+export interface ClawStatus {
+  siteId: string;
+  zone: string;
+  area: string;
+  open: boolean;
+  phase: ClawPhase;
+  stock: number;
+}
+
+export interface ClawMachineSnapshot {
+  siteId: string;
+  grabsHere: number;
+  dryStreak?: number;
+  stock: number;
+  refund?: number;
+}
+
+export interface ClawMachineController {
+  readonly phase: ClawPhase;
+  readonly site: ClawSite;
+  readonly grab: ClawGrab | null;
+  readonly stock: number;
+  readonly nextSite: ClawSite | null;
+  readonly display: THREE.Group | null;
+  readonly sites: readonly ClawSite[];
+  readonly lane: number | null;
+  readonly status: ClawStatus;
+  readonly sunny: ClawSunnyController;
+  forcePlush(): void;
+  moveNow(siteId?: string | null): ClawSite | null;
+  update(dt: number): void;
+  serialize(): ClawMachineSnapshot;
+  restore(data: ClawMachineSnapshot): void;
+  reset(): void;
+}
+
+export function buildClawMachine(feature: ClawMachineFeature, { scene, map, events, pricing, interactions, gun, wallet, state, sound, soundStage = null, player, zombies = null, shootables = [], effects = null }: ClawMachineContext): ClawMachineController {
   const sites = feature.sites;
   let site = sites[0];
-  let phase = 'idle'; // 'idle' | 'sweeping' | 'lifting' | 'ready' | 'closed'
-  let grab = null; // { number, capsules, paid, t, period, lane, prize, timer }
+  let phase: ClawPhase = 'idle'; // 'idle' | 'sweeping' | 'lifting' | 'ready' | 'closed'
+  let grab: ClawGrab | null = null; // { number, capsules, paid, t, period, lane, prize, timer }
   let grabsHere = 0; // grabs paid for at this site (sweep speed and plush odds)
   let dryStreak = 0; // consecutive Green/Blue grabs (pityGrabs guarantees a Purple+ capsule)
   let stock = cfg.stock; // grabs left at this site
-  let closedReason = null; // 'plush' | 'soldOut' while closed
-  let nextSite = null; // after a plush: where it reopens (picked when he lands)
+  let closedReason: ClawClosedReason | null = null; // 'plush' | 'soldOut' while closed
+  let nextSite: ClawSite | null = null; // after a plush: where it reopens (picked when he lands)
   let forcePlush = false; // debug: the next grab has a plush in it
-  let display = null; // the won gun, in the chute
+  let display: THREE.Group | null = null; // the won gun, in the chute
   let flapTimer = Infinity; // seconds since the prize landed (the flap swings for cfg.show.flapSeconds)
-  let lastLane = null; // the lane the claw was over last tick (a tick sound on each change)
+  let lastLane: number | null = null; // the lane the claw was over last tick (a tick sound on each change)
   let attract = 0; // seconds on the idle screen (its lines take turns)
   const show = cfg.show;
 
+  const currentGrab = (): ClawGrab => {
+    if (!grab) throw new Error('claw machine: no grab in progress');
+    return grab;
+  };
+  const currentPrize = (): ClawPrizeCapsule => {
+    const prize = currentGrab().prize;
+    if (!prize) throw new Error('claw machine: no prize to take');
+    if (isPlush(prize)) throw new Error('claw machine: the plush is not a gun prize');
+    return prize;
+  };
+
   // The machine's own sounds, placed in 3D at the active cabinet via soundStage (with flat distance fallback for unit tests).
-  function play(name) {
+  function play(name: string): void {
     if (soundStage) {
       soundStage.play(name, { position: cabinet().position, def: { profile: 'body', maxDistance: show.soundRange } });
       return;
@@ -214,24 +416,24 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
   };
   if (Array.isArray(map.ambience)) map.ambience.push(hum);
 
-  const cabinet = () => site.cabinet;
-  const zoneOpen = (s = site) => map.zones[s.zone].open;
-  const lanePosition = () => sweepPosition(grab.t, grab.period);
-  const currentLane = () => laneAt(lanePosition());
-  const laneU = (position) => {
+  const cabinet = (): ClawCabinet => site.cabinet;
+  const zoneOpen = (s: ClawSite = site): boolean => map.zones[s.zone].open;
+  const lanePosition = (): number => sweepPosition(currentGrab().t, currentGrab().period);
+  const currentLane = (): number => laneAt(lanePosition());
+  const laneU = (position: number): number => {
     const { laneU: us } = cabinet().rig;
     const first = us[0] - (us[1] - us[0]) / 2; // the travel runs from the first lane's outer edge to the last's
     const last = us[us.length - 1] + (us[1] - us[0]) / 2;
     return first + (last - first) * position;
   };
 
-  function showDisplay(id) {
+  function showDisplay(id: string): void {
     const { chute } = cabinet().rig;
     const holder = new THREE.Group();
     holder.name = 'clawPrize';
     holder.position.copy(chute.position);
     holder.lookAt(chute.position.x + chute.normal.x, chute.position.y, chute.position.z + chute.normal.z);
-    const model = buildWeaponDisplay(weapons[id]);
+    const model = buildWeaponDisplay(weaponsById[id]);
     model.rotation.y = Math.PI / 2; // lying along the tray, its side to you
     model.scale.setScalar(cfg.cabinet.prizeScale);
     holder.add(model);
@@ -240,33 +442,39 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     display = holder;
   }
 
-  function hideDisplay() {
+  function hideDisplay(): void {
     if (!display) return;
-    const owned = new Set();
-    display.traverse((o) => {
-      if (o.geometry && !o.geometry.userData?.shared) owned.add(o.geometry);
-      for (const m of [].concat(o.material ?? [])) {
+    const hidden = display;
+    const owned = new Set<{ dispose?: () => void }>();
+    hidden.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.geometry && !mesh.geometry.userData?.shared) owned.add(mesh.geometry);
+      const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+      for (const m of materials) {
         owned.add(m);
         for (const value of Object.values(m)) {
-          if (value?.isTexture && !value.userData?.shared && !value.userData?.sharedSkinPattern && !value.userData?.sharedEnvMap) owned.add(value);
+          if (value && typeof value === 'object' && 'isTexture' in value && value.isTexture) {
+            const texture = value as THREE.Texture;
+            if (!texture.userData?.shared && !texture.userData?.sharedSkinPattern && !texture.userData?.sharedEnvMap) owned.add(texture);
+          }
         }
       }
     });
-    display.removeFromParent();
+    hidden.removeFromParent();
     for (const resource of owned) resource.dispose?.();
     display = null;
   }
 
   // Another site whose zone is open, at random (null: none). Uniform: easier to reason about and to test.
-  function pickSite() {
+  function pickSite(): ClawSite | null {
     const options = sites.filter((s) => s !== site && zoneOpen(s));
     return options.length ? options[Math.floor(Math.random() * options.length)] : null;
   }
 
   // Live at `target` (or restocked where it stands), full stock, ready to pay. Only ever called while not mid-grab.
-  function reopen(target) {
+  function reopen(target: ClawSite | null): void {
     const moved = !!target && target !== site;
-    if (moved) {
+    if (moved && target) {
       cabinet().rig.setLive(false);
       cabinet().screen.show({ title: cfg.name, lines: ['', cfg.screen.away, ''], highlight: 1, note: '' });
       site = target;
@@ -282,14 +490,14 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     events.emit('clawMoved', { siteId: site.id, area, moved, pa: paLine(pick(moved ? cfg.pa.moved : cfg.pa.restocked), { area }) });
   }
 
-  function close(reason) {
+  function close(reason: ClawClosedReason): void {
     phase = 'closed';
     closedReason = reason;
     nextSite = reason === 'plush' ? pickSite() : null; // (after a plush the next site is known now: Sunny will walk there)
     events.emit('clawClosed', { reason, siteId: site.id, nextSiteId: nextSite?.id ?? null, pa: pick(cfg.pa[reason]) });
   }
 
-  function pay(purchase) {
+  function pay(purchase?: InteractionPurchase): void {
     grabsHere += 1;
     stock -= 1;
     const guaranteeHigh = cfg.pityGrabs > 0 && dryStreak >= cfg.pityGrabs;
@@ -300,20 +508,25 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     capsules.forEach((capsule, lane) => cabinet().rig.setCapsule(lane, capsuleColor(capsule)));
     lastLane = null;
     play('clawJingle');
-    events.emit('clawGrab', { siteId: site.id, stock, capsules: capsules.map((c) => (!c ? null : c.plush ? { plush: true } : { gunId: c.id, capsule: c.capsule, refurbished: c.refurbished })) });
+    events.emit('clawGrab', {
+      siteId: site.id,
+      stock,
+      capsules: capsules.map((c) => (!c ? null : isPlush(c) ? { plush: true } : { gunId: c.id, capsule: c.capsule, refurbished: c.refurbished })),
+    });
   }
 
-  function drop(reason) {
-    grab.lane = currentLane();
-    grab.prize = grab.capsules[grab.lane];
-    grab.timer = 0;
+  function drop(reason: 'press' | 'time'): void {
+    const g = currentGrab();
+    g.lane = currentLane();
+    g.prize = g.capsules[g.lane];
+    g.timer = 0;
     phase = 'lifting';
     play('clawMotorDown');
-    events.emit('clawDrop', { lane: grab.lane, gunId: grab.prize?.id ?? null, plush: !!grab.prize?.plush, reason });
+    events.emit('clawDrop', { lane: g.lane, gunId: g.prize?.id ?? null, plush: !!g.prize && isPlush(g.prize), reason });
   }
 
   // The grab is over (prize taken, timed out, or none): ready for the next, or closed once the site is sold out.
-  function finish() {
+  function finish(): void {
     hideDisplay();
     cabinet().rig.reset();
     grab = null;
@@ -323,27 +536,35 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
 
   // A Refurbished take changes a carried gun's mods (setMods cancels a reload or burst), so like the attachment counter it waits
   // while the gun in hand is switching, reloading, bursting or charging.
-  function take() {
-    const { id } = grab.prize;
-    const outcome = takeOutcome(gun, grab.prize); // (checked again now: see the header)
+  function take(): void {
+    const g = currentGrab();
+    const prize = g.prize;
+    if (!prize) throw new Error('claw machine: no prize to take');
+    if (isPlush(prize)) throw new Error('claw machine: the plush is not a gun prize');
+    const { id } = prize;
+    const outcome = takeOutcome(gun, prize); // (checked again now: see the header)
     if (outcome.kind === 'new') {
-      gun.give(weapons[id]); // (the base gun: a free slot = added, else it replaces the gun in hand; never the loaner rule's Staple Gun)
+      gun.give(weaponsById[id]); // (the base gun: a free slot = added, else it replaces the gun in hand; never the loaner rule's Staple Gun)
     } else {
       if (outcome.kind === 'refurbish') {
-        gun.setMods(id, withAttachment(gun.defOf(id).base, gun.modsFor(id), outcome.attachment)); // (other mods, a build included, stay)
+        const def = gun.defOf(id);
+        if (!def) throw new Error(`claw machine: no carried gun "${id}"`);
+        gun.setMods(id, withAttachment(def.base, gun.modsFor(id) ?? [], outcome.attachment)); // (other mods, a build included, stay)
         unlockAttachment(gun, outcome.attachment); // owned for the run: refits are free, like a bought one
       }
-      gun.weaponFor(id).refill(); // (after the attachment: a Jumbo Pack's bigger magazine comes full)
+      const weapon = gun.weaponFor(id);
+      if (!weapon) throw new Error(`claw machine: no weapon for "${id}"`);
+      weapon.refill(); // (after the attachment: a Jumbo Pack's bigger magazine comes full)
     }
     sound?.play('purchase');
-    dryStreak = HIGH_CAPSULES.has(grab.prize.capsule) ? 0 : dryStreak + 1;
+    dryStreak = HIGH_CAPSULES.has(prize.capsule) ? 0 : dryStreak + 1;
     events.emit('clawPrize', { gunId: id, refurbished: outcome.attachment, outcome: outcome.kind });
     finish();
   }
 
   // Sunny: the money back (exactly what this grab charged, never the shelf price), and out of service.
-  function landPlush() {
-    if (!state.over) wallet.refund(grab.paid);
+  function landPlush(): void {
+    if (!state.over) wallet.refund(currentGrab().paid);
     play('clawPlush');
     hideDisplay();
     cabinet().rig.reset();
@@ -355,52 +576,56 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
 
   // SUNNY (game/features/clawSunny.js): he walks to where the machine will reopen. Popping him re-picks that site, among the other
   // open sites besides his (if there are any), as long as the machine hasn't reopened there already.
-  const floorOf = (s) => cfg.sites.find((x) => x.id === s.id)?.floorY ?? 0;
-  function repick(walkingTo) {
+  const floorOf = (s: { id: string }): number => cfg.sites.find((x) => x.id === s.id)?.floorY ?? 0;
+  function repick(walkingTo: { id: string }): void {
     if (phase !== 'closed' || nextSite !== walkingTo) return;
     const options = sites.filter((s) => s !== site && s !== walkingTo && zoneOpen(s));
     if (options.length) nextSite = options[Math.floor(Math.random() * options.length)];
   }
-  const sunny = createClawSunny({ scene, nav: zombies?.nav ?? null, shootables, effects, wallet, state, sound, soundStage, events });
+  const sunny: ClawSunnyController = createClawSunny({ scene, nav: zombies?.nav ?? null, shootables, effects, wallet, state, sound, soundStage, events });
 
   // The lift, for show: down with the prongs open, grip, up with the capsule swinging, over to the chute, let go.
-  function updateLift(dt) {
-    const before = grab.timer / cfg.liftSeconds;
-    grab.timer += dt;
-    const f = Math.min(1, grab.timer / cfg.liftSeconds);
+  function updateLift(dt: number): void {
+    const g = currentGrab();
+    if (g.lane === null) throw new Error('claw machine: lifting with no lane');
+    const lane = g.lane;
+    const before = g.timer / cfg.liftSeconds;
+    g.timer += dt;
+    const f = Math.min(1, g.timer / cfg.liftSeconds);
     const { down, grip, up } = show.lift;
     const { rig } = cabinet();
-    const over = rig.laneU[grab.lane];
-    const crossed = (at) => before < at && f >= at;
+    const over = rig.laneU[lane];
+    const crossed = (at: number): boolean => before < at && f >= at;
     if (f < down) rig.setClaw(over, f / down, 0.3 + 0.7 * (f / down));
     else if (f < grip) {
       const closing = (f - down) / (grip - down);
       if (crossed(down)) play('clawGrab');
-      if (closing >= 0.5 && grab.prize) rig.carry(grab.lane);
+      if (closing >= 0.5 && g.prize) rig.carry(lane);
       rig.setClaw(over, 1, 1 - closing);
     } else {
       if (crossed(grip)) play('clawMotorUp');
       // The swing: grows to its worst just past `scare`, then settles over the chute.
-      const t = grab.timer;
+      const t = g.timer;
       const fear = Math.max(0, 1 - Math.abs(f - show.wobble.scare) / 0.25);
-      const sway = grab.prize ? show.wobble.amplitude * (0.35 + fear) * Math.sin(t * show.wobble.hz * Math.PI * 2) * (1 - f) * 2 : 0;
+      const sway = g.prize ? show.wobble.amplitude * (0.35 + fear) * Math.sin(t * show.wobble.hz * Math.PI * 2) * (1 - f) * 2 : 0;
       if (f < up) rig.setClaw(over, 1 - (f - grip) / (up - grip), 0, sway);
       else rig.setClaw(over + (rig.chuteU - over) * ((f - up) / (1 - up)), 0, 0, sway);
     }
     if (f < 1) return;
-    if (!grab.prize) { finish(); return; }
-    if (grab.prize.plush) { landPlush(); return; }
+    const prize = g.prize;
+    if (!prize) { finish(); return; }
+    if (isPlush(prize)) { landPlush(); return; }
     rig.reset();
     phase = 'ready';
-    grab.timer = 0;
-    showDisplay(grab.prize.id);
+    g.timer = 0;
+    showDisplay(prize.id);
     flapTimer = 0;
     play('chuteThunk');
     play('clawWin');
   }
 
   // --- The screen ---
-  function screenText() {
+  function screenText(): ClawScreenText {
     const text = cfg.screen;
     if (!zoneOpen()) return { title: cfg.name, lines: ['', 'CLOSED', ''], note: map.zones[site.zone].label.toUpperCase() };
     if (phase === 'closed') {
@@ -410,28 +635,30 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     }
     if (phase === 'idle') {
       const price = pricing.priceOf('claw', 'grab');
-      const lines = text.attract[Math.floor(attract / show.attractSeconds) % text.attract.length].map((l) => l.replace('{price}', price));
+      const lines = text.attract[Math.floor(attract / show.attractSeconds) % text.attract.length].map((l) => l.replace('{price}', String(price)));
       return { title: cfg.name, lines, highlight: lines.findIndex((l) => l.endsWith(' PTS')), note: `${stock} LEFT · ${text.idle}`,
         tone: pricing.discountOf('claw') > 0 ? '#ffd23f' : '#ff7ac4' };
     }
-    const lines = grab.capsules.map((c) => prizeName(c).toUpperCase());
-    const dots = grab.capsules.map(capsuleColor);
+    const g = currentGrab();
+    const lines = g.capsules.map((c) => prizeName(c).toUpperCase());
+    const dots = g.capsules.map(capsuleColor);
     if (phase === 'sweeping') {
-      return { title: text.sweeping, lines, dots, highlight: currentLane(), note: `${Math.ceil(Math.max(0, cfg.autoDropSeconds - grab.t))}`, tone: '#7dffb0' };
+      return { title: text.sweeping, lines, dots, highlight: currentLane(), note: `${Math.ceil(Math.max(0, cfg.autoDropSeconds - g.t))}`, tone: '#7dffb0' };
     }
-    if (phase === 'lifting') return { title: text.lifting, lines, dots, highlight: grab.lane, note: '...', tone: '#ffd23f' };
-    return { title: text.prize, lines: ['', prizeName(grab.prize).toUpperCase(), ''], dots: [null, capsuleColor(grab.prize), null], highlight: 1,
-      note: `${Math.ceil(Math.max(0, cfg.takeSeconds - grab.timer))}`, tone: '#7dffb0' };
+    if (phase === 'lifting') return { title: text.lifting, lines, dots, highlight: g.lane, note: '...', tone: '#ffd23f' };
+    return { title: text.prize, lines: ['', prizeName(g.prize).toUpperCase(), ''], dots: [null, capsuleColor(g.prize), null], highlight: 1,
+      note: `${Math.ceil(Math.max(0, cfg.takeSeconds - g.timer))}`, tone: '#7dffb0' };
   }
-  const refreshScreen = () => cabinet().screen.show(screenText());
+  const refreshScreen = (): void => cabinet().screen.show(screenText());
 
   // --- The three interactions, one per step (only one is ever available, all at the glass front) ---
-  const replaces = () => {
-    if (!grab?.prize || gun.owns(grab.prize.id)) return null;
+  const replaces = (): string | null => {
+    const prize = grab?.prize;
+    if (!prize || isPlush(prize) || gun.owns(prize.id)) return null;
     if (gun.slots.length < 2) return null; // a free slot (with the Courtesy Loaner in hand too, like a wall buy)
-    return describeCarried(gun.def, gun.modsFor(gun.def.id));
+    return describeCarried(gun.def, gun.modsFor(gun.def.id) ?? []);
   };
-  interactions.add({
+  const grabItem: InteractionItem = {
     label: cfg.name,
     title: `${cfg.name} · Win a gun`,
     get detail() {
@@ -450,11 +677,12 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     get position() { return cabinet().position; },
     available: () => (phase === 'idle' || phase === 'closed') && zoneOpen(),
     use: pay,
-  });
-  interactions.add({
-    get label() { return `Drop the claw · ${prizeName(grab.capsules[currentLane()])}`; },
+  };
+  interactions.add(grabItem);
+  const dropItem: InteractionItem = {
+    get label() { return `Drop the claw · ${prizeName(currentGrab().capsules[currentLane()])}`; },
     get title() { return this.label; },
-    get detail() { return grab.capsules.map((c, lane) => `${lane === currentLane() ? '▸ ' : ''}${prizeName(c)}`).join(' · '); },
+    get detail() { return currentGrab().capsules.map((c, lane) => `${lane === currentLane() ? '▸ ' : ''}${prizeName(c)}`).join(' · '); },
     verb: 'drop',
     kind: 'clawAction',
     id: 'drop',
@@ -465,23 +693,29 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     get position() { return cabinet().position; },
     available: () => phase === 'sweeping',
     use: () => drop('press'),
-  });
-  // The take ticket says what you'd get NOW (takeOutcome), not what was rolled.
-  const outcomeName = () => {
-    const { kind, attachment } = takeOutcome(gun, grab.prize);
-    return kind === 'refurbish' ? `${weapons[grab.prize.id].name} + ${attachmentById(attachment).name}` : weapons[grab.prize.id].name;
   };
-  interactions.add({
+  interactions.add(dropItem);
+  // The take ticket says what you'd get NOW (takeOutcome), not what was rolled.
+  const outcomeName = (): string => {
+    const prize = currentPrize();
+    const { kind, attachment } = takeOutcome(gun, prize);
+    return kind === 'refurbish' ? `${weaponName(prize.id)} + ${attachmentById(attachment).name}` : weaponName(prize.id);
+  };
+  const takeItem: InteractionItem = {
     get label() { return `${outcomeName()} won`; },
     get title() { return `Take the ${outcomeName()}`; },
     get detail() {
-      const { kind, attachment } = takeOutcome(gun, grab.prize);
-      if (kind === 'refurbish') return `Refurbished · Refills your ${weapons[grab.prize.id].name} · Fits ${attachmentById(attachment).name} free · Free refits this run`;
+      const prize = currentPrize();
+      const { kind, attachment } = takeOutcome(gun, prize);
+      if (kind === 'refurbish') return `Refurbished · Refills your ${weaponName(prize.id)} · Fits ${attachmentById(attachment).name} free · Free refits this run`;
       if (kind === 'refill') return 'You have one · Refills it';
       const lost = replaces();
       return lost ? `Replaces your ${lost}` : 'Fills your free slot';
     },
-    get blocked() { return takeOutcome(gun, grab.prize).kind === 'refurbish' ? gunBusyReason(gun, grab.prize.id) : null; },
+    get blocked() {
+      const prize = currentPrize();
+      return takeOutcome(gun, prize).kind === 'refurbish' ? gunBusyReason(gun, prize.id) : null;
+    },
     verb: 'take',
     kind: 'clawAction',
     id: 'take',
@@ -491,7 +725,8 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     get position() { return cabinet().position; },
     available: () => phase === 'ready',
     use: take,
-  });
+  };
+  interactions.add(takeItem);
 
   // A closed machine reopens with the round (never mid-grab: it only closes once a grab is over).
   events.on('roundStart', () => {
@@ -499,7 +734,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
     reopen(nextSite ?? pickSite());
   });
 
-  function setUp() {
+  function setUp(): void {
     sunny.reset();
     hideDisplay();
     flapTimer = Infinity;
@@ -549,7 +784,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
      * Debug: move it now (to `siteId`, or a random other open site), restocked. Refused mid-grab (it never moves during one).
      * Returns the new site, or null.
      */
-    moveNow(siteId = null) {
+    moveNow(siteId: string | null = null): ClawSite | null {
       if (phase !== 'idle' && phase !== 'closed') return null;
       const target = siteId ? sites.find((s) => s.id === siteId) : pickSite();
       if (!target || !zoneOpen(target)) return null;
@@ -563,16 +798,18 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
       sunny.update(dt);
       if (phase === 'idle') attract += dt;
       if (phase === 'sweeping') {
-        grab.t += dt;
+        const g = currentGrab();
+        g.t += dt;
         cabinet().rig.setClaw(laneU(lanePosition()), 0, 0.3);
         const lane = currentLane();
         if (lane !== lastLane) { if (lastLane !== null) play('clawTick'); lastLane = lane; } // a tick into each lane: something to time against
-        if (grab.t >= cfg.autoDropSeconds) drop('time');
+        if (g.t >= cfg.autoDropSeconds) drop('time');
       } else if (phase === 'lifting') {
         updateLift(dt);
       } else if (phase === 'ready') {
-        grab.timer += dt;
-        if (grab.timer >= cfg.takeSeconds) finish(); // (no refund: you won it and walked away)
+        const g = currentGrab();
+        g.timer += dt;
+        if (g.timer >= cfg.takeSeconds) finish(); // (no refund: you won it and walked away)
       }
       if (flapTimer < show.flapSeconds) { // the flap swings out as the prize lands, and back
         flapTimer += dt;
@@ -603,7 +840,8 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
       grabsHere = data.grabsHere;
       dryStreak = data.dryStreak ?? 0;
       stock = data.stock;
-      if (data.refund > 0) wallet.refund(data.refund); // (the grab the save dropped: see serialize)
+      const refund = data.refund ?? 0;
+      if (refund > 0) wallet.refund(refund); // (the grab the save dropped: see serialize)
       // A save taken while the site's last grab was under way holds a sold-out machine (the grab itself is not kept): out of
       // service until the next round, as it would have been once that grab was over. (Never open with nothing left.)
       if (stock <= 0) {

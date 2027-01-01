@@ -22,24 +22,142 @@
 import * as THREE from 'three';
 import { clawMachine } from '../../config/clawMachine.ts';
 import { buildSunnyModel, disposeSunnyModel } from '../../world/sunnyModel.js';
+import type { EventBus } from '../events.ts';
+import type { Wallet } from '../wallet.ts';
+import type { PlayerGunTarget } from '../../weapons/playerGun.ts';
+import type { TargetHitInput, TargetHitResult } from '../../weapons/hitscan.ts';
+import type { NavigationPoint3 } from '../../zombies/navigation.ts';
+
+interface ClawSunnyNav {
+  pathTo(from: NavigationPoint3, to: NavigationPoint3): NavigationPoint3[] | null;
+}
+
+interface ClawSunnyCabinet {
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+  rig: {
+    group: THREE.Group;
+    chute: { position: THREE.Vector3; normal: THREE.Vector3 };
+  };
+}
+
+export interface ClawSunnySite {
+  id: string;
+  zone: string;
+  cabinet: ClawSunnyCabinet;
+}
+
+interface SunnyModel {
+  root: THREE.Group;
+  legs: THREE.Object3D[];
+}
+
+interface SunnyEffects {
+  confetti(position: THREE.Vector3, normal: THREE.Vector3, config: { colors: number[]; count: number; speed: number; size: number }): void;
+  splat(point: THREE.Vector3, normal: THREE.Vector3, colors: readonly number[] | undefined, count: number): void;
+}
+
+interface SunnySound {
+  play(name: string, options?: { volume?: number }): unknown;
+}
+
+interface SunnySoundStage {
+  play(name: string, options: { position: THREE.Vector3; def: { profile: string; maxDistance: number } }): unknown;
+}
+
+export type SunnyPhase = 'out' | 'look' | 'walk' | 'in';
+
+export interface ClawSunnyTarget extends PlayerGunTarget {
+  isSunny: true;
+  ignoreAimAssist: true;
+  ignoreVault: true;
+  noRewards: true;
+  position: THREE.Vector3;
+  hitboxes: { part: 'body'; box: THREE.Box3 }[];
+  splatColors: readonly number[];
+  takeHit(hit: TargetHitInput): TargetHitResult;
+}
+
+export interface ClawSunnyStartOptions {
+  from: ClawSunnySite;
+  to?: ClawSunnySite | null;
+  floorOf: (site: ClawSunnySite) => number;
+  onArrive?: ((site: ClawSunnySite) => void) | null;
+  onPop?: ((site: ClawSunnySite) => void) | null;
+}
+
+export interface ClawSunnyActiveView {
+  phase: SunnyPhase;
+  from: ClawSunnySite;
+  to: ClawSunnySite;
+  lap: boolean;
+  position: THREE.Vector3;
+  path: readonly THREE.Vector3[];
+}
+
+export interface ClawSunnyController {
+  readonly target: ClawSunnyTarget;
+  readonly active: ClawSunnyActiveView | null;
+  readonly shaking: boolean;
+  start(options: ClawSunnyStartOptions): void;
+  update(dt: number): void;
+  reset(): void;
+}
+
+interface SunnyShake {
+  group: THREE.Group;
+  timer: number;
+  along: THREE.Vector3;
+}
+
+interface SunnyActive {
+  from: ClawSunnySite;
+  to: ClawSunnySite;
+  lap: boolean;
+  onArrive: ((site: ClawSunnySite) => void) | null;
+  onPop: ((site: ClawSunnySite) => void) | null;
+  model: SunnyModel;
+  path: THREE.Vector3[];
+  index: number;
+  phase: SunnyPhase;
+  timer: number;
+  yaw: number;
+  walked: number;
+  chute: THREE.Vector3;
+  startAt: THREE.Vector3;
+  endChute: THREE.Vector3;
+  inFrom: THREE.Vector3;
+}
+
+interface ClawSunnyContext {
+  scene: THREE.Object3D;
+  nav?: ClawSunnyNav | null;
+  shootables: PlayerGunTarget[];
+  effects?: SunnyEffects | null;
+  wallet?: Pick<Wallet, 'earn'> | null;
+  state?: { over: boolean } | null;
+  sound?: SunnySound | null;
+  soundStage?: SunnySoundStage | null;
+  events?: EventBus | null;
+}
 
 const cfg = clawMachine.sunny;
 const UP = new THREE.Vector3(0, 1, 0);
-const stuffing = Object.assign([...cfg.stuffing], { foam: true }); // (a palette flagged foam: never turned into blood)
+const stuffing: number[] & { foam: boolean } = Object.assign([...cfg.stuffing], { foam: true }); // (a palette flagged foam: never turned into blood)
 
-export function createClawSunny({ scene, nav, shootables, effects, wallet = null, state = null, sound, soundStage = null, events }) {
-  let active = null;
-  const shakes = []; // { group, timer, along: Vector3 }
+export function createClawSunny({ scene, nav, shootables, effects, wallet = null, state = null, sound, soundStage = null, events }: ClawSunnyContext): ClawSunnyController {
+  let active: SunnyActive | null = null;
+  const shakes: SunnyShake[] = []; // { group, timer, along: Vector3 }
   const scratch = new THREE.Vector3();
 
   // The spot on the floor in front of a site's cabinet.
-  const frontOf = (site, floorY, out = new THREE.Vector3()) => {
+  const frontOf = (site: ClawSunnySite, floorY: number, out = new THREE.Vector3()): THREE.Vector3 => {
     const { position, normal } = site.cabinet;
     return out.set(position.x + normal.x * cfg.standOff, floorY, position.z + normal.z * cfg.standOff);
   };
 
   // His shootable: one body box that follows him. takeHit pops him (any damage at all).
-  const target = {
+  const target: ClawSunnyTarget = {
     isSunny: true,
     ignoreAimAssist: true, // (aim assist never pulls toward him)
     ignoreVault: true, // (he never blocks a vault's path or landing)
@@ -55,17 +173,17 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
     },
   };
 
-  function placeHitbox() {
+  function placeHitbox(): void {
     const p = target.position;
     target.hitboxes[0].box.min.set(p.x - cfg.hitbox.radius, p.y, p.z - cfg.hitbox.radius);
     target.hitboxes[0].box.max.set(p.x + cfg.hitbox.radius, p.y + cfg.hitbox.height, p.z + cfg.hitbox.radius);
   }
 
-  function face(dx, dz) {
-    if (Math.hypot(dx, dz) > 1e-6) active.yaw = Math.atan2(-dx, -dz); // (the model faces -Z)
+  function face(dx: number, dz: number): void {
+    if (active && Math.hypot(dx, dz) > 1e-6) active.yaw = Math.atan2(-dx, -dz); // (the model faces -Z)
   }
 
-  function remove() {
+  function remove(): void {
     if (!active) return;
     disposeSunnyModel(active.model.root);
     const i = shootables.indexOf(target);
@@ -74,11 +192,12 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
     active = null;
   }
 
-  function shake(site) {
+  function shake(site: ClawSunnySite): void {
     shakes.push({ group: site.cabinet.rig.group, timer: 0, along: new THREE.Vector3(-site.cabinet.normal.z, 0, site.cabinet.normal.x) });
   }
 
-  function arrive() {
+  function arrive(): void {
+    if (!active) return;
     const { to, onArrive } = active;
     remove();
     shake(to);
@@ -88,7 +207,8 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
     onArrive?.(to);
   }
 
-  function pop() {
+  function pop(): void {
+    if (!active) return;
     const { onPop, to } = active;
     const at = scratch.copy(target.position).addScaledVector(UP, cfg.size * 0.55);
     effects?.confetti(at, UP, cfg.pop);
@@ -101,13 +221,13 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
     onPop?.(to);
   }
 
-  function start({ from, to, floorOf, onArrive = null, onPop = null }) {
+  function start({ from, to, floorOf, onArrive = null, onPop = null }: ClawSunnyStartOptions): void {
     if (active) arrive(); // (a new plush while he's still out: the old one goes straight in)
     const lap = !to || to === from;
     const destination = lap ? from : to;
     const fromFloor = floorOf(from), toFloor = floorOf(destination);
     const startAt = frontOf(from, fromFloor);
-    let path;
+    let path: THREE.Vector3[];
     if (lap) {
       const n = from.cabinet.normal;
       const side = new THREE.Vector3(-n.z, 0, n.x);
@@ -122,11 +242,12 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
       path = (route ?? []).map((p) => new THREE.Vector3(p.x, p.y, p.z));
       path.push(frontOf(destination, toFloor)); // (always ends at the cabinet's front, even without a route)
     }
-    const model = buildSunnyModel(cfg.size);
+    const model: SunnyModel = buildSunnyModel(cfg.size);
     scene.add(model.root);
     active = {
       from, to: destination, lap, onArrive, onPop, model, path, index: 0, phase: 'out', timer: 0, yaw: 0, walked: 0,
       chute: from.cabinet.rig.chute.position.clone(), startAt, endChute: destination.cabinet.rig.chute.position.clone(),
+      inFrom: new THREE.Vector3(),
     };
     face(from.cabinet.normal.x, from.cabinet.normal.z);
     target.position.copy(active.chute);
@@ -138,7 +259,8 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
   }
 
   // Put the model where he is, waddling if he's walking.
-  function pose() {
+  function pose(): void {
+    if (!active) return;
     const { model } = active;
     const walking = active.phase === 'walk';
     const t = active.walked;
@@ -149,9 +271,10 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
     model.legs[1].rotation.x = -model.legs[0].rotation.x;
   }
 
-  function updateActive(dt) {
-    active.timer += dt;
+  function updateActive(dt: number): void {
     const a = active;
+    if (!a) return;
+    a.timer += dt;
     if (a.phase === 'out') {
       const f = Math.min(1, a.timer / cfg.climbOutSeconds);
       target.position.lerpVectors(a.chute, a.startAt, f);
@@ -190,7 +313,7 @@ export function createClawSunny({ scene, nav, shootables, effects, wallet = null
     pose();
   }
 
-  function updateShakes(dt) {
+  function updateShakes(dt: number): void {
     for (let i = shakes.length - 1; i >= 0; i--) {
       const s = shakes[i];
       s.timer += dt;

@@ -10,19 +10,49 @@
 
 import * as THREE from 'three';
 import { workshopRitual as cfg } from '../../config/workshop.ts';
+import type { EventBus } from '../events.ts';
+import type { Zombie } from '../../zombies/zombie.ts';
+import type { ZombieManager } from '../../zombies/zombieManager.ts';
+import type { WorkshopFeature, WorkshopRitualController } from './workshopRitual.ts';
 
 const color = new THREE.Color();
 
-export function createWorkshopSpectacle({ bench, ritual, events, zombies, player, sound, soundStage = null }) {
+interface SpectacleSound {
+  play(name: string, options?: { volume?: number }): unknown;
+}
+
+interface SpectacleSoundStage {
+  play(name: string, options: { position: THREE.Vector3; def: { profile: string; maxDistance: number }; volume?: number }): unknown;
+}
+
+export interface WorkshopSpectacleContext {
+  bench: WorkshopFeature;
+  ritual: Pick<WorkshopRitualController, 'gunPosition' | 'stuffingColor' | 'phase' | 'status' | 'steering'>;
+  events: EventBus;
+  zombies: Pick<ZombieManager, 'playTankDeath'>;
+  player: { position: THREE.Vector3 };
+  sound?: SpectacleSound | null;
+  soundStage?: SpectacleSoundStage | null;
+}
+
+export interface WorkshopSpectacleController {
+  readonly party: boolean;
+  update(dt: number): void;
+  sync(): void;
+  reset(): void;
+}
+
+export function createWorkshopSpectacle({ bench, ritual, events, zombies, player, sound, soundStage = null }: WorkshopSpectacleContext): WorkshopSpectacleController {
   const { stations } = bench;
-  const { tank, belt, arm, flap, leverHandle, bulbs, lamps = [] } = stations;
+  const { tank, belt, arm, flap, leverHandle, bulbs } = stations;
+  const lamps = stations.lamps ?? [];
   const show = cfg.spectacle;
-  const topKills = cfg.qualities.at(-1).minKills;
+  const topKills = cfg.qualities[cfg.qualities.length - 1].minKills;
   const idleBulb = new THREE.Color();
   bulbs.getColorAt(0, idleBulb);
   const homeLampColors = lamps.map((lamp) => lamp.color.clone());
   const { up: leverUp, down: leverDown } = stations.leverAngles;
-  const playAt = (name, pos, def = { profile: 'body', maxDistance: 26 }, volume = 1) => {
+  const playAt = (name: string, pos: THREE.Vector3, def = { profile: 'body', maxDistance: 26 }, volume = 1): void => {
     if (soundStage && pos) soundStage.play(name, { position: pos, def, volume });
     else sound?.play(name, { volume });
   };
@@ -35,20 +65,20 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
   let flapAngle = 0;
   let leverTarget = leverUp;
 
-  function setFill(fraction) {
+  function setFill(fraction: number): void {
     tank.fill.scale.y = Math.max(.02, fraction * tank.height);
     tank.fluff.count = Math.round(fraction * tank.fluffCount);
   }
 
-  function paintBulbs() {
+  function paintBulbs(): void {
     for (let i = 0; i < bulbs.count; i++) {
       if (party) color.setHex(show.partyColors[(i + bulbStep) % show.partyColors.length]);
       bulbs.setColorAt(i, party ? color : idleBulb);
     }
-    bulbs.instanceColor.needsUpdate = true;
+    if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
   }
 
-  function setParty(on) {
+  function setParty(on: boolean): void {
     if (on === party) return;
     party = on;
     partyTimer = bulbTimer = jingleTimer = 0;
@@ -56,13 +86,16 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
     paintBulbs();
   }
 
-  function clearTank() {
+  function clearTank(): void {
     kills = 0;
     shownFill = 0;
     setFill(0);
   }
 
-  function placeArm() {
+  // (Above the belt: the gun has been lifted.)
+  const tankClearY = (): number => stations.path[3].y + .05;
+
+  function placeArm(): void {
     const gunAt = ritual.gunPosition;
     const x = gunAt ? Math.max(arm.minX, Math.min(arm.maxX, gunAt.x)) : arm.minX;
     arm.group.position.x = x;
@@ -72,17 +105,16 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
     arm.cable.position.y = -arm.cable.scale.y / 2 - .1;
     arm.claw.position.y = -reach;
   }
-  // (Above the belt: the gun has been lifted.)
-  const tankClearY = () => stations.path[3].y + .05;
 
   events.on('ritualStart', () => {
     clearTank();
-    tank.fill.material.color.setHex(ritual.stuffingColor);
+    const stuffingColor = ritual.stuffingColor;
+    if (stuffingColor !== null) tank.fill.material.color.setHex(stuffingColor);
     setParty(true);
   });
   events.on('ritualKill', ({ zombie, kills: count }) => {
     kills = count;
-    zombies.playTankDeath(zombie, tank.mouth);
+    zombies.playTankDeath(zombie as Zombie, tank.mouth);
     playAt('tankGulp', tank.mouth);
   });
   events.on('ritualReady', ({ reason }) => {
@@ -98,8 +130,20 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
   });
   events.on('chuteDrop', () => {
     flapAngle = show.flapOpenAngle * 1.4; // knocked open as it falls through
-    playAt('chuteThunk', stations.chuteMouth ?? flap?.position ?? tank.mouth);
+    playAt('chuteThunk', stations.chuteMouth ?? flap.position ?? tank.mouth);
   });
+
+  function resetShow(): void {
+    setParty(false);
+    clearTank();
+    flapAngle = 0;
+    flap.rotation.x = 0;
+    leverTarget = leverUp;
+    leverHandle.rotation.z = leverUp;
+    belt.offset.x = 0;
+    tank.fluff.rotation.y = 0;
+    placeArm();
+  }
 
   return {
     get party() { return party; },
@@ -143,11 +187,12 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
     },
 
     sync() {
-      this.reset();
+      resetShow();
       if (ritual.phase === 'idle') return;
       kills = ritual.status?.kills ?? 0;
       shownFill = Math.min(1, kills / topKills);
-      if (ritual.stuffingColor != null) tank.fill.material.color.setHex(ritual.stuffingColor);
+      const stuffingColor = ritual.stuffingColor;
+      if (stuffingColor != null) tank.fill.material.color.setHex(stuffingColor);
       setFill(shownFill);
       if (ritual.phase === 'running') {
         leverTarget = leverUp;
@@ -161,16 +206,6 @@ export function createWorkshopSpectacle({ bench, ritual, events, zombies, player
       placeArm();
     },
 
-    reset() {
-      setParty(false);
-      clearTank();
-      flapAngle = 0;
-      flap.rotation.x = 0;
-      leverTarget = leverUp;
-      leverHandle.rotation.z = leverUp;
-      belt.offset.x = 0;
-      tank.fluff.rotation.y = 0;
-      placeArm();
-    },
+    reset: resetShow,
   };
 }

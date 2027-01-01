@@ -8,16 +8,47 @@ import { closingTime } from '../../config/closingTime.ts';
 import { returnQuest as questCfg } from '../../config/returnQuest.ts';
 import { weapons } from '../../config/weapons.ts';
 import { gunBusyReason } from '../interactions.ts';
+import type { InteractionItem, InteractionsController } from '../interactions.ts';
+import type { Pricing } from '../pricing.ts';
+import type { PlayerGun } from '../../weapons/playerGun.ts';
+import type { ReturnQuestController } from '../returnQuest.ts';
+
+export interface ReturnsDeskFeature {
+  kind?: string;
+  name?: string;
+  zone: string;
+  position: THREE.Vector3;
+  normal?: THREE.Vector3 | null;
+}
+
+export interface ReturnsDeskSound {
+  play(name: string): unknown;
+}
+
+export interface ReturnsDeskContext {
+  scene?: THREE.Object3D | null;
+  map: { zones: Record<string, { open: boolean }> };
+  gun: PlayerGun;
+  pricing: Pricing;
+  interactions: InteractionsController;
+  state: { over: boolean };
+  sound?: ReturnsDeskSound | null;
+  returnQuest: ReturnQuestController;
+}
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 
-export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactions, state, sound, returnQuest: quest }) {
+export function buildReturnsDesk(feature: ReturnsDeskFeature, { scene, map, gun, pricing, interactions, state, sound, returnQuest: quest }: ReturnsDeskContext): {
+  parcel: THREE.Group;
+  slotPosition: THREE.Vector3;
+  update(): void;
+} {
   const cfg = closingTime.returnsDesk;
   const words = questCfg.desk;
-  const def = weapons[cfg.weaponId];
-  const ammo = () => gun.def.id === def.id;
-  const away = () => gun.away?.def.id === def.id;
-  const open = () => map.zones[feature.zone].open && !state.over;
+  const def = weapons[cfg.weaponId as keyof typeof weapons];
+  const ammo = (): boolean => gun.def.id === def.id;
+  const away = (): boolean => gun.away?.def.id === def.id;
+  const open = (): boolean => map.zones[feature.zone].open && !state.over;
   let sale = false; // was the last use of the desk an ammo sale?
 
   // The dented parcel on the tray, once damaged goods have been reported.
@@ -47,7 +78,7 @@ export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactio
   }
   scene?.add(printer);
 
-  interactions.add({
+  const deskItem: InteractionItem = {
     get id() { return ammo() ? 'returnsAmmo' : 'returnsDesk'; },
     // Only the ammo is priced. 'closing' is a price category: the HUD looks up a shelf price for any prompt of that kind
     // (main.js), so the quest's free prompts must not claim it.
@@ -92,12 +123,13 @@ export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactio
       else if (quest.stage === 'ticket') quest.pullTicket();
       else quest.collect();
     },
-  });
+  };
+  interactions.add(deskItem);
 
   // The label slot, a step along the counter.
   const slot = questCfg.slot;
   const slotPosition = feature.position.clone().add(new THREE.Vector3(...slot.offset));
-  interactions.add({
+  const slotItem: InteractionItem = {
     id: 'returnsLabel',
     kind: 'returnQuest', // (free, never priced: see the desk's own prompt above)
     get title() { return slot.label(quest.labelName(quest.nextLabel)); }, // (the HUD's bold line: what a hold will fit)
@@ -114,7 +146,8 @@ export function buildReturnsDesk(feature, { scene, map, gun, pricing, interactio
       quest.cycleLabel();
       sound?.play(slot.sound);
     },
-  });
+  };
+  interactions.add(slotItem);
 
   return {
     parcel,

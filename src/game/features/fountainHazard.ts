@@ -7,14 +7,15 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { spillMap } from './hazardArt.js';
+import { spillMap } from './hazardArt.ts';
 import { hazards } from '../../config/hazards.ts';
 import { closingTime } from '../../config/closingTime.ts';
-import { createHazard, dealHazardDamage } from './hazards.js';
+import { createHazard, dealHazardDamage } from './hazards.ts';
+import type { HazardContext, HazardController, HazardFeature } from './hazards.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function buildFountainHazard(feature, ctx) {
+export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext): HazardController {
   const cfg = hazards.fountain;
   const { scene, zombies, effects, sound, soundStage, events } = ctx;
   const fx = cfg.center.x;
@@ -105,7 +106,7 @@ export function buildFountainHazard(feature, ctx) {
   }
 
   // Four corner brass post plasma nodes at (fx ± r, 2.24, fz ± r).
-  const cornerPosts = [];
+  const cornerPosts: THREE.Vector3[] = [];
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const p = new THREE.Vector3(fx + sx * r, cfg.cornerPostY, fz + sz * r);
     cornerPosts.push(p);
@@ -122,7 +123,7 @@ export function buildFountainHazard(feature, ctx) {
   const segment = new THREE.Object3D();
   const core = new THREE.Color(cfg.arcCoreColor), halo = new THREE.Color(cfg.arcColor).multiplyScalar(.33);
   for (let i = 0; i < arcs.count; i++) arcs.setColorAt(i, i % 2 ? core : halo);
-  function crawl(time) {
+  function crawl(time: number): void {
     let index = 0;
     for (let ray = 0; ray < 6; ray++) {
       const a = ray * Math.PI / 3 + time * .55;
@@ -157,7 +158,7 @@ export function buildFountainHazard(feature, ctx) {
   let idleAngle = 0;
 
   /** Fires a jagged multi-segment lightning bolt (with a forked side branch) from `from` to `to`. */
-  function fireJaggedBolt(from, to, jitterScale = 1) {
+  function fireJaggedBolt(from: THREE.Vector3, to: THREE.Vector3, jitterScale = 1): void {
     if (!effects?.tracer) return;
     const segs = cfg.arcSegments;
     const jitter = cfg.arcJitter * jitterScale;
@@ -184,7 +185,7 @@ export function buildFountainHazard(feature, ctx) {
     }
   }
 
-  function nearestCornerPost(pos) {
+  function nearestCornerPost(pos: THREE.Vector3): THREE.Vector3 {
     let best = cornerPosts[0];
     let bestD = Infinity;
     for (const p of cornerPosts) {
@@ -197,7 +198,7 @@ export function buildFountainHazard(feature, ctx) {
     return best;
   }
 
-  function isInside(pos) {
+  function isInside(pos: THREE.Vector3 | null | undefined): boolean {
     if (!pos || Math.abs(pos.y) > 1.2) return false;
     return Math.hypot(pos.x - fx, pos.z - fz) <= cfg.radius;
   }
@@ -266,7 +267,8 @@ export function buildFountainHazard(feature, ctx) {
           zombie.staggerAway?.(centerGround, cfg.openingSurge);
         }
         zombie.applySlow?.(cfg.slowDuration, cfg.slowFactor, 'shock');
-        if (dealHazardDamage(zombie, cfg.zombieDamage, cfg)?.killed) {
+        const hit = dealHazardDamage(zombie, cfg.zombieDamage, cfg);
+        if (hit && hit.killed) {
           events.emit('fountainKill', { zombie });
         }
       }

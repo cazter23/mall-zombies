@@ -10,7 +10,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { economy, zombieHealthFor } from '../src/config/economy.ts';
 import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
-import { buildWallBuy } from '../src/game/features/wallBuy.js';
+import { buildWallBuy } from '../src/game/features/wallBuy.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 
 const rts = weapons.returnToSender;

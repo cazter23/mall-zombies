@@ -20,59 +20,180 @@
 //               userData.animated so static batching keeps it, and its glow follows the mean level of the area's lamps)
 // =============================================================================
 
+import * as THREE from 'three';
 import { bossComfort } from '../../config/bosses.ts';
 import { look } from '../../config/look.js';
 import { powerUps } from '../../config/powerUps.ts';
 import { gradeZoneAt } from '../../fx/zoneGrading.js';
 import { seededRandom } from '../../world/textures.js';
-import { buildRetailUnease } from './retailUnease.js';
+import { buildRetailUnease } from './retailUnease.ts';
+import type { EventBus } from '../events.ts';
+import type { RetailUneasePlayer } from './retailUnease.ts';
 
-const between = (rand, [a, b]) => a + (b - a) * rand();
+interface EmissivePanelMaterial extends THREE.Material {
+  emissive: THREE.Color;
+  emissiveIntensity: number;
+}
+
+interface HorrorGradeZone {
+  grade: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY?: number;
+  maxY?: number;
+}
+
+interface HorrorState {
+  exposure: number;
+  decay: number;
+  dusk: number;
+  cut: { grades: string[]; level: number; area: string } | null;
+}
+
+interface HorrorNeon {
+  setFailures(share: number): void;
+  setBrownout?(share: number): void;
+  setPower(level: number): void;
+}
+
+interface HorrorAreaConfig {
+  id: string;
+  grades: string[];
+  neons: string[];
+}
+
+interface HorrorHooks {
+  state: HorrorState;
+  setDusk?(t: number): void;
+  lamps: readonly THREE.PointLight[];
+  panels?: readonly THREE.Mesh[];
+  neons: Record<string, HorrorNeon | undefined>;
+  areas: readonly HorrorAreaConfig[];
+}
+
+interface HorrorFeature {
+  kind?: string;
+  name?: string;
+  seed?: number;
+}
+
+interface HorrorMap {
+  group?: THREE.Object3D | null;
+  zones: Record<string, { open?: boolean } | undefined>;
+  gradeZones?: readonly HorrorGradeZone[];
+  horror?: HorrorHooks;
+}
+
+interface HorrorContext {
+  map: HorrorMap;
+  events: EventBus;
+  rounds: { readonly inBreak: boolean };
+  player: RetailUneasePlayer;
+}
+
+interface HorrorAreaRuntime {
+  id: string;
+  grades: string[];
+  neons: HorrorNeon[];
+}
+
+interface HorrorLamp {
+  light: THREE.PointLight;
+  area: HorrorAreaRuntime | null;
+  base: number;
+  dead: boolean;
+  dying: number;
+  hold: number;
+  on: boolean;
+}
+
+interface PanelEntry {
+  material: EmissivePanelMaterial;
+  base: number;
+}
+
+interface CutState {
+  area: HorrorAreaRuntime;
+  timeLeft: number;
+  level: number;
+  hold: number;
+}
+
+interface ClearanceFlicker {
+  area: HorrorAreaRuntime;
+  timeLeft: number;
+  hold: number;
+  on: boolean;
+}
+
+export interface HorrorController {
+  readonly state: {
+    round: number;
+    cut: { area: string; timeLeft: number } | null;
+    pendingCut: number | null;
+    deadLamps: number;
+  };
+  update(dt: number): void;
+  reset(): void;
+  forceCut(): void;
+}
+
+export type HorrorInstance = HorrorController | Record<string, never>;
+
+const isEmissivePanelMaterial = (material: THREE.Material | null | undefined): material is EmissivePanelMaterial =>
+  !!material && !Array.isArray(material) && 'emissive' in material && Boolean(material.emissive);
+
+const between = (rand: () => number, [a, b]: readonly number[]): number => a + (b - a) * rand();
 // Flicker holds each on/off state at least this long: under 3 flashes a second (photosensitivity guidance).
-const HOLD = [0.18, 0.4];
+const HOLD = [0.18, 0.4] as const;
 
-export function buildHorror(feature, { map, events, rounds, player }) {
+export function buildHorror(feature: HorrorFeature, { map, events, rounds, player }: HorrorContext): HorrorInstance {
   const hooks = map.horror;
   if (!hooks) return {};
   const cfg = look.horror;
   const unease = buildRetailUnease({ map, player, rounds });
   const { state } = hooks;
-  const areas = hooks.areas.map((a) => ({ id: a.id, grades: a.grades, neons: a.neons.map((name) => hooks.neons[name]).filter(Boolean) }));
-  const areaAt = (position) => {
-    const id = gradeZoneAt(map.gradeZones ?? [], position) ?? look.grading.fallback;
+  const horrorHooks: HorrorHooks = hooks;
+  const areas: HorrorAreaRuntime[] = hooks.areas.map((a) => ({ id: a.id, grades: a.grades, neons: a.neons.map((name) => hooks.neons[name]).filter((neon): neon is HorrorNeon => Boolean(neon)) }));
+  const areaAt = (position: { x: number; y: number; z: number }): HorrorAreaRuntime | null => {
+    const id: string = gradeZoneAt(map.gradeZones ?? [], position) ?? look.grading.fallback;
     return areas.find((a) => a.grades.includes(id)) ?? null;
   };
-  const lamps = hooks.lamps.map((light) => ({ light, area: areaAt(light.position), base: light.intensity, dead: false, dying: 0, hold: 0, on: true }));
+  const lamps: HorrorLamp[] = hooks.lamps.map((light) => ({ light, area: areaAt(light.position), base: light.intensity, dead: false, dying: 0, hold: 0, on: true }));
   const neons = areas.flatMap((a) => a.neons);
   // Lit ceiling panels, per area: one material per area and original material (cloned once, before static batching).
-  const panelSets = new Map(); // area -> [{ material, base }]
-  const panelMaterials = new Map(); // `${area id}|${material uuid}` -> entry
+  const panelSets = new Map<HorrorAreaRuntime, PanelEntry[]>(); // area -> [{ material, base }]
+  const panelMaterials = new Map<string, PanelEntry>(); // `${area id}|${material uuid}` -> entry
   for (const mesh of hooks.panels ?? []) {
     const area = areaAt(mesh.getWorldPosition(mesh.position.clone()));
-    if (!area || !mesh.material?.emissive) continue;
-    const key = `${area.id}|${mesh.material.uuid}`;
+    const source = Array.isArray(mesh.material) ? null : mesh.material;
+    if (!area || !isEmissivePanelMaterial(source)) continue;
+    const key = `${area.id}|${source.uuid}`;
     if (!panelMaterials.has(key)) {
-      const material = mesh.material.clone();
+      const material = source.clone() as EmissivePanelMaterial;
       material.userData.animated = true;
       const entry = { material, base: material.emissiveIntensity };
       panelMaterials.set(key, entry);
       if (!panelSets.has(area)) panelSets.set(area, []);
-      panelSets.get(area).push(entry);
+      panelSets.get(area)?.push(entry);
     }
-    mesh.material = panelMaterials.get(key).material;
+    const panel = panelMaterials.get(key);
+    if (panel) mesh.material = panel.material;
   }
 
   let runs = 0;
   let rand = seededRandom(feature.seed ?? 1);
-  let deathOrder = [];
+  let deathOrder: HorrorLamp[] = [];
   let round = 0;
-  let pendingCut = null; // seconds until this round's power cut
-  let cut = null; // { area, timeLeft, stutter }
-  let clearanceFlicker = null; // { area, timeLeft, hold, on }
+  let pendingCut: number | null = null; // seconds until this round's power cut
+  let cut: CutState | null = null; // { area, timeLeft, stutter }
+  let clearanceFlicker: ClearanceFlicker | null = null; // { area, timeLeft, hold, on }
   const flickerRand = seededRandom((feature.seed ?? 1) + 4099);
   let enabled = look.runtime.horror !== false;
 
-  const shuffle = (list) => {
+  const shuffle = <T,>(list: readonly T[]): T[] => {
     const out = [...list];
     for (let i = out.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
@@ -80,15 +201,15 @@ export function buildHorror(feature, { map, events, rounds, player }) {
     }
     return out;
   };
-  const past = () => Math.max(0, round - cfg.fromRound + 1); // rounds into the horror (1 at fromRound)
-  const lampOn = (l) => !l.dead && !(cut && cut.area === l.area && cut.level > 0);
+  const past = (): number => Math.max(0, round - cfg.fromRound + 1); // rounds into the horror (1 at fromRound)
+  const lampOn = (l: HorrorLamp): boolean => !l.dead && !(cut && cut.area === l.area && cut.level > 0);
 
-  function setLamp(l, level) {
+  function setLamp(l: HorrorLamp, level: number): void {
     l.light.intensity = l.base * level;
   }
 
   // Each area's panels glow at the mean level of its lamps (0 = all dark); an area without lamps only goes dark in a cut.
-  function syncPanels() {
+  function syncPanels(): void {
     for (const [area, entries] of panelSets) {
       const mine = lamps.filter((l) => l.area === area);
       let level = mine.length ? mine.reduce((sum, l) => sum + (l.base > 0 ? l.light.intensity / l.base : 1), 0) / mine.length : 1;
@@ -98,17 +219,19 @@ export function buildHorror(feature, { map, events, rounds, player }) {
     }
   }
 
-  function endCut() {
-    if (!cut) return;
-    for (const n of cut.area.neons) n.setPower(1);
-    for (const l of lamps) if (l.area === cut.area && !l.dead && l.dying <= 0) setLamp(l, 1);
+  function endCut(): void {
+    const active = cut;
+    if (!active) return;
+    for (const n of active.area.neons) n.setPower(1);
+    for (const l of lamps) if (l.area === active.area && !l.dead && l.dying <= 0) setLamp(l, 1);
     cut = null;
     state.cut = null;
   }
 
-  function endClearanceFlicker() {
-    if (!clearanceFlicker) return;
-    const { area } = clearanceFlicker;
+  function endClearanceFlicker(): void {
+    const active = clearanceFlicker;
+    if (!active) return;
+    const { area } = active;
     clearanceFlicker = null;
     if (!cut || cut.area !== area) {
       for (const n of area.neons) n.setPower(1);
@@ -117,7 +240,7 @@ export function buildHorror(feature, { map, events, rounds, player }) {
   }
 
   // Everything that follows from the round number (called on each new round and when the setting flips).
-  function apply() {
+  function apply(): void {
     if (!enabled) {
       restore();
       return;
@@ -133,7 +256,7 @@ export function buildHorror(feature, { map, events, rounds, player }) {
     state.decay = Math.min(cfg.decay.max, steps * cfg.decay.perRound);
     const D = look.dusk; // the sun goes down from the start of the run (not just past fromRound)
     state.dusk = Math.min(1, Math.max(0, (round - D.fromRound) / (D.toRound - D.fromRound)));
-    hooks.setDusk?.(state.dusk);
+    horrorHooks.setDusk?.(state.dusk);
     const deadTarget = steps > 0
       ? Math.min(Math.floor(lamps.length * cfg.lampDeaths.maxShare), 1 + Math.floor((steps - 1) / cfg.lampDeaths.everyRounds))
       : 0;
@@ -142,14 +265,14 @@ export function buildHorror(feature, { map, events, rounds, player }) {
     });
   }
 
-  function restore() {
+  function restore(): void {
     endCut();
     endClearanceFlicker();
     pendingCut = null;
     state.exposure = 1;
     state.decay = 0;
     state.dusk = 0;
-    hooks.setDusk?.(0);
+    horrorHooks.setDusk?.(0);
     for (const n of neons) {
       n.setFailures(0);
       n.setBrownout?.(0);
@@ -163,7 +286,7 @@ export function buildHorror(feature, { map, events, rounds, player }) {
     syncPanels();
   }
 
-  function startCut() {
+  function startCut(): void {
     const area = areaAt(player.position);
     if (!area) return;
     const seconds = between(rand, cfg.powerCuts.seconds);
@@ -193,7 +316,7 @@ export function buildHorror(feature, { map, events, rounds, player }) {
     clearanceFlicker = { area, timeLeft: powerUps.visual.clearanceFlicker.seconds, hold: 0, on: false };
   });
 
-  function newRun() {
+  function newRun(): void {
     unease.reset();
     restore();
     runs += 1;
@@ -242,29 +365,31 @@ export function buildHorror(feature, { map, events, rounds, player }) {
         }
       }
       if (cut) {
-        cut.timeLeft -= dt;
+        const active = cut;
+        active.timeLeft -= dt;
         const stutter = cfg.powerCuts.stutterSeconds;
-        if (cut.timeLeft <= 0) endCut();
-        else if (cut.timeLeft < stutter && (cut.hold -= dt) <= 0) {
-          cut.hold = between(rand, HOLD);
-          const on = cut.level > 0; // (flip: dark -> power back -> dark...)
-          cut.level = on ? 0 : 1;
-          state.cut.level = cut.level;
-          for (const n of cut.area.neons) n.setPower(on ? 1 : 0);
-          for (const l of lamps) if (l.area === cut.area && !l.dead && l.dying <= 0) setLamp(l, on ? 1 : 0);
+        if (active.timeLeft <= 0) endCut();
+        else if (active.timeLeft < stutter && (active.hold -= dt) <= 0) {
+          active.hold = between(rand, HOLD);
+          const on = active.level > 0; // (flip: dark -> power back -> dark...)
+          active.level = on ? 0 : 1;
+          if (state.cut) state.cut.level = active.level;
+          for (const n of active.area.neons) n.setPower(on ? 1 : 0);
+          for (const l of lamps) if (l.area === active.area && !l.dead && l.dying <= 0) setLamp(l, on ? 1 : 0);
         }
       }
       if (clearanceFlicker) {
-        clearanceFlicker.timeLeft -= dt;
-        if (clearanceFlicker.timeLeft <= 0 || (cut && cut.area === clearanceFlicker.area)) {
+        const flickerState = clearanceFlicker;
+        flickerState.timeLeft -= dt;
+        if (flickerState.timeLeft <= 0 || (cut && cut.area === flickerState.area)) {
           endClearanceFlicker();
-        } else if ((clearanceFlicker.hold -= dt) <= 0) {
-          clearanceFlicker.hold = between(flickerRand, HOLD);
-          clearanceFlicker.on = !clearanceFlicker.on;
+        } else if ((flickerState.hold -= dt) <= 0) {
+          flickerState.hold = between(flickerRand, HOLD);
+          flickerState.on = !flickerState.on;
           const flicker = powerUps.visual.clearanceFlicker;
-          const level = clearanceFlicker.on ? 1 : flicker.lampLevel;
-          for (const n of clearanceFlicker.area.neons) n.setPower(clearanceFlicker.on ? 1 : flicker.neonLevel);
-          for (const l of lamps) if (l.area === clearanceFlicker.area && !l.dead && l.dying <= 0) setLamp(l, level);
+          const level = flickerState.on ? 1 : flicker.lampLevel;
+          for (const n of flickerState.area.neons) n.setPower(flickerState.on ? 1 : flicker.neonLevel);
+          for (const l of lamps) if (l.area === flickerState.area && !l.dead && l.dying <= 0) setLamp(l, level);
         }
       }
     },

@@ -4,17 +4,27 @@
 // it was, faded, with a still tag and no prompt, so the mall never looks emptier for having been searched.
 import * as THREE from 'three';
 import { lostFound, lostItem } from '../../config/lostFound.ts';
+import type { LostFoundItemConfig } from '../../config/lostFound.ts';
+import type { InteractionItem, InteractionsController } from '../interactions.ts';
+import type { LostFoundController } from '../lostFound.ts';
+import type { SoundStage } from '../soundStage.ts';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const ball = new THREE.SphereGeometry(1, 10, 8);
 
+export interface LostPropertyModel {
+  group: THREE.Group;
+  materials: THREE.MeshStandardMaterial[];
+  tagMaterial: THREE.MeshStandardMaterial;
+}
+
 /** The item's model: its parts, then the tag. Returns { group, materials, tagMaterial } (the builder owns the materials). */
-export function buildLostPropertyModel(item) {
+export function buildLostPropertyModel(item: LostFoundItemConfig): LostPropertyModel {
   const look = lostFound.look;
   const group = new THREE.Group();
   group.name = 'lost_' + item.id;
-  const materials = [];
-  const material = (color, glow = false) => {
+  const materials: THREE.MeshStandardMaterial[] = [];
+  const material = (color: number, glow = false): THREE.MeshStandardMaterial => {
     const made = new THREE.MeshStandardMaterial({ color, roughness: look.roughness, flatShading: true, emissive: glow ? color : 0x000000, emissiveIntensity: glow ? 0.9 : 0 });
     materials.push(made);
     return made;
@@ -23,11 +33,11 @@ export function buildLostPropertyModel(item) {
   for (const part of item.parts) {
     const mesh = new THREE.Mesh(part.ball ? ball : box, material(part.color, part.glow));
     if (part.ball) mesh.scale.setScalar(part.ball);
-    else mesh.scale.fromArray(part.size);
+    else if (part.size) mesh.scale.fromArray(part.size);
     mesh.position.fromArray(part.at);
     if (part.tilt) mesh.rotation.x = part.tilt;
     group.add(mesh);
-    top = Math.max(top, part.at[1] + (part.ball ?? part.size[1] / 2));
+    top = Math.max(top, part.at[1] + (part.ball ?? (part.size ? part.size[1] / 2 : 0)));
   }
   // The property tag: a yellow card standing over the item on a short string.
   const tag = look.tag;
@@ -47,7 +57,36 @@ export function buildLostPropertyModel(item) {
   return { group, materials, tagMaterial };
 }
 
-export function buildLostProperty(feature, { scene, map, interactions, player, state, sound, soundStage = null, lostFound: log }) {
+export interface LostPropertyFeature {
+  kind?: string;
+  name: string;
+  zone: string;
+  item: string;
+  position: THREE.Vector3;
+  normal?: THREE.Vector3 | null;
+}
+
+export interface LostPropertySound {
+  play(name: string, options?: { volume?: number }): unknown;
+}
+
+export interface LostPropertyContext {
+  scene: THREE.Object3D;
+  map: { zones: Record<string, { open: boolean }> };
+  interactions: InteractionsController;
+  player: { position: THREE.Vector3 };
+  state: { over: boolean };
+  sound?: LostPropertySound | null;
+  soundStage?: Pick<SoundStage, 'play'> | null;
+  lostFound: Pick<LostFoundController, 'found' | 'blocked' | 'pickUp'>;
+}
+
+export function buildLostProperty(feature: LostPropertyFeature, { scene, map, interactions, player, state, sound, soundStage = null, lostFound: log }: LostPropertyContext): {
+  item: LostFoundItemConfig;
+  group: THREE.Group;
+  prompt: THREE.Vector3;
+  update(dt: number): void;
+} {
   const item = lostItem(feature.item);
   if (!item) throw new Error(`lostProperty "${feature.name}": no item "${feature.item}" in config/lostFound.ts`);
   const { look, cue, pickup } = lostFound;
@@ -61,9 +100,9 @@ export function buildLostProperty(feature, { scene, map, interactions, player, s
   const prompt = new THREE.Vector3(feature.position.x, feature.position.y + pickup.promptHeight, feature.position.z);
   // A hanging item (the balloon) is taken where it hangs; a floor item a little above the floor.
   if (item.parts.some((part) => part.at[1] < -0.5)) prompt.y = feature.position.y;
-  let shownLogged = null, clock = 0, cueIn = cue.everySeconds * Math.random();
+  let shownLogged: boolean | null = null, clock = 0, cueIn = cue.everySeconds * Math.random();
 
-  function showLogged(logged) {
+  function showLogged(logged: boolean): void {
     if (shownLogged === logged) return;
     shownLogged = logged;
     for (const material of materials) {
@@ -74,7 +113,7 @@ export function buildLostProperty(feature, { scene, map, interactions, player, s
     if (logged) tagMaterial.emissiveIntensity = look.logged.tagGlow;
   }
 
-  interactions.add({
+  const itemPrompt: InteractionItem = {
     id: feature.name,
     kind: 'lostProperty',
     label: item.name,
@@ -91,7 +130,8 @@ export function buildLostProperty(feature, { scene, map, interactions, player, s
       sound?.play(pickup.sound);
       showLogged(true);
     },
-  });
+  };
+  interactions.add(itemPrompt);
 
   showLogged(log.found(item.id));
   return {

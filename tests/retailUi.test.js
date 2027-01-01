@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createAnnouncements, announcementSeconds } from '../src/ui/announcements.js';
 import { ui } from '../src/config/ui.ts';
 import { headlessGame } from './helpers/headlessGame.js';
-import { featuresOf } from '../src/game/features/index.js';
+import { featuresOf } from '../src/game/features/index.ts';
 import { economy } from '../src/config/economy.ts';
 import { withAttachment } from '../src/weapons/upgrades.ts';
 

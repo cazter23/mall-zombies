@@ -4,13 +4,52 @@
 // What it shows always follows the quest's own state, so Play again and Save & Quit stand it up or lay it down.
 import * as THREE from 'three';
 import { returnQuest as cfg } from '../../config/returnQuest.ts';
+import type { ReturnQuestSignSpotConfig } from '../../config/returnQuest.ts';
 import { makeSignTexture } from '../../world/textures.js';
 import { signPixels } from '../../world/mapKit.js';
+import type { ReturnQuestController } from '../returnQuest.ts';
+import type { ShootableTarget, TargetHitInput, TargetHitResult } from '../../weapons/hitscan.ts';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const plane = new THREE.PlaneGeometry(1, 1);
 
-export function buildRefundSign(feature, { scene, shootables, sound, returnQuest }) {
+export interface RefundSignFeature {
+  kind?: string;
+  name: string;
+  zone: string;
+  sign: string;
+  position: THREE.Vector3;
+  normal?: THREE.Vector3 | null;
+}
+
+export interface RefundSignSound {
+  play(name: string): unknown;
+}
+
+export interface RefundSignTarget extends ShootableTarget {
+  isRefundSign: true;
+  ignoreAimAssist: true;
+  ignoreVault: true;
+  noRewards: true;
+  position: THREE.Vector3;
+  hitboxes: { part: 'body'; box: THREE.Box3 }[];
+  splatColors: readonly number[];
+  takeHit(hit?: TargetHitInput): TargetHitResult;
+}
+
+export interface RefundSignContext {
+  scene: THREE.Object3D;
+  shootables: ShootableTarget[];
+  sound?: RefundSignSound | null;
+  returnQuest: Pick<ReturnQuestController, 'shootSign' | 'signDown'>;
+}
+
+export function buildRefundSign(feature: RefundSignFeature, { scene, shootables, sound, returnQuest }: RefundSignContext): {
+  sign: ReturnQuestSignSpotConfig;
+  group: THREE.Group;
+  target: RefundSignTarget;
+  update(dt: number): void;
+} {
   const sign = cfg.signs.find(({ id }) => id === feature.sign);
   if (!sign) throw new Error(`refundSign "${feature.name}": no sign "${feature.sign}" in config/returnQuest.ts`);
   const { board, print, hitbox } = cfg.sign;
@@ -24,8 +63,9 @@ export function buildRefundSign(feature, { scene, shootables, sound, returnQuest
   const hinge = new THREE.Group();
   group.add(hinge);
   const boardMaterial = new THREE.MeshStandardMaterial({ color: board.color, roughness: 0.6, flatShading: true });
+  const printOptions = { background: print.background, color: print.color, aspect: print.aspect, subtext: cfg.sign.subtext, pixelsWide: signPixels(print.width) };
   const printMaterial = new THREE.MeshBasicMaterial({
-    map: makeSignTexture(cfg.sign.text, { background: print.background, color: print.color, aspect: print.aspect, subtext: cfg.sign.subtext, pixelsWide: signPixels(print.width) }),
+    map: makeSignTexture(cfg.sign.text, printOptions),
   });
   for (const side of [1, -1]) {
     const leaf = new THREE.Group();
@@ -44,7 +84,7 @@ export function buildRefundSign(feature, { scene, shootables, sound, returnQuest
   group.userData.roomProp = true; // (it never leaves its room: room culling may skip it with the room, fx/roomCulling.js tagProps)
   scene.add(group);
 
-  const target = {
+  const target: RefundSignTarget = {
     isRefundSign: true,
     ignoreAimAssist: true,
     ignoreVault: true,
@@ -64,8 +104,8 @@ export function buildRefundSign(feature, { scene, shootables, sound, returnQuest
     },
   };
 
-  let down = null, fall = 0; // fall: 0 standing .. 1 flat
-  function show(isDown, instant = false) {
+  let down: boolean | null = null, fall = 0; // fall: 0 standing .. 1 flat
+  function show(isDown: boolean, instant = false): void {
     if (down === isDown) return;
     down = isDown;
     target.isAlive = !isDown;
@@ -74,7 +114,7 @@ export function buildRefundSign(feature, { scene, shootables, sound, returnQuest
     if (!isDown && at === -1) shootables.push(target);
     if (instant || !isDown) { fall = isDown ? 1 : 0; pose(); }
   }
-  function pose() {
+  function pose(): void {
     const eased = fall * fall * (3 - 2 * fall);
     hinge.rotation.x = -eased * cfg.sign.fallAngle;
     hinge.position.y = -eased * 0.04;

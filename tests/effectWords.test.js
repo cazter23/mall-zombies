@@ -11,8 +11,8 @@ import { orderForm, workshopStuffings, workshopHearts, stuffingBlurb } from '../
 import { powerUps } from '../src/config/powerUps.ts';
 import { economy } from '../src/config/economy.ts';
 import { bossVouchers, bossTypes } from '../src/config/bosses.ts';
-import { attachmentCounterItem } from '../src/game/features/attachmentCounter.js';
-import { upgradeDeskItem } from '../src/game/features/upgradeDesk.js';
+import { attachmentCounterItem } from '../src/game/features/attachmentCounter.ts';
+import { upgradeDeskItem } from '../src/game/features/upgradeDesk.ts';
 import { TIER_IDS, attachmentLines, tierLines, renewalLines } from '../src/weapons/upgrades.ts';
 import { ui } from '../src/config/ui.ts';
 import * as THREE from 'three';

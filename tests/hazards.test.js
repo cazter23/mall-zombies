@@ -1,6 +1,6 @@
-// Environmental hazards (docs/archive/hazards-plan.md, config/hazards.ts, game/features/hazards.js,
-// game/features/fountainHazard.js, game/features/fryerHazard.js, game/features/sprinklerHazard.js,
-// game/features/paLureHazard.js):
+// Environmental hazards (docs/archive/hazards-plan.md, config/hazards.ts, game/features/hazards.ts,
+// game/features/fountainHazard.ts, game/features/fryerHazard.ts, game/features/sprinklerHazard.ts,
+// game/features/paLureHazard.ts):
 // pay to trigger through g.pricing, active pulses with source 'hazard' (fountain shock + stagger +
 // convulsion slow, fryer opening burst + slip, sprinkler chill + soak applyVulnerable on zombies,
 // bosses, and Mascots, PA lure hold + feedback pop, boss/Mascot damage cap, boss slip/hold immunity),

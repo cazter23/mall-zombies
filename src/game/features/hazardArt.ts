@@ -2,21 +2,23 @@ import * as THREE from 'three';
 import { drawType } from '../../world/typeKit.js';
 
 // Static artwork baked once when each hazard is built. Keep decoration off the gameplay RNG.
-export function printTexture(w, h, draw) {
+export function printTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  draw(canvas.getContext('2d'));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('printTexture: 2D canvas context unavailable');
+  draw(ctx);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
 }
 
-export function spillMap(oil) {
+export function spillMap(oil: boolean): THREE.CanvasTexture {
   return printTexture(512, 512, c => {
     let seed = 86;
-    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const random = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
     c.fillStyle = oil ? 'rgba(101,45,7,.55)' : 'rgba(68,135,165,.34)';
     c.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 190; i++) {
@@ -40,10 +42,10 @@ export function spillMap(oil) {
   });
 }
 
-export function lightMap() {
+export function lightMap(): THREE.CanvasTexture {
   return printTexture(256, 256, c => {
     const g = c.createLinearGradient(0, 0, 256, 0);
-    for (const [x, a] of [[0,0],[.18,.38],[.5,.94],[.82,.38],[1,0]]) g.addColorStop(x, 'rgba(255,255,255,' + a + ')');
+    for (const [x, a] of [[0, 0], [.18, .38], [.5, .94], [.82, .38], [1, 0]] as const) g.addColorStop(x, 'rgba(255,255,255,' + a + ')');
     c.fillStyle = g;
     c.fillRect(0, 0, 256, 256);
     c.globalCompositeOperation = 'destination-out';
@@ -61,11 +63,11 @@ export function lightMap() {
   });
 }
 
-export function saleTag(color) {
+export function saleTag(color: number): THREE.MeshBasicMaterial {
   const map = printTexture(128, 176, c => {
     c.fillStyle = '#' + new THREE.Color(color).getHexString();
     c.beginPath();
-    for (const [x,y] of [[0,36],[36,0],[92,0],[128,36],[128,176],[0,176]]) c.lineTo(x,y);
+    for (const [x, y] of [[0, 36], [36, 0], [92, 0], [128, 36], [128, 176], [0, 176]] as const) c.lineTo(x, y);
     c.fill();
     c.fillStyle = '#fff1cd';
     c.fillRect(7, 43, 114, 125);
@@ -81,4 +83,3 @@ export function saleTag(color) {
   });
   return new THREE.MeshBasicMaterial({ map, alphaTest: .45, side: THREE.DoubleSide });
 }
-

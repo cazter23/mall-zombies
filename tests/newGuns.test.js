@@ -15,7 +15,7 @@ import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/inde
 import { createRunStats } from '../src/game/runStats.ts';
 import { pointsForHit, createWallet } from '../src/game/wallet.ts';
 import { createInteractions } from '../src/game/interactions.ts';
-import { featuresOf } from '../src/game/features/index.js';
+import { featuresOf } from '../src/game/features/index.ts';
 import { createEffects } from '../src/fx/effects.js';
 
 const dt = 1 / feel.simulation.tickRate;

@@ -21,8 +21,8 @@ import type { WeaponDefinition } from '../weapons/gunStats.ts';
 import { upgrades } from '../config/upgrades.ts';
 import { wardrobeItems } from '../config/wardrobe.ts';
 import { kiosk as kioskConfig } from '../config/kiosk.ts';
-import { featuresOf } from './features/index.js';
-import { ownsAttachment } from './features/attachmentCounter.js';
+import { featuresOf } from './features/index.ts';
+import { ownsAttachment } from './features/attachmentCounter.ts';
 import { attachmentFits } from '../weapons/upgrades.ts';
 import { zoneForRoom } from '../maps/areaBarriers.js';
 import { pickPaLine, paRandom } from './announcer.ts';
@@ -108,6 +108,8 @@ export interface FlashSaleMap {
 
 /** The feature registry shape sales read. */
 export interface FlashSaleFeatures {
+  instanceOf?(kind: 'kiosk'): FlashSaleKiosk | null | undefined;
+  instanceOf?(kind: 'clawMachine'): FlashSaleClawMachine | null | undefined;
   instanceOf?(kind: string): unknown;
 }
 
@@ -380,7 +382,7 @@ const areaPhrase = (map: FlashSaleMap, zoneId: string): string => {
 const capitalize = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const weaponsById: Record<string, WeaponDefinition | undefined> = weapons;
 const weaponById = (id: string): WeaponDefinition | undefined => weaponsById[id];
-const saleFeatures = (map: FlashSaleMap, kind: string): FlashSaleFeature[] => featuresOf(map, kind) as FlashSaleFeature[];
+const saleFeatures = (map: FlashSaleMap, kind: string): FlashSaleFeature[] => featuresOf<FlashSaleFeature>(map, kind);
 const hasNumberPrice = (record: object, id: string): boolean => typeof (record as Record<string, unknown>)[id] === 'number';
 const wallBuyWeaponPrice = (id: string): unknown => economy.wallBuys[id as keyof typeof economy.wallBuys]?.weapon;
 // A shutter has no wall normal: its tag would sit inside the shutter. Point it at the bought side instead: probe a little
@@ -594,7 +596,7 @@ export function collectSaleSpots({ map, features, gun, warranty, wardrobe, equip
   };
 
   if (sale.kind === 'doorbuster' && sale.target) {
-    const kiosk = features?.instanceOf?.('kiosk') as FlashSaleKiosk | null | undefined;
+    const kiosk = features?.instanceOf?.('kiosk');
     const candidates = doorbusterCandidates({ map, gun, wardrobe, kiosk, equipment, health });
     const match = candidates.find((c) => c.category === sale.target?.category && c.id === sale.target?.id);
     if (!match) return [];
@@ -649,13 +651,13 @@ export function collectSaleSpots({ map, features, gun, warranty, wardrobe, equip
     }
   }
   if (cats.has('claw')) {
-    const claw = features?.instanceOf?.('clawMachine') as FlashSaleClawMachine | null | undefined;
+    const claw = features?.instanceOf?.('clawMachine');
     if (claw?.status?.open && claw.site && zones[claw.site.zone]?.open) {
       push(claw.site.cabinet.position, claw.site.cabinet.normal ?? null, 'claw', 'grab', claw.site.zone);
     }
   }
   if (cats.has('kiosk')) {
-    const kiosk = features?.instanceOf?.('kiosk') as FlashSaleKiosk | null | undefined;
+    const kiosk = features?.instanceOf?.('kiosk');
     if (kiosk?.status?.open && !kiosk.status.hiding && kiosk.site && zones[kiosk.site.zone]?.open && kiosk.site.cart) {
       push(kiosk.site.cart.position, kiosk.site.cart.normal ?? null, 'kiosk', 'kiosk', kiosk.site.zone);
     }

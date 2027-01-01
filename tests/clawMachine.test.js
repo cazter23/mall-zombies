@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
-import { rollCapsules, sweepPosition, laneAt, sweepSeconds, prizePool, describeCarried, plushChanceFor, takeOutcome } from '../src/game/features/clawMachine.js';
+import { rollCapsules, sweepPosition, laneAt, sweepSeconds, prizePool, describeCarried, plushChanceFor, takeOutcome } from '../src/game/features/clawMachine.ts';
 import { clawMachine as cfg } from '../src/config/clawMachine.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
@@ -17,7 +17,7 @@ import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentFits, attachmentsOf, withAttachment } from '../src/weapons/upgrades.ts';
-import { ownsAttachment } from '../src/game/features/attachmentCounter.js';
+import { ownsAttachment } from '../src/game/features/attachmentCounter.ts';
 import { workshopRitual, buildOf } from '../src/config/workshop.ts';
 
 // A small seeded random (tests pass it to the pure functions; Math.random is never seeded).

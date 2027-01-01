@@ -105,7 +105,7 @@ export interface ZombieNavigation {
   directionAway?(from: THREE.Vector3, out: { x: number; z: number }, options?: { lookAhead?: number }): boolean;
   rampAt?(x: number, y: number, z: number): unknown;
   reachablePoints?(y: number): { x: number; y: number; z: number }[];
-  pathTo?(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): unknown;
+  pathTo(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): { x: number; y: number; z: number }[] | null;
 }
 
 /** What a zombie hit changes about the damage roll. */

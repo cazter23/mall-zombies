@@ -201,6 +201,7 @@ import type {
   ZombieTheftPaConfig,
 } from '../config/zombies.ts';
 import type { ZombieControlHook, ZombieSoundContext, ZombieUpdateContext } from '../zombies/zombie.ts';
+import type { WorkshopBuildConfig, WorkshopQualityConfig, WorkshopStageConfig } from '../config/workshop.ts';
 
 /** Minimal structural shape for a horizontal 2D vector (knockback, attack direction, XZ position). */
 export interface Vec2XZ {
@@ -461,7 +462,7 @@ export interface ArmourHitEvent {
 export interface KioskStockEvent {
   siteId: string;
   stock: string[];
-  pick: string;
+  pick: string | null;
   pa: PaAnnouncement | null;
 }
 
@@ -849,25 +850,11 @@ export interface FlashSaleEndEvent {
   pa: PaAnnouncement | null;
 }
 
-export interface RitualStageInfo {
-  id: string;
-  [key: string]: unknown;
-}
+export type RitualStageInfo = WorkshopStageConfig;
 
-export interface RitualQualityInfo {
-  id: string;
-  name: string;
-  [key: string]: unknown;
-}
+export type RitualQualityInfo = WorkshopQualityConfig;
 
-export interface RitualBuildInfo {
-  name: string;
-  stuffing: string;
-  heart: string;
-  quality: string;
-  kills: number;
-  confirmed: number;
-}
+export type RitualBuildInfo = WorkshopBuildConfig & Required<Pick<WorkshopBuildConfig, 'name' | 'kills' | 'confirmed'>>;
 
 export interface RitualCertificateInfo {
   name: string;
@@ -996,7 +983,7 @@ export interface PrizeRedeemedEvent {
 export interface SunnyEscapeEvent {
   fromId: string;
   toId: string;
-  lap: number;
+  lap: boolean;
 }
 
 export interface SunnySiteEvent {

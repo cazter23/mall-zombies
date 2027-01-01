@@ -1,6 +1,6 @@
 // =============================================================================
 // GRAB-A-GUN ODDS (tools/clawSim.mjs prints them: npm run sim:claw; tests/clawSim.test.js guards the plan's rules).
-// A focused simulation of the claw machine from config/clawMachine.ts and the game's own roll (game/features/clawMachine.js:
+// A focused simulation of the claw machine from config/clawMachine.ts and the game's own roll (game/features/clawMachine.ts:
 // rollCapsules, prizePool, plushChanceFor, sweepSeconds): NOT a whole-game economy. Nothing carried (so no Refurbished prizes),
 // the shelf price (no sales), and the walk between sites is free.
 //
@@ -19,7 +19,7 @@
 import { clawMachine as cfg } from '../src/config/clawMachine.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { rollCapsules, prizePool, plushChanceFor, sweepSeconds, sweepPosition, laneAt } from '../src/game/features/clawMachine.js';
+import { rollCapsules, prizePool, plushChanceFor, sweepSeconds, sweepPosition, laneAt } from '../src/game/features/clawMachine.ts';
 
 export const TIMED_ERROR_SECONDS = 0.12;
 export const MODES = ['perfect', '3-in-4', 'random', 'timed'];

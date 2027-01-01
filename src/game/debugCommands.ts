@@ -124,19 +124,6 @@ export interface DebugCommandsController {
   readonly keylessIds: string[];
 }
 
-interface DebugClawMachine {
-  forcePlush(): void;
-  moveNow(siteId?: string | null): DebugClawSite | null;
-}
-
-interface DebugClawSite {
-  zone: string;
-}
-
-interface DebugKiosk {
-  moveNow(siteId?: string | null): { where: string } | null;
-}
-
 type DebugCommand = (...args: unknown[]) => string;
 
 const ZOMBIE_IDS: string[] = Object.keys(zombieTypes);
@@ -177,7 +164,7 @@ function formatBossStatus(list: readonly DebugBossZombie[] | null | undefined): 
 }
 
 export function createDebugCommands({ map, zombies, rounds, wallet, gun, health, player, arena, flashSales, bosses, wardrobe, features = null, equipment = null, challenges = null, closing = null, state: gameState = null, setMode = null, commands = debug.commands, onUse = null }: DebugCommandsOptions): DebugCommandsController {
-  const clawMachine = (): DebugClawMachine | null => (features?.instanceOf('clawMachine') as DebugClawMachine | null | undefined) ?? null; // GRAB-A-GUN
+  const clawMachine = () => features?.instanceOf('clawMachine') ?? null; // GRAB-A-GUN
   const state: DebugCommandsState = { panelOpen: debug.panel.startOpen, zombieIndex: 0, bossIndex: 0, gunIndex: 0, mascotIndex: 0, goldIndex: 0, last: '' };
   const skinOverrides = new Map<string, string>();
   const selectedZombie = (): string => ZOMBIE_IDS[state.zombieIndex];
@@ -528,9 +515,9 @@ export function createDebugCommands({ map, zombies, rounds, wallet, gun, health,
       const filled = equipment.fill();
       return filled.length ? `Pockets full: ${filled.map((p) => `${p.charges} ${p.name}s`).join(', ')}` : 'Nothing to put in the pockets';
     },
-    // Kiosk Kevin's cart (game/features/kiosk.js): move him now, to `siteId` or a random other open site.
+    // Kiosk Kevin's cart (game/features/kiosk.ts): move him now, to `siteId` or a random other open site.
     kioskMove(siteId?: unknown) {
-      const kevin = features?.instanceOf('kiosk') as DebugKiosk | null | undefined;
+      const kevin = features?.instanceOf('kiosk') ?? null;
       if (!kevin) return 'This map has no Kiosk Kevin';
       let requested: string | null;
       if (typeof siteId === 'string') requested = siteId;

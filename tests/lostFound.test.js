@@ -11,8 +11,8 @@ import { zombieTypes } from '../src/config/zombies.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createGuideSave } from '../src/game/guideSave.ts';
 import { createLostFound, lostFoundProgress } from '../src/game/lostFound.ts';
-import { buildLostPropertyModel } from '../src/game/features/lostProperty.js';
-import { featuresOf } from '../src/game/features/index.js';
+import { buildLostPropertyModel } from '../src/game/features/lostProperty.ts';
+import { featuresOf } from '../src/game/features/index.ts';
 import { createNavigation } from '../src/zombies/navigation.ts';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 

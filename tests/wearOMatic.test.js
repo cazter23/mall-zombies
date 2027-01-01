@@ -9,7 +9,7 @@ import { economy } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.ts';
 import { arenas } from '../src/config/arenas.ts';
 import { wardrobeItems, wardrobeSlots } from '../src/config/wardrobe.ts';
-import { featuresOf } from '../src/game/features/index.js';
+import { featuresOf } from '../src/game/features/index.ts';
 import { collectSaleSpots } from '../src/game/flashSales.ts';
 
 const holdTicks = Math.ceil(feel.interact.holdSeconds / dt) + 1;

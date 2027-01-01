@@ -1,4 +1,4 @@
-import { printTexture } from './hazardArt.js';
+import { printTexture } from './hazardArt.ts';
 import { drawType } from '../../world/typeKit.js';
 // =============================================================================
 // HAZARD SWITCHES (docs/archive/hazards-plan.md): the thing you walk up to and throw, one model per hazard
@@ -22,15 +22,31 @@ import { drawType } from '../../world/typeKit.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hazards } from '../../config/hazards.ts';
+import type { HazardStripConfig } from '../../config/hazards.ts';
 
-function box(w, h, d, x = 0, y = 0, z = 0) {
+export type HazardSwitchPhase = 'ready' | 'active' | 'cooldown';
+export type HazardSwitchShow = (phase: HazardSwitchPhase, progress: number, dt: number) => void;
+
+export interface HazardSwitchPlacement {
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+  postBottomY?: number;
+  offset?: number;
+}
+
+export interface HazardSwitch {
+  rig: THREE.Group;
+  show: HazardSwitchShow;
+}
+
+function box(w: number, h: number, d: number, x = 0, y = 0, z = 0): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   g.translate(x, y, z);
   return g;
 }
 
 // A cylinder along `axis` ('y' upright, 'z' pointing out of the wall).
-function cylinder(rTop, rBottom, h, segments, x = 0, y = 0, z = 0, axis = 'y') {
+function cylinder(rTop: number, rBottom: number, h: number, segments: number, x = 0, y = 0, z = 0, axis: 'y' | 'z' = 'y'): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(rTop, rBottom, h, segments);
   if (axis === 'z') g.rotateX(Math.PI / 2);
   g.translate(x, y, z);
@@ -38,23 +54,25 @@ function cylinder(rTop, rBottom, h, segments, x = 0, y = 0, z = 0, axis = 'y') {
 }
 
 /** One mesh from several geometries that share a material (the sources are freed). */
-function merged(geometries, material, name) {
+function merged(geometries: THREE.BufferGeometry[], material: THREE.Material, name: string): THREE.Mesh {
   const geometry = mergeGeometries(geometries, false);
+  if (!geometry) throw new Error(`hazard switch: could not merge geometry for "${name}"`);
   for (const g of geometries) g.dispose();
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = name;
   return mesh;
 }
 
-const pbr = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0.12, flatShading: true, ...opts });
-const pbrMetal = (color) => pbr(color, { roughness: 0.34, metalness: 0.62 });
-const basic = (color) => new THREE.MeshBasicMaterial({ color });
+const pbr = (color: number, opts: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial =>
+  new THREE.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0.12, flatShading: true, ...opts });
+const pbrMetal = (color: number): THREE.MeshStandardMaterial => pbr(color, { roughness: 0.34, metalness: 0.62 });
+const basic = (color: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color });
 
 /**
  * The lamp + recharge strip every switch shares. `lampGeometries` are merged into one lit-looking (unlit) mesh;
  * the strip is a dark back with a fill that scales from its left end.
  */
-function statusReadout(rig, lampGeometries, strip) {
+function statusReadout(rig: THREE.Group, lampGeometries: THREE.BufferGeometry[], strip: HazardStripConfig): HazardSwitchShow {
   const s = hazards.switchStatus;
   const lampMat = basic(s.readyColor);
   rig.add(merged(lampGeometries, lampMat, 'hazard_switch_lamp'));
@@ -88,11 +106,11 @@ function statusReadout(rig, lampGeometries, strip) {
 }
 
 // --- 'breaker': the fountain's breaker box (the look phase 1 built, merged) ---
-function move(current, target, phase, dt) {
+function move(current: number, target: number, phase: HazardSwitchPhase, dt: number): number {
   return phase === 'ready' ? target : THREE.MathUtils.damp(current, target, 21, dt);
 }
 
-function buildBreaker(rig, { position, postBottomY }) {
+function buildBreaker(rig: THREE.Group, { position, postBottomY }: { position: THREE.Vector3; postBottomY?: number }): HazardSwitchShow {
   const c = hazards.switchBox;
   const { width: w, height: h, depth: d } = c;
   const cabinet = [box(w, h, d, 0, 0, -d / 2)];
@@ -136,7 +154,7 @@ function buildBreaker(rig, { position, postBottomY }) {
 }
 
 // --- 'firePull': a wall pull station with a horn/strobe above ---
-function buildFirePull(rig) {
+function buildFirePull(rig: THREE.Group): HazardSwitchShow {
   const c = hazards.firePull;
   const { width: w, height: h, depth: d } = c;
   rig.add(merged([box(w, h, d, 0, 0, -d / 2)], pbr(c.bodyColor, { roughness: 0.42 }), 'hazard_firepull_body'));
@@ -163,7 +181,7 @@ function buildFirePull(rig) {
 }
 
 // --- 'valve': a gas-line valve on a riser pipe from the floor ---
-function buildValve(rig, { position, postBottomY = 0 }) {
+function buildValve(rig: THREE.Group, { position, postBottomY = 0 }: { position: THREE.Vector3; postBottomY?: number }): HazardSwitchShow {
   const c = hazards.valve;
   const b = c.body;
   const bodyZ = -b.depth / 2;
@@ -216,7 +234,7 @@ function buildValve(rig, { position, postBottomY = 0 }) {
 }
 
 // --- 'paging': a wall paging panel ---
-function buildPaging(rig) {
+function buildPaging(rig: THREE.Group): HazardSwitchShow {
   const c = hazards.paging;
   const { width: w, height: h, depth: d } = c;
   // Housing + the mic's base on top.
@@ -245,7 +263,7 @@ function buildPaging(rig) {
 }
 
 // --- 'rheostat': a vintage Art Deco cinema arc-lamp rheostat ---
-function buildRheostat(rig) {
+function buildRheostat(rig: THREE.Group): HazardSwitchShow {
   const c = hazards.rheostat;
   const { width: w, height: h, depth: d } = c;
   rig.add(merged([box(w, h, d, 0, 0, -d / 2)], pbr(c.housingColor, { roughness: 0.48 }), 'hazard_rheostat_housing'));
@@ -290,15 +308,23 @@ function buildRheostat(rig) {
   };
 }
 
+const PLATES: Record<HazardSwitchStyle, readonly [string, number, number, number, string, string]> = {
+  breaker: ['KEEP DRY', .31, .195, .054, '#25191b', '#ffcb45'],
+  firePull: ['FIRE', .16, .09, .009, '#a91621', '#fff6e3'],
+  paging: ['ALL CALL', .16, .03, .007, '#302123', '#ffcc58'],
+  rheostat: ['ARC LAMP', .26, .168, .003, '#edca82', '#281a29'],
+  valve: ['PRESSURE RELEASE', .265, -.285, .004, '#302123', '#ffcb45'],
+};
+
+const DIALS: Partial<Record<HazardSwitchStyle, readonly [number, number, number, number]>> = {
+  breaker: [-.085, .045, .036, .061],
+  valve: [0, .2, -.038, .048],
+  rheostat: [-.068, .052, .017, .063],
+};
+
 // Printed enamel plates sit clear of the moving hardware. Coordinates are local to the panel.
-function finishPanel(rig, style) {
-  const [label, width, y, z, ink, enamel] = {
-    breaker: ['KEEP DRY', .31, .195, .054, '#25191b', '#ffcb45'],
-    firePull: ['FIRE', .16, .09, .009, '#a91621', '#fff6e3'],
-    paging: ['ALL CALL', .16, .03, .007, '#302123', '#ffcc58'],
-    rheostat: ['ARC LAMP', .26, .168, .003, '#edca82', '#281a29'],
-    valve: ['PRESSURE RELEASE', .265, -.285, .004, '#302123', '#ffcb45'],
-  }[style];
+function finishPanel(rig: THREE.Group, style: HazardSwitchStyle): void {
+  const [label, width, y, z, ink, enamel] = PLATES[style];
   const map = printTexture(512, 96, c => {
     c.fillStyle = enamel;
     c.fillRect(0, 0, 512, 96);
@@ -321,11 +347,7 @@ function finishPanel(rig, style) {
   rig.add(plate);
   if (style === 'valve') rig.add(merged([box(width + .01, .059, .062, 0, y, -.03)], pbrMetal(0x69686b), 'hazard_plate_clamp'));
 
-  const dial = {
-    breaker: [-.085, .045, .036, .061],
-    valve: [0, .2, -.038, .048],
-    rheostat: [-.068, .052, .017, .063],
-  }[style];
+  const dial = DIALS[style];
   if (!dial) return;
   const [cx, cy, cz, radius] = dial;
   const ticks = [];
@@ -338,13 +360,18 @@ function finishPanel(rig, style) {
   rig.add(merged(ticks, basic(0x352638), 'hazard_gauge_ticks'));
 }
 
-const builders = { breaker: buildBreaker, firePull: buildFirePull, valve: buildValve, paging: buildPaging, rheostat: buildRheostat };
+type HazardSwitchStyle = 'breaker' | 'firePull' | 'valve' | 'paging' | 'rheostat';
+type SwitchBuild = (rig: THREE.Group, opts: { position: THREE.Vector3; postBottomY?: number }) => HazardSwitchShow;
+
+const builders: Record<HazardSwitchStyle, SwitchBuild> = { breaker: buildBreaker, firePull: buildFirePull, valve: buildValve, paging: buildPaging, rheostat: buildRheostat };
 const HAZARD_SWITCH_STYLES = Object.keys(builders);
 
+const isHazardSwitchStyle = (style: string): style is HazardSwitchStyle => Object.hasOwn(builders, style);
+
 /** Builds a hazard's switch at `position` facing `normal`, `offset` metres out along it. */
-export function buildHazardSwitch(style, { position, normal, postBottomY, offset = 0 }) {
+export function buildHazardSwitch(style: string, { position, normal, postBottomY, offset = 0 }: HazardSwitchPlacement): HazardSwitch {
+  if (!isHazardSwitchStyle(style)) throw new Error(`unknown hazard switch style "${style}" (${HAZARD_SWITCH_STYLES.join(', ')})`);
   const build = builders[style];
-  if (!build) throw new Error(`unknown hazard switch style "${style}" (${HAZARD_SWITCH_STYLES.join(', ')})`);
   const rig = new THREE.Group();
   rig.name = `hazard_switch_${style}`;
   rig.userData.dynamic = true;

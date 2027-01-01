@@ -22,41 +22,141 @@
 // feature: { kind: 'kiosk', name, zone, position, normal, sites: [{ id, zone, where, floorY, cart: { position, stand, normal, slots, show } }] }
 //   (zone/position/normal: the first site's, where every run starts)
 // =============================================================================
+import type * as THREE from 'three';
 import { kiosk, productOf, stockFor, pickFor } from '../../config/kiosk.ts';
+import type { KioskProductConfig } from '../../config/kiosk.ts';
 import { paRandom, pickPaLine } from '../announcer.ts';
+import type { EventBus, KioskHawkKind } from '../events.ts';
+import type { Pricing } from '../pricing.ts';
+import type { InteractionItem, InteractionsController } from '../interactions.ts';
+import type { EquipmentController, EquipmentPocket } from '../equipment.ts';
+import type { PlayerHealth } from '../../player/health.ts';
 
-const nameOf = (id) => productOf(id)?.name ?? kiosk.bubbleWrap.name;
-const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
+export interface KioskCartSlot {
+  readonly position: THREE.Vector3;
+}
 
-export function buildKiosk(feature, { map, rounds, zombies, pricing, interactions, equipment, health, events, state, player, lineRandom = paRandom }) {
+export interface KioskCart {
+  readonly position: THREE.Vector3;
+  readonly stand: THREE.Vector3;
+  readonly normal: THREE.Vector3;
+  readonly slots: readonly KioskCartSlot[];
+  show(state: string | null, stock?: readonly string[] | null, prices?: readonly number[]): void;
+  say(line: string): void;
+  animate(dt: number, time: number, viewer?: { x: number; y: number; z: number } | null): void;
+}
+
+export interface KioskSite {
+  id: string;
+  zone: string;
+  where: string;
+  floorY?: number;
+  cart: KioskCart;
+}
+
+export interface KioskFeature {
+  kind?: string;
+  name?: string;
+  zone: string;
+  position: THREE.Vector3;
+  normal?: THREE.Vector3 | null;
+  sites: readonly KioskSite[];
+}
+
+export interface KioskZombie {
+  isAlive: boolean;
+  position: THREE.Vector3;
+}
+
+export interface KioskContext {
+  map: { zones: Record<string, { open: boolean }> };
+  rounds: { readonly round: number };
+  zombies: { readonly zombies: readonly KioskZombie[] };
+  pricing: Pricing;
+  interactions: InteractionsController;
+  equipment: Pick<EquipmentController, 'pockets' | 'refill'>;
+  health: Pick<PlayerHealth, 'armour' | 'maxArmourLayers' | 'addArmour'>;
+  events: EventBus;
+  state: { over: boolean };
+  player: { position: THREE.Vector3 } | null;
+  lineRandom?: () => number;
+}
+
+export interface KioskStatus {
+  siteId: string;
+  zone: string;
+  area: string;
+  pending: string | null;
+  open: boolean;
+  hiding: boolean;
+  pick: string | null;
+  stock: string[];
+}
+
+/** Plain-data Kiosk Kevin state saved by Save & Quit. */
+export interface KioskSnapshot {
+  siteId: string;
+  pendingId: string | null;
+}
+
+export interface KioskController {
+  readonly site: KioskSite;
+  readonly sites: readonly KioskSite[];
+  readonly status: KioskStatus;
+  moveNow(siteId?: string | null): KioskSite | null;
+  update(dt?: number): void;
+  serialize(): KioskSnapshot;
+  restore(data: KioskSnapshot): void;
+  reset(): void;
+}
+
+interface KioskShoutState {
+  clock: number;
+  hawkAt: number;
+  duckAt: number;
+  wasHiding: boolean;
+  turns: Record<KioskHawkKind, number>;
+  pitchCredit: number;
+  pitchOrder: number;
+  pitches: Record<string, number>;
+  products: number;
+}
+
+const nameOf = (id: string | null): string => (id ? productOf(id)?.name : null) ?? kiosk.bubbleWrap.name;
+const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/g, (_match: string, key: string) => values[key] ?? '');
+
+export function buildKiosk(feature: KioskFeature, { map, rounds, zombies, pricing, interactions, equipment, health, events, state, player, lineRandom = paRandom }: KioskContext): KioskController {
   const sites = feature.sites;
-  let site = sites[0];
-  let pending = null; // a site picked at 'roundStart' during a purchase: he goes there once it's let go
-  let lastSite = null; // the site of the last PA line (null before his first open; PA fires on open or move)
-  // His shouting (kiosk.hawk): a clock, when each kind of line may come again, and whose turn it is (populated by setUp).
-  const shout = {};
+  let site: KioskSite = sites[0];
+  let pending: KioskSite | null = null; // a site picked at 'roundStart' during a purchase: he goes there once it's let go
+  let lastSite: KioskSite | null = null; // the site of the last PA line (null before his first open; PA fires on open or move)
+  // His shouting (kiosk.hawk): a clock, when each kind of line may come again, and whose turn it is (reset by setUp).
+  const shout: KioskShoutState = { clock: 0, hawkAt: 0, duckAt: 0, wasHiding: false, turns: { lines: 0, duck: 0, back: 0 }, pitchCredit: 0, pitchOrder: 0, pitches: {}, products: 0 };
 
-  const cart = () => site.cart;
-  const priceOf = (id) => pricing.priceOf('kiosk', id);
-  const zoneOpen = (s) => map.zones[s.zone].open;
-  const open = () => rounds.round >= kiosk.openingRound && zoneOpen(site);
-  const hiding = () => open() && zombies.zombies.some((zombie) => zombie.isAlive
+  const cart = (): KioskCart => site.cart;
+  const priceOf = (id: string): number => pricing.priceOf('kiosk', id);
+  const zoneOpen = (s: KioskSite): boolean => map.zones[s.zone].open;
+  const open = (): boolean => rounds.round >= kiosk.openingRound && zoneOpen(site);
+  const hiding = (): boolean => open() && zombies.zombies.some((zombie) => zombie.isAlive
     && zombie.position.distanceToSquared(cart().stand) <= kiosk.duckRadius ** 2);
-  const stock = () => stockFor(rounds.round); // (this block's stock: advances every stockEveryRounds rounds)
-  const pick = () => pickFor(rounds.round);
+  const stock = (): string[] => stockFor(rounds.round); // (this block's stock: advances every stockEveryRounds rounds)
+  const pick = (): string | null => pickFor(rounds.round);
   // A buy on his cart is being held right now (the hold has started and not finished).
-  const midPurchase = () => {
+  const midPurchase = (): boolean => {
     const prompt = interactions.prompt;
     return prompt?.kind === 'kiosk' && prompt.progress > 0;
   };
 
   // One buy spot per slot; what it sells is read live (a slot's product changes each stockEveryRounds block).
   kiosk.slots.forEach((choices, index) => {
-    const idNow = () => stock()[index];
-    const productNow = () => productOf(idNow());
-    const target = () => (productNow()?.charges ?? 1) + Number(pick() === idNow());
-    const held = () => (productNow() ? equipment.pockets[productNow().pocket] : null);
-    interactions.add({
+    const idNow = (): string => stock()[index];
+    const productNow = (): KioskProductConfig | null => productOf(idNow());
+    const target = (): number => (productNow()?.charges ?? 1) + Number(pick() === idNow());
+    const held = (): EquipmentPocket | null => {
+      const product = productNow();
+      return product ? equipment.pockets[product.pocket] : null;
+    };
+    const item: InteractionItem = {
       kind: 'kiosk', verb: 'buy',
       get id() { return idNow(); },
       get label() { return nameOf(idNow()); },
@@ -72,24 +172,27 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
         return `${offer} ${(product ?? kiosk.bubbleWrap).detail}${replacement}`;
       },
       get blocked() {
-        if (!productNow()) return health.armour.length >= health.maxArmourLayers ? 'Bubble Wrap is full' : null;
-        return held().id === idNow() && held().count >= target() ? 'Pocket is full' : null;
+        const product = productNow();
+        if (!product) return health.armour.length >= health.maxArmourLayers ? 'Bubble Wrap is full' : null;
+        const pocket = equipment.pockets[product.pocket];
+        return pocket.id === idNow() && pocket.count >= target() ? 'Pocket is full' : null;
       },
       use() {
         if (productNow()) equipment.refill(idNow(), target());
         else health.addArmour(target());
       },
-    });
+    };
+    interactions.add(item);
   });
 
   // Another site whose zone is open, at random (null: none). Uniform, like the claw's.
-  function pickSite() {
+  function pickSite(): KioskSite | null {
     const options = sites.filter((s) => s !== site && zoneOpen(s));
     return options.length ? options[Math.floor(Math.random() * options.length)] : null;
   }
 
   // Product pitches for this round's stock: prefer Kevin's Pick (twice per cycle) while alternating other stocked items.
-  function pitchPool() {
+  function pitchPool(): string[] {
     const table = kiosk.hawk.pitches ?? {};
     const available = stock().filter((id) => table[id]?.length);
     if (!available.length) return [];
@@ -102,7 +205,7 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
     return order;
   }
 
-  function nextPitch() {
+  function nextPitch(): string | null {
     const order = pitchPool();
     if (!order.length) return null;
     const id = order[shout.pitchOrder++ % order.length];
@@ -113,7 +216,7 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
   }
 
   // The next line of one of his lists (they take turns).
-  function nextLine(kind) {
+  function nextLine(kind: KioskHawkKind): string {
     if (kind === 'lines') {
       const chance = Math.max(0, Math.min(1, kiosk.hawk.pitchChance ?? 0));
       if (chance > 0) {
@@ -132,11 +235,11 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
     const products = stock();
     return fill(text, { product: nameOf(products[shout.products++ % products.length]) });
   }
-  function say(kind) {
+  function say(kind: KioskHawkKind): void {
     events.emit('kioskHawk', { siteId: site.id, kind, line: nextLine(kind) });
   }
   // One tick of his shouting: a yelp as he ducks, a word as he comes back up, and a hawk while you're near his open cart.
-  function hawk(dt) {
+  function hawk(dt: number): void {
     shout.clock += dt;
     if (!open() || state.over) {
       shout.wasHiding = false; // (shut, or you're dead: he says nothing)
@@ -161,7 +264,7 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
     say('lines');
   }
 
-  function moveTo(target) {
+  function moveTo(target: KioskSite): void {
     pending = null;
     const moved = target !== site;
     if (moved) {
@@ -172,8 +275,8 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
     events.emit('kioskMoved', { siteId: site.id, area: site.where, moved });
   }
 
-  const moveEvery = () => Math.max(1, kiosk.moveEveryRounds);
-  const isMoveRound = (round) => round > kiosk.openingRound && (round - kiosk.openingRound) % moveEvery() === 0;
+  const moveEvery = (): number => Math.max(1, kiosk.moveEveryRounds);
+  const isMoveRound = (round: number): boolean => round > kiosk.openingRound && (round - kiosk.openingRound) % moveEvery() === 0;
 
   // He moves every moveEveryRounds rounds after the opening round. The pick is made now even if the move has to wait.
   events.on('roundStart', () => {
@@ -185,7 +288,7 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
 
   // Every cart shut, Kevin at the first site whose zone is open, else the first site (a new run, or the start of a load). In a
   // whole-mall run none is open yet, so that is the first; an arena run (Lot Full) starts him at the arena's own site.
-  function setUp() {
+  function setUp(): void {
     site = sites.find((s) => zoneOpen(s)) ?? sites[0];
     pending = null;
     lastSite = null;
@@ -204,7 +307,7 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
       };
     },
     /** Debug: move him now (to `siteId`, or a random other open site). Refused mid-purchase or into a locked zone. Returns the site, or null. */
-    moveNow(siteId = null) {
+    moveNow(siteId: string | null = null) {
       const target = siteId ? sites.find((s) => s.id === siteId) : pickSite();
       if (!target || !zoneOpen(target) || midPurchase()) return null;
       moveTo(target);
@@ -239,10 +342,10 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
     },
     // Save & Quit (game/saveGame.ts): where he stands at the round's start (and a move still waiting on a purchase). The
     // snapshot is taken after every 'roundStart' listener, so this round's move is already in it.
-    serialize() {
+    serialize(): KioskSnapshot {
       return { siteId: site.id, pendingId: pending?.id ?? null };
     },
-    restore(data) {
+    restore(data: KioskSnapshot) {
       setUp();
       const saved = sites.find((s) => s.id === data.siteId);
       if (saved && saved !== site) {

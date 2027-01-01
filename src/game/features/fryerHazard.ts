@@ -11,17 +11,25 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { spillMap } from './hazardArt.js';
+import { spillMap } from './hazardArt.ts';
 import { hazards } from '../../config/hazards.ts';
-import { createHazard, dealHazardDamage } from './hazards.js';
+import { createHazard, dealHazardDamage } from './hazards.ts';
+import type { HazardContext, HazardController, HazardFeature } from './hazards.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-function floorMaterial(color, opacity) {
+function floorMaterial(color: number, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
 }
 
-export function buildFryerHazard(feature, ctx) {
+interface FloorBubble {
+  x: number;
+  z: number;
+  size: number;
+  age: number;
+}
+
+export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): HazardController {
   const cfg = hazards.fryer;
   const { scene, zombies, effects, sound, soundStage, events } = ctx;
   const { minX, maxX, minZ, maxZ } = cfg.bounds;
@@ -86,8 +94,8 @@ export function buildFryerHazard(feature, ctx) {
   const floorBubbles = new THREE.InstancedMesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: fb.color, depthWrite: false }), fb.count);
   floorBubbles.name = 'fryer_floor_bubbles';
   floorBubbles.frustumCulled = false; // (instances spread over the apron; the base geometry sits at the origin)
-  const bubbles = Array.from({ length: fb.count }, (_, i) => ({ x: 0, z: 0, size: 0, age: (i / fb.count) * fb.seconds }));
-  const placeBubble = (b) => {
+  const bubbles: FloorBubble[] = Array.from({ length: fb.count }, (_, i) => ({ x: 0, z: 0, size: 0, age: (i / fb.count) * fb.seconds }));
+  const placeBubble = (b: FloorBubble): void => {
     b.x = minX + ew + Math.random() * (spanX - ew * 2);
     b.z = minZ + ew + Math.random() * (spanZ - ew * 2);
     b.size = fb.minSize + Math.random() * (fb.maxSize - fb.minSize);
@@ -100,7 +108,7 @@ export function buildFryerHazard(feature, ctx) {
   const vatBubbles = new THREE.InstancedMesh(new THREE.BoxGeometry(vb.size, vb.size, vb.size), new THREE.MeshBasicMaterial({ color: vb.color }), vb.perVat * cfg.vatCenters.length);
   vatBubbles.name = 'fryer_vat_bubbles';
   vatBubbles.frustumCulled = false;
-  const vatSpots = [];
+  const vatSpots: { x: number; z: number; phase: number }[] = [];
   for (const vat of cfg.vatCenters) {
     for (let i = 0; i < vb.perVat; i++) {
       vatSpots.push({
@@ -115,7 +123,7 @@ export function buildFryerHazard(feature, ctx) {
   scene.add(fieldGroup);
 
   const dummy = new THREE.Object3D();
-  function animateBubbles(dt, time) {
+  function animateBubbles(dt: number, time: number): void {
     bubbles.forEach((b, i) => {
       b.age += dt;
       if (b.age >= fb.seconds) {
@@ -151,7 +159,8 @@ export function buildFryerHazard(feature, ctx) {
   const bead = new THREE.Object3D();
   const tint = new THREE.Color();
   for (let i = 0; i < oil.count; i++) oil.setColorAt(i, tint.setHex([0xf39219, 0xffc343, 0xda6809][i % 3]));
-  function animateJets() {
+  let time = 0;
+  function animateJets(): void {
     const beat = Math.floor(time / cfg.pulseInterval);
     const phase = time / cfg.pulseInterval - beat;
     for (let i = 0; i < oil.count; i++) {
@@ -174,9 +183,8 @@ export function buildFryerHazard(feature, ctx) {
   const floorJetEnd = new THREE.Vector3();
   const steamPoint = new THREE.Vector3();
   let idleCursor = 0;
-  let time = 0;
 
-  function isInside(pos) {
+  function isInside(pos: THREE.Vector3 | null | undefined): boolean {
     if (!pos || Math.abs(pos.y) > cfg.maxHeight) return false;
     return pos.x >= minX && pos.x <= maxX && pos.z >= minZ && pos.z <= maxZ;
   }
@@ -238,7 +246,8 @@ export function buildFryerHazard(feature, ctx) {
         effects?.splat?.(targetVec, UP, cfg.hitSparkColors, cfg.hitSparkCount);
         effects?.flash?.(targetVec, cfg.slickEdgeColor, { size: cfg.hitFlashRadius, seconds: cfg.hitFlashDuration });
         zombie.applySlip?.(cfg.slipDuration, cfg.slipDrag);
-        if (dealHazardDamage(zombie, baseDamage, cfg)?.killed) {
+        const hit = dealHazardDamage(zombie, baseDamage, cfg);
+        if (hit && hit.killed) {
           events.emit('fryerKill', { zombie });
         }
       }

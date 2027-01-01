@@ -10,30 +10,31 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { lightMap } from './hazardArt.js';
+import { lightMap } from './hazardArt.ts';
 import { hazards } from '../../config/hazards.ts';
-import { createHazard, dealHazardDamage } from './hazards.js';
+import { createHazard, dealHazardDamage } from './hazards.ts';
+import type { HazardContext, HazardController, HazardFeature } from './hazards.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-function floorMaterial(color, opacity) {
+function floorMaterial(color: number, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
 }
 
-function buildBeamCone(apex, cx, cy, cz, halfW, halfH) {
-  const corners = [
+function buildBeamCone(apex: THREE.Vector3, cx: number, cy: number, cz: number, halfW: number, halfH: number): THREE.BufferGeometry {
+  const corners: [number, number, number][] = [
     [cx - halfW, cy - halfH, cz],
     [cx + halfW, cy - halfH, cz],
     [cx + halfW, cy + halfH, cz],
     [cx - halfW, cy + halfH, cz],
   ];
-  const vertices = [], uv = [];
+  const vertices: number[] = [], uv: number[] = [];
   for (let i = 0; i < 4; i++) {
     const a = corners[i];
     const b = corners[(i + 1) % 4];
     // Fan thin triangles out from the lens. Each stripe keeps its own horizontal
     // texture coordinate at the apex so the streaks stay straight in perspective.
-    function rim(u) {
+    function rim(u: number): void {
       vertices.push(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, cz);
       uv.push(u, 1);
     }
@@ -51,7 +52,7 @@ function buildBeamCone(apex, cx, cy, cz, halfW, halfH) {
   return geo;
 }
 
-export function buildProjectorHazard(feature, ctx) {
+export function buildProjectorHazard(feature: HazardFeature, ctx: HazardContext): HazardController {
   const cfg = hazards.projector;
   const { scene, map, zombies, effects, sound, soundStage, events, state } = ctx;
   const lane = cfg.laneBounds;
@@ -115,7 +116,7 @@ export function buildProjectorHazard(feature, ctx) {
   const floorMat = floorMaterial(cfg.floorColor, cfg.floorOpacity);
   floorMat.map = shafts;
   const edgeMat = floorMaterial(cfg.floorEdgeColor, cfg.edgeOpacity);
-  const addFloorRect = (minX, maxX, minZ, maxZ, yOffset, mat) => {
+  const addFloorRect = (minX: number, maxX: number, minZ: number, maxZ: number, yOffset: number, mat: THREE.Material): THREE.Mesh => {
     const geo = new THREE.PlaneGeometry(maxX - minX, maxZ - minZ);
     geo.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(geo, mat);
@@ -187,17 +188,17 @@ export function buildProjectorHazard(feature, ctx) {
   let idleCursor = 0;
   let time = 0;
 
-  function presentation() {
+  function presentation(): { setOverdrive?(active: boolean, elapsed?: number): void } | null {
     return map?.cinema?.presentation ?? null;
   }
 
-  function isInside(pos) {
+  function isInside(pos: THREE.Vector3 | null | undefined): boolean {
     if (!pos || pos.y < cfg.minY || pos.y > cfg.maxY) return false;
     if (pos.x >= lane.minX && pos.x <= lane.maxX && pos.z >= lane.minZ && pos.z <= lane.maxZ) return true;
     return pos.x >= apron.minX && pos.x <= apron.maxX && pos.z >= apron.minZ && pos.z <= apron.maxZ;
   }
 
-  function updateEmbers() {
+  function updateEmbers(): void {
     for (let i = 0; i < emberData.length; i++) {
       const e = emberData[i];
       const t = ((time / em.seconds) + e.phase) % 1;
@@ -282,7 +283,8 @@ export function buildProjectorHazard(feature, ctx) {
         if (!zombie.type?.boss) {
           zombie.applySlow?.(cfg.slowDuration, cfg.slowFactor, 'shock');
         }
-        if (dealHazardDamage(zombie, cfg.zombieDamage, cfg)?.killed) {
+        const hit = dealHazardDamage(zombie, cfg.zombieDamage, cfg);
+        if (hit && hit.killed) {
           events.emit('projectorKill', { zombie });
         }
       }
@@ -294,7 +296,7 @@ export function buildProjectorHazard(feature, ctx) {
       emberMat.opacity = .85 - age;
       updateEmbers();
     },
-    onStop({ finished } = {}) {
+    onStop({ finished } = { finished: false }) {
       fieldGroup.visible = false;
       presentation()?.setOverdrive?.(false);
       if (!finished || state?.over) return;
@@ -314,7 +316,8 @@ export function buildProjectorHazard(feature, ctx) {
         targetVec.set(zombie.position.x, zombie.position.y + cfg.zombieTargetYOffset, zombie.position.z);
         effects?.splat?.(targetVec, UP, cfg.hitSparkColors, cfg.finaleSparkCount);
         effects?.flash?.(targetVec, cfg.beamCoreColor, { size: cfg.hitFlashRadius, seconds: cfg.hitFlashDuration });
-        if (dealHazardDamage(zombie, cfg.finaleDamage, finaleCfg)?.killed) {
+        const hit = dealHazardDamage(zombie, cfg.finaleDamage, finaleCfg);
+        if (hit && hit.killed) {
           events.emit('projectorKill', { zombie });
         }
       }

@@ -2,7 +2,7 @@
 // ENVIRONMENTAL HAZARDS (docs/archive/hazards-plan.md): pay-to-trigger mall traps with cooldowns.
 // Every tunable number and player-facing prompt string for hazards lives here; base prices
 // live in config/economy.ts (`economy.hazards`) and are read through `g.pricing.priceOf('hazard', id)`.
-// Switch models: game/features/hazardSwitches.js (one style per hazard, `switchStyle` below).
+// Switch models: game/features/hazardSwitches.ts (one style per hazard, `switchStyle` below).
 // =============================================================================
 
 export interface HazardPointConfig {
@@ -291,6 +291,45 @@ export interface HazardEntryConfig {
   finaleSound?: string;
 }
 
+export type FountainHazardConfig = HazardEntryConfig & Required<Pick<HazardEntryConfig,
+  'center' | 'innerRadius' | 'radius' | 'ringColor' | 'ringOpacity' | 'ringSegments' | 'ringY' | 'ringEdgeColor'
+  | 'edgeOpacity' | 'edgeWidth' | 'edgeY' | 'arcCoreColor' | 'rippleOpacity' | 'rippleWidth' | 'rippleY' | 'arcColor'
+  | 'waterGlowOpacity' | 'glow' | 'jetGlowOpacity' | 'cornerPostY' | 'arcOriginY' | 'arcSegments' | 'arcJitter'
+  | 'arcForkLength' | 'shimmer' | 'jetFlicker' | 'flashRadius' | 'flashDuration' | 'idleArcCount' | 'idleArcTurn'
+  | 'idleSparkCount' | 'hitSparkColors' | 'hitSparkCount' | 'zombieTargetYOffset' | 'hitFlashRadius' | 'hitFlashDuration'
+  | 'openingSurge' | 'slowDuration' | 'slowFactor' | 'zombieDamage'>>;
+
+export type FryerHazardConfig = HazardEntryConfig & Required<Pick<HazardEntryConfig,
+  'bounds' | 'maxHeight' | 'zombieDamage' | 'burstDamage' | 'slipDuration' | 'slipDrag' | 'slickOpacity'
+  | 'slickEdgeColor' | 'edgeOpacity' | 'edgeY' | 'waveY' | 'edgeWidth' | 'vatGlowOpacity' | 'vatCenters' | 'vatSize'
+  | 'nozzlePositions' | 'nozzleSize' | 'floorBubbles' | 'vatBubbles' | 'steam' | 'jetArcHeight' | 'idleJetCount'
+  | 'zombieTargetYOffset' | 'hitSparkColors' | 'hitSparkCount' | 'idleSparkCount' | 'flashRadius' | 'flashDuration'
+  | 'hitFlashRadius' | 'hitFlashDuration' | 'slickY' | 'simmer'>>;
+
+export type SprinklerHazardConfig = HazardEntryConfig & Required<Pick<HazardEntryConfig,
+  'bounds' | 'maxHeight' | 'zombieDamage' | 'slowDuration' | 'slowFactor' | 'slowKind' | 'vulnerableDuration'
+  | 'vulnerableMultiplier' | 'head' | 'rain' | 'splash' | 'slickOpacity' | 'slickEdgeColor' | 'edgeOpacity' | 'edgeY'
+  | 'waveY' | 'edgeWidth' | 'shimmer' | 'ceilingY' | 'nozzlePositions' | 'idleStreakCount' | 'zombieTargetYOffset'
+  | 'hitSparkColors' | 'hitSparkCount' | 'idleSparkCount' | 'flashRadius' | 'flashDuration' | 'hitFlashRadius'
+  | 'hitFlashDuration' | 'slickY'>>;
+
+export type PaLureHazardConfig = HazardEntryConfig & Required<Pick<HazardEntryConfig,
+  'center' | 'beaconCenter' | 'beaconInnerRadius' | 'beaconRadius' | 'corridorBounds' | 'speakerPosition' | 'ceilingY'
+  | 'horn' | 'reachWaves' | 'tags' | 'ringColor' | 'ringEdgeColor' | 'waveColor' | 'ringOpacity' | 'runnerOpacity'
+  | 'edgeOpacity' | 'waveOpacity' | 'speakerGlowOpacity' | 'ringSegments' | 'edgeWidth' | 'rippleWidth' | 'radius'
+  | 'maxHeight' | 'holdDuration' | 'popDamage' | 'pulseWobble' | 'speakerWobble' | 'runnerY' | 'ringY' | 'edgeY'
+  | 'waveY' | 'zombieTargetYOffset' | 'hitSparkColors' | 'hitSparkCount' | 'popSparkCount' | 'idleSparkCount'
+  | 'flashRadius' | 'flashDuration' | 'popFlashRadius' | 'popFlashDuration'>>;
+
+export type ProjectorHazardConfig = HazardEntryConfig & Required<Pick<HazardEntryConfig,
+  'laneBounds' | 'apronBounds' | 'floorY' | 'projectorOrigin' | 'screenCenter' | 'screenHalfWidth' | 'screenHalfHeight'
+  | 'beamColor' | 'beamCoreColor' | 'beamOpacity' | 'beamCoreOpacity' | 'floorColor' | 'floorEdgeColor' | 'waveColor'
+  | 'floorOpacity' | 'edgeOpacity' | 'waveOpacity' | 'floorYOffset' | 'edgeYOffset' | 'waveYOffset' | 'edgeWidth'
+  | 'waveDepth' | 'wobble' | 'embers' | 'idleBeamCount' | 'zombieTargetYOffset' | 'hitSparkColors' | 'hitSparkCount'
+  | 'idleSparkCount' | 'finaleSparkCount' | 'flashRadius' | 'flashDuration' | 'hitFlashRadius' | 'hitFlashDuration'
+  | 'finaleFlashRadius' | 'finaleFlashDuration' | 'minY' | 'maxY' | 'zombieDamage' | 'finaleDamage' | 'slowDuration'
+  | 'slowFactor'>>;
+
 export interface HazardsConfig {
   status: HazardsStatusConfig;
   switchStatus: HazardSwitchStatusConfig;
@@ -299,11 +338,11 @@ export interface HazardsConfig {
   valve: HazardValveConfig;
   paging: HazardPagingConfig;
   rheostat: HazardRheostatConfig;
-  fountain: HazardEntryConfig;
-  fryer: HazardEntryConfig;
-  sprinklers: HazardEntryConfig;
-  paLure: HazardEntryConfig;
-  projector: HazardEntryConfig;
+  fountain: FountainHazardConfig;
+  fryer: FryerHazardConfig;
+  sprinklers: SprinklerHazardConfig;
+  paLure: PaLureHazardConfig;
+  projector: ProjectorHazardConfig;
 }
 
 export const hazards: HazardsConfig = {
@@ -409,7 +448,7 @@ export const hazards: HazardsConfig = {
     lamp: { x: 0, y: 0.255, width: 0.09, height: 0.065, depth: 0.075 },
   },
 
-  // --- Phase 1: Grand Atrium Electrified Fountain (game/features/fountainHazard.js) ---
+  // --- Phase 1: Grand Atrium Electrified Fountain (game/features/fountainHazard.ts) ---
   fountain: {
     id: 'fountain',
     zone: 'atrium',
@@ -494,7 +533,7 @@ export const hazards: HazardsConfig = {
     pulseSound: 'stuffingNeon',
   },
 
-  // --- Phase 2: Food Court Fryer Blast (game/features/fryerHazard.js) ---
+  // --- Phase 2: Food Court Fryer Blast (game/features/fryerHazard.ts) ---
   fryer: {
     id: 'fryer',
     zone: 'foodCourt',
@@ -563,7 +602,7 @@ export const hazards: HazardsConfig = {
     pulseSound: 'stuffingFryer',
   },
 
-  // --- Phase 3: Main Hallway Fire Sprinklers (game/features/sprinklerHazard.js) ---
+  // --- Phase 3: Main Hallway Fire Sprinklers (game/features/sprinklerHazard.ts) ---
   sprinklers: {
     id: 'sprinklers',
     zone: 'hallway',
@@ -636,7 +675,7 @@ export const hazards: HazardsConfig = {
     pulseSound: 'stuffingFreeze',
   },
 
-  // --- Phase 4: Service Corridor PA System Lure (game/features/paLureHazard.js) ---
+  // --- Phase 4: Service Corridor PA System Lure (game/features/paLureHazard.ts) ---
   paLure: {
     id: 'paLure',
     zone: 'serviceCorridor',
@@ -705,7 +744,7 @@ export const hazards: HazardsConfig = {
     popSound: 'stuffingNeon',
   },
 
-  // --- Phase 5: Sunset Cinema Projector Overdrive (game/features/projectorHazard.js) ---
+  // --- Phase 5: Sunset Cinema Projector Overdrive (game/features/projectorHazard.ts) ---
   projector: {
     id: 'projector',
     zone: 'cinema',

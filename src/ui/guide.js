@@ -7,7 +7,7 @@ import { powerUps } from '../config/powerUps.ts';
 import { Zombie } from '../zombies/zombie.ts';
 import { lostFound } from '../config/lostFound.ts';
 import { lostFoundProgress } from '../game/lostFound.ts';
-import { buildLostPropertyModel } from '../game/features/lostProperty.js';
+import { buildLostPropertyModel } from '../game/features/lostProperty.ts';
 import { buildIncentiveModel } from '../fx/powerUpView.js';
 import { incentiveIconSvg } from './incentiveHud.js';
 import { padBook } from './menuFocus.js';

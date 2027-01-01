@@ -7,16 +7,42 @@
 // feature: { kind: 'wallBuy', name, zone, weapon (config/weapons.ts id), position, normal (out of the wall) }
 // =============================================================================
 
+import * as THREE from 'three';
 import { feel } from '../../config/feel.ts';
 import { weapons } from '../../config/weapons.ts';
 import { economy } from '../../config/economy.ts';
 import { ui } from '../../config/ui.ts';
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { createWallBuyDisplay } from '../../world/wallBuy.js';
+import type { WeaponDefinition } from '../../weapons/gunStats.ts';
+import type { PlayerGun } from '../../weapons/playerGun.ts';
+import type { Pricing } from '../pricing.ts';
+import type { InteractionItem, InteractionsController } from '../interactions.ts';
 
-export function buildWallBuy(wb, { scene, map, gun, pricing, interactions }) {
-  const def = weapons[wb.weapon];
-  if (!def || !economy.wallBuys[wb.weapon]) return null; // reserved spot for a future gun
+type WallBuyWeapon = WeaponDefinition & { readonly name: string };
+
+const weaponsById: Record<string, WallBuyWeapon | undefined> = weapons;
+
+export interface WallBuyFeature {
+  kind?: string;
+  name?: string;
+  zone: string;
+  weapon: string;
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
+export interface WallBuyContext {
+  scene: THREE.Object3D;
+  map: { zones: Record<string, { open: boolean }> };
+  gun: PlayerGun;
+  pricing: Pricing;
+  interactions: InteractionsController;
+}
+
+export function buildWallBuy(wb: WallBuyFeature, { scene, map, gun, pricing, interactions }: WallBuyContext): null {
+  const def = weaponsById[wb.weapon];
+  if (!def || !Object.hasOwn(economy.wallBuys, wb.weapon) || !economy.wallBuys[wb.weapon as keyof typeof economy.wallBuys]) return null; // reserved spot for a future gun
   if (def.clawOnly) return null; // GRAB-A-GUN's guns are never on a wall, whatever a map or an economy entry says
   const display = createWallBuyDisplay({
     position: wb.position,
@@ -29,8 +55,8 @@ export function buildWallBuy(wb, { scene, map, gun, pricing, interactions }) {
   display.userData.roomProp = true; // (it never leaves its room: room culling may skip it with the room, fx/roomCulling.js tagProps)
   scene.add(display);
   scene.userData.applyMetalSheen?.(display);
-  const owned = () => gun.owns(def.id);
-  interactions.add({
+  const owned = (): boolean => gun.owns(def.id);
+  const item: InteractionItem = {
     get label() {
       return owned() ? `${def.name} ammo` : def.name;
     },
@@ -47,8 +73,9 @@ export function buildWallBuy(wb, { scene, map, gun, pricing, interactions }) {
     },
     position: wb.position,
     // Only in an opened area, and not when you already have it with full ammo.
-    available: () => map.zones[wb.zone].open && !(owned() && gun.weaponFor(def.id).isFull),
+    available: () => map.zones[wb.zone].open && !(owned() && gun.weaponFor(def.id)?.isFull === true),
     use: () => gun.give(def),
-  });
+  };
+  interactions.add(item);
   return null; // nothing to tick or reset (the gun and buyables reset themselves)
 }

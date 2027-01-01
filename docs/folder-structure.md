@@ -532,77 +532,77 @@ src/                    The game. Everything the browser loads starts at boot.js
                         blast.
     features/           MAP FEATURES by kind (map.features data -> game objects). Built AFTER createGame's core event wiring (payouts and stats listen first),
                         ticked after map.update while playing; features.instanceOf(kind) / instancesOf(kind).
-      index.js          The registry: kind -> build(feature, ctx) returning optional { update(dt), reset(), serialize, restore }; buildFeatures(map, ctx, kinds)
+      index.ts          The registry: kind -> build(feature, ctx) returning optional { update(dt), reset(), serialize, restore }; buildFeatures(map, ctx, kinds)
                         (an unknown kind throws; a saving feature needs a unique name: saves are keyed by NAME), arenaContext, featuresOf(map, kind),
                         FEATURE_KINDS. ctx (g.features.context) = scene, map, events, pricing, interactions, gun, player, stats, wallet, health, zombies,
                         rounds, state... A NEW KIND = a module here + one line in `builders` + entries in the map; createGame never changes.
-      ammoCache.js      Kind 'ammoCache', the RESTOCK-O-MATIC: buildAmmoCache(cache, { map, gun, pricing, interactions }), ammoCacheItem({ cache, zones, gun,
+      ammoCache.ts      Kind 'ammoCache', the RESTOCK-O-MATIC: buildAmmoCache(cache, { map, gun, pricing, interactions }), ammoCacheItem({ cache, zones, gun,
                         price }) ("Ammo · <gun in hand>": refills magazine + reserve of ANY gun for g.pricing 'ammoCache'; area open, gun not full),
                         ammoScreenText (the machine's live screen, mall/restockMachine.js).
-      attachmentCounter.js Kind 'attachmentCounter': one attachment on a store counter: fits it to the gun in hand (g.pricing 'attachment'), replacing that
+      attachmentCounter.ts Kind 'attachmentCounter': one attachment on a store counter: fits it to the gun in hand (g.pricing 'attachment'), replacing that
                         slot; the first purchase makes refits free for the run. buildAttachmentCounter, attachmentCounterItem, ownsAttachment / unlockAttachment
                         (GRAB-A-GUN's Refurbished prizes) / ownedAttachments.
-      clawMachine.js    Kind 'clawMachine', GRAB-A-GUN: idle -> sweeping -> lifting -> ready. Hold to pay (g.pricing 'claw'), PRESS to drop (an `instant`
+      clawMachine.ts    Kind 'clawMachine', GRAB-A-GUN: idle -> sweeping -> lifting -> ready. Hold to pay (g.pricing 'claw'), PRESS to drop (an `instant`
                         interaction: never a held button or a reload); auto-drop and a prize time-out so a grab can't hang. Pure helpers: rollCapsules,
                         sweepPosition / laneAt / sweepSeconds, prizePool (never the Staple Gun or a gun at Build-A-Blaster; a CARRIED gun comes Refurbished with
                         a free attachment, or not at all), takeOutcome ('new' | 'refurbish' | 'refill'), plushChanceFor, describeCarried. A plush (Sunny,
-                        clawSunny.js) refunds the grab and closes the site; a closed site reopens at the next 'roundStart' elsewhere. One cabinet live. Events
+                        clawSunny.ts) refunds the grab and closes the site; a closed site reopens at the next 'roundStart' elsewhere. One cabinet live. Events
                         clawGrab / clawDrop / clawPrize / clawClosed / clawMoved; forcePlush / moveNow (debug); its hum is a map.ambience emitter.
-      clawSunny.js      Sunny runs away (built by clawMachine.js): out of the chute, a waddle along g.zombies.nav.pathTo to the next site (open areas only),
+      clawSunny.ts      Sunny runs away (built by clawMachine.ts): out of the chute, a waddle along g.zombies.nav.pathTo to the next site (open areas only),
                         into that cabinet. His shootable pops on any hit (clawMachine.tickets.popSunny tickets; the machine re-picks its site). Flags
                         ignoreAimAssist, ignoreVault, noRewards; no collider. Events sunnyEscape / sunnyArrived / sunnyPopped.
-      escapeVan.js      Customer Parking's ticket machine and van holds. The machine needs four keys and the first three duties and pays g.pricing 'closing'
+      escapeVan.ts      Customer Parking's ticket machine and van holds. The machine needs four keys and the first three duties and pays g.pricing 'closing'
                         validation; the van also needs validation and the Last Customer defeated. Directed lists what is missing (vanNeeds), Classic names one
                         thing (vanNeedsClassic). Emits escapeVanStart after the van hold.
-      fittingRoomPicker.js The fitting-room picker (DOM-free; `view` is what ui/fittingRoomPicker.js draws): slots side by side, menu actions pick a slot and an
+      fittingRoomPicker.ts The fitting-room picker (DOM-free; `view` is what ui/fittingRoomPicker.js draws): slots side by side, menu actions pick a slot and an
                         owned item, confirm wears it. `shop` mode (the WEAR-O-MATIC) lists every item with prices and confirm buys (wallet.spend, wardrobe.buy,
                         a 'purchase'; short: 'denied'). Sets state.menu while open; closes on back, a 'playerHit', moving away, death, reset.
-      fountainHazard.js Kind 'fountainHazard': the Grand Atrium fountain's breaker: energizes the basin and floor ring (arcs, source 'hazard', a slow). Emits
+      fountainHazard.ts Kind 'fountainHazard': the Grand Atrium fountain's breaker: energizes the basin and floor ring (arcs, source 'hazard', a slow). Emits
                         'fountainKill'.
-      fryerHazard.js    Kind 'fryerHazard': the Corn Dog Corral fryer valve: scalding oil across the counter apron (source 'hazard', applySlip), with its slick,
+      fryerHazard.ts    Kind 'fryerHazard': the Corn Dog Corral fryer valve: scalding oil across the counter apron (source 'hazard', applySlip), with its slick,
                         bubbles and steam. Emits 'fryerKill'.
-      hazards.js        The shared hazard lifecycle (docs/archive/hazards-plan.md): createHazard (the switch ready -> active -> cooldown, the 'hazard' price
+      hazards.ts        The shared hazard lifecycle (docs/archive/hazards-plan.md): createHazard (the switch ready -> active -> cooldown, the 'hazard' price
                         prompt, the player-inside slow through ctx.surfaces and hurt after a stand-clear grace, reset), dealHazardDamage (source 'hazard',
                         boss/Mascot maxHealthCap).
-      hazardArt.js      Procedural textures for hazard spills, light shafts, enamel plates and clearance tags.
-      hazardSwitches.js buildHazardSwitch(style, ...): the switch you throw, one model per hazard ('breaker', 'valve', 'firePull', 'paging', 'rheostat'), still parts
+      hazardArt.ts      Procedural textures for hazard spills, light shafts, enamel plates and clearance tags.
+      hazardSwitches.ts buildHazardSwitch(style, ...): the switch you throw, one model per hazard ('breaker', 'valve', 'firePull', 'paging', 'rheostat'), still parts
                         merged; a status lamp and strip (full ready, runs down active, refills recharging).
-      horror.js         Kind 'horror': the mall decays as the rounds climb (config/look.js horror): darker every round, neon dies, tubes brown out, lamps die,
+      horror.ts         Kind 'horror': the mall decays as the rounds climb (config/look.js horror): darker every round, neon dies, tubes brown out, lamps die,
                         the lateHours grade, power cuts, a stutter on 'clearanceDetonated'. Visual only.
-      kiosk.js          Kind 'kiosk', Kiosk Kevin's cart (mall/kioskCart.js): three priced buy spots (g.pricing 'kiosk'), the block's stock and Kevin's Pick,
+      kiosk.ts          Kind 'kiosk', Kiosk Kevin's cart (mall/kioskCart.js): three priced buy spots (g.pricing 'kiosk'), the block's stock and Kevin's Pick,
                         hiding. One live site; every moveEveryRounds rounds he moves to another open site at 'roundStart', never mid-purchase. Events
                         'kioskStock', 'kioskMoved', 'kioskHawk' (his shouts near the open cart). moveNow(siteId) (debug), serialize / restore.
-      lostProperty.js   Kind 'lostProperty' (one per config/lostFound.ts item): buildLostPropertyModel(item) (also the guide's preview), the pulsing tag, the
+      lostProperty.ts   Kind 'lostProperty' (one per config/lostFound.ts item): buildLostPropertyModel(item) (also the guide's preview), the pulsing tag, the
                         cue, the hold-to-log prompt (game/lostFound.ts), the faded "already logged" look.
-      nightSafe.js      Customer Service's night-safe deposit (a Closing Time duty): needs Kettle's Safe Key, charges the live closing price. Without the key:
+      nightSafe.ts      Customer Service's night-safe deposit (a Closing Time duty): needs Kettle's Safe Key, charges the live closing price. Without the key:
                         "Requires <key>" (Directed) / "Needs <key>" (Classic).
-      paLureHazard.js   Kind 'paLureHazard': the Service Corridor paging panel: a clearance chime that holds normal zombies in its radius (applyHold), then a
+      paLureHazard.ts   Kind 'paLureHazard': the Service Corridor paging panel: a clearance chime that holds normal zombies in its radius (applyHold), then a
                         feedback pop (source 'hazard'). Emits 'paLureKill'.
-      projectorHazard.js Kind 'projectorHazard': Sunset Cinema Screen 1 arc-lamp rheostat: overdrives the projector beam down the center aisle and across
+      projectorHazard.ts Kind 'projectorHazard': Sunset Cinema Screen 1 arc-lamp rheostat: overdrives the projector beam down the center aisle and across
                         the front screen apron (source 'hazard'), melts the cinema screen slide, and finishes with a film-burn burst. Emits 'projectorKill'.
-      refundSign.js     Kind 'refundSign': a NO REFUNDS A-frame floor sign, step 1 of The Return: shootable (or cut), falls flat, pays nothing, no collision;
+      refundSign.ts     Kind 'refundSign': a NO REFUNDS A-frame floor sign, step 1 of The Return: shootable (or cut), falls flat, pays nothing, no collision;
                         what it shows follows game/returnQuest.ts's state.
-      retailUnease.js   Called by the horror feature: an unseen mannequin turn, the empty-concourse TV feed, a distant upstairs silhouette
+      retailUnease.ts   Called by the horror feature: an unseen mannequin turn, the empty-concourse TV feed, a distant upstairs silhouette
                         (config/retailUnease.js). Quiet intervals, comfort gates, reset, batching-safe.
-      returnsDesk.js    The Returns Desk: The Return's counter (its prompt is the quest's only trail; game/returnQuest.ts issues the gun through gun.give), ammo
+      returnsDesk.ts    The Returns Desk: The Return's counter (its prompt is the quest's only trail; game/returnQuest.ts issues the gun through gun.give), ammo
                         for the gun in hand (g.pricing 'closing' returnsAmmo), and the label slot that fits return labels free; the parcel and label printer are
                         its props.
-      sprinklerHazard.js Kind 'sprinklerHazard': the Main Hallway fire pull: drenches the concourse, chilling (applySlow) and soaking (applyVulnerable) zombies,
+      sprinklerHazard.ts Kind 'sprinklerHazard': the Main Hallway fire pull: drenches the concourse, chilling (applySlow) and soaking (applyVulnerable) zombies,
                         bosses and Mascots. Emits 'sprinklerKill'.
-      upgradeDesk.js    Kind 'upgradeDesk', Customer Service's two windows: upgradeDeskItem (what game/warranty.ts offers the gun in hand; g.pricing 'tier';
+      upgradeDesk.ts    Kind 'upgradeDesk', Customer Service's two windows: upgradeDeskItem (what game/warranty.ts offers the gun in hand; g.pricing 'tier';
                         no ammo refill) and secondChanceItem (SECOND CHANCE, 'secondChance'). No prompt while switching, on the loaner, before the area opens or when sold out.
-      wallBuy.js        Kind 'wallBuy': buildWallBuy(wb, ...): chalk display + "buy <Gun>" / "<Gun> ammo" (g.pricing 'weapon' / 'ammo'; use = gun.give(def));
+      wallBuy.ts        Kind 'wallBuy': buildWallBuy(wb, ...): chalk display + "buy <Gun>" / "<Gun> ammo" (g.pricing 'weapon' / 'ammo'; use = gun.give(def));
                         only in an opened area, hidden when owned with full ammo; inert for a gun with no config, no price or `clawOnly`.
-      wardrobeFixtures.js Wardrobe racks (buy an item, or re-equip an already-owned item free) and buildWardrobeMachine (kind 'wardrobeMachine', the arenas'
+      wardrobeFixtures.ts Wardrobe racks (buy an item, or re-equip an already-owned item free) and buildWardrobeMachine (kind 'wardrobeMachine', the arenas'
                         WEAR-O-MATIC: a picker in shop mode). A rack with a `showpiece` syncs its sold state, hums its motif within showpieces.motifRange and on a buy strikes the pose and emits 'wardrobeBuy'.
-      workshop.js       The Build-A-Blaster feature: builds the ritual, its effects and the room's spectacle.
-      workshopOrderForm.js The bench's order form: every Stuffing and Heart on one sheet, pre-filled, driven by menu actions; sets state.menu while open (the
+      workshop.ts       The Build-A-Blaster feature: builds the ritual, its effects and the room's spectacle.
+      workshopOrderForm.ts The bench's order form: every Stuffing and Heart on one sheet, pre-filled, driven by menu actions; sets state.menu while open (the
                         player stands still, the world doesn't).
-      workshopRitual.js The ritual: idle, running, ready. The bench opens the order form; the gun goes on the conveyor; the gauge fills with kills in the room
+      workshopRitual.ts The ritual: idle, running, ready. The bench opens the order form; the gun goes on the conveyor; the gauge fills with kills in the room
                         (shortening the clock) up to a maximum time; the gun comes back by itself (the Courtesy Loaner meanwhile); chute steering.
-      workshopSpectacle.js Ritual mode, show only: tank fill, party colours on the hall's two lamps, bulb string, belt, arm, flap, lever, jingle; reset() puts
+      workshopSpectacle.ts Ritual mode, show only: tank fill, party colours on the hall's two lamps, bulb string, belt, arm, flap, lever, jingle; reset() puts
                         every part back.
-      workshopStuffings.js What a finished build does (and its flashes, flames, ice, drips, hearts): one function per Stuffing and per Heart. Hearts read 'shot'
+      workshopStuffings.ts What a finished build does (and its flashes, flames, ice, drips, hearts): one function per Stuffing and per Heart. Hearts read 'shot'
                         and hand off to the stuffing; nothing here emits 'shot', so a stuffing's kills can't fire a Heart.
     flashSales.ts       Flash Sales and Doorbusters: a PA teaser ('flashSaleSoon'; its line from its own cosmetic random), category sales (pricing.setDiscount),
                         rare Doorbusters (one unowned item you can reach in time, deep off briefly; buying it ends the sale ('sold') and brings a shopper rush).

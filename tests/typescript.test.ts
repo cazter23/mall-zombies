@@ -110,6 +110,23 @@ import { buildMinimapPlan } from '../src/game/minimapPlan.ts';
 import { createFlashSales } from '../src/game/flashSales.ts';
 import { createChallenges } from '../src/game/challenges.ts';
 import { createDebugCommands } from '../src/game/debugCommands.ts';
+import { FEATURE_KINDS, buildFeatures, featuresOf } from '../src/game/features/index.ts';
+import type { FeatureSet } from '../src/game/features/index.ts';
+import { ammoScreenText } from '../src/game/features/ammoCache.ts';
+import { ownedAttachments, ownsAttachment, unlockAttachment } from '../src/game/features/attachmentCounter.ts';
+import {
+  PLUSH,
+  describeCarried,
+  laneAt,
+  plushChanceFor,
+  rollCapsules,
+  sweepPosition,
+  sweepSeconds,
+  takeOutcome,
+} from '../src/game/features/clawMachine.ts';
+import { vanNeeds, vanNeedsClassic } from '../src/game/features/escapeVan.ts';
+import { dealHazardDamage } from '../src/game/features/hazards.ts';
+import { isStuffingId } from '../src/config/workshop.ts';
 
 interface TsConfigShape {
   compilerOptions: {
@@ -460,4 +477,73 @@ test('Phase 8 src/game TypeScript modules interoperate with strict types at comp
   assert.equal(challenges.serialize().earned.length, 0);
 
   assert.equal(typeof createDebugCommands, 'function');
+});
+
+test('Phase 9 src/game/features TypeScript modules interoperate with strict types at compile and runtime', () => {
+  assert.ok(FEATURE_KINDS.includes('clawMachine'));
+  assert.ok(FEATURE_KINDS.includes('kiosk'));
+  assert.ok(FEATURE_KINDS.includes('workshop'));
+  assert.ok(FEATURE_KINDS.includes('fountainHazard'));
+  assert.equal(typeof buildFeatures, 'function');
+  assert.equal(featuresOf({ features: [{ kind: 'kiosk', name: 'k' }, { kind: 'wallBuy', name: 'w' }] }, 'kiosk').length, 1);
+
+  // Typed FeatureSet.instanceOf narrows known feature kinds without caller casts
+  const checkTypedFeatureSet = (set: FeatureSet | null) => ({
+    kioskOpen: set?.instanceOf('kiosk')?.status.open ?? false,
+    clawPhase: set?.instanceOf('clawMachine')?.phase ?? 'idle',
+  });
+  assert.deepEqual(checkTypedFeatureSet(null), { kioskOpen: false, clawPhase: 'idle' });
+
+  // Per-hazard typed configs in src/config/hazards.ts (no casts needed)
+  assert.ok(hazards.fountain.radius > 0);
+  assert.ok(hazards.fryer.bounds.maxX > hazards.fryer.bounds.minX);
+  assert.ok(hazards.sprinklers.nozzlePositions.length > 0);
+  assert.ok(hazards.paLure.holdDuration > 0);
+  assert.ok(hazards.projector.finaleDamage > 0);
+  assert.equal(isStuffingId('smoothie'), true);
+  assert.equal(isStuffingId('notAStuffing'), false);
+
+  // Pure feature helpers
+  const screen = ammoScreenText({
+    gun: { def: { id: 'stapleGun', name: 'Staple Gun' }, weapon: { isFull: false, magazine: 5, reserve: 10, refill: () => {} } },
+    price: 250,
+    sale: true,
+  });
+  assert.equal(screen.line, '250 PTS');
+  assert.equal(screen.note.includes('SALE'), true);
+
+  const mockGun = {};
+  assert.equal(ownsAttachment(mockGun, 'gripTape'), false);
+  unlockAttachment(mockGun, 'gripTape');
+  assert.equal(ownsAttachment(mockGun, 'gripTape'), true);
+  assert.deepEqual(ownedAttachments(mockGun), ['gripTape']);
+
+  const capsules = rollCapsules(
+    [{ id: 'nailGun', weight: 1, capsule: 'green', spares: ['gripTape'] }],
+    1,
+    () => 0,
+    3,
+  );
+  assert.equal(capsules[0], PLUSH);
+  assert.equal(sweepPosition(0.5, 2), 0.5);
+  assert.equal(laneAt(0.5, 3), 1);
+  assert.ok(sweepSeconds(1) >= sweepSeconds(5));
+  assert.equal(typeof plushChanceFor(3), 'number');
+  assert.equal(
+    takeOutcome({ owns: () => false, modsFor: () => null }, { id: 'nailGun', weight: 1, capsule: 'green', refurbished: null, spare: 'gripTape' }).kind,
+    'new',
+  );
+  assert.equal(describeCarried(weapons.stapleGun, []), weapons.stapleGun.name);
+
+  assert.equal(dealHazardDamage(null, 100, hazards.fountain), false);
+
+  const fakeClosing = {
+    missingKeys: ['Janitor Key'],
+    missingDuties: [{ bossId: 'janitor', duty: 'Power the fountain', place: 'Atrium' }],
+    hasKey: () => false,
+    validated: false,
+    lastCustomerDefeated: false,
+  };
+  assert.ok(vanNeeds(fakeClosing).includes('Janitor Key'));
+  assert.ok(vanNeedsClassic(fakeClosing)?.includes('Janitor Key'));
 });

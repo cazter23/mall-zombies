@@ -11,7 +11,7 @@ import { getDeathReport, deathReports } from '../src/config/deathReports.ts';
 import { economy, zombieCountForRound, zombieHealthFor } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.ts';
 import { hazards } from '../src/config/hazards.ts';
-import { dealHazardDamage } from '../src/game/features/hazards.js';
+import { dealHazardDamage } from '../src/game/features/hazards.ts';
 import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import { withTier } from '../src/weapons/upgrades.ts';

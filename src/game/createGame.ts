@@ -130,8 +130,9 @@ import { createRungUp } from './rungUp.ts';
 import { createShoplifting } from './shoplifting.ts';
 import { createInteractions } from './interactions.ts';
 import type { InteractionsController } from './interactions.ts';
-import { buildFeatures, featuresOf } from './features/index.js';
-import { ownedAttachments, unlockAttachment } from './features/attachmentCounter.js';
+import { buildFeatures, featuresOf } from './features/index.ts';
+import type { FeatureBuildContext } from './features/index.ts';
+import { ownedAttachments, unlockAttachment } from './features/attachmentCounter.ts';
 import { createSaveGame } from './saveGame.ts';
 import type { SaveGame, SaveStep, SaveStorage } from './saveGame.ts';
 import { DEFAULT_RUN_RULES, bossHealthRoundFor, resolveRunRules, runRulesEqual } from './runRules.ts';
@@ -282,6 +283,7 @@ export interface GameMapAreaUnlocks {
 }
 
 export interface GameMapArenaDef {
+  group: THREE.Group;
   playerSpawn?: PlayerTeleportTarget;
   [key: string]: unknown;
 }
@@ -300,6 +302,7 @@ export interface GameMapFeature {
 }
 
 export interface GameMap extends SoundStageMap, BossDirectorMap {
+  id: string;
   group: THREE.Group;
   playerSpawn: PlayerTeleportTarget;
   doors: GameMapDoor[];
@@ -313,7 +316,7 @@ export interface GameMap extends SoundStageMap, BossDirectorMap {
   titleShots: readonly { name?: string; [key: string]: unknown }[];
   benchmarkShots: readonly { name?: string; [key: string]: unknown }[];
   horror?: { state?: Record<string, unknown> };
-  cinema?: { presentation?: { screen: { userData: { overdrive?: boolean } } } };
+  cinema?: { presentation?: { screen: { userData: { overdrive?: boolean } }; setOverdrive?(active: boolean, elapsed?: number): void } };
   areaAt?(point: THREE.Vector3): string | null;
   setArena?(id: string | null): void;
   update(dt: number): void;
@@ -1132,7 +1135,7 @@ export function createGame({
   // Everything else in the map you interact with (wall buys, the ammo cache, later the claw machine,
   // hazards...): map.features, built by kind (game/features/). Built AFTER the core wiring above, so
   // payouts and stats always run before any feature's own event listeners, and with every system a
-  // feature might need (game/features/index.js lists the context).
+  // feature might need (game/features/index.ts lists the context).
   // EXTENDED WARRANTY rules (game/warranty.js): the desk's offers, a warranty left on file by a replaced gun, and a Platinum claim.
   const warranty = createWarranty({ gun, events, rounds });
   const wardrobe = createWardrobe({ stats, player, events });
@@ -1146,10 +1149,11 @@ export function createGame({
     events, state, player, zombies, gun, wallet, effects, sound,
     desk: featuresOf(map, 'returnsDesk')[0]?.position ?? null,
   });
-  const features = buildFeatures(map, {
+  const featureContext: FeatureBuildContext = {
     scene, map, events, pricing, interactions, gun, player, stats, wallet, health, zombies, rounds, state, warranty, wardrobe,
     colliders, effects, sound, soundStage, input, shootables, aimAssist, secondChance, equipment, closing, skins, lostFound, returnQuest, surfaces,
-  });
+  };
+  const features = buildFeatures(map, featureContext);
 
   // The outfit rail's brain: which worn item's tag pulses when (game/outfitRail.js; the HUD draws it).
   const outfitRail = createOutfitRail({ events, wardrobe, stats, player, gun, state });

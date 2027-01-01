@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createInteractions } from '../src/game/interactions.ts';
-import { featuresOf } from '../src/game/features/index.js';
+import { featuresOf } from '../src/game/features/index.ts';
 import { feel } from '../src/config/feel.ts';
 
 const ctx = new Proxy({}, {

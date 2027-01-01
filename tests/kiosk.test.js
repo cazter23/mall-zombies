@@ -5,7 +5,7 @@ import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { kiosk, pickFor, stockFor } from '../src/config/kiosk.ts';
 import { economy } from '../src/config/economy.ts';
 import { createEvents } from '../src/game/events.ts';
-import { buildKiosk } from '../src/game/features/kiosk.js';
+import { buildKiosk } from '../src/game/features/kiosk.ts';
 import { bossVouchers } from '../src/config/bosses.ts';
 import { hasStatNumber } from '../src/config/effectWords.ts';
 import { overlapsSolid } from '../src/world/collision.ts';

@@ -11,18 +11,19 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { spillMap } from './hazardArt.js';
+import { spillMap } from './hazardArt.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hazards } from '../../config/hazards.ts';
-import { createHazard, dealHazardDamage } from './hazards.js';
+import { createHazard, dealHazardDamage } from './hazards.ts';
+import type { HazardContext, HazardController, HazardFeature } from './hazards.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-function floorMaterial(color, opacity) {
+function floorMaterial(color: number, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
 }
 
-export function buildSprinklerHazard(feature, ctx) {
+export function buildSprinklerHazard(feature: HazardFeature, ctx: HazardContext): HazardController {
   const cfg = hazards.sprinklers;
   const { scene, zombies, effects, sound, soundStage, events } = ctx;
   const { minX, maxX, minZ, maxZ } = cfg.bounds;
@@ -35,7 +36,7 @@ export function buildSprinklerHazard(feature, ctx) {
 
   // 1. The sprinkler heads: always on the ceiling (a stem down from it and a deflector disc), one merged mesh.
   const h = cfg.head;
-  const headParts = [];
+  const headParts: THREE.BufferGeometry[] = [];
   for (const p of nozzles) {
     const stemH = cfg.ceilingY - 0.005 - p.y;
     const stem = new THREE.CylinderGeometry(h.stemRadius, h.stemRadius, stemH, h.segments);
@@ -45,7 +46,9 @@ export function buildSprinklerHazard(feature, ctx) {
     headParts.push(stem, deflector);
   }
   const headMat = new THREE.MeshLambertMaterial({ color: h.color });
-  const heads = new THREE.Mesh(mergeGeometries(headParts, false), headMat);
+  const headGeometry = mergeGeometries(headParts, false);
+  if (!headGeometry) throw new Error('sprinkler hazard: could not merge sprinkler head geometry');
+  const heads = new THREE.Mesh(headGeometry, headMat);
   for (const g of headParts) g.dispose();
   heads.name = 'sprinkler_heads';
   const headGroup = new THREE.Group(); // (its material changes colour while spraying)
@@ -94,7 +97,7 @@ export function buildSprinklerHazard(feature, ctx) {
   );
   drops.name = 'sprinkler_drops';
   drops.frustumCulled = false; // (instances spread over the hallway; the base geometry sits at the origin)
-  const dropList = [];
+  const dropList: { head: THREE.Vector3; dx: number; dz: number; phase: number }[] = [];
   nozzles.forEach((p, n) => {
     for (let i = 0; i < r.perHead; i++) {
       const angle = (i / r.perHead) * Math.PI * 2 + n * 0.7;
@@ -119,7 +122,7 @@ export function buildSprinklerHazard(feature, ctx) {
 
   const dummy = new THREE.Object3D();
   let time = 0;
-  function animateWater() {
+  function animateWater(): void {
     dropList.forEach((d, i) => {
       const duration = r.fallSeconds * (.9 + .04 * (i % 6));
       const t = (time / duration + d.phase) % 1;
@@ -154,7 +157,7 @@ export function buildSprinklerHazard(feature, ctx) {
   const floorDropEnd = new THREE.Vector3();
   let idleCursor = 0;
 
-  function isInside(pos) {
+  function isInside(pos: THREE.Vector3 | null | undefined): boolean {
     if (!pos || Math.abs(pos.y) > cfg.maxHeight) return false;
     return pos.x >= minX && pos.x <= maxX && pos.z >= minZ && pos.z <= maxZ;
   }
@@ -200,7 +203,7 @@ export function buildSprinklerHazard(feature, ctx) {
         effects?.splat?.(targetVec, UP, cfg.hitSparkColors, cfg.hitSparkCount);
         effects?.flash?.(targetVec, cfg.slickEdgeColor, { size: cfg.hitFlashRadius, seconds: cfg.hitFlashDuration });
         const result = dealHazardDamage(zombie, cfg.zombieDamage, cfg);
-        if (result?.killed) {
+        if (result && result.killed) {
           events.emit('sprinklerKill', { zombie });
         } else {
           zombie.applySlow?.(cfg.slowDuration, cfg.slowFactor, cfg.slowKind);

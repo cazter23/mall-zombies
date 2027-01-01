@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
-import { attachmentCounterItem } from '../src/game/features/attachmentCounter.js';
+import { attachmentCounterItem } from '../src/game/features/attachmentCounter.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentFits, attachmentLines, withAttachment, withTier } from '../src/weapons/upgrades.ts';

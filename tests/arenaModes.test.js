@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
 import { arenas, ARENA_IDS } from '../src/config/arenas.ts';
-import { featuresOf } from '../src/game/features/index.js';
+import { featuresOf } from '../src/game/features/index.ts';
 import * as THREE from 'three';
 import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';

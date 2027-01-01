@@ -12,17 +12,18 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { saleTag } from './hazardArt.js';
+import { saleTag } from './hazardArt.ts';
 import { hazards } from '../../config/hazards.ts';
-import { createHazard, dealHazardDamage } from './hazards.js';
+import { createHazard, dealHazardDamage } from './hazards.ts';
+import type { HazardContext, HazardController, HazardFeature } from './hazards.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-function floorMaterial(color, opacity) {
+function floorMaterial(color: number, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
 }
 
-export function buildPaLureHazard(feature, ctx) {
+export function buildPaLureHazard(feature: HazardFeature, ctx: HazardContext): HazardController {
   const cfg = hazards.paLure;
   const { scene, zombies, effects, sound, soundStage, events, state } = ctx;
   const cx = cfg.center.x;
@@ -146,7 +147,7 @@ export function buildPaLureHazard(feature, ctx) {
   let waveAge = 0;
   let time = 0;
 
-  function animateReachAndTags() {
+  function animateReachAndTags(): void {
     reachWaves.forEach(({ mesh, mat }, i) => {
       const t = ((time / rw.sweepSeconds) + i / rw.count) % 1;
       const radius = Math.max(0.01, t * cfg.radius);
@@ -170,7 +171,7 @@ export function buildPaLureHazard(feature, ctx) {
     tags.instanceMatrix.needsUpdate = true;
   }
 
-  function releaseHolds() {
+  function releaseHolds(): void {
     lureSource.isAlive = false;
     for (const zombie of zombies?.zombies ?? []) {
       if (zombie.hold?.source === lureSource) {
@@ -180,7 +181,7 @@ export function buildPaLureHazard(feature, ctx) {
     tags.count = 0;
   }
 
-  function isInside(pos) {
+  function isInside(pos: THREE.Vector3 | null | undefined): boolean {
     if (!pos || Math.abs(pos.y) > cfg.maxHeight) return false;
     return Math.hypot(pos.x - cx, pos.z - cz) <= cfg.radius;
   }
@@ -258,7 +259,7 @@ export function buildPaLureHazard(feature, ctx) {
       }
       confetti.instanceMatrix.needsUpdate = true;
     },
-    onStop({ finished } = {}) {
+    onStop({ finished } = { finished: false }) {
       for (const ring of echoes) ring.visible = false;
       fieldGroup.visible = false;
       mouth.visible = false;
@@ -278,7 +279,7 @@ export function buildPaLureHazard(feature, ctx) {
         effects?.splat?.(targetVec, UP, cfg.hitSparkColors, cfg.popSparkCount);
         effects?.flash?.(targetVec, cfg.ringEdgeColor, { size: cfg.flashRadius, seconds: cfg.flashDuration });
         const result = dealHazardDamage(zombie, cfg.popDamage, cfg);
-        if (result?.killed) {
+        if (result && result.killed) {
           events.emit('paLureKill', { zombie });
         }
       }
