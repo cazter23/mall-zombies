@@ -4,11 +4,11 @@
 // [event, line(payload) -> announcement or null (null = stay silent), sound?]; the sound is 'paChime' unless the
 // entry names another (null = none, or a function of the payload).
 //
-// createAnnouncer({ events, hud, sound, state }) -> { runAndFeatures(), bossDefeated(), bossesAndIncentives(), sales(), welcomeBack() }
-// Each method registers one table. createGame calls them at five separate points on purpose: listeners of the same
-// event run in the order they were added, and the HUD queues announcements of equal priority in the order they come,
-// so each table is registered exactly where its listeners always were (e.g. a boss's defeat banner before Closing
-// Time's key-drop line). Moving a table to another point can reorder what the player hears.
+// createAnnouncer({ events, hud, sound, state }) -> { registerAll(), runAndFeatures(), bossDefeated(), bossesAndIncentives(), sales(), welcomeBack() }
+// `registerAll()` registers all five tables using explicit `EVENT_ORDER` constants so listener order does not depend on
+// where in `createGame` each system is constructed (e.g. closingKey/closingLine SFX at `PRE_PA` before the PA chime,
+// `bossDefeated` banner at `PA_EARLY` before Closing Time emits `closingKeyDrop` at `DEFAULT`, and `ritualCollect`
+// certificate at `POST_PA`). The five individual table methods remain for backwards compatibility with unit tests.
 // =============================================================================
 
 import { economy } from '../config/economy.ts';
@@ -20,6 +20,7 @@ import type { ResolvedMascotTypeConfig, ZombieTypeConfig } from '../config/zombi
 import { save as saveConfig } from '../config/save.ts';
 import { shutters } from '../config/shutters.ts';
 import { audio } from '../config/audio.js';
+import { EVENT_ORDER } from './events.ts';
 import type { EventBus, GameEventMap, GameEventName, PaAnnouncement, ShoplifterEvent } from './events.ts';
 
 /** The HUD methods the announcer calls (ui/hud.js, or a test stand-in). */
@@ -53,8 +54,9 @@ export interface AnnouncerOptions {
   runFrozen?: () => boolean;
 }
 
-/** The PA tables returned by createAnnouncer (registered at five points in createGame, in this order). */
+/** The PA tables returned by createAnnouncer (`registerAll()` uses explicit `EVENT_ORDER` constants). */
 export interface AnnouncerController {
+  registerAll(): void;
   runAndFeatures(): void;
   bossDefeated(): void;
   bossesAndIncentives(): void;
@@ -80,6 +82,7 @@ export interface EmitPaAnnouncementOptions {
 /** Options for one announcer table entry (immediate: the chime plays at once, not with the banner). */
 interface AnnouncerListenOptions {
   immediate?: boolean;
+  order?: number;
 }
 
 /** A system's own PA line ({ pa } in the payload) at this priority; silent when the payload has none. */
@@ -189,7 +192,7 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom, 
         immediateSound: immediate ? id : null,
         important: MINIMAL_PA_EVENTS.has(name),
       });
-    });
+    }, options?.order === undefined ? undefined : { order: options.order });
   }
 
   const directedOnly = ({ pa }: { pa?: PaAnnouncement | null }): PaAnnouncement | null => (state.showClosingGuidance && pa ? { ...pa, priority: 1 } : null);
@@ -202,49 +205,60 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom, 
   };
   const shoplifterChime = (kind: 'theft' | 'recovered' | 'escaped') => ({ zombie }: ShoplifterEvent): string => zombie.type?.theftSounds?.[kind] ?? 'paChime';
 
-  return {
+  const controller: AnnouncerController = {
+    // Registers every PA table with explicit EVENT_ORDER priorities so listener queue order never depends on
+    // construction order in createGame.
+    registerAll() {
+      controller.runAndFeatures();
+      controller.bossDefeated();
+      controller.bossesAndIncentives();
+      controller.sales();
+      controller.welcomeBack();
+    },
+
     // Rounds, zombie introductions and every system's own lines. Registered before the boss director and Closing Time.
     runAndFeatures() {
-      listen('secondChance', ({ status }) => (status === 'used' ? { ...feel.health.secondChance.pa } : null));
+      const order = EVENT_ORDER.DEFAULT;
+      listen('secondChance', ({ status }) => (status === 'used' ? { ...feel.health.secondChance.pa } : null), 'paChime', { order });
       listen('mascotHeadPop', ({ zombie, headshot, source, again }) => {
         const earned = source === 'melee' || (source === 'gun' && headshot);
         const mascot = zombie.type?.mascot;
         if (runFrozen() || again || zombie.noRewards || !earned || !mascot) return null;
         return { ...mascot.helmetPopLine, priority: 0 };
-      }, null);
+      }, null, { order });
       listen('mascotReclaim', ({ zombie }) => {
         const reclaim = zombie.type?.mascot?.reclaim;
         return reclaim ? { ...reclaim.line, priority: 1 } : null;
-      });
-      listen('mascotGold', () => ({ ...mascotGold.spawnLine, priority: 1 }));
-      listen('stragglers', ({ firstTime }) => (firstTime ? { ...feel.stragglers.pa } : null));
-      listen('waveEnding', () => pickPa(economy.rounds.lastShoppers.pa, random));
+      }, 'paChime', { order });
+      listen('mascotGold', () => ({ ...mascotGold.spawnLine, priority: 1 }), 'paChime', { order });
+      listen('stragglers', ({ firstTime }) => (firstTime ? { ...feel.stragglers.pa } : null), 'paChime', { order });
+      listen('waveEnding', () => pickPa(economy.rounds.lastShoppers.pa, random), 'paChime', { order });
       // A zombie type's first appearance this run (Mall Walkers, round 4). A Mascot announces the costume it came in
       // (Sir Waffles in round 10); each later costume's first appearance gets its own.
       listen('typeIntro', ({ typeId, zombie }) => {
         const intro = (zombie?.type ?? zombieTypesById[typeId])?.introBanner;
         return intro ? { ...intro, priority: 2 } : null;
-      });
+      }, 'paChime', { order });
       listen('mascotVariantIntro', ({ variant }) => {
         const intro = mascotTypesById[variant]?.introBanner;
         return intro ? { ...intro, priority: 2 } : null;
-      });
+      }, 'paChime', { order });
       // The Shoplifter (game/shoplifting.ts): a theft (with the till's grab), its recovery (a chime) and a getaway.
-      listen('shoplifterTheft', shoplifterLine('theft'), shoplifterChime('theft'), { immediate: true });
-      listen('shoplifterRecovered', shoplifterLine('recovered'), shoplifterChime('recovered'), { immediate: true });
-      listen('shoplifterEscaped', shoplifterLine('escaped'), shoplifterChime('escaped'), { immediate: false });
-      for (const name of PLAIN_PA_EVENTS) listen(name, paLine(1));
-      for (const name of CLOSING_PA_EVENTS) listen(name, directedOnly);
+      listen('shoplifterTheft', shoplifterLine('theft'), shoplifterChime('theft'), { immediate: true, order });
+      listen('shoplifterRecovered', shoplifterLine('recovered'), shoplifterChime('recovered'), { immediate: true, order });
+      listen('shoplifterEscaped', shoplifterLine('escaped'), shoplifterChime('escaped'), { immediate: false, order });
+      for (const name of PLAIN_PA_EVENTS) listen(name, paLine(1), 'paChime', { order });
+      for (const name of CLOSING_PA_EVENTS) listen(name, directedOnly, 'paChime', { order });
       // A return label issued by a ticked duty is announced like the duty itself: Directed only (Classic finds the
       // label slot by the desk).
-      listen('returnLabel', directedOnly);
-      listen('warrantyClaim', paAlways(1)); // a Platinum warranty claim (game/warranty.ts)
+      listen('returnLabel', directedOnly, 'paChime', { order });
+      listen('warrantyClaim', paAlways(1), 'paChime', { order }); // a Platinum warranty claim (game/warranty.ts)
       // An area's first opening this run (game/doorOpenings.ts): a welcome, only if no other PA line is up (ifQuiet).
-      listen('areaOpened', paLine(shutters.opening.welcome.priority));
-      listen('ritualStage', ({ pa }) => ({ ...pa, priority: 0, archiveOnly: true }), null); // (narration: quality and ready lines beat it)
+      listen('areaOpened', paLine(shutters.opening.welcome.priority), 'paChime', { order });
+      listen('ritualStage', ({ pa }) => ({ ...pa, priority: 0, archiveOnly: true }), null, { order }); // (narration: quality and ready lines beat it)
     },
 
-    // A boss's defeat banner (registered before Closing Time so the key-drop PA queues behind it).
+    // A boss's defeat banner (PA_EARLY: after PRE_PA stats/victory check, before Closing Time emits closingKeyDrop at DEFAULT).
     bossDefeated() {
       listen('bossDefeated', ({ zombie, round }) => {
         const type = zombie.type;
@@ -258,20 +272,21 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom, 
           }
         }
         return type.defeatBanner ? { ...type.defeatBanner, priority: bossTiming.introPriority } : null;
-      }, null);
+      }, null, { order: EVENT_ORDER.PA_EARLY });
     },
 
-    // A boss's spawn and phase lines, power-ups and employee incentives. Registered after Closing Time.
+    // A boss's spawn and phase lines, power-ups and employee incentives. Runs after default-order gameplay listeners (POST_PA).
     bossesAndIncentives() {
+      const order = EVENT_ORDER.POST_PA;
       listen('overtimeStart', () => (state.mode === 'bossRush' && bossRush.pa.overtime
         ? { ...bossRush.pa.overtime, priority: bossTiming.introPriority }
-        : null));
+        : null), 'paChime', { order });
       listen('bossEntranceLead', ({ ambush }) => (state.mode === 'bossRush' && ambush && bossRush.pa.fakeoutVictory
         ? { ...bossRush.pa.fakeoutVictory, priority: bossTiming.introPriority }
-        : null));
+        : null), 'paChime', { order });
       listen('bossAmbushHijack', () => (state.mode === 'bossRush' && bossRush.pa.ambushHijack
         ? { ...bossRush.pa.ambushHijack, priority: bossTiming.introPriority + 1 }
-        : null), null);
+        : null), null, { order });
       listen('bossSpawn', ({ zombie, encore }) => {
         const type = zombie.type;
         if (!type) return null;
@@ -279,26 +294,28 @@ export function createAnnouncer({ events, hud, sound, state, random = paRandom, 
           ? pickPa(type.encoreBanner, random)
           : type.introBanner;
         return banner ? { ...banner, priority: bossTiming.introPriority } : null;
-      }, ({ zombie }) => zombie.type?.introSound);
+      }, ({ zombie }) => zombie.type?.introSound, { order });
       listen('bossPhase', ({ zombie, phase }) => {
         const pa = zombie.type?.phases?.[phase];
         return pa ? { ...pa, priority: bossTiming.introPriority } : null;
-      });
-      listen('powerUpCollect', paAlways(1), ({ sound: name }) => name, { immediate: true });
-      listen('incentiveComplete', ({ text }) => ({ kicker: 'Employee incentive complete', text, priority: 1 }), 'incentiveRestock', { immediate: true });
+      }, 'paChime', { order });
+      listen('powerUpCollect', paAlways(1), ({ sound: name }) => name, { immediate: true, order });
+      listen('incentiveComplete', ({ text }) => ({ kicker: 'Employee incentive complete', text, priority: 1 }), 'incentiveRestock', { immediate: true, order });
     },
 
-    // Clock in and Flash Sales. Registered after the features and Flash Sales are built.
+    // Clock in and Flash Sales. Runs after default-order feature listeners (POST_PA).
     sales() {
-      listen('clockIn', () => pickPa(economy.rounds.clockIn.pa, random));
-      listen('flashSaleSoon', ({ pa }) => pa);
-      listen('flashSaleStart', ({ pa }) => pa);
-      listen('flashSaleEnd', ({ reason, pa }) => (reason === 'expired' || reason === 'sold' ? pa : null)); // a new run or cancelled teaser ends silently
+      const order = EVENT_ORDER.POST_PA;
+      listen('clockIn', () => pickPa(economy.rounds.clockIn.pa, random), 'paChime', { order });
+      listen('flashSaleSoon', ({ pa }) => pa, 'paChime', { order });
+      listen('flashSaleStart', ({ pa }) => pa, 'paChime', { order });
+      listen('flashSaleEnd', ({ reason, pa }) => (reason === 'expired' || reason === 'sold' ? pa : null), 'paChime', { order }); // a new run or cancelled teaser ends silently
     },
 
-    // The PA welcomes you back after a load. Registered after Save & Quit.
+    // The PA welcomes you back after a load (POST_PA: after runLoaded round banner).
     welcomeBack() {
-      listen('runLoaded', ({ round }) => ({ ...saveConfig.loadedPa, text: saveConfig.loadedPa.text.replace('{round}', String(round)), priority: 2 }));
+      listen('runLoaded', ({ round }) => ({ ...saveConfig.loadedPa, text: saveConfig.loadedPa.text.replace('{round}', String(round)), priority: 2 }), 'paChime', { order: EVENT_ORDER.POST_PA });
     },
   };
+  return controller;
 }

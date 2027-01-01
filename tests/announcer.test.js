@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createAnnouncer, pickPaLine } from '../src/game/announcer.ts';
-import { createEvents } from '../src/game/events.ts';
+import { createEvents, EVENT_ORDER } from '../src/game/events.ts';
 import { createWarranty } from '../src/game/warranty.ts';
 import { economy } from '../src/config/economy.ts';
 import { bossTiming, bossTypes } from '../src/config/bosses.ts';
@@ -399,4 +399,72 @@ test('immediate gameplay SFX play right away behind queued PA, and preempting st
   const stopsBefore = stopped.length;
   events.emit('bossSpawn', { zombie: { type: bossTypes.janitor }, round: 5, encore: false });
   assert.ok(stopped.length > stopsBefore, 'preempting banner stops prior PA voice');
+});
+
+test('registerAll preserves ordering invariants regardless of listener registration order', () => {
+  const events = createEvents();
+  const timeline = [];
+  const announcer = createAnnouncer({
+    events,
+    hud: {
+      showAnnouncement: (a) => {
+        timeline.push(['pa', a.text]);
+        return true;
+      },
+    },
+    sound: {
+      play: (name) => timeline.push(['sound', name]),
+    },
+    state: { showClosingGuidance: true },
+  });
+
+  // Register closingTime's bossDefeated emitter BEFORE announcer.registerAll().
+  events.on('bossDefeated', () => {
+    timeline.push(['closingTime', 'emitKeyDrop']);
+    events.emit('closingKeyDrop', { pa: pa('Key dropped') });
+  });
+
+  announcer.registerAll();
+
+  // Register coupled listeners AFTER announcer.registerAll() using explicit EVENT_ORDER constants.
+  events.on('closingKey', () => timeline.push(['sound', 'closingKey']), { order: EVENT_ORDER.PRE_PA });
+  events.on('closingLine', () => timeline.push(['sound', 'closingDuty']), { order: EVENT_ORDER.PRE_PA });
+  events.on('ritualCollect', () => timeline.push(['cert', 'shown']), { order: EVENT_ORDER.POST_PA });
+
+  // closingKey sound plays before PA chime.
+  timeline.length = 0;
+  events.emit('closingKey', { pa: pa('Key found') });
+  assert.deepEqual(timeline, [
+    ['sound', 'closingKey'],
+    ['pa', 'Key found'],
+    ['sound', 'paChime'],
+  ]);
+
+  // closingLine sound plays before PA chime.
+  timeline.length = 0;
+  events.emit('closingLine', { pa: pa('Line done') });
+  assert.deepEqual(timeline, [
+    ['sound', 'closingDuty'],
+    ['pa', 'Line done'],
+    ['sound', 'paChime'],
+  ]);
+
+  // bossDefeated defeat banner queues before closingTime emits closingKeyDrop.
+  timeline.length = 0;
+  events.emit('bossDefeated', { zombie: { type: bossTypes.janitor }, round: 5 });
+  assert.deepEqual(timeline, [
+    ['pa', bossTypes.janitor.defeatBanner.text],
+    ['closingTime', 'emitKeyDrop'],
+    ['pa', 'Key dropped'],
+    ['sound', 'paChime'],
+  ]);
+
+  // ritualCollect PA queues before certificate display.
+  timeline.length = 0;
+  events.emit('ritualCollect', { pa: pa('Your order is ready'), certificate: { id: 'cert' } });
+  assert.deepEqual(timeline, [
+    ['pa', 'Your order is ready'],
+    ['sound', 'paChime'],
+    ['cert', 'shown'],
+  ]);
 });

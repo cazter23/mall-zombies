@@ -56,19 +56,15 @@ import { PlayerController } from '../player/controller.ts';
 import type { PlayerTeleportTarget } from '../player/controller.ts';
 import { createPlayerHealth } from '../player/health.ts';
 import type { PlayerDeathSource, PlayerHealth } from '../player/health.ts';
-import { createEffects } from '../fx/effects.js';
-import { createContactShadows } from '../fx/contactShadows.js';
 import { createAmbience } from './ambience.ts';
 import type { AmbienceVoice } from './ambience.ts';
 import { createSoundStage } from './soundStage.ts';
 import type { SoundStage, SoundStageMap, SoundStageSound } from './soundStage.ts';
 import { createPowerUps } from './powerUps.ts';
-import type { PowerUpsController, PowerUpsSnapshot } from './powerUps.ts';
+import type { PowerUpsController, PowerUpsSnapshot, PowerUpView } from './powerUps.ts';
 import { closingTime } from '../config/closingTime.ts';
 import { createClosingTime } from './closingTime.ts';
-import type { ClosingTimeController, ClosingTimeSnapshot } from './closingTime.ts';
-import { createClosingKeyView } from '../fx/closingKeyView.js';
-import { createPowerUpView } from '../fx/powerUpView.js';
+import type { ClosingTimeController, ClosingTimeSnapshot, ClosingTimeView } from './closingTime.ts';
 import { createPlayerGun } from '../weapons/playerGun.ts';
 import type {
   PlayerGun,
@@ -97,7 +93,7 @@ import type { Zombie } from '../zombies/zombie.ts';
 import { createMascotCostumes } from './mascotCostumes.ts';
 import { createSurfaceSlows } from './surfaceSlows.ts';
 import type { SurfaceSlows } from './surfaceSlows.ts';
-import { createEvents } from './events.ts';
+import { createEvents, EVENT_ORDER } from './events.ts';
 import type { EventBus, GameEventMap, HitEvent, PaAnnouncement, RitualCertificateInfo } from './events.ts';
 import { createPricing } from './pricing.ts';
 import type { PriceVoucher, Pricing, PricingSnapshot } from './pricing.ts';
@@ -159,8 +155,8 @@ export interface GameBoutCard {
   code: string;
   theme: string;
   badge: string;
-  stamp: string;
-  overtime: boolean;
+  stamp?: string;
+  overtime?: boolean;
   glitch?: boolean;
   seconds: number;
 }
@@ -365,8 +361,34 @@ export interface GameSetModeOptions {
 
 export type GameSkinSave = ReturnType<typeof createSkinSave>;
 export type GameGuideSave = ReturnType<typeof createGuideSave>;
-export type GameEffects = ReturnType<typeof createEffects>;
-export type GameContactShadows = ReturnType<typeof createContactShadows>;
+export interface GameEffects {
+  prepare(renderer: unknown, camera: unknown, opts?: { lazyGrids?: boolean }): void;
+  stepPrepare(budgetMs?: number): unknown;
+  impact(gunId: string, origin: THREE.Vector3, worldHit: unknown): unknown;
+  refreshSurfaces(): void;
+  tracer(from: THREE.Vector3, to: THREE.Vector3, hexColor: number, options?: { width?: number; seconds?: number; flicker?: number }): void;
+  flash(point: THREE.Vector3, hexColor: number, options?: { size?: number; seconds?: number; opacity?: number }): void;
+  smoke(point: THREE.Vector3, dir: THREE.Vector3 | null | undefined, hexColor?: number, options?: { size?: number; seconds?: number; opacity?: number; speed?: number }): void;
+  splat(point: THREE.Vector3, normal: THREE.Vector3, colors: readonly number[] | undefined, count?: number, options?: { flesh?: boolean; speedScale?: number; direction?: { x: number; y: number; z: number } | null }): void;
+  confetti(point: THREE.Vector3, normal: THREE.Vector3, config: { colors: readonly number[]; count: number; speed: number; size: number }): void;
+  pool(x: number, z: number, y?: number): void;
+  readonly counts: { particles: number; pools: number; marks: number };
+  puff(point: THREE.Vector3, normal: THREE.Vector3): void;
+  clear(): void;
+  update(dt: number): void;
+}
+export interface GameContactShadows {
+  mesh?: THREE.InstancedMesh;
+  update(zombies: readonly Zombie[], alpha?: number): void;
+  clear(): void;
+  dispose(): void;
+}
+export interface CreateGameViews {
+  createEffects?: (scene: THREE.Scene, options?: { surfaces?: unknown[]; colliders?: ColliderList }) => GameEffects;
+  createContactShadows?: (scene: THREE.Scene, colliders: ColliderList) => GameContactShadows;
+  createPowerUpView?: (scene: THREE.Scene, colliders: ColliderList) => PowerUpView;
+  createClosingKeyView?: (scene: THREE.Scene) => ClosingTimeView;
+}
 export type GameAmbience = ReturnType<typeof createAmbience>;
 export type GameEquipment = ReturnType<typeof createEquipment>;
 export type GameBagDrops = ReturnType<typeof createBagDrops>;
@@ -404,6 +426,7 @@ export interface CreateGameOptions {
   debugTick?: (() => void) | null;
   onPlayerDeath?: (() => void) | null;
   saveStorage?: SaveStorage | null;
+  views?: CreateGameViews;
 }
 
 export interface GameInstance {
@@ -514,6 +537,39 @@ const isBossId = (id: string): id is BossId => Object.hasOwn(bossTypes, id);
 const isWeaponId = (id: string): id is WeaponId => Object.hasOwn(weapons, id);
 const isBoutCardKey = (id: string): id is keyof typeof bossRush.show.boutCards => Object.hasOwn(bossRush.show.boutCards, id);
 
+const noop = () => {};
+const NOOP_COUNTS = Object.freeze({ particles: 0, pools: 0, marks: 0 });
+const createNoopEffects = (): GameEffects => ({
+  prepare: noop,
+  stepPrepare: () => true,
+  impact: () => undefined,
+  refreshSurfaces: noop,
+  tracer: noop,
+  flash: noop,
+  smoke: noop,
+  splat: noop,
+  confetti: noop,
+  pool: noop,
+  counts: NOOP_COUNTS,
+  puff: noop,
+  clear: noop,
+  update: noop,
+});
+const createNoopContactShadows = (): GameContactShadows => ({
+  update: noop,
+  clear: noop,
+  dispose: noop,
+});
+const createNoopPowerUpView = (): PowerUpView => ({
+  update: noop,
+  dispose: noop,
+});
+const createNoopClosingKeyView = (): ClosingTimeView => ({
+  drop: noop,
+  remove: noop,
+  update: noop,
+});
+
 export function createGame({
   scene,
   camera,
@@ -528,7 +584,12 @@ export function createGame({
   debugTick = null,
   onPlayerDeath: afterDeath = null,
   saveStorage = undefined, // Save & Quit's slot (game/saveGame.ts): localStorage in the browser; tests pass their own
+  views = undefined,
 }: CreateGameOptions): GameInstance {
+  const createEffectsFn = views?.createEffects ?? createNoopEffects;
+  const createContactShadowsFn = views?.createContactShadows ?? createNoopContactShadows;
+  const createPowerUpViewFn = views?.createPowerUpView ?? createNoopPowerUpView;
+  const createClosingKeyViewFn = views?.createClosingKeyView ?? createNoopClosingKeyView;
   // One shared list of solid boxes: the map, debug add-ons and doors all write into it;
   // the player, zombies and bullets all read it.
   const colliders: ColliderList = [];
@@ -579,7 +640,7 @@ export function createGame({
   });
   // A player attack (gun or box cutter) hit something: announce it.
   const announceHit = (hit: PlayerGunHitEvent | MeleeHitEvent) => events.emit('hit', hit as HitEvent);
-  const effects = createEffects(scene, { surfaces: [map.group, ...(arena ? [arena.group] : [])], colliders });
+  const effects = createEffectsFn(scene, { surfaces: [map.group, ...(arena ? [arena.group] : [])], colliders });
   // Impact marks keep a list of the map's surfaces (fx/impactMarks.js): a barrier rolling up or open is when the map changes.
   for (const name of ['barrierOpening', 'barrierOpened'] as const) events.on(name, () => effects.refreshSurfaces());
   const aimAssist = createAimAssist({ player, input, shootables, colliders });
@@ -689,7 +750,7 @@ export function createGame({
   const lostFound = createLostFound({ events, state, save: guideSave }); // lost property logged for good (the same record)
   const runFrozen = () => state.over || state.winPending;
   const ambience = createAmbience({ map, player, sound, colliders });
-  const contactShadows = createContactShadows(scene, colliders);
+  const contactShadows = createContactShadowsFn(scene, colliders);
   events.on('playerDeath', () => ambience.silence());
   events.on('playerDeath', () => sound.playDeathMusic?.({ receiptAt: feel.death.resultsDelay }));
   events.on('runReset', () => sound.stopDeathMusic?.());
@@ -1010,20 +1071,40 @@ export function createGame({
     hud.showRoundBanner(round, closing.isClosingRound(round) ? closingTime.finale.banner : null);
   });
   // Closing Time's own sounds, in both run modes (Classic has no PA text): a key picked up, a checklist line ticked.
-  // (Before the PA tables: the sound plays before the chime.)
-  events.on('closingKey', () => sound.play('closingKey'));
-  events.on('closingLine', () => sound.play('closingDuty'));
-  // THE MALL PA (game/announcer.js): which event says what. Its five tables are registered at five points in this
-  // function, each where its listeners always were, because the order listeners are added is the order lines queue.
-  // (A pooled line is picked with the PA's own cosmetic random, announcer.js paRandom: never Math.random.)
+  // Explicit PRE_PA order ensures the sound plays before the PA chime.
+  events.on('closingKey', () => sound.play('closingKey'), { order: EVENT_ORDER.PRE_PA });
+  events.on('closingLine', () => sound.play('closingDuty'), { order: EVENT_ORDER.PRE_PA });
+  // THE MALL PA (game/announcer.ts): which event says what. `registerAll()` declares explicit EVENT_ORDER priorities
+  // for every table so queue ordering no longer depends on where each system is constructed below.
+  // (A pooled line is picked with the PA's own cosmetic random, announcer.ts paRandom: never Math.random.)
   const announcer = createAnnouncer({ events, hud, sound, state, runFrozen });
-  announcer.runAndFeatures();
-  events.on('ritualCollect', ({ certificate }) => hud.showCertificate(certificate)); // (after its PA line)
+  announcer.registerAll();
+  // Boss Rush Round 1 theatrical opening: gameplay owns the arrival countdown and emits 'bossRushOpeningLightUp'
+  // so fx/bossRushShow.js and game/runIntro.ts react to gameplay rather than presentation driving gameplay.
+  let openingArrivalActive = false;
+  let openingArrivalTimer = 0;
+  const clearOpeningArrival = (): void => {
+    openingArrivalActive = false;
+    openingArrivalTimer = 0;
+  };
+  events.on('roundStart', ({ round }) => {
+    if (state.mode === 'bossRush' && round === 1 && overtimeFrom === null) {
+      openingArrivalActive = true;
+      openingArrivalTimer = 0;
+    } else {
+      clearOpeningArrival();
+    }
+  });
+  events.on('runReset', clearOpeningArrival);
+  events.on('runLoaded', clearOpeningArrival);
+  events.on('overtimeStart', clearOpeningArrival);
+  events.on('playerDeath', clearOpeningArrival);
+  events.on('ritualCollect', ({ certificate }) => hud.showCertificate(certificate), { order: EVENT_ORDER.POST_PA }); // (after its PA line)
 
   powerUps = createPowerUps({
     events, player, gun, zombies, colliders, state, stats, pricing, wallet, interactions,
     areaAt: (point) => map.areaAt?.(point) ?? null, // (Store-Wide Clearance clears the area it lies in)
-    view: createPowerUpView(scene, colliders),
+    view: createPowerUpViewFn(scene, colliders),
     getRules,
   });
   configureBossVouchers({ pricing, wallet, map, gun, state });
@@ -1109,11 +1190,10 @@ export function createGame({
         && rounds.round === runRules.victoryRound && !bosses.pending && bosses.actives.length === 0) {
       onGauntletWon();
     }
-  });
-  announcer.bossDefeated(); // registered before Closing Time so the defeat banner queues before the key-drop PA
-  // Register after the defeat banner so the key-drop PA queues behind it.
+  }, { order: EVENT_ORDER.PRE_PA }); // (before PA_EARLY defeat banner so Boss Rush victory sets winPending first)
+  // Closing Time's bossDefeated listener runs at DEFAULT order (after PA_EARLY defeat banner).
   const closing = createClosingTime({
-    events, player, colliders, state, view: createClosingKeyView(scene), rounds, bosses, stats,
+    events, player, colliders, state, view: createClosingKeyViewFn(scene), rounds, bosses, stats,
     // Overtime rounds begun so far (the first overtime round is 1), from the saved `overtimeFrom`: a loaded run needs no counter.
     getOvertimeRound: () => (overtimeFrom === null ? 0 : Math.max(0, rounds.round - overtimeFrom + 1)),
   });
@@ -1123,7 +1203,6 @@ export function createGame({
   });
   events.on('roundDiscard', () => { state.machineLockdown = false; updateBossBars([]); });
   events.on('playerDeath', () => { state.machineLockdown = false; updateBossBars([]); });
-  announcer.bossesAndIncentives(); // a boss's spawn and phase lines, power-ups, employee incentives
   events.on('incentiveBurst', ({ position }) => {
     const visual = incentiveConfig.types.inventoryLiquidation;
     effects.splat(position, new Vector3(0, 1, 0), visual.splatColors, visual.splatCount);
@@ -1191,8 +1270,6 @@ export function createGame({
   });
 
   events.on('runReset', debugCommands.clearSkinOverrides);
-
-  announcer.sales(); // Clock in and Flash Sales
 
   // PLAY AGAIN: every system that holds per-run state, put back in this order. A new system with
   // run state = one line here. (tests/fullRun.test.js plays a messy run, resets, and checks the game
@@ -1416,7 +1493,6 @@ export function createGame({
   events.on('roundStart', () => saveGame.markRoundStart()); // (the snapshot waits for the end of the tick: see update)
   // Stay for overtime in a break restarts the break without a 'roundStart': snapshot again, so a save there keeps the win.
   events.on('overtimeStart', () => saveGame.markRoundStart());
-  announcer.welcomeBack(); // the PA welcomes you back after a load
 
   let vaultPromptVisible = false;
   let shownVoucher: PriceVoucher | null | undefined; // the boss voucher the HUD was last told about (undefined: not told yet)
@@ -1495,6 +1571,19 @@ export function createGame({
     // Rounds pause while you're off in the debug test range (zombies can't reach you there), or once a gauntlet victory is pending.
     const inMall = !arena?.contains(player.position);
     if (!state.over && !state.winPending) {
+      if (openingArrivalActive) {
+        openingArrivalTimer += dt;
+        const os = bossRush.show.openingShow;
+        if (openingArrivalTimer >= os.arrivalSeconds) {
+          openingArrivalActive = false;
+          let cardShown = false;
+          if (hud.showBoutCard && os.card) {
+            hud.showBoutCard(os.card);
+            cardShown = true;
+          }
+          events.emit('bossRushOpeningLightUp', { card: os.card, cardShown });
+        }
+      }
       bosses.update(dt, inMall);
       if (inMall) clockIn.update(dt, !inMenu); // before the rounds: a finished hold shortens this tick's break
       if (inMall) {

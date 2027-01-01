@@ -126,9 +126,9 @@ export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): Ha
   for (const vat of cfg.vatCenters) {
     for (let i = 0; i < vb.perVat; i++) {
       vatSpots.push({
-        x: vat.x + ((i + 0.5) / vb.perVat - 0.5) * cfg.vatSize.width * 0.85,
-        z: vat.z + (((i * 7) % vb.perVat) / vb.perVat - 0.5) * cfg.vatSize.depth * 0.7,
-        phase: (i * 0.37) % 1,
+        x: vat.x + ((i + 0.5) / vb.perVat - 0.5) * cfg.vatSize.width * vb.spreadX,
+        z: vat.z + (((i * vb.zStep) % vb.perVat) / vb.perVat - 0.5) * cfg.vatSize.depth * vb.spreadZ,
+        phase: (i * vb.phaseStep) % 1,
       });
     }
   }
@@ -155,7 +155,7 @@ export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): Ha
     vatSpots.forEach((spot, i) => {
       const t = (time * vb.hz + spot.phase) % 1;
       dummy.position.set(spot.x, vb.y + t * vb.rise, spot.z);
-      dummy.rotation.set(t * 3, t * 5, 0);
+      dummy.rotation.set(t * vb.spinX, t * vb.spinZ, 0);
       const s = Math.sin(t * Math.PI);
       dummy.scale.set(s, s, s);
       dummy.updateMatrix();
@@ -166,28 +166,30 @@ export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): Ha
 
   const targetVec = new THREE.Vector3();
   // Each short pulse launches a pair of coherent jets that break up near impact.
+  const jc = cfg.jets;
   const oil = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
-    new THREE.MeshBasicMaterial(), nozzles.length * 32);
+    new THREE.MeshBasicMaterial(), nozzles.length * jc.perNozzle);
   oil.frustumCulled = false;
   fieldGroup.add(oil);
   const bead = new THREE.Object3D();
   const tint = new THREE.Color();
-  for (let i = 0; i < oil.count; i++) oil.setColorAt(i, tint.setHex([0xf39219, 0xffc343, 0xda6809][i % 3]));
+  for (let i = 0; i < oil.count; i++) oil.setColorAt(i, tint.setHex(jc.colors[i % jc.colors.length]));
   let time = 0;
   function animateJets(): void {
     const beat = Math.floor(time / cfg.pulseInterval);
     const phase = time / cfg.pulseInterval - beat;
     for (let i = 0; i < oil.count; i++) {
-      const nozzle = nozzles[Math.floor(i / 32)];
-      const t = (phase - (i % 32) * .012) / .62;
+      const nozzleIndex = Math.floor(i / jc.perNozzle);
+      const nozzle = nozzles[nozzleIndex];
+      const t = (phase - (i % jc.perNozzle) * jc.stagger) / jc.travelPhase;
       const scatter = t * t;
-      const endX = centerX + Math.sin(beat * 2.3 + Math.floor(i / 32) * 3) * spanX * .37;
-      const endZ = minZ + spanZ * (.78 + .12 * Math.cos(beat + Math.floor(i / 32)));
-      bead.position.set(nozzle.x + (endX - nozzle.x) * t + scatter * Math.sin(i * 7) * .38,
-        nozzle.y * (1 - t) + 4 * cfg.jetArcHeight * t * (1 - t),
-        nozzle.z + (endZ - nozzle.z) * t + scatter * Math.sin(i * 11) * .35);
-      const size = t < 0 || t > 1 ? 0 : (beat === 0 ? .116 : .078) * (1 - .6 * t);
-      bead.scale.set(size, size, size * (2.3 - t));
+      const endX = centerX + Math.sin(beat * jc.sweepSpeed + nozzleIndex * jc.sweepNozzlePhase) * spanX * jc.sweepSpan;
+      const endZ = minZ + spanZ * (jc.endDepth + jc.endDepthWobble * Math.cos(beat + nozzleIndex));
+      bead.position.set(nozzle.x + (endX - nozzle.x) * t + scatter * Math.sin(i * jc.scatterXSeed) * jc.scatterX,
+        nozzle.y * (1 - t) + jc.arcFactor * cfg.jetArcHeight * t * (1 - t),
+        nozzle.z + (endZ - nozzle.z) * t + scatter * Math.sin(i * jc.scatterZSeed) * jc.scatterZ);
+      const size = t < 0 || t > 1 ? 0 : (beat === 0 ? jc.burstSize : jc.pulseSize) * (1 - jc.shrink * t);
+      bead.scale.set(size, size, size * (jc.stretch - t));
       bead.updateMatrix();
       oil.setMatrixAt(i, bead.matrix);
     }
@@ -267,11 +269,11 @@ export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): Ha
       }
     },
     onCooldown(age) {
-      floorSlick.visible = age < 1.35;
-      slickMat.opacity = .48 * Math.max(0, 1 - age / 1.35);
+      floorSlick.visible = age < cfg.residueSeconds;
+      slickMat.opacity = cfg.residueOpacity * Math.max(0, 1 - age / cfg.residueSeconds);
     },
     onStop() {
-      slickMat.opacity = .48;
+      slickMat.opacity = cfg.residueOpacity;
       fieldGroup.visible = false;
     },
   });

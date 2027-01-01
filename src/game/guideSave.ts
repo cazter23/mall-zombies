@@ -4,6 +4,7 @@
 // write (a page gaining a paragraph, a run ending, Save & Quit, the page closing), never once per kill.
 import { guideStorage, guideEntry, incentiveEntry } from '../config/guide.ts';
 import { lostItem } from '../config/lostFound.ts';
+import { getDefaultStorage } from '../core/storage.ts';
 
 /** The storage seam guideSave writes through (localStorage in the browser, a fake in tests). */
 export interface GuideSaveStorage {
@@ -99,7 +100,7 @@ export function createGuideSave({ storage, key = guideStorage.key }: GuideSaveOp
   }
 
   try {
-    if (storage === undefined) storage = globalThis.localStorage;
+    if (storage === undefined) storage = getDefaultStorage();
     data = read();
   } catch { /* missing, corrupt or blocked storage starts in memory */ }
 

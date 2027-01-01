@@ -147,6 +147,43 @@ export interface HazardGlowConfig {
   cornerNodeSize: number;
 }
 
+export interface FountainCrawlConfig {
+  rays: number;
+  segments: number;
+  layers: number;
+  innerRadius: number;
+  turnSpeed: number;
+  angleJitter: number;
+  jitterPhaseStep: number;
+  jitterTimeSteps: number;
+  y: number;
+  haloWidth: number;
+  coreWidth: number;
+  gap: number;
+  haloBrightness: number;
+}
+
+export interface FryerJetsConfig {
+  perNozzle: number;
+  colors: number[];
+  stagger: number;
+  travelPhase: number;
+  sweepSpeed: number;
+  sweepNozzlePhase: number;
+  sweepSpan: number;
+  endDepth: number;
+  endDepthWobble: number;
+  scatterX: number;
+  scatterXSeed: number;
+  scatterZ: number;
+  scatterZSeed: number;
+  arcFactor: number;
+  burstSize: number;
+  pulseSize: number;
+  shrink: number;
+  stretch: number;
+}
+
 export interface HazardEntryConfig {
   id: string;
   zone: string;
@@ -228,6 +265,7 @@ export interface HazardEntryConfig {
   arcForkLength?: number;
   idleArcCount?: number;
   idleArcTurn?: { base: number; random: number };
+  crawl?: FountainCrawlConfig;
   slickEdgeColor?: number;
   waveColor?: number;
   slickOpacity?: number;
@@ -242,9 +280,12 @@ export interface HazardEntryConfig {
   nozzlePositions?: HazardPointConfig[];
   nozzleSize?: HazardSize3Config;
   floorBubbles?: { count: number; color: number; minSize: number; maxSize: number; seconds: number; y: number; segments: number };
-  vatBubbles?: { perVat: number; color: number; size: number; rise: number; hz: number; y: number };
+  vatBubbles?: { perVat: number; color: number; size: number; rise: number; hz: number; y: number; spreadX: number; spreadZ: number; zStep: number; phaseStep: number; spinX: number; spinZ: number };
   steam?: { colors: number[]; perVat: number; onApron: number };
   jetArcHeight?: number;
+  jets?: FryerJetsConfig;
+  residueSeconds?: number;
+  residueOpacity?: number;
   idleJetCount?: number;
   head?: { stemRadius: number; deflectorRadius: number; deflectorHeight: number; segments: number; color: number; sprayColor: number };
   rain?: { perHead: number; width: number; length: number; color: number; opacity: number; fallSeconds: number; minSpread: number; maxSpread: number; floorY: number };
@@ -297,14 +338,14 @@ export type FountainHazardConfig = HazardEntryConfig & Required<Pick<HazardEntry
   | 'waterGlowOpacity' | 'glow' | 'jetGlowOpacity' | 'cornerPostY' | 'arcOriginY' | 'arcSegments' | 'arcJitter'
   | 'arcForkLength' | 'shimmer' | 'jetFlicker' | 'flashRadius' | 'flashDuration' | 'idleArcCount' | 'idleArcTurn'
   | 'idleSparkCount' | 'hitSparkColors' | 'hitSparkCount' | 'zombieTargetYOffset' | 'hitFlashRadius' | 'hitFlashDuration'
-  | 'openingSurge' | 'slowDuration' | 'slowFactor' | 'zombieDamage'>>;
+  | 'openingSurge' | 'slowDuration' | 'slowFactor' | 'zombieDamage' | 'maxHeight' | 'crawl'>>;
 
 export type FryerHazardConfig = HazardEntryConfig & Required<Pick<HazardEntryConfig,
   'bounds' | 'maxHeight' | 'zombieDamage' | 'burstDamage' | 'slipDuration' | 'slipDrag' | 'slickOpacity'
   | 'slickEdgeColor' | 'edgeOpacity' | 'edgeY' | 'waveY' | 'edgeWidth' | 'vatGlowOpacity' | 'vatCenters' | 'vatSize'
-  | 'nozzlePositions' | 'nozzleSize' | 'floorBubbles' | 'vatBubbles' | 'steam' | 'jetArcHeight' | 'idleJetCount'
+  | 'nozzlePositions' | 'nozzleSize' | 'floorBubbles' | 'vatBubbles' | 'steam' | 'jetArcHeight' | 'jets' | 'idleJetCount'
   | 'zombieTargetYOffset' | 'hitSparkColors' | 'hitSparkCount' | 'idleSparkCount' | 'flashRadius' | 'flashDuration'
-  | 'hitFlashRadius' | 'hitFlashDuration' | 'slickY' | 'simmer'>>;
+  | 'hitFlashRadius' | 'hitFlashDuration' | 'slickY' | 'simmer' | 'residueSeconds' | 'residueOpacity'>>;
 
 export type SprinklerHazardConfig = HazardEntryConfig & Required<Pick<HazardEntryConfig,
   'bounds' | 'maxHeight' | 'zombieDamage' | 'slowDuration' | 'slowFactor' | 'slowKind' | 'vulnerableDuration'
@@ -465,6 +506,7 @@ export const hazards: HazardsConfig = {
     center: { x: 20, y: 1.06, z: 18.6 },
     radius: 7.0,
     innerRadius: 2.6,
+    maxHeight: 1.2,
     durationSeconds: 8,
     cooldownSeconds: 25,
     pulseInterval: 0.4,
@@ -521,6 +563,22 @@ export const hazards: HazardsConfig = {
     arcForkLength: 0.75,
     idleArcCount: 3,
     idleArcTurn: { base: 2.15, random: 0.4 }, // radians the next ambient arc moves round the ring
+    // Crawling floor discharge arcs (instanced strips): one per ray segment and layer.
+    crawl: {
+      rays: 6,
+      segments: 10,
+      layers: 2,
+      innerRadius: 3,
+      turnSpeed: 0.55,
+      angleJitter: 0.055,
+      jitterPhaseStep: 41,
+      jitterTimeSteps: 12,
+      y: 0.052,
+      haloWidth: 0.112,
+      coreWidth: 0.026,
+      gap: 0.014,
+      haloBrightness: 0.33,
+    },
     hitSparkColors: [0x6cf6ff, 0xffffff, 0xffd23f],
     hitSparkCount: 10,
     idleSparkCount: 4,
@@ -586,9 +644,31 @@ export const hazards: HazardsConfig = {
     nozzleSize: { width: 0.22, height: 0.12, depth: 0.14 },
     // Bubbles that swell and pop all over the slick, and boil in the vats (one instanced mesh each: one draw call).
     floorBubbles: { count: 26, color: 0xffcf5c, minSize: 0.06, maxSize: 0.2, seconds: 0.75, y: 0.045, segments: 10 },
-    vatBubbles: { perVat: 7, color: 0xffe9a8, size: 0.05, rise: 0.09, hz: 2.6, y: 0.95 },
+    vatBubbles: { perVat: 7, color: 0xffe9a8, size: 0.05, rise: 0.09, hz: 2.6, y: 0.95, spreadX: 0.85, spreadZ: 0.7, zStep: 7, phaseStep: 0.37, spinX: 3, spinZ: 5 },
     steam: { colors: [0xf4f1ea, 0xd9d3c9, 0xfff6e0], perVat: 5, onApron: 2 }, // puffs per pulse
     jetArcHeight: 0.55,
+    jets: {
+      perNozzle: 32,
+      colors: [0xf39219, 0xffc343, 0xda6809],
+      stagger: 0.012,
+      travelPhase: 0.62,
+      sweepSpeed: 2.3,
+      sweepNozzlePhase: 3,
+      sweepSpan: 0.37,
+      endDepth: 0.78,
+      endDepthWobble: 0.12,
+      scatterX: 0.38,
+      scatterXSeed: 7,
+      scatterZ: 0.35,
+      scatterZSeed: 11,
+      arcFactor: 4,
+      burstSize: 0.116,
+      pulseSize: 0.078,
+      shrink: 0.6,
+      stretch: 2.3,
+    },
+    residueSeconds: 1.35,
+    residueOpacity: 0.48,
     idleJetCount: 3,
     zombieTargetYOffset: 0.85,
     hitSparkColors: [0xff8a1f, 0xffd24a, 0xff4d1f],

@@ -9,6 +9,7 @@
 import { CAREER_STATS_VERSION, PREVIOUS_CAREER_STATS_VERSION, RECENT_RUN_LIMIT, ACCURACY_RECORD_MIN_SHOTS } from '../config/careerStats.ts';
 import { arenas, arenaById } from '../config/arenas.ts';
 import { bossRush } from '../config/bossRush.ts';
+import { getDefaultStorage } from '../core/storage.ts';
 
 export const CAREER_STATS_KEY = 'sunsetGalleria.careerStats';
 export { CAREER_STATS_VERSION, RECENT_RUN_LIMIT, ACCURACY_RECORD_MIN_SHOTS };
@@ -288,7 +289,7 @@ export function createCareerStats({ storage, key = CAREER_STATS_KEY, now = () =>
   // older data is replaced by a blank ledger at the next save, as before.)
   let newerSave = false;
   try {
-    targetStorage ??= globalThis.localStorage;
+    targetStorage ??= getDefaultStorage();
     const raw: unknown = JSON.parse(targetStorage?.getItem(key) ?? 'null');
     newerSave = isRecord(raw) && typeof raw.version === 'number' && Number.isFinite(raw.version) && raw.version > CAREER_STATS_VERSION;
     data = normalize(raw);

@@ -1,5 +1,6 @@
 // Quiet anomalies inside inaccessible shops. No combat, collision or global lighting changes.
 export const retailUnease = {
+  feedWidth: 256, feedHeight: 128, silhouetteDrift: .2,
   range: 15, seenDot: .65, hiddenDot: -.2, awaySeconds: 3,
   headCooldown: 95, headAngle: -.7, feedSeconds: 75,
   silhouetteSeconds: 140, silhouetteDuration: 1.8, silhouetteMinRange: 7,

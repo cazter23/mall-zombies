@@ -6,7 +6,7 @@
 //
 //   const off = events.on('kill', ({ zombie }) => ...)   // returns an unsubscribe function
 //   events.emit('kill', { zombie, ... })
-// Listeners run in the order they were added, immediately, on the emitting tick.
+// Listeners run in ascending `order` (default 0; equal orders keep insertion order), immediately, on the emitting tick.
 //
 // THE EVENTS (payloads):
 //   'shot'        shot (including weaponId)              a gun fired (hitscan result): one per shot = one per staple /
@@ -110,7 +110,7 @@
 //                                                        pre-spawn blackout/spotlight build-up (or ambush fakeout) began (game/bossDirector.ts)
 //   'bossAmbushHijack' { id, round, position }           broadcast hijack fired mid-lead on a secret Boss Rush ambush round (game/bossDirector.ts)
 //   'bossEntranceDone' { zombie, round }                 a boss's Grand Entrance intro pose finished (game/bossDirector.ts)
-//   'bossRushOpeningLightUp' { card, cardShown }         Boss Rush stage opening title card & marquee light-up beat (fx/bossRushShow.js)
+//   'bossRushOpeningLightUp' { card, cardShown }         Boss Rush stage opening title card & marquee light-up beat (game/createGame.ts)
 //   'bossSpawn'   { zombie, round, encore, boutIndex?, boutTotal?, displayBoutTotal?, secretAmbush?, overtime?, duoIds?, spawnedIndex? }
 //                                                        a scheduled or debug-summoned boss entered the wave
 //   'bossPhase'   { zombie, phase, round }               an encounter mechanic began (Janitor: wetFloor)
@@ -1144,9 +1144,27 @@ export interface GameEventMap {
 
 export type GameEventName = keyof GameEventMap;
 
+/** Named execution-order buckets for `events.on(event, fn, { order })` (ascending; lower runs first). */
+export const EVENT_ORDER = {
+  /** Pre-PA sound cues and state updates that must run before announcer listeners. */
+  PRE_PA: -20,
+  /** Early PA lines that must queue before default-order listeners emit follow-up events. */
+  PA_EARLY: -10,
+  /** Default order for listeners registered without an explicit `order`. */
+  DEFAULT: 0,
+  /** Post-PA presentation and secondary announcer listeners that run after default-order listeners. */
+  POST_PA: 10,
+} as const;
+
+/** Optional configuration for `EventBus.on`. */
+export interface EventListenerOptions {
+  /** Execution order relative to other listeners for the same event (lower runs first; default `0`). Equal orders preserve insertion order. */
+  order?: number;
+}
+
 /** Synchronous gameplay event bus returned by `createEvents()`. */
 export interface EventBus<Events extends object = GameEventMap> {
-  on<K extends keyof Events>(event: K, fn: (payload: Events[K]) => void): () => void;
+  on<K extends keyof Events>(event: K, fn: (payload: Events[K]) => void, options?: EventListenerOptions): () => void;
 
   emit<K extends keyof Events>(
     event: K,
@@ -1159,17 +1177,34 @@ export interface EventBus<Events extends object = GameEventMap> {
 
 type AnyListener = (payload: any) => void;
 
-export function createEvents<Events extends object = GameEventMap>(): EventBus<Events> {
-  const listeners = new Map<PropertyKey, AnyListener[]>(); // name -> [fn]
+interface ListenerEntry {
+  fn: AnyListener;
+  order: number;
+}
 
-  function on<K extends keyof Events>(event: K, fn: (payload: Events[K]) => void): () => void {
-    if (!listeners.has(event)) listeners.set(event, []);
-    listeners.get(event)!.push(fn);
+export function createEvents<Events extends object = GameEventMap>(): EventBus<Events> {
+  const listeners = new Map<PropertyKey, ListenerEntry[]>(); // name -> sorted [{ fn, order }]
+
+  function on<K extends keyof Events>(
+    event: K,
+    fn: (payload: Events[K]) => void,
+    options?: EventListenerOptions,
+  ): () => void {
+    const order = options?.order ?? EVENT_ORDER.DEFAULT;
+    let list = listeners.get(event);
+    if (!list) {
+      list = [];
+      listeners.set(event, list);
+    }
+    const entry: ListenerEntry = { fn, order };
+    const insertAt = list.findIndex((existing) => existing.order > order);
+    if (insertAt === -1) list.push(entry);
+    else list.splice(insertAt, 0, entry);
     return () => {
-      const list = listeners.get(event);
-      if (!list) return;
-      const i = list.indexOf(fn);
-      if (i !== -1) list.splice(i, 1);
+      const current = listeners.get(event);
+      if (!current) return;
+      const i = current.indexOf(entry);
+      if (i !== -1) current.splice(i, 1);
     };
   }
 
@@ -1181,7 +1216,7 @@ export function createEvents<Events extends object = GameEventMap>(): EventBus<E
     if (!list) return;
     const payload = args.length > 0 && args[0] !== undefined ? args[0] : {};
     // A copy, so a listener that unsubscribes (or subscribes) mid-emit doesn't skip anyone.
-    for (const fn of [...list]) fn(payload);
+    for (const entry of [...list]) entry.fn(payload);
   }
 
   /** How many listeners an event has (for tests / debugging). */

@@ -23,6 +23,10 @@ globalThis.document.addEventListener ??= noop;
 globalThis.window ??= { addEventListener: noop };
 
 const { createGame } = await import('../../src/game/createGame.ts');
+const { createEffects } = await import('../../src/fx/effects.js');
+const { createContactShadows } = await import('../../src/fx/contactShadows.js');
+const { createPowerUpView } = await import('../../src/fx/powerUpView.js');
+const { createClosingKeyView } = await import('../../src/fx/closingKeyView.js');
 const { PRICE_CATEGORIES } = await import('../../src/game/pricing.ts');
 const { Input } = await import('../../src/core/input.ts');
 
@@ -51,6 +55,7 @@ export function headlessGame(options = {}) {
     hud,
     sound,
     viewmodel,
+    views: { createEffects, createContactShadows, createPowerUpView, createClosingKeyView },
     ...options,
   });
   g.state.forceRun = true; // play without pointer lock

@@ -2,6 +2,7 @@
 // game/challengeCatalog.ts; one the catalogue no longer knows is kept in storage but skipped by whoever reads it. Inject storage in Node; the
 // browser supplies localStorage. Written on every change (a pin is a menu click, not a kill). A NEWER version in storage is left untouched.
 import { challengeBoard } from '../config/challengeBoard.ts';
+import { getDefaultStorage } from '../core/storage.ts';
 
 const { key: storageKey, version } = challengeBoard.storage;
 
@@ -34,7 +35,7 @@ export function createChallengePins({ storage, key = storageKey }: ChallengePins
   let ids: string[] = [];
   let newer = false;
   try {
-    if (storage === undefined) storage = globalThis.localStorage;
+    if (storage === undefined) storage = getDefaultStorage();
     const raw: unknown = JSON.parse(storage?.getItem(key) ?? 'null');
     if (isRecord(raw) && typeof raw.version === 'number' && Number.isFinite(raw.version) && raw.version > version) newer = true;
     else if (isRecord(raw) && raw.version === version && Array.isArray(raw.pins)) {

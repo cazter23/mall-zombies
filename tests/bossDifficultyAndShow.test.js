@@ -424,18 +424,15 @@ test('Boss Rush PA discipline: silences mall chatter, replaces stale boss lines 
   assert.equal(g.stragglers.active, false, 'stragglers never activates in Boss Rush');
 });
 
-test('Boss Rush Round 1 introduction: calm arrival -> theatrical light-up, bulb-by-bulb marquee, Opening Title Card, and delayed intermission music', (t) => {
+test('Boss Rush Round 1 introduction: calm arrival -> gameplay emits light-up, bulb-by-bulb marquee, Opening Title Card, and delayed intermission music', (t) => {
   const { g, hud, scene, tick } = fixture(t, { mode: 'bossRush' });
   const played = [];
   const sound = { play: (name) => played.push(name) };
-  const show = createBossRushShow({ scene, map: g.map, effects: g.effects, events: g.events, state: g.state, sound, rounds: g.rounds, getRules: () => g.rules, doc: null });
-  const offIntro = wireRunIntro({
-    events: g.events,
-    hud,
-    sound,
-    modeLine: () => (g.state.mode === 'bossRush' ? bossRush.pa.intro : null),
-  });
-  t.after(() => { offIntro(); show.dispose(); });
+  const lightUpEvents = [];
+  const offLightUp = g.events.on('bossRushOpeningLightUp', (payload) => lightUpEvents.push(payload));
+  const offIntro = wireRunIntro({ events: g.events, hud, sound, modeLine: () => bossRush.pa.intro });
+  const show = createBossRushShow({ scene, map: g.map, effects: g.effects, events: g.events, state: g.state, sound, hud, rounds: g.rounds, getRules: () => g.rules, doc: null });
+  t.after(() => { offIntro(); offLightUp(); show.dispose(); });
 
   hud.calls.length = 0;
   // First game tick starts Round 1 and emits roundStart { round: 1 }.
@@ -453,18 +450,29 @@ test('Boss Rush Round 1 introduction: calm arrival -> theatrical light-up, bulb-
   assert.deepEqual(show.getStageMood(), bossRush.show.stageGrades.arrival, 'warm after-hours arrival lighting active');
   assert.ok(show.searchlights.every((sl) => !sl.pivot.visible), 'searchlights remain off during calm arrival');
   assert.equal(show.openingLitBulbs, 0, 'marquee bulbs stay dark during arrival');
+  assert.equal(lightUpEvents.length, 0, 'bossRushOpeningLightUp waits for gameplay arrival countdown');
   assert.equal(hud.calls.filter(([m]) => m === 'showBoutCard').length, 0, 'Opening Title Card waits for light-up');
   assert.equal(hud.calls.filter(([m]) => m === 'showAnnouncement').length, 0, 'Management Review PA waits for light-up');
 
-  // Phase 2 (~1.8 s): Theatrical light-up triggers — lights dim to midnight velvet, Opening Title Card slams in, bulbs light up one by one.
-  show.update(1.75); // total ~1.85 s
+  // Advancing bossRushShow alone does NOT emit bossRushOpeningLightUp or drive gameplay state.
+  show.update(2.0);
+  assert.equal(show.openingPhase, 'arrival', 'presentation does not advance arrival into lightUp without gameplay event');
+  assert.equal(show.openingLitBulbs, 0, 'marquee stays dark until gameplay emits bossRushOpeningLightUp');
+  assert.equal(lightUpEvents.length, 0, 'bossRushShow never emits bossRushOpeningLightUp');
+  assert.equal(hud.calls.filter(([m]) => m === 'showBoutCard').length, 0, 'bossRushShow never calls hud.showBoutCard');
+
+  // Phase 2 (~1.8 s of gameplay ticks): gameplay emits bossRushOpeningLightUp -> lights dim, card slams in, bulbs light up.
+  tick(Math.ceil((bossRush.show.openingShow.arrivalSeconds + 0.05) / dt));
+  show.update(0.1);
+  assert.equal(lightUpEvents.length, 1, 'gameplay emits bossRushOpeningLightUp once');
+  assert.deepEqual(lightUpEvents[0], { card: bossRush.show.openingShow.card, cardShown: true });
   assert.equal(show.openingPhase, 'lightUp');
   assert.deepEqual(show.getStageMood(), bossRush.show.stageGrades.intermission, 'Atrium shifts to midnight velvet stage mood');
   assert.equal(show.openingLitBulbs, 1, 'first marquee bulb (MURRAY) lights up first');
   assert.ok(show.searchlights.every((sl) => sl.pivot.visible), 'searchlights sweep up during theatrical light-up');
 
   const openingCards = hud.calls.filter(([m]) => m === 'showBoutCard').map(([, card]) => card);
-  assert.equal(openingCards.length, 1, 'Opening Title Card slams in via hud.showBoutCard');
+  assert.equal(openingCards.length, 1, 'Opening Title Card slams in via hud.showBoutCard exactly once');
   assert.equal(openingCards[0].kicker, 'SUNSET GALLERIA · AFTER HOURS');
   assert.equal(openingCards[0].title, 'MANAGEMENT REVIEW');
   assert.equal(openingCards[0].subtitle, '5 SENIOR STAFF · 1 SEALED ATRIUM · GEAR UP FOR BOUT 01');
@@ -474,19 +482,19 @@ test('Boss Rush Round 1 introduction: calm arrival -> theatrical light-up, bulb-
   assert.equal(introAnnouncements[0].kicker, bossRush.pa.intro.kicker);
 
   // Bulb-by-bulb progression across the marquee (MURRAY -> KETTLE -> DENNIS -> SKYLAR -> LORRAINE).
-  show.update(0.5); // ~2.35 s -> 3 bulbs lit
+  show.update(0.41); // ~2.31 s -> 3 bulbs lit
   assert.equal(show.openingLitBulbs, 3, 'marquee lights up bulb-by-bulb');
   assert.equal(show.inOpening, true, 'music stays held until after marquee light-up beat');
 
   // Phase 3 (>= 3.0 s): Intermission music fades/starts in and light-up completes.
-  show.update(0.8); // ~3.15 s -> >= musicAt (3.0 s)
+  show.update(0.8); // ~3.11 s -> >= musicAt (3.0 s)
   assert.equal(show.inOpening, false, 'opening hold releases after ~3.0 s');
   assert.deepEqual(
     selectScoreTrack({ mode: 'bossRush', running: true, round: 1, inBreak: true, inOpening: show.inOpening }),
     { trackId: 'bossRushIntermission', synthFallback: false },
     'bossRushIntermission starts after the arrival & light-up beat',
   );
-  show.update(0.3); // ~3.45 s -> opening sequence finished
+  show.update(0.3); // ~3.41 s -> opening sequence finished
   assert.equal(show.openingPhase, 'none');
   assert.equal(show.openingLitBulbs, bossRush.show.marquee.slots.length);
 });

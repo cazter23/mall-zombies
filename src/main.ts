@@ -77,6 +77,10 @@ import { createThrowableView } from './fx/throwableView.js';
 import { createKioskSpectacle } from './fx/kioskSpectacle.js';
 import { createVanLights } from './fx/vanLights.js';
 import { createBossRushShow } from './fx/bossRushShow.js';
+import { createEffects } from './fx/effects.js';
+import { createContactShadows } from './fx/contactShadows.js';
+import { createPowerUpView } from './fx/powerUpView.js';
+import { createClosingKeyView } from './fx/closingKeyView.js';
 import { closingTime } from './config/closingTime.ts';
 import { arenas as arenaConfig, arenaById } from './config/arenas.ts';
 import { bossRush } from './config/bossRush.ts';
@@ -206,6 +210,7 @@ const g = createGame({
     sound.stopPA?.();
     if (document.pointerLockElement) document.exitPointerLock();
   },
+  views: { createEffects, createContactShadows, createPowerUpView, createClosingKeyView },
 });
 scene.add(viewmodel.worldLight); // the muzzle flash lights up the room
 const { state: game, death, map, player, gun, melee, zombies, rounds, health, wallet, effects, aimAssist, interactions, pricing, flashSales } = g;

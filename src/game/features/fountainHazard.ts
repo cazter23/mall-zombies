@@ -129,26 +129,28 @@ export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext):
   }
 
   // Jagged floor discharges with a wider blue halo beneath each white filament.
+  const crawlCfg = cfg.crawl;
   const arcs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 120);
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    crawlCfg.rays * crawlCfg.segments * crawlCfg.layers);
   arcs.frustumCulled = false;
   fieldGroup.add(arcs);
   const segment = new THREE.Object3D();
-  const core = new THREE.Color(cfg.arcCoreColor), halo = new THREE.Color(cfg.arcColor).multiplyScalar(.33);
+  const core = new THREE.Color(cfg.arcCoreColor), halo = new THREE.Color(cfg.arcColor).multiplyScalar(crawlCfg.haloBrightness);
   for (let i = 0; i < arcs.count; i++) arcs.setColorAt(i, i % 2 ? core : halo);
   function crawl(time: number): void {
     let index = 0;
-    for (let ray = 0; ray < 6; ray++) {
-      const a = ray * Math.PI / 3 + time * .55;
-      let x = fx + Math.cos(a) * 3, z = fz + Math.sin(a) * 3;
-      for (let i = 1; i <= 10; i++) {
-        const d = 3 + (cfg.radius - 3) * i / 10;
-        const angle = a + .055 * Math.sin(i * 41 + ray + Math.floor(time * 12));
+    for (let ray = 0; ray < crawlCfg.rays; ray++) {
+      const a = ray * (Math.PI * 2) / crawlCfg.rays + time * crawlCfg.turnSpeed;
+      let x = fx + Math.cos(a) * crawlCfg.innerRadius, z = fz + Math.sin(a) * crawlCfg.innerRadius;
+      for (let i = 1; i <= crawlCfg.segments; i++) {
+        const d = crawlCfg.innerRadius + (cfg.radius - crawlCfg.innerRadius) * i / crawlCfg.segments;
+        const angle = a + crawlCfg.angleJitter * Math.sin(i * crawlCfg.jitterPhaseStep + ray + Math.floor(time * crawlCfg.jitterTimeSteps));
         const nx = fx + Math.cos(angle) * d, nz = fz + Math.sin(angle) * d;
-        segment.position.set((x + nx) / 2, .052, (z + nz) / 2);
+        segment.position.set((x + nx) / 2, crawlCfg.y, (z + nz) / 2);
         segment.rotation.set(-Math.PI / 2, 0, Math.atan2(z - nz, nx - x));
-        for (let layer = 0; layer < 2; layer++) {
-          segment.scale.set(Math.hypot(nx - x, nz - z) + .014, layer ? .026 : .112, 1);
+        for (let layer = 0; layer < crawlCfg.layers; layer++) {
+          segment.scale.set(Math.hypot(nx - x, nz - z) + crawlCfg.gap, layer ? crawlCfg.coreWidth : crawlCfg.haloWidth, 1);
           segment.updateMatrix();
           arcs.setMatrixAt(index++, segment.matrix);
         }
@@ -212,7 +214,7 @@ export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext):
   }
 
   function isInside(pos: THREE.Vector3 | null | undefined): boolean {
-    if (!pos || Math.abs(pos.y) > 1.2) return false;
+    if (!pos || Math.abs(pos.y) > cfg.maxHeight) return false;
     return Math.hypot(pos.x - fx, pos.z - fz) <= cfg.radius;
   }
 

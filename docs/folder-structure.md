@@ -222,6 +222,8 @@ src/                    The game. Everything the browser loads starts at boot.js
                         opens never steps); UI_ACTIONS (ui*) / GAME_MENU_ACTIONS (menu*); spatialStep(rects, from, dx, dy).
     spring.ts           createSpring / createSpring3: damped springs back to 0 (exact solution, frame-rate independent). kick(peak) (an impulse sized to peak at
                         `peak`), displace(), update(dt).
+    storage.ts          getDefaultStorage(): the shared default-storage probe for the save modules; avoids Node's localStorage
+                        ExperimentalWarning while honoring assigned mocks and blocked-storage errors.
   player/               The player: movement, stats, health, the first-person body.
     body.ts             createPlayerBody(): first-person legs + lower torso in the world scene (visual only): tapered faceted waist/pelvis, thighs/shins,
                         faceted sneakers. Hip height follows eye height; feet posed for walk cycle / slide / air tuck, knees solved with two-bone IK. Exports

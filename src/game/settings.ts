@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { settingDefs } from '../config/settings.ts';
+import { getDefaultStorage } from '../core/storage.ts';
 
 const STORAGE_KEY = 'mallZombies.settings';
 
@@ -95,7 +96,8 @@ function sanitize(def: SettingDefinition, value: unknown): SettingValue {
 /** Has this browser saved settings before? (false on the very first launch: game/autoGraphics.js then picks a preset) */
 export function hasSavedSettings(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) !== null;
+    const store = getDefaultStorage();
+    return store ? store.getItem(STORAGE_KEY) !== null : true;
   } catch {
     return true; // no storage: don't guess, keep the defaults
   }
@@ -104,7 +106,7 @@ export function hasSavedSettings(): boolean {
 /** One saved setting as it was last saved, before the settings are created (debug mode is decided first: game/debugMode.js). */
 export function readSavedSetting(id: string): unknown {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    const parsed: unknown = JSON.parse(getDefaultStorage()?.getItem(STORAGE_KEY) ?? 'null');
     return isRecord(parsed) ? parsed[id] : undefined;
   } catch {
     return undefined; // no storage / corrupt data
@@ -118,7 +120,7 @@ export function createSettings(ctx: SettingsContext): SettingsController {
 
   let saved: Record<string, unknown> = {};
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    const parsed: unknown = JSON.parse(getDefaultStorage()?.getItem(STORAGE_KEY) ?? 'null');
     saved = isRecord(parsed) ? parsed : {};
   } catch {
     saved = {}; // no storage / corrupt data: just use the defaults
@@ -126,7 +128,7 @@ export function createSettings(ctx: SettingsContext): SettingsController {
 
   function save(): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
+      getDefaultStorage()?.setItem(STORAGE_KEY, JSON.stringify(values));
     } catch {
       /* storage blocked: settings still work for this session */
     }

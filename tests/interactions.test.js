@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createInteractions } from '../src/game/interactions.ts';
-import { featuresOf } from '../src/game/features/index.ts';
+import { arenaContext, featuresOf } from '../src/game/features/index.ts';
 import { feel } from '../src/config/feel.ts';
 
 const ctx = new Proxy({}, {
@@ -212,4 +212,34 @@ test('seeThrough, ignoreShots, eye-inside-box, and close-range checks match with
   assert.deepEqual(withGrid.ignoreResult, withoutGrid.ignoreResult);
   assert.deepEqual(withGrid.closeResult, ['closeRange'], 'd <= 0.05 is always clear');
   assert.deepEqual(withGrid.closeResult, withoutGrid.closeResult);
+});
+
+test('arenaContext gates added items by arena and removes wrapped items when remove(original) is called', () => {
+  const player = { position: new THREE.Vector3(0, 0, 0), yaw: FACE.toward.negZ, eyeHeight: feel.player.eyeHeight };
+  const input = { pressed: new Set(), isDown: () => false, actionDown: () => false, consumeAction: () => false };
+  const interactions = createInteractions({ input, player, wallet: { spend: () => true, canAfford: () => true }, colliders: [] });
+  const map = { id: 'test', arena: 'other', zones: {}, arenas: { pit: { group: new THREE.Group() } } };
+  const arenaCtx = arenaContext(map, { name: 'pitBuy', arena: 'pit' }, { interactions, scene: new THREE.Scene() });
+
+  const item = {
+    label: 'Pit Weapon', kind: 'weapon', id: 'pitGun', verb: 'buy', cost: 500,
+    position: new THREE.Vector3(0, feel.player.eyeHeight, -1.5),
+    available: () => true,
+    use: () => {},
+  };
+
+  arenaCtx.interactions.add(item);
+  interactions.update(dt);
+  assert.equal(interactions.prompt, null, 'hidden while a different arena is active');
+  assert.equal(interactions.buyables().length, 0);
+
+  map.arena = 'pit';
+  interactions.update(dt);
+  assert.equal(interactions.prompt?.label, 'Pit Weapon', 'visible while its own arena is active');
+  assert.equal(interactions.buyables().length, 1);
+
+  arenaCtx.interactions.remove(item);
+  interactions.update(dt);
+  assert.equal(interactions.prompt, null, 'prompt cleared after removing original item reference');
+  assert.equal(interactions.buyables().length, 0, 'wrapped item removed from underlying interactions');
 });

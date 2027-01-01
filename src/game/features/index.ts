@@ -311,8 +311,8 @@ export function buildFeatures(map: FeatureMap, ctx: FeatureBuildContext, kinds: 
 
 /**
  * What an arena-only feature is built with: the same context, but every item it adds to `interactions` is available only while
- * its arena is on (map.arena), and what it adds to `scene` goes into the arena's own group (shown only while it is on). The items
- * are wrapped, so such a feature must not `interactions.remove()` its own items (none of the kinds an arena uses does).
+ * its arena is on (map.arena), and what it adds to `scene` goes into the arena's own group (shown only while it is on). Wrapped
+ * items are tracked in a WeakMap so `interactions.remove(item)` resolves and removes the wrapped entry seamlessly.
  */
 export function arenaContext(map: FeatureMap, feature: FeatureData, ctx: FeatureBuildContext): FeatureBuildContext {
   const arenaId = feature.arena;
@@ -320,13 +320,29 @@ export function arenaContext(map: FeatureMap, feature: FeatureData, ctx: Feature
   const arena = map.arenas?.[arenaId];
   if (!arena) throw new Error(`map "${map.id}": feature "${feature.name ?? '?'}" is for unknown arena "${arenaId}"`);
   const live = (): boolean => map.arena === arenaId;
+  const proxies = new WeakMap<InteractionItem, InteractionItem>();
   const gate = (item: InteractionItem): InteractionItem => new Proxy(item, {
     get(target, prop, receiver) {
       if (prop === 'available') return () => live() && target.available();
       return Reflect.get(target, prop, receiver);
     },
   });
-  const interactions: InteractionsController = Object.create(ctx.interactions, { add: { value: (item: InteractionItem) => ctx.interactions.add(gate(item)) } });
+  const interactions: InteractionsController = Object.create(ctx.interactions, {
+    add: {
+      value: (item: InteractionItem) => {
+        const wrapped = gate(item);
+        proxies.set(item, wrapped);
+        return ctx.interactions.add(wrapped);
+      },
+    },
+    remove: {
+      value: (item: InteractionItem) => {
+        const target = proxies.get(item) ?? item;
+        proxies.delete(item);
+        return ctx.interactions.remove(target);
+      },
+    },
+  });
   return { ...ctx, interactions, scene: arena.group };
 }
 

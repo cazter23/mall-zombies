@@ -259,16 +259,16 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
   let lastFinalePos = new THREE.Vector3(cfg.fountainCenter[0], 2.35, cfg.fountainCenter[2]);
   let deathHold = null; // { presetKey, stageMood, rimBoost } held after playerDeath until reset()
   let openingActive = false;
+  let openingLightUpStarted = false;
   let openingTimer = -1;
-  let openingCardEmitted = false;
+  let openingLightUpTimer = 0;
   let openingLitBulbs = 0;
   let fadeEl = null;
   let flashEl = null;
 
   function openingPhase() {
     if (!openingActive) return 'none';
-    const arrival = cfg.openingShow?.arrivalSeconds ?? 1.8;
-    return openingTimer < arrival ? 'arrival' : 'lightUp';
+    return openingLightUpStarted ? 'lightUp' : 'arrival';
   }
 
   function snapLight(preset) {
@@ -286,8 +286,9 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
 
   function clearOpening() {
     openingActive = false;
+    openingLightUpStarted = false;
     openingTimer = -1;
-    openingCardEmitted = false;
+    openingLightUpTimer = 0;
     openingLitBulbs = 0;
   }
 
@@ -505,8 +506,9 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
       if (state?.mode !== 'bossRush') return;
       if (round === 1 && !overtime && clearedIds.size === 0) {
         openingActive = true;
+        openingLightUpStarted = false;
         openingTimer = 0;
-        openingCardEmitted = false;
+        openingLightUpTimer = 0;
         openingLitBulbs = 0;
         snapLight(cfg.worldLights.arrival);
         redrawMarquee();
@@ -514,6 +516,17 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
         clearOpening();
         redrawMarquee();
       }
+    }));
+    offs.push(events.on('bossRushOpeningLightUp', () => {
+      if (state?.mode !== 'bossRush') return;
+      if (openingLightUpStarted) return;
+      const os = cfg.openingShow;
+      openingActive = true;
+      openingLightUpStarted = true;
+      openingLightUpTimer = 0;
+      openingTimer = Math.max(openingTimer, os?.arrivalSeconds ?? 1.8);
+      openingLitBulbs = 1;
+      redrawMarquee();
     }));
     offs.push(events.on('bossEntranceLead', ({ id, overtime: isOt, ambush, leadSeconds, position }) => {
       if (state?.mode !== 'bossRush') return;
@@ -838,30 +851,25 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     }
     clock += dt;
 
-    // Round 1 Boss Rush theatrical opening: ~1.8 s calm warm Atrium arrival -> lights dim, marquee lights up bulb-by-bulb, Opening Title Card slams in.
+    // Round 1 Boss Rush theatrical opening: gameplay (game/runIntro.ts) owns the arrivalSeconds countdown and emits
+    // 'bossRushOpeningLightUp'. This view stays in 'arrival' until that event arrives, then advances bulb-by-bulb light-up.
     if (openingActive && (!state || state.running)) {
       const os = cfg.openingShow;
-      openingTimer += dt;
-      if (!openingCardEmitted && openingTimer >= os.arrivalSeconds) {
-        openingCardEmitted = true;
-        let cardShown = false;
-        if (hud?.showBoutCard && os.card) {
-          hud.showBoutCard(os.card);
-          cardShown = true;
-        }
-        events?.emit?.('bossRushOpeningLightUp', { card: os.card, cardShown });
-      }
-      if (openingTimer >= os.arrivalSeconds) {
-        const lit = Math.min(mq.slots.length, Math.floor((openingTimer - os.arrivalSeconds) / os.bulbStepSeconds) + 1);
+      if (!openingLightUpStarted) {
+        openingTimer = Math.min(os.arrivalSeconds, openingTimer + dt);
+      } else {
+        openingTimer += dt;
+        openingLightUpTimer += dt;
+        const lit = Math.min(mq.slots.length, Math.floor(openingLightUpTimer / os.bulbStepSeconds) + 1);
         if (lit !== openingLitBulbs) {
           openingLitBulbs = lit;
           redrawMarquee();
         }
-      }
-      if (openingTimer >= os.arrivalSeconds + os.lightUpSeconds) {
-        openingActive = false;
-        openingLitBulbs = mq.slots.length;
-        redrawMarquee();
+        if (openingLightUpTimer >= os.lightUpSeconds) {
+          openingActive = false;
+          openingLitBulbs = mq.slots.length;
+          redrawMarquee();
+        }
       }
     }
 

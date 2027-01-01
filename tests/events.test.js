@@ -23,6 +23,38 @@ test('bus: listeners run in order, can unsubscribe (even mid-emit) without skipp
   assert.equal(events.count('x'), 1);
 });
 
+test('bus: explicit order sorts ascending, defaults to 0, keeps FIFO for equal order, and handles mid-emit unsubscribe', () => {
+  const events = createEvents();
+  const log = [];
+  events.on('ordered', () => log.push('pos-1'), { order: 10 });
+  events.on('ordered', () => log.push('def-1'));
+  events.on('ordered', () => log.push('neg-1'), { order: -10 });
+  events.on('ordered', () => log.push('def-2'), { order: 0 });
+  events.on('ordered', () => log.push('neg-2'), { order: -10 });
+  events.on('ordered', () => log.push('pos-2'), { order: 10 });
+  events.on('ordered', () => log.push('mid'), { order: 5 });
+  events.emit('ordered', {});
+  assert.deepEqual(log, ['neg-1', 'neg-2', 'def-1', 'def-2', 'mid', 'pos-1', 'pos-2']);
+
+  // Mid-emit unsubscribe on ordered listeners must not skip anyone and must remove only the unsubscribed registration.
+  const bus2 = createEvents();
+  const seen = [];
+  let offLater;
+  const shared = () => seen.push('shared');
+  const offEarly = bus2.on('m', () => { seen.push('early'); offEarly(); }, { order: -5 });
+  bus2.on('m', shared, { order: 0 });
+  const offShared2 = bus2.on('m', shared, { order: 0 });
+  offLater = bus2.on('m', () => { seen.push('later'); offLater(); }, { order: 5 });
+  bus2.emit('m', {});
+  assert.deepEqual(seen, ['early', 'shared', 'shared', 'later']);
+  assert.equal(bus2.count('m'), 2);
+  offShared2();
+  seen.length = 0;
+  bus2.emit('m', {});
+  assert.deepEqual(seen, ['shared']);
+  assert.equal(bus2.count('m'), 1);
+});
+
 // A zombie standing still `meters` straight ahead of the player, with `health` HP.
 function zombieAhead(t, meters, health) {
   const z = t.g.zombies.spawn('shopper', new THREE.Vector3(0, 0, 0));

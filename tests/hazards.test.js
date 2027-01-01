@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { hazards } from '../src/config/hazards.ts';
+import { printTexture, spillMap } from '../src/game/features/hazardArt.ts';
 import { audio } from '../src/config/audio.js';
 import { economy } from '../src/config/economy.ts';
 import { hasStatNumber } from '../src/config/effectWords.ts';
@@ -1626,5 +1627,19 @@ test('every configured hazard sound exists in config/audio.js', () => {
       if (entry[field] == null) continue;
       assert.ok(Object.hasOwn(audio.sounds, entry[field]), `hazards.${key}.${field} (${entry[field]}) missing from audio.sounds`);
     }
+  }
+});
+
+test('hazard artwork is headless-safe when document is unavailable', () => {
+  const originalDocument = globalThis.document;
+  try {
+    globalThis.document = undefined;
+    const painted = printTexture(16, 16, () => { throw new Error('draw should not run without a canvas'); });
+    assert.ok(painted instanceof THREE.DataTexture, 'printTexture falls back to a DataTexture');
+    assert.ok(painted instanceof THREE.Texture);
+    const oil = spillMap(true), water = spillMap(false);
+    assert.ok(oil instanceof THREE.DataTexture && water instanceof THREE.DataTexture, 'spillMap works without a DOM canvas');
+  } finally {
+    globalThis.document = originalDocument;
   }
 });

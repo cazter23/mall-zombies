@@ -1,13 +1,23 @@
 import * as THREE from 'three';
 import { drawType } from '../../world/typeKit.js';
 
+// A 1x1 white DataTexture stands in for canvas art where no DOM canvas exists (Node/headless).
+function headlessTexture(): THREE.DataTexture {
+  const map = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
+}
+
 // Static artwork baked once when each hazard is built. Keep decoration off the gameplay RNG.
-export function printTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+export function printTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.Texture {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return headlessTexture();
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('printTexture: 2D canvas context unavailable');
+  if (!ctx) return headlessTexture();
   draw(ctx);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -15,7 +25,7 @@ export function printTexture(w: number, h: number, draw: (ctx: CanvasRenderingCo
   return map;
 }
 
-export function spillMap(oil: boolean): THREE.CanvasTexture {
+export function spillMap(oil: boolean): THREE.Texture {
   return printTexture(512, 512, c => {
     let seed = 86;
     const random = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -42,7 +52,7 @@ export function spillMap(oil: boolean): THREE.CanvasTexture {
   });
 }
 
-export function lightMap(): THREE.CanvasTexture {
+export function lightMap(): THREE.Texture {
   return printTexture(256, 256, c => {
     const g = c.createLinearGradient(0, 0, 256, 0);
     for (const [x, a] of [[0, 0], [.18, .38], [.5, .94], [.82, .38], [1, 0]] as const) g.addColorStop(x, 'rgba(255,255,255,' + a + ')');

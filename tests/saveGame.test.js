@@ -7,6 +7,7 @@ import { closingTime } from '../src/config/closingTime.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { TIER_IDS, withTier } from '../src/weapons/upgrades.ts';
 import { save as saveConfig } from '../src/config/save.ts';
+import { getDefaultStorage } from '../src/core/storage.ts';
 import { createCareerStats } from '../src/game/careerStats.ts';
 import { featuresOf } from '../src/game/features/index.ts';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.ts';
@@ -792,4 +793,13 @@ test('getting kills with a Build-A-Blaster gun after Continue does not mutate th
   assert.equal(g.saveGame.saveAndQuit(), true);
   assert.equal(g.saveGame.load(), true);
   assert.equal(buildOf(g.gun.modsFor('stapleGun')).confirmed, 2, 'round-start snapshot kept its original confirmed count');
+});
+
+test('getDefaultStorage: null with no browser storage, the mock when globalThis.localStorage is overridden', (t) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => (before ? Object.defineProperty(globalThis, 'localStorage', before) : delete globalThis.localStorage));
+  assert.equal(getDefaultStorage(), null);
+  const mock = memoryStorage();
+  globalThis.localStorage = mock;
+  assert.equal(getDefaultStorage(), mock);
 });

@@ -1,6 +1,7 @@
 // Permanent skin data. Inject storage in Node; the browser supplies its own store.
 // Loading and flushing are the only reads. Kill counters update memory until an unlock or runEnd.
 import { skinStorage, skins, gunSkin } from '../config/skins.ts';
+import { getDefaultStorage } from '../core/storage.ts';
 
 /** The storage seam skinSave writes through (localStorage in the browser, a fake in tests). */
 export interface SkinSaveStorage {
@@ -97,7 +98,7 @@ export function createSkinSave({ storage, key = skinStorage.key }: SkinSaveOptio
   }
 
   try {
-    if (storage === undefined) storage = globalThis.localStorage;
+    if (storage === undefined) storage = getDefaultStorage();
     data = read();
   } catch { /* missing, corrupt, or blocked storage starts in memory */ }
 

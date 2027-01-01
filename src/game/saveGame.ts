@@ -23,6 +23,7 @@
 import { save as cfg } from '../config/save.ts';
 import type { SaveConfig } from '../config/save.ts';
 import type { EventBus } from './events.ts';
+import { getDefaultStorage } from '../core/storage.ts';
 
 /** One save step: its name, serialize() and restore(data). */
 export type SaveStep = readonly [
@@ -140,7 +141,7 @@ export function createSaveGame({
     target = storage;
   } else {
     try {
-      target = globalThis.localStorage ?? memoryStorage();
+      target = getDefaultStorage() ?? memoryStorage();
     } catch {
       target = memoryStorage(); // (blocked storage must never stop the game)
       persistent = false;
