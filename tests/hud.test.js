@@ -353,6 +353,31 @@ test('butter splat clears on animationend, death, and runReset; runReset clears 
   assert.equal(armour.querySelectorAll('.popping').length, 0, 'no popping bursts on frame 1 of a new run');
 });
 
+test('HUD dispose disconnects the top-stack ResizeObserver and clears pending timers', async () => {
+  menuDom();
+  const previous = globalThis.ResizeObserver;
+  let observed = 0;
+  let disconnected = 0;
+  globalThis.ResizeObserver = class {
+    observe() { observed++; }
+    disconnect() { disconnected++; }
+  };
+  try {
+    const hud = createHud();
+    assert.equal(observed, 1, 'top stack observed');
+    hud.showBoutCard({ title: 'Test Bout', seconds: 0.05 });
+    const card = hud.element.querySelector('.bout-card');
+    assert.equal(card.classList.contains('show'), true);
+    hud.dispose();
+    assert.equal(disconnected, 1, 'ResizeObserver disconnected');
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    assert.equal(card.classList.contains('show'), true, 'bout card timer was cleared before firing');
+  } finally {
+    if (previous === undefined) delete globalThis.ResizeObserver;
+    else globalThis.ResizeObserver = previous;
+  }
+});
+
 test('secondary weapon chip clears .switched on animationend so every swap replays the glow', () => {
   menuDom();
   const hud = createHud();

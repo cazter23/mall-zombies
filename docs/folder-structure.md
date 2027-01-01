@@ -5,7 +5,7 @@ How a module works inside is in its own header comment. Grep for the file name. 
 has an entry here. How the systems fit together: "How the pieces connect" at the end.
 
 ```
-index.html              Entry page: just src/boot.js and the tab icon (src/icons/icon-64.png). The web fonts are bundled (src/fonts/), never linked.
+index.html              Entry page: statically loads src/boot.js and src/main.ts plus the tab icon (src/icons/icon-64.png). The web fonts are bundled (src/fonts/), never linked.
 package.json            The npm commands (what each does: CLAUDE.md Commands; tools/ below names the script behind each). Dependencies: three; dev: vite, typescript, @types/three, @types/node.
 tsconfig.json           TypeScript configuration (`noEmit`, `allowJs`, `strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions`): gradual JS+TS coexistence with native Node type stripping and Vite bundling (`npm run typecheck`).
 vite.config.js          Dev server only: compiles the game at server start (warmup) and skips .claude, dist, dist-single, references and scratch. Paths are
@@ -59,7 +59,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     clawMachine.ts      GRAB-A-GUN: prize weights and capsule colours, the sweep (time, speed-up a grab, floor), auto-drop, lift and take times, stock a site
                         and plush odds, the cabinet's size, its six sites, the PA lines, the show. Price: economy.claw (g.pricing 'claw').
     closingMusic.js     "Last Call", the Closing Time round's song (data for audio/mallMusic.js, `chime: false`, `loop: true`), its volume, fades, the radio
-                        duck and the resolving chord. audio/sound.js playScore / stopScore play it; main.js decides when.
+                        duck and the resolving chord. audio/sound.js playScore / stopScore play it; main.ts decides when.
     closingTime.ts      Closing Time: the four duties and their keys and places, the targets, PA copy (`keep` lines are never dropped), the receipt's words and
                         art, `overtime`, Statistics labels, key and prop tuning, the escape van (`vanShow`: fx/vanLights.js) and the validation machine, the run
                         `modes` (Directed, Classic: order, default, chooser words), Classic's prompt words.
@@ -109,7 +109,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     gunStyle.js         How upgrades change a gun's SHAPE and colour, looks only: attachment scale (weapons/models/upgradeParts.js), the warranty collar and tag
                         sizes and METAL finish per tier (warrantyTrim.js), the build's pillows, quality vividness and glow, Heart badges, the seam and `rim`
                         (buildVisual.js). Warranty = metal, build = candy, attachments = their brand colours (tests/upgradeColors.test.js keeps them apart).
-    haptics.ts          Controller vibration (core/haptics.js): intensity, per-gun/damage/pickup durations, motor strengths and priorities; moments (blast,
+    haptics.ts          Controller vibration (core/haptics.ts): intensity, per-gun/damage/pickup durations, motor strengths and priorities; moments (blast,
                         airHorn, bossSpawn, bossDefeated, jackpot, doorbuster, doorUnlock / doorClunk), the charge hum (a pulse every everyMs, growing with the
                         Barcode Scanner's scan); hit / headshot / kill are `accent`s (they blend with what is playing instead of replacing it).
     hazards.ts          Environmental hazards (docs/archive/hazards-plan.md): the switches' shared status read-out, each switch model's sizes and colours,
@@ -152,7 +152,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         westWing (the cinema's door) and eastWing (a sealed FUTURE EXPANSION closure).
     radioTracks.js      Galleria FM's six original songs as data (After Closing, Escalator Bossa, Food Court Funk, Synth Promenade, Waiting On Hold, Clearance
                         Event): tempo, parts, rhythm patterns, melodies, drum grooves, sections (chord symbols per bar, transpose) and the form.
-    retailUnease.js     Rare atrium display changes and back-room sound timings/ranges (game/features/retailUnease.js); no gameplay tuning.
+    retailUnease.js     Rare atrium display changes and back-room sound timings/ranges (game/features/retailUnease.ts); no gameplay tuning.
     returnQuest.ts      THE RETURN, how you get Return to Sender (game/returnQuest.ts): the NO REFUNDS sign spots and look, the crash radius, the ticket number
                         and queue radius, the desk's prompt words per stage, the PA lines, the three return `labels` with their numbers, the label slot and
                         printer, the parcel. returnLabel(id).
@@ -198,7 +198,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         mascotGoldTypes[id]. Also zombieSoundCues, zombieCrowd, zombieSpawn, zombieConfusion, zombieFailsafe, zombieNav.
   core/                 Engine pieces with no game rules: the loop, input, springs, menus.
     fontsReady.ts       waitForFonts(doc, { canvas, sampleText, maxWaitMs }): waits for the bundled fonts before anything is built (a canvas sign drawn before
-                        its font arrives keeps the fallback for good); a failure never stops the game. main.js calls it.
+                        its font arrives keeps the fallback for good); a failure never stops the game. main.ts calls it.
     gamepad.ts          createGamepad(input): polls the first controller each tick (standard layout), writes Pad* held/pressed codes + sticks (radial deadzones,
                         look response curve) into input, the click-to-sprint latch (PadSprint; ended by stick release or a FRESH aim/crouch press, so L3 while
                         holding LT drops ADS and sprints), Xbox/PlayStation detection, `connected`, lookRate() with turn ramp.
@@ -207,7 +207,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         are silent no-ops.
     idleGovernor.ts     createIdleGovernor(): pure. Which stage ('awake' | 'dim' | 'asleep') the game should be in from activity, focus and the time; thresholds
                         read live from config/idle.ts. Always awake while eligible() is false (a live run).
-    idleSaver.ts        createIdleSaver(): the browser half (main.js builds one). Listens for keys / clicks / pointer / wheel / focus / visibility and polls the
+    idleSaver.ts        createIdleSaver(): the browser half (main.ts builds one). Listens for keys / clicks / pointer / wheel / focus / visibility and polls the
                         controller; dim = loop.setMaxFps(dimFps), asleep = loop.pause() + sound.setSleeping(true); any input wakes it at once.
     input.ts            Input class: held keys/buttons, one-shot presses (wheel = 'WheelUp' / 'WheelDown'), ACTIONS (actionDown / consumeAction / actionPressed;
                         actionDownOn / actionPressedOn(action, pad) for one device), moveAxis(), padMove / padLook, `device` (the last used), mouse delta,
@@ -454,7 +454,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         rise, tip over). buildClerkFigure(apronColor, mat) for static clerks (cloned geometry, so map disposal never touches live zombies).
     zombieRim.js        The soft edge glow round each zombie (config/look.js zombieRim; colour by kind, bosses their own): a few lines added to the standard
                         shader once per material, no draw calls, unaffected by hit flashes.
-  game/                 ALL gameplay wiring, DOM-free so it runs headless in tests. createGame.js builds and ticks every system; systems announce on g.events,
+  game/                 ALL gameplay wiring, DOM-free so it runs headless in tests. createGame.ts builds and ticks every system; systems announce on g.events,
                         features listen.
     ambience.ts         createAmbience({ map, player, sound, colliders, random }): the spatial ambience mix (DOM-free; sound.js owns the Web Audio nodes): picks
                         which map.ambience loops play (gain by distance and walls, optional emitter pulses) and plays the map.ambientEvents one-shots, only in
@@ -476,7 +476,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         each live tick and at pickup) and its points conversion. Prices and use stay in pricing.ts; powerUps.ts delivers the pickup.
     careerStats.ts      createCareerStats({ storage }): the permanent employee record (versioned): lifetime totals, personal bests, the last 12 shifts, and
                         per-arena { best, runs } (an arena run counts in the totals, not the whole mall's bests). Assisted runs are rejected; a newer version is
-                        never written over; storage failures fall back to memory. main.js records 'runEnd'.
+                        never written over; storage failures fall back to memory. main.ts records 'runEnd'.
     challengeCatalog.ts DOM-free list of every challenge for the board and the tracker: categories (weapon finishes; `collections` with LOST_FOUND_PIN) of
                         groups (a gun; one "Closing Time" group) of entries { id, name, tag, text, done(ctx), progress(ctx), track(ctx) }. A new kind of
                         unlockable = a category here. catalogEntry(id) (null for a stale pin), skinPinId(gunId, skinId).
@@ -505,7 +505,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     debugCommands.ts    createDebugCommands(game parts) (g.debug): run(id, ...args), resolve(code, shift), status(). One function per config/debug.ts command,
                         plus KEYLESS ones run by id only (keylessIds: skin, challenge, armour, closing, pockets, kioskMove, doorbuster, flashSaleSoon). Any
                         command but the window and the two selectors marks the run assisted. God mode = health.invulnerable; Play again keeps it.
-    debugMode.ts        debugModeOn({ dev, search, saved }): is debug mode on? (main.js asks once, when the page opens). Pure.
+    debugMode.ts        debugModeOn({ dev, search, saved }): is debug mode on? (main.ts asks once, when the page opens). Pure.
     doorOpenings.ts     Buying a door as a moment: a door 'purchase' -> 'areaOpened' (the PA welcome, ifQuiet, on an area's first opening), 'barrierOpening' per
                         barrier set rolling (bought = the one paid at, the rest free connections) and 'barrierOpened' when fully up (a bought one near you
                         nudges the view). openingProfile(door). Transient reset step; 'runLoaded' counts owned areas as welcomed. Heard by the announcer,
@@ -825,7 +825,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         arenas.js from config/arenas.ts): one collider, a lit window with one shelf per Wardrobe slot.
       wardrobeShowpieces/ The Wardrobe's showpiece displays (mall.js uses them instead of the plain rack at a wardrobeSpot).
         showpiece.js    The base every showpiece shares: a Group named after its map feature with a `still` half (batched) and a `live` half (userData.dynamic:
-                        idle motion, glow, signs, the buying cone); the handle (update / setSold / pose / reset) game/features/wardrobeFixtures.js drives.
+                        idle motion, glow, signs, the buying cone); the handle (update / setSold / pose / reset) game/features/wardrobeFixtures.ts drives.
         foodCourt.js    Paper Hat (a burger on Burger Barn's roof + a hat chute), Wheelie Sneakers (a skate ramp) and Giant Foam Finger (out of a pennant bin).
         groundFloor.js  Six showpieces for the Hallway, Mega Mart, Service Corridor, HOFFMAN'S and the Atrium (local +Z-facing geometry, base colliders moved
                         with the fixture).
@@ -874,7 +874,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         over the tail, an optional comb `ring`, a low cut, unit energy). seededRandom.
     sound.js            createSound({ renderMusic, random, onTrackChange, ... }): the Web Audio synth for the recipes. play(name, { volume, pan, pitch, step,
                         variant, at, side, spatial }) -> { stop() } | null: one VOICE per play into master + a `send` into the room reverb; voices capped per
-                        sound and in total (oldest stolen); variants cached. setRoom(gradeZoneId) (main.js, every frame), setReverbEnabled, a `world` bus a
+                        sound and in total (oldest stolen); variants cached. setRoom(gradeZoneId) (main.ts, every frame), setReverbEnabled, a `world` bus a
                         recipe's `duck` dips; master -> compressor -> limiter -> soft clip. unlock() (browsers block audio before the first input),
                         setMasterVolume, setAmbience(mix), playAmbient, setSleeping. POSITIONAL voices: play(name, { spatial: { place(out), priority } })
                         (game/soundStage.ts) through a lowpass and a PannerNode, sent into the reverb of the room the sound is IN; updateSpatial() every frame;
@@ -905,7 +905,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         where it last looked (re-read after walking that far or when colliderSignature changes). No gameplay effect; clear on restart, dispose
                         on unload.
     detailCulling.js    Graphics > Small detail (look.runtime.detailDistance): small printed meshes (signs, posters, labels under look.detailDistance.maxSize)
-                        hidden beyond a distance on Low and Potato. Collected once after batching; only hides what it collected. main.js updates it beside room
+                        hidden beyond a distance on Low and Potato. Collected once after batching; only hides what it collected. main.ts updates it beside room
                         culling.
     doorOpenView.js     A bought door going up (game/doorOpenings.ts events): dust along the doorway and from the housing, and for the door you paid at, light
                         from the new area spilling through (an additive card and a tongue of light on the floor, by area: opening.glowColor). Pooled, hidden
@@ -956,7 +956,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         gridRaycast(grid, mesh, raycaster) returns the hit Raycaster.intersectObject(mesh)[0] would; canGrid(mesh, minTriangles). Used by
                         impactMarks.js for big still meshes.
     vanLights.js        createVanLights({ scene, sound }): the escape van's show: hazards blinking once g.closing.readyToLeave; start(onReceipt) on 'runWon'
-                        starts the engine, lights it up, fades to black and calls onReceipt (main.js shows the receipt); it idles lit through overtime. No real
+                        starts the engine, lights it up, fades to black and calls onReceipt (main.ts shows the receipt); it idles lit through overtime. No real
                         lights. Numbers: config/closingTime.ts vanShow.
     zoneGrading.js      Per-area colour grade (exposure, tint, saturation, contrast; config/look.js grading), eased as the camera moves. The horror layer
                         darkens it, blends in the lateHours grade by its decay, and turns a cut area red.
@@ -1008,7 +1008,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     signStyles.js       One painter per shop-sign style (makeSignTexture's `style`), lettered through drawType. A new style = a painter here + a signKinds entry
                         (config/typefaces.js) + a line in detectSignStyle if it is auto-picked.
     staticBatch.js      Merges still, opaque map meshes into a few big ones (fewer draw calls); userData.dynamic on a parent opts out. freezeStatic(root)
-                        (main.js, after batching) stops every other object rebuilding its matrix, so a thing moved at runtime MUST be under a flagged parent or
+                        (main.ts, after batching) stops every other object rebuilding its matrix, so a thing moved at runtime MUST be under a flagged parent or
                         it stands still in the browser; movedWhileFrozen(root) lists offenders (?nofreeze turns freezing off to compare).
     sunnyModel.js       buildSunnyModel(size) -> { root, legs, body }: Sunny the plush, low-poly, feet at the origin, facing -Z; disposeSunnyModel(root).
     textures.js         Procedural canvas textures (floor tile, shop sign, shutter, muzzle flash burst, wall-buy chalk); no image files. makeSignTexture draws
@@ -1019,7 +1019,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         glow, gradient from the role's treatment or options). Every sign, poster and label draws through it (docs/typefaces.md).
     wallBuy.js          createWallBuyDisplay(): chalk outline + the gun on two pegs, side on, merged into one mesh per material (wall buys aren't in the map
                         group the batcher sees).
-  ui/                   The DOM: HUD, menus and screens (main.js builds them; game code never touches the DOM). Text sizes and lanes: docs/ui-readability.md;
+  ui/                   The DOM: HUD, menus and screens (main.ts builds them; game code never touches the DOM). Text sizes and lanes: docs/ui-readability.md;
                         controller behaviour: docs/controller-audit.md.
     announcements.ts    The bounded PA queue: type introductions priority 2, incentives 1, routine 0; a message flagged `keep` is never trimmed (re-queued if
                         cut off), one flagged `ifQuiet` is dropped when anything is showing or queued (push() returns false; the announcer skips its chime).
@@ -1034,7 +1034,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     challengeBoard.ts   The title screen's Challenges tab (a screens.ts "book" like the locker): groups by category on the left, the chosen group's challenges
                         with tag, sentence, progress and a pin on the right; the pin count; a note while the tracker setting is off. Mouse, keyboard and pad.
     challengeTracker.ts createChallengeTracker(): the HUD tracker under the round box (the 'challengeTracker' setting, off by default): show(lines, { changed,
-                        failed }). connectChallengeTracker (main.js) shows pinned challenges' 'challengeProgress' and 'challengeLive'; a failed attempt is
+                        failed }). connectChallengeTracker (main.ts) shows pinned challenges' 'challengeProgress' and 'challengeLive'; a failed attempt is
                         struck through. Cleared by Play again and Continue.
     controlsDiagram.ts  buildControlsDiagram(device, entries): SVG keyboard + mouse / controller with coloured labels placed AROUND the drawing (hand-set
                         `slots` per part) and elbow lines to each entry's first `anchor`. New part = id + slot there, then list it in controlsHelp.
@@ -1046,12 +1046,12 @@ src/                    The game. Everything the browser loads starts at boot.js
     fittingRoomPicker.ts Draws the fitting-room picker from its view (hud.setFittingRoom): four slot columns on the order form's paper, keycaps, the highlighted
                         item's lines in green and red; shop mode (the WEAR-O-MATIC) adds prices and a Buy button. Only draws.
     glyphs.ts           Which buttons prompts name: promptDevice(input, gamepad) ('keyboard' | 'xbox' | 'playstation'), buttonLabel, hintHtml(id) (a menu's hint
-                        line from controls.ts menuHints), glyphHtml(action) (a keycap in running text), setPromptDevice(device) (main.js each tick: on a change
+                        line from controls.ts menuHints), glyphHtml(action) (a keycap in running text), setPromptDevice(device) (main.ts each tick: on a change
                         rewrites every [data-hint] and [data-glyph] and sets <body data-input>).
     guide.ts            createGuideScreen: the Staff Survival Guide, opened from the title like the locker: a ring binder (divider tabs, a printed sheet per
                         page with the survivor's pen notes, tallies, a sticky-note tip, a stage stamp) with a turning model (createGuidePreview: a real Zombie
                         never ticked, Lost and Found props, incentive models; userData.shared resources are never disposed). Page kinds include `item` and
-                        `report`. onTurn (main.js plays 'pageTurn'). Styles in retail.css.
+                        `report`. onTurn (main.ts plays 'pageTurn'). Styles in retail.css.
     hud.ts              createHud(): the combat HUD: crosshair (gap = spread cone) + hit marker, points with +N pop-ups, round box and banner, health / stamina,
                         ammo (setAmmoTier, setPockets), reload and buy prompts (setInteract: red when unaffordable, shake when denied, hold progress), hurt
                         edges, the boss bar (data-boss: each boss's design in retail.css), setScope(opacity, look), showAnnouncement({ kicker, text }) (the PA
@@ -1086,7 +1086,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         DIED WEARING row).
     radio.css           The now-playing card's look (a little radio display with a speaker grille and a blinking light), bottom left above the health bars; no
                         slide with reduced motion.
-    radioTicker.ts      createRadioTicker(): Galleria FM's "Now playing" card (main.js passes `show` to createSound as onTrackChange): show(track) slides it in
+    radioTicker.ts      createRadioTicker(): Galleria FM's "Now playing" card (main.ts passes `show` to createSound as onTrackChange): show(track) slides it in
                         for config/music.js ticker.seconds.
     rangeReadout.ts     createRangeReadout(): the shooting gallery's readout panel (debug mode): gallery.view while you play in it.
     readability.css     Readability and layout over retail.css: text sizes, the corner lanes, the centred boss/round lane (docs/ui-readability.md).
@@ -1097,15 +1097,15 @@ src/                    The game. Everything the browser loads starts at boot.js
                         designs), settings and handbook, the guide. Responsive + reduced motion.
     ritualHud.ts        The Build-A-Blaster order ticket on the HUD: the gun's stage, a progress bar, the gauge and time (reads the ritual's status).
     runStart.ts         createRunStart({ game, screens, settings, play }): a mode confirmed on the chooser is stored (game.closingMode, the setting) and play()
-                        asked once; an arena button stores 'arenaChoice' and calls setArena(id) (a mode: setArena(null)). acceptsLock() tells main.js whether an
+                        asked once; an arena button stores 'arenaChoice' and calls setArena(id) (a mode: setArena(null)). acceptsLock() tells main.ts whether an
                         arriving pointer lock may start play.
     screens.ts          The menus around a run as plain DOM over the canvas: title, the run mode chooser (config/closingTime.ts modes; setRunMode,
                         startRequested), Extra Modes ('arenaMode': setArenaBests, setArenaChoice), Statistics, the locker, the guide and Challenges books, pause
                         (screens.on('settings' | 'controls')), results (the receipt). An arena run is named on the receipt, the pause kicker, Statistics and
                         Continue.
     settingsMenu.ts     createSettingsMenu(settings): the options screen built from the settings list (tabs; checkbox / range + readout / select rows). Opened
-                        from the pause screen (controller Y); Esc / Back / B closes. padNav(input) (core/menuNav.js): up/down move, left/right change (held:
-                        repeat), A toggles, LB/RB tabs, B / Start back; main.js routes controller input to it while open.
+                        from the pause screen (controller Y); Esc / Back / B closes. padNav(input) (core/menuNav.ts): up/down move, left/right change (held:
+                        repeat), A toggles, LB/RB tabs, B / Start back; main.ts routes controller input to it while open.
     sunny.ts            Sunny mascot SVG poses (wave, break, headset, file, goggles, heart), hiring/return quips, mode preview signs and receipt courtesy lines.
     titleCamera.ts      The title flyover: plays map.titleShots forever behind the main menu.
 tests/                  node:test files, one per system or area (each described in docs/tests.md); helpers/headlessGame.js = the real game running headless
@@ -1173,7 +1173,6 @@ tools/                  Dev scripts and pages (never bundled into the game). The
                         type, the Sparkler Cake's burn, the Sentry against the Price Gun, Bubble Wrap hits to death, damage per point against wall ammo, prices
                         as a share of a round's measured income: ROUND_INCOME, measured with economySim). tests/kioskBalance.test.js holds its bar.
   kioskReport.mjs       `npm run kiosk`: prints kioskBalance.js. Run before and after changing economy.kiosk or config/kiosk.ts.
-  meleeReport.mjs       `npm run melee`: swings to kill a Shopper by round, plain box cutter vs each Customer Service tier, and with the x1.5 melee bonuses.
   neonDemo.html         The neon sample wall page (`npm run dev`, /tools/neonDemo.html), with a halo toggle.
   neonDemo.js           A dark room with world/neonDemo.js's sample wall, the game's bloom and tone-mapping numbers, a slow camera drift.
   openAudition.mjs      `npm run audition`: bundles the audition (the sound engine, the gun configs, the page: not the mall) into
@@ -1195,10 +1194,10 @@ tools/                  Dev scripts and pages (never bundled into the game). The
 ```
 
 ## How the pieces connect
-- Loop: `main.js` owns it. Every frame starts with `applyLookInput(frameTime)` (a fresh gamepad poll, mouse + stick look, aim-assist
+- Loop: `main.ts` owns it. Every frame starts with `applyLookInput(frameTime)` (a fresh gamepad poll, mouse + stick look, aim-assist
   slowdown) BEFORE the ticks, so this frame's shots and movement use where you are looking now. Then the fixed 60 Hz ticks (each:
   `gamepad.poll()`, `handleControllerMenus()`, `g.update(dt)`), then `render(alpha, frameTime)`.
-- `g.update(dt)` (game/createGame.js), in order: the collider grid check, ambience and the sound stage; if dead, only the death timer,
+- `g.update(dt)` (game/createGame.ts), in order: the collider grid check, ambience and the sound stage; if dead, only the death timer,
   zombies and health (the mouse is released on death, so this is checked before the pause check); if not running, the player freezes;
   otherwise the debug keys (main's handleDebugKeys through the debugTick hook), pricing, `player.update` (standing still behind an
   in-game menu), power-ups, Closing Time, the Return, `interactions.update` (before the gun, so a controller-X hold near a buyable
@@ -1225,7 +1224,7 @@ tools/                  Dev scripts and pages (never bundled into the game). The
 - Points: gun and melee call `onHit({ target, killed, headshot, melee })` -> createGame emits 'hit' (a non-lethal zombie hit: +10); a
   zombie dying (zombie.takeHit records `killedBy`; the manager's onKill) -> 'kill' -> kill value + head / melee bonus (`pointsForHit`)
   and run stats, whatever made the kill. Nothing is paid or counted once the player is dead; a hit on a target already dead is skipped.
-- Death: `onPlayerDeath()` (createGame.js) sets `state.over` and hides the combat HUD; main's hook releases the mouse. Render runs the
+- Death: `onPlayerDeath()` (createGame.ts) sets `state.over` and hides the combat HUD; main's hook releases the mouse. Render runs the
   death camera (drop + roll) and skips the gun pass; after `feel.death.resultsDelay` the results screen shows. Play again ->
   `resetRun()` (createGame's resetSteps) -> re-lock.
 - Testing hook: `window.__mall.step(n)` advances the real loop n ticks and draws a frame (use with `game.forceRun = true`; set it back
@@ -1234,7 +1233,7 @@ tools/                  Dev scripts and pages (never bundled into the game). The
   and zero visual time, so nothing twitches; after death visual time keeps flowing. Settings (game/settings.ts) write straight into the
   config objects, so whatever reads config each frame picks them up live.
 - Shooting: `player.getAim()` gives eye + direction including view kick; `aim.applySpread()` then randomizes it inside the spread
-  cone. The crosshair gap is computed in `main.js` render from `aim.spreadDegrees` and the camera FOV (gap px = tan(spread) /
+  cone. The crosshair gap is computed in `main.ts` render from `aim.spreadDegrees` and the camera FOV (gap px = tan(spread) /
   tan(fov/2) * screenHeight/2), so every shot lands inside the lines. Camera pitch kick is part of the aim (and springs back to exactly
   where you aimed); camera roll, gun kick, sway, bob and the muzzle flash are visual only (shots never come from the gun model).
   Audio starts on the first click or key (`sound.unlock()`).

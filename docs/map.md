@@ -10,7 +10,7 @@ barriers for 9500 points. Door Flash Sales apply to the destination price; promp
 Start Room is owned initially; Play again restores that state. Debug O opens all areas, or resets all when fully open.
 
 **Adding an area or door** touches the same lists everywhere: in mall.js, LAYOUT + zones + doors + spawns + lamps +
-`cullAreas`/`cullPortals` + `gradeZones` + a horror area + a benchmark shot + ambience emitters; a shutter finish (config/shutters.js);
+`cullAreas`/`cullPortals` + `gradeZones` + a horror area + a benchmark shot + ambience emitters; a shutter finish (config/shutters.ts);
 the price (economy.doors); the door counts and the "120 orders" exclusions in tests/mall.test.js; and a coplanar region
 (tests/coplanar.test.js). The worked example: docs/archive/history-2026-10.md, the HOFFMAN'S entry. Arena survival
 (config/arenas.js) seals an arena's zones: a new door into an arena area stays shut there; a fixture only for an arena goes in its entry.
@@ -27,7 +27,7 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
   across from the start door, under a FOOD COURT sign, framed by two planters), Mega Mart (750, east end z -1..5, 6m,
   under a MEGA MART sign), Service Corridor (1000, west wall z 0.5..3.5, under a "STAFF ONLY"
   sign; the escalator's high end runs overhead just short of it). 3 boarded vents (zombie spawns).
-- Kiosk Kevin has five carts (config/kiosk.js `sites`; one live, the rest say BACK IN 5 MIN). Each is a 2.2 × 0.75 m
+- Kiosk Kevin has five carts (config/kiosk.ts `sites`; one live, the rest say BACK IN 5 MIN). Each is a 2.2 × 0.75 m
   footprint: a 1.05 m counter under a canopy, ONE collider solid from the floor to the roof (kiosk.cart.roofY + roofThickness, not vaultable), and three labeled buy spots along its front. He opens
   from round 2 at the first, on the Hallway's south wall (x −9.6..−7.4, z −1.96..−1.21, facing +Z), and moves at
   each round start after that to another open site: Food Court (x −4.3..−2.1, z −6.875..−6.125, facing the gate, 4.6 m
@@ -186,7 +186,7 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
   Sunset sky, exterior facade/return signs, two pooled pole lights, painted bays/crosswalk, wind and electrical buzz.
   Includes a culling room/portal, color grade, horror area and benchmark shot; Play again relocks it and map unload
   frees its geometry, textures, lights and colliders. The mauve van's east-side hold prompt is near (56.57, 1.2, -11.05).
-  Starting it is free once all four keys are held, the first three duties are complete, Parking Validation (5000) is paid at its west-side machine, and the Last Customer is defeated. Data: config/parkingLot.js and config/closingTime.js;
+  Starting it is free once all four keys are held, the first three duties are complete, Parking Validation (5000) is paid at its west-side machine, and the Last Customer is defeated. Data: config/parkingLot.js and config/closingTime.ts;
   builder: maps/mall/parkingLot.js.
 - Service Corridor: behind the 1000 area entrance, a 3m-wide back-of-house corridor built from a data spec with the
   corridor builder: in through the hallway's west wall (floor reaches under the doorway), a 1.5m run west, then 16m
@@ -206,9 +206,9 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
   Area ownership controls spawns and shops; Play again closes every shutter and seals all outer areas.
 - Customer Service has three windows along its counter, each with its own sign and buy spot (the nearest one you face wins): Extended Warranty in the
   middle (x 7), SHARPENING at x 8.25 (box cutter tiers) and SECOND CHANCE at x 5.75 (the start-doorway end: one self-revive per run, 2,000,
-  game/secondChance.js). The Second Chance ticket only shows on its own side of the middle and stays up once bought ("Already held" / "Used this run").
+  game/secondChance.ts). The Second Chance ticket only shows on its own side of the middle and stays up once bought ("Already held" / "Used this run").
 - The Night Safe mounts 2 cm proud of Customer Service’s east wall at x 8.8, centered at z 5.12 and facing east. Approach from the elevator side.
-- The Returns Desk mounts on the hallway north wall east of Customer Service at x 11.8, facing south. Its prompt is (11.8, 1.42, 5.58); approach from z 4.38. It is clear of the safe, three service windows, Gold Card display and Prize Counter. It is the Return to Sender quest's counter (the quest issues the gun free: config/returnQuest.js) and sells the gun's ammo (economy `returnsAmmo`, through g.pricing 'closing'). Its second prompt, the label slot ("Fit: <label>", free), is 0.85 m along the wall at tray height, with a small label printer on the wall beside it.
+- The Returns Desk mounts on the hallway north wall east of Customer Service at x 11.8, facing south. Its prompt is (11.8, 1.42, 5.58); approach from z 4.38. It is clear of the safe, three service windows, Gold Card display and Prize Counter. It is the Return to Sender quest's counter (the quest issues the gun free: config/returnQuest.ts) and sells the gun's ammo (economy `returnsAmmo`, through g.pricing 'closing'). Its second prompt, the label slot ("Fit: <label>", free), is 0.85 m along the wall at tray height, with a small label printer on the wall beside it.
 - Customer Service booth (gun tiers): a small walled office on the hallway's north wall at x 5.2..8.8 (between the start doorway
   and the elevator), 1.6m deep + a 0.3m counter ledge; you buy at its service window (collider front z 4.1; service-window spots at z 4.0). Hold F/X to buy the next Extended
   Warranty tier for the gun in your hand. Its spot is ONE entry, LAYOUT.serviceDesk in mall.js (along/center/wallAt/facing/zone):
@@ -235,7 +235,7 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
   Upstairs at y 6.3, the 3D Glasses monster faces east from beside Concessions (-40.38, -3.48). At Shoe-Per Sale the Light-Up Sneakers disco
   plinth (-9.55, 9.40) faces the west entrance. The Orthopedic Walkers treadmill (-4.78, 10.06) faces west with its sign toward the east entrance. Their prompts sit on
   opposite sides of the display island, with a separate prompt at the back-wall mirror. Fitting rooms also sit by the curtained booths in HOFFMAN’S
-  and the Service Corridor lockers. Anchors are in `config/wardrobe.js`.
+  and the Service Corridor lockers. Anchors are in `config/wardrobe.ts`.
 - Ammo cache: the RESTOCK-O-MATIC, a big hot-orange vending machine on the Food Court's NORTH wall just inside the door,
   east side (x 4.1..5.8, front at z -3.15 facing south; LAYOUT.restockMachine.x moves it along the wall), clear of the door
   lane, the east bench and the Byte Me pod. Hold F/X for 400 points to refill the gun in your hand (any gun, including the
@@ -243,19 +243,19 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
   an "AMMO" blade sign sticking out of the wall that reads down the wall both ways, "AMMO" on both sides, a yellow-and-black
   hazard pad on the floor where you stand and a soft warm glow on the tiles (unlit materials, no real lights, no flicker). Its LCD
   is live (the gun in hand, its ammo, the price / FULL / SALE). Solid 2.35 m body, one collider. A map feature of kind 'ammoCache'
-  (game/features/ammoCache.js; mall/restockMachine.js builds it). It used to be a RESTOCK-O-MATIC on the west wall, which the
+  (game/features/ammoCache.ts; mall/restockMachine.js builds it). It used to be a RESTOCK-O-MATIC on the west wall, which the
   Food Court stores made a far, awkward detour.
   Two additional machines use the same 400-point held-weapon refill: the Grand Atrium's ground-floor northeast corner
   (body centre x 30.5, back z 30.4, facing south), and Cinema lobby's north wall beside the projection-passage entrance
   (body centre x -25.7, back z 5.3, floor y 6.3, facing south). Each requires its own area's ownership, has an independent
   live screen and solid tall body, and leaves its front approach clear. No Parking or Promenade machine was added.
-- GRAB-A-GUN, the claw machine (config/clawMachine.js sites, mall/clawCabinet.js, game/features/clawMachine.js): six 1.3 x 1.0 x 2.2 m
+- GRAB-A-GUN, the claw machine (config/clawMachine.ts sites, mall/clawCabinet.js, game/features/clawMachine.ts): six 1.3 x 1.0 x 2.2 m
   cabinets, one collider each, always there; only the live one is uncovered (the others wear a "BACK SOON" dust sheet). Backs on the wall:
   Hallway (8, -2) facing north, between the Food Court gate and the Nail Gun (every run starts here; it waits until the Hallway is owned);
   Food Court (8.5, -2.3) facing south, between the RESTOCK-O-MATIC and Byte Me; Mega Mart (28, 6) facing south, past the checkouts;
   Grand Atrium (27, 6.6) facing north, the south arcade; Cinema lobby (-34.1, -10.5, floor y 6.3) facing north, clear of the screen door's
   jamb; Customer Parking (34.43, -8) facing east, on the Mart's outside facade. Each keeps clutter 2 m away (mall.js hallwayClear).
-  THE PRIZE COUNTER ("REDEMPTION", mall/prizeCounter.js, config/clawMachine.js prizeCounter.site): one fixed 2.6 x 0.9 x 2.3 m booth on the
+  THE PRIZE COUNTER ("REDEMPTION", mall/prizeCounter.js, config/clawMachine.ts prizeCounter.site): one fixed 2.6 x 0.9 x 2.3 m booth on the
   Hallway's north wall at x -13 (z 6, facing south), between the boarded vent (x -7) and HOFFMAN'S gate (starts x -15.5), no spawn within 5 m. It was at x 3.65
   (between the start shutter and Customer Service) until the Wardrobe's Gold Card rack took x 4.7 of the same wall (merge of 9 November); the booth moved, the rack didn't. Five prizes at 0.52 m along its front (interaction
   points y 1.1, 0.99 m out from the wall). Rejected: x 10.6 on the same wall (it would cover the sealed elevator doors), the south wall at
@@ -277,7 +277,7 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
   trays/access panel, Sunset Galleria notices/directory and a gently swaying two-sided sign, interrupted lunches,
   a fallen seat, restocking carton, perimeter dust/spills/leak and static fixture contact shadows. Decorative boxes
   batch by material and add no colliders. `map.update/reset` owns the local sign/tube animation; `map.ambience`
-  is emitter data. `game/ambience.js` selects zone-aware, distance/occlusion-attenuated and stereo-panned HVAC,
+  is emitter data. `game/ambience.ts` selects zone-aware, distance/occlusion-attenuated and stereo-panned HVAC,
   fridge and muffled music voices; occasional rattles come from nearby closed shutters. It owns no Web Audio nodes.
   Pause/death/reset silence the mix; `audio/sound.js` owns browser audio and uses `audio.ambienceVolume`.
   No realtime shadow maps or global blur; zombie contact shadows render after interpolation in main. Post-processing (bloom, lens
@@ -286,7 +286,7 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
   flickering lights" (atmosphere.ambient.enabled) hides the dust motes and zeroes the flicker/emergency lights (kept in the scene).
 - Player spawns at (0, 0, 12) facing into the room (+Z, yaw Math.PI).
 
-## Collectibles and quest props (config/lostFound.js, config/returnQuest.js; positions [x, y, z])
+## Collectibles and quest props (config/lostFound.ts, config/returnQuest.ts; positions [x, y, z])
 - Lost and Found, one item per area (feature kind `lostProperty`, hold to log): badge, Start Room (4.25, 0, 6.75); balloon, Main
   Hallway (19.25, 1.9, 5.25); order pager, Food Court (-11.75, 0, -7.55); shopping list, Mega Mart (33.25, 0, -23.5); Murray's flask,
   Service Corridor (-22.75, 0, -13.25); wishing coin, Grand Atrium (23.25, 0, 17.35); unpaid shoe, Promenade (16.75, 6.3, 5.25);

@@ -5,7 +5,7 @@
 // separate module scripts and workers from file://.)
 //
 // How: a normal Vite build into dist-single/ with everything in one JS chunk and one CSS file, then this script pastes
-// them into index.html. The music worker (a self-contained script) becomes a Blob URL created at runtime. The web fonts
+// them into index.html. The music worker (a self-contained script) becomes one cached Blob URL created at runtime. The web fonts
 // (src/fonts/*.woff2) are inlined into the stylesheet as data: URLs, so the signs look right offline too.
 // =============================================================================
 
@@ -50,11 +50,13 @@ const worker = readFileSync(workerPath, 'utf8');
 
 // The worker: swap `new Worker(new URL("...musicWorker-xxx.js", ...), {...})` for a Blob-URL worker.
 // Vite writes it as `new Worker(new URL(""+new URL("musicWorker-HASH.js",import.meta.url).href,import.meta.url),{type:"module"})`.
-// The worker file itself is a self-contained script, so a classic Blob worker runs it fine.
+// The worker file itself is a self-contained script, so a classic Blob worker runs it fine. Each song starts a new worker,
+// so the Blob URL is cached once on globalThis and reused: creating (or revoking) a fresh URL per worker would leak or race
+// with the browser's fetch of the worker script.
 const workerCall = /new Worker\((?:(?!new Worker)[\s\S]){0,300}?musicWorker[\s\S]{0,200}?\{type:["']module["']\}\)/;
 if (!workerCall.test(js)) throw new Error('single build: could not find the music worker call in the bundle');
 // (Pasted through a function here and below: in a replacement STRING, $& and $' mean "the matched text" and "the rest", and the bundle contains them.)
-js = js.replace(workerCall, () => `new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:"text/javascript"})))`);
+js = js.replace(workerCall, () => `(() => { const g = globalThis; const u = g.__sunsetMusicWorkerUrl || (g.__sunsetMusicWorkerUrl = URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:"text/javascript"}))); return new Worker(u); })()`);
 
 const safe = (text) => text.replace(/<\/(script|style)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'); // (a "</script" inside the code would end it early)
 

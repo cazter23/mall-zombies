@@ -719,3 +719,156 @@ test('Bug #33: setSleeping swallows rejected suspend and resume promises', async
     window.AudioContext = prevAC;
   }
 });
+
+test('setTapeWear updates wobble depth gain directly on the music voice', async () => {
+  const f = fakeAudio(), previous = window.AudioContext;
+  window.AudioContext = f.AudioContext;
+  try {
+    const sound = createSound({ renderMusic: () => pcm(60) });
+    sound.unlock();
+    const mix = [{ id: 'mall_music', kind: 'music', gain: 0.8, pan: 0 }];
+    sound.setAmbience(mix); await settle(); sound.setAmbience(mix);
+    // The wobble depth gain is the last gain node created for the mall_music voice.
+    const wobbleDepth = f.nodes.filter((n) => n.kind === 'gain').at(-1);
+    assert.equal(wobbleDepth.gain.value, 0);
+    sound.setTapeWear(0.5);
+    assert.equal(wobbleDepth.gain.value, 0.5 * radio.tapeWear.wobbleCents);
+    sound.setTapeWear(1);
+    assert.equal(wobbleDepth.gain.value, radio.tapeWear.wobbleCents);
+    sound.setTapeWear(0);
+    assert.equal(wobbleDepth.gain.value, 0);
+    sound.dispose();
+  } finally { window.AudioContext = previous; }
+});
+
+test('setSleeping(true) prevents unlock() from resuming, and dispose() detaches window listeners cleanly and idempotently', async () => {
+  const f = fakeAudio();
+  const prevAC = window.AudioContext;
+  const prevAdd = window.addEventListener;
+  const prevRemove = window.removeEventListener;
+  const listeners = new Map();
+  window.addEventListener = (type, fn) => {
+    if (!listeners.has(type)) listeners.set(type, new Set());
+    listeners.get(type).add(fn);
+  };
+  window.removeEventListener = (type, fn) => {
+    listeners.get(type)?.delete(fn);
+  };
+  let resumeCalls = 0;
+  window.AudioContext = class extends f.AudioContext {
+    constructor() {
+      super();
+      this.state = 'suspended';
+    }
+    suspend() {
+      this.state = 'suspended';
+      return Promise.resolve();
+    }
+    resume() {
+      resumeCalls++;
+      this.state = 'running';
+      return Promise.resolve();
+    }
+  };
+  try {
+    const sound = createSound({ renderMusic: () => pcm(20) });
+    assert.equal(listeners.get('pointerdown')?.size, 1, 'pointerdown listener attached');
+    assert.equal(listeners.get('keydown')?.size, 1, 'keydown listener attached');
+
+    sound.setSleeping(true);
+    sound.unlock();
+    assert.equal(resumeCalls, 0, 'unlock() does not resume while sleeping');
+
+    // Waking up resumes and detaches the unlock listeners once running.
+    sound.setSleeping(false);
+    await settle();
+    assert.equal(resumeCalls, 1, 'setSleeping(false) resumes');
+    assert.equal(listeners.get('pointerdown')?.size, 0, 'pointerdown listener detached when running');
+    assert.equal(listeners.get('keydown')?.size, 0, 'keydown listener detached when running');
+
+    // If a non-gesture wake fails to resume, unlock listeners are re-attached so the next user gesture recovers audio.
+    sound.setSleeping(true);
+    let rejectNext = true;
+    const prevResume = window.AudioContext.prototype.resume;
+    window.AudioContext.prototype.resume = function () {
+      if (rejectNext) {
+        rejectNext = false;
+        return Promise.reject(new Error('not a user gesture'));
+      }
+      return prevResume.call(this);
+    };
+    sound.setSleeping(false);
+    await settle();
+    assert.equal(listeners.get('pointerdown')?.size, 1, 'pointerdown listener re-attached after failed wake resume');
+    assert.equal(listeners.get('keydown')?.size, 1, 'keydown listener re-attached after failed wake resume');
+    window.AudioContext.prototype.resume = prevResume;
+
+    // A second instance disposed before unlock also detaches cleanly and is idempotent.
+    const sound2 = createSound({ renderMusic: () => pcm(20) });
+    assert.equal(listeners.get('pointerdown')?.size, 2);
+    assert.equal(listeners.get('keydown')?.size, 2);
+    sound2.dispose();
+    sound2.dispose();
+    assert.equal(listeners.get('pointerdown')?.size, 1, 'dispose detaches pointerdown listener');
+    assert.equal(listeners.get('keydown')?.size, 1, 'dispose detaches keydown listener');
+    sound.dispose();
+    assert.equal(listeners.get('pointerdown')?.size, 0, 'disposing first sound detaches re-attached pointerdown listener');
+    assert.equal(listeners.get('keydown')?.size, 0, 'disposing first sound detaches re-attached keydown listener');
+
+    // Disposed sound ignores subsequent playback calls.
+    assert.equal(sound.play('staple'), null, 'play() is a no-op after dispose');
+  } finally {
+    window.AudioContext = prevAC;
+    window.addEventListener = prevAdd;
+    window.removeEventListener = prevRemove;
+  }
+});
+
+test('Galleria FM recovers from a single failed track load and backs off instead of spinning when all loads fail', async () => {
+  const f = fakeAudio(), previous = window.AudioContext;
+  window.AudioContext = f.AudioContext;
+  const origWarn = console.warn;
+  console.warn = () => {};
+  try {
+    // 1. Single transient failure skips the bad track and still plays Galleria FM.
+    let attempts = 0;
+    const rendered = [];
+    const sound = createSound({
+      renderMusic: (id) => {
+        attempts++;
+        if (attempts === 1) throw new Error('transient decode failure');
+        rendered.push(id);
+        return pcm(20);
+      },
+    });
+    sound.unlock();
+    const mix = [{ id: 'hall', kind: 'music', gain: 0.8, pan: 0 }];
+    sound.setAmbience(mix);
+    await settle();
+    await settle();
+    assert.ok(attempts >= 3, 'skipped failed track and prepared current + next');
+    sound.setAmbience(mix);
+    assert.equal(sound.nowPlaying.id, rendered[0], 'radio plays the next healthy track');
+    sound.dispose();
+
+    // 2. When every track fails, it stops after one cycle instead of spinning infinitely.
+    let failCount = 0;
+    const offline = createSound({
+      renderMusic: () => {
+        failCount++;
+        throw new Error('offline');
+      },
+    });
+    offline.unlock();
+    offline.setAmbience(mix);
+    for (let i = 0; i < 10; i++) await settle();
+    assert.equal(failCount, radioTracks.length, 'tries each track once per cycle before backing off');
+    offline.setAmbience(mix);
+    await settle();
+    assert.equal(failCount, radioTracks.length, 'does not retry immediately during backoff cooldown');
+    offline.dispose();
+  } finally {
+    console.warn = origWarn;
+    window.AudioContext = previous;
+  }
+});

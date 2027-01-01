@@ -31,6 +31,7 @@ export interface ControlsMenu {
   open(): void;
   close(): void;
   padNav(input: MenuNavInput): void;
+  dispose(): void;
 }
 
 export function createControlsMenu({ debugKeys = false }: { debugKeys?: boolean } = {}): ControlsMenu {
@@ -131,6 +132,7 @@ export function createControlsMenu({ debugKeys = false }: { debugKeys?: boolean 
   backButton.addEventListener('click', close);
   render();
   let layoutKey = '';
+  let disposed = false;
   const resize: ResizeObserver | null = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
     const key = `${view.clientWidth}|${getComputedStyle(view).fontSize}`;
     if (layoutKey !== key) { layoutKey = key; render(); }
@@ -154,6 +156,13 @@ export function createControlsMenu({ debugKeys = false }: { debugKeys?: boolean 
       if (nav.tab || nav.x) showTab(tab === 'keyboard' ? 'gamepad' : 'keyboard');
       if (nav.y) scrollPage(view, nav.y * view.clientHeight * .6);
       scrollPage(view, nav.scroll);
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      modal.close();
+      resize?.disconnect();
+      root.remove();
     },
   };
 }

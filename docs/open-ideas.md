@@ -6,13 +6,13 @@ toppling shelves (docs/archive/hazards-plan.md says why).
 
 ## Balance proposals (playtest first)
 From docs/archive/balance-review.md (judged for a human player; G1-G10 and P1-P6 are already applied):
-- **P7** builds that pre-fill the Headshot heart (Smoothie, Neon Tube, Antifreeze) pre-fill Last Round instead (config/workshop.js `defaultHeart`).
-- **P8** Soda Bomb fuse 1.8 -> 1.0 s and less bounce (config/kiosk.js), so the blast lands where the crowd is.
-- **P9** Bubble Wrap layers 30 -> 40, at most 2 (config/kiosk.js).
-- **P10** power-ups last 25 s instead of 15, a bigger pickup radius, a stronger Paid Break heal (config/powerUps.js).
-- **P11** Flash Sales last 60 s instead of 45; Doorbusters only for things you can reach (config/economy.js `flashSales`).
-- **Platinum 6,000 -> 5,000** (economy.js `upgrades.tiers.platinum`), so its help arrives a round sooner (section 6).
-- **A short hit grace** (e.g. 0.4 s) so three swings landing at once don't down you instantly (player/health.js; section 8).
+- **P7** builds that pre-fill the Headshot heart (Smoothie, Neon Tube, Antifreeze) pre-fill Last Round instead (config/workshop.ts `defaultHeart`).
+- **P8** Soda Bomb fuse 1.8 -> 1.0 s and less bounce (config/kiosk.ts), so the blast lands where the crowd is.
+- **P9** Bubble Wrap layers 30 -> 40, at most 2 (config/kiosk.ts).
+- **P10** power-ups last 25 s instead of 15, a bigger pickup radius, a stronger Paid Break heal (config/powerUps.ts).
+- **P11** Flash Sales last 60 s instead of 45; Doorbusters only for things you can reach (config/economy.ts `flashSales`).
+- **Platinum 6,000 -> 5,000** (economy.ts `upgrades.tiers.platinum`), so its help arrives a round sooner (section 6).
+- **A short hit grace** (e.g. 0.4 s) so three swings landing at once don't down you instantly (player/health.ts; section 8).
 - **Guns or zombies** (section 8): a small gun damage pass, or slower health growth after round 9 (1.075 -> 1.065). Only after playtesting.
 - **C1-C4**, the extra modes and Closing Time notes (section 7).
 - The Build-A-Blaster price: proposal B of the economy report (the report itself has been deleted; re-measure with `npm run sim:economy`).

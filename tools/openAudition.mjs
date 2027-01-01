@@ -43,10 +43,11 @@ export async function buildAudition() {
   if (stray.length) throw new Error(`audition build: unexpected extra files: ${stray.join(', ')}`);
   let js = readFileSync(jsPath, 'utf8');
   // The sound engine can render radio songs in a worker (the page never plays the radio): a Blob worker, as in buildSingle.mjs.
+  // The URL is cached once per page so starting a worker for each song neither leaks a Blob URL nor races its revocation.
   const workerCall = /new Worker\((?:(?!new Worker)[\s\S]){0,300}?musicWorker[\s\S]{0,200}?\{type:["']module["']\}\)/;
   if (!workerCall.test(js)) throw new Error('audition build: could not find the music worker call');
   const worker = readFileSync(workerPath, 'utf8');
-  js = js.replace(workerCall, () => `new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:"text/javascript"})))`);
+  js = js.replace(workerCall, () => `(() => { const g = globalThis; const u = g.__sunsetMusicWorkerUrl || (g.__sunsetMusicWorkerUrl = URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:"text/javascript"}))); return new Worker(u); })()`);
   const safe = (text) => text.replace(/<\/(script|style)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
   let html = readFileSync(join(OUT, 'tools', 'audition.html'), 'utf8');
   html = html

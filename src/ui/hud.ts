@@ -211,6 +211,7 @@ export interface HudController extends PlayerGunHud {
   setInteract(info: InteractionPrompt | null, button?: string | undefined): void;
   showBoutCard(card: HudBoutCard | null): void;
   setSprint(fraction: number, exhausted: boolean, active?: boolean): void;
+  dispose(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string | null = null): HTMLElementTagNameMap[K] {
@@ -516,6 +517,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   bossBarStack.hidden = true;
   interface BossBarSlot {
     update(zombie: HudBoss | null): void;
+    dispose(): void;
   }
   function createBossBarSlot(): BossBarSlot {
     const bar = el('section', 'boss-bar');
@@ -603,6 +605,10 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
             notice.textContent = nextNotice;
           }
         }
+      },
+      dispose() {
+        clearTimer(chunkTimer);
+        chunkTimer = null;
       },
     };
   }
@@ -774,7 +780,8 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   // A workshop order starts below any active boss display. Measure its real
   // height, including wrapped names and the player's chosen text size.
   const updateOrderTop = () => hud.style.setProperty('--hud-order-top', `${Math.ceil(topStack.offsetTop + topStack.offsetHeight + 12)}px`);
-  if (typeof ResizeObserver === 'function') new ResizeObserver(updateOrderTop).observe(topStack);
+  const topStackResizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(updateOrderTop) : null;
+  topStackResizeObserver?.observe(topStack);
   // The menus around a run (title / pause / results receipt): ui/screens.js.
   const screens = createScreens({ locker, guide, challenges });
   document.body.append(hud);
@@ -795,12 +802,41 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
   let lastDead = false;
   let hitMarkerAlt = false;
   let ammoKickAlt = false;
+  let disposed = false;
+  const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+  function scheduleTimer(fn: () => void, ms: number): void {
+    const id = setTimeout(() => {
+      pendingTimers.delete(id);
+      fn();
+    }, ms);
+    pendingTimers.add(id);
+  }
 
   return {
     element: hud,
     // The title / pause / results screens (ui/screens.js): show(), on(action), padNav(), current.
     screens,
     history,
+
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      topStackResizeObserver?.disconnect();
+      clearTimer(boutCardTimer);
+      boutCardTimer = null;
+      clearTimer(fringeTimer);
+      fringeTimer = null;
+      clearTimer(hitMarkerTimeout);
+      hitMarkerTimeout = null;
+      clearTimer(purchaseTimer);
+      purchaseTimer = null;
+      for (const timer of pendingTimers) clearTimer(timer);
+      pendingTimers.clear();
+      for (const slot of bossSlots) slot.dispose();
+      skinToast.hide();
+      discoveryToast.hide();
+      hud.remove();
+    },
 
     setUiScale(value) { uiScale = value; document.documentElement.style.setProperty('--ui-scale', String(value)); refreshTextLayout(); },
     setTextSize(value) { textSize = value; document.documentElement.style.setProperty('--ui-text-scale', String(value)); refreshTextLayout(); },
@@ -1213,7 +1249,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       if (arc.addEventListener) {
         arc.addEventListener('animationend', onEnd, { once: true });
       }
-      setTimeout(onEnd, 700);
+      scheduleTimer(onEnd, 700);
     },
 
     // The held gun's Extended Warranty tier under its name ({ id, name, color } from config/upgrades.ts),
@@ -1396,7 +1432,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       const layers = Array.from({ length: count }, (_, i) => el('span', i >= before ? 'armour-layer added' : 'armour-layer'));
       const popped = Array.from({ length: Math.max(0, before - count) }, () => el('span', 'armour-layer popping'));
       armour.replaceChildren(...layers, ...popped);
-      if (popped.length) setTimeout(() => popped.forEach((span) => span.remove()), 340);
+      if (popped.length) scheduleTimer(() => popped.forEach((span) => span.remove()), 340);
     },
 
     // Vault prompt: shown while `show`; `button` = the jump button for the device ("Space", "A", "✕").

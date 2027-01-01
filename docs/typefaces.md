@@ -28,7 +28,7 @@ Draw sites not reached by the boot run (runtime-only), checked by reading the co
 `game/features/retailUnease.js` (CCTV `CAM 01`), `weapons/models/skinPattern.js`
 (the Doorbuster and Handle With Care skins), `zombies/mascotHeads.js` (price-tag and gold-badge mascot prints). The old text is also
 listed as "not in the after-log" for poster copy that the new, narrower fonts wrap differently (same posters, different line breaks).
-Not text drawn by canvas: the neon tubes (below). Out of scope: `src/ui/minimap.js` (HUD).
+Not text drawn by canvas: the neon tubes (below). Out of scope: `src/ui/minimap.ts` (HUD).
 
 ## Decisions made without asking
 - **25 families, not 10-16.** The brief said roughly 10-16; the mall has ~12 store identities (department store, discount mart, toy

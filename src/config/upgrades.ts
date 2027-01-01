@@ -138,7 +138,7 @@ export const upgrades: UpgradeConfig = {
   // fitting another attachment in the same slot replaces it. `fits` is worked out per gun (an
   // attachment that would do nothing on a gun isn't offered for it).
   attachmentSlots: {
-    barrel: { name: 'Barrel', store: 'Mega Mart hardware' },
+    barrel: { name: 'Barrel', store: 'Nuts & Bolts' },
     sight: { name: 'Sight', store: 'Byte Me Electronics' },
     grip: { name: 'Grip', store: 'Good Sports' },
     magazine: { name: 'Magazine', store: 'Play Time Toys' },

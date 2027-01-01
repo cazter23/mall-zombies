@@ -103,29 +103,29 @@ Vault over counters and balcony rails, sprint-slide through crowds, and ride esc
 
 ### Retail Arsenal & Over-the-Top Upgrades
 - **8 Wall & Starter Guns:** Staple Gun, Price Gun, Nail Gun, Foam Dart Blaster, Confetti Cannon, Rivet Rifle, Heavy Coil Nailer, and Barcode Scanner—each with distinct recoil, handling, and range falloff.
-- **GRAB-A-GUN Claw Machine:** Roll for 7 wonder weapons—**Leaf Blower**, **Tennis Ball Launcher**, **Return to Sender**, **Stargazer 3000**, **Bottle Rocket Bazooka**, **Balloon Launcher**, and dual-wield **BOGO** pistols.
+- **GRAB-A-GUN Claw Machine:** Roll for 6 wonder weapons—**Leaf Blower**, **Tennis Ball Launcher**, **Stargazer 3000**, **Bottle Rocket Bazooka**, **Balloon Launcher**, and dual-wield **BOGO** pistols. **Return to Sender** is a separate secret wonder weapon earned through the hidden Return quest (and the machine's rarest rainbow-capsule prize).
 - **Three Layers of Upgrades:**
-  - **Extended Warranty** tiers at Customer Service (plus Box Cutter melee tiers)
+  - **Extended Warranty** tiers at Customer Service
   - **Attachments** from the four Food Court stores (barrels, sights, magazines, grips)
   - **Build-A-Blaster** (Pack-a-Punch) — choose a Stuffing, a Heart, and a Quality on an order form and claim a custom-named powerhouse.
 
 ### Unruly Customers, Mascots & Management
 - **Special Zombies:** **Shoppers**, point-stealing **Shoplifters** (kill them to get your credit back), charging **Cart Pushers**, **Mannequins** that freeze only while you're looking at them, and **5 costumed Mascots** (*Sir Waffles*, *Captain Coupon*, *Poppy Corn*, *Scoops*, and *Twisty the Pretzel*—plus the rare gold *Employee of the Month*).
-- **Boss Encounters:** Face **Mopwater Murray** (Janitorial), **Officer Doug Kettle** (Loss Prevention), **Dennis Fairweather** (Mall Manager), and **Skylar Sparkle** (Mall Influencer), complete with boss health bars, unique mechanics, and reward vouchers.
+- **Boss Encounters:** Face **Mopwater Murray** (Janitorial), **Officer Doug Kettle** (Loss Prevention), **Dennis Fairweather** (Mall Manager), and **Skylar Sparkle** (Mall Influencer), complete with boss health bars, unique mechanics, and reward vouchers. In **Boss Rush**, all five bosses (plus **The Last Customer**) fight in a sealed Grand Atrium gauntlet, ending with the secret Round 6 ambush by **The Anchor Tenant** (Channel 86) and optional double-boss Overtime.
 
 ### Perks, Hazards, Radio & Modes
 - **The Wardrobe (Perks):** Four apparel slots (Head, Torso, Feet, Extra)—each piece gives a clear upside with a funny trade-off. Buy once, swap free at Fitting Rooms.
 - **Kiosk Kevin:** Rotating cart stocked with lethals, tacticals, armor plates, and a deployable sentry turret.
-- **Pay-to-Trigger Hazards & Flash Sales:** Fry crowds with the **Electrified Fountain**, **Fryer Blast**, **Fire Sprinklers**, or **Projector Overdrive**, and jump on **25–50% off Flash Sales** announced over the voiced mall PA.
+- **Pay-to-Trigger Hazards & Flash Sales:** Fry crowds with the **Electrified Fountain**, **Fryer Blast**, **Fire Sprinklers**, **PA System Lure**, or **Projector Overdrive**, and jump on **25–50% off Flash Sales** announced over the voiced mall PA.
 - **Closing Time (The Ending):** Complete the closing duties checklist, survive the final boss (**The Last Customer**), and escape—in **Directed** mode (guided) or **Classic** mode (no pointers).
-- **Extra Modes (Arena Survival):** Drop straight into intense single-area survival in **Everything Must Go**, **Last Showing**, or **Lot Full**, with a **WEAR-O-MATIC** selling every wardrobe perk.
+- **Extra Modes (Arena Survival & Boss Rush):** Drop straight into intense single-area survival in **Everything Must Go**, **Last Showing**, or **Lot Full**, with a **WEAR-O-MATIC** selling every wardrobe perk—or take on the sealed-Atrium **Boss Rush** gauntlet with its secret **The Anchor Tenant** ambush and optional double-boss Overtime.
 - **Quality of Life:** **Save & Quit** between rounds, live minimap & full mall directory, **Galleria FM** radio, weapon skins & challenges, the **Staff Survival Guide**, and graphics presets all the way down to **Potato**.
 
 ---
 
 ## Controls
 
-Full keyboard & mouse and gamepad support—everything can be rebound in **Settings / Controls**.
+Full keyboard & mouse and gamepad support—bindings are fixed; view the full list in **Settings / Controls**.
 
 | Action | Keyboard & Mouse | Controller (Xbox / PlayStation) |
 |---|---|---|
@@ -172,7 +172,7 @@ npm run typecheck      # TypeScript check (tsc --noEmit)
 npm run balance        # gun DPS and shots-to-kill report by round
 ```
 
-More headless reports and simulations (`melee`, `kiosk`, `balance:bab`, `perf`, `sim:claw`, `sim:economy`) are listed in [`CLAUDE.md`](CLAUDE.md).
+More headless reports and simulations (`kiosk`, `balance:bab`, `perf`, `sim:claw`, `sim:economy`) are listed in [`CLAUDE.md`](CLAUDE.md).
 
 ### Debug Mode & Staff Training Center
 Debug mode is off for normal play. Enable it via `npm run dev`, appending `?debug` to the URL, or toggling **Settings &rarr; Debug &rarr; Debug mode**. Press `` ` `` for the debug command list and `T` to jump to the **Staff Training Center** (a shooting gallery with damage/falloff readouts, an armory bench with every gun and upgrade for free, a zombie/boss pen, and a movement course). Assisted runs are not recorded.

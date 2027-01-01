@@ -25,7 +25,8 @@ test('npm run build:single writes one self-contained sunset-galleria.html', { ti
   assert.equal((html.match(/<style>/g) ?? []).length, 1, 'one inline style block');
   assert.doesNotMatch(html, /(?:src|href)="\.{0,2}\/?assets\//, 'no reference to a separate file');
   assert.doesNotMatch(html, /import\.meta\.url/, 'no URLs resolved against the page address');
-  assert.match(html, /new Worker\(URL\.createObjectURL\(new Blob\(\[/, 'the music worker is inlined as a Blob worker');
+  assert.match(html, /g\.__sunsetMusicWorkerUrl \|\| \(g\.__sunsetMusicWorkerUrl = URL\.createObjectURL\(new Blob\(\[/, 'the music worker is inlined as one cached Blob URL');
+  assert.match(html, /return new Worker\(u\); \}\)\(\)/, 'every worker reuses that URL instead of leaking one per song');
   assert.doesNotMatch(html, /musicWorker-[\w-]+\.js/, 'no leftover worker file name');
   // nothing external at all: the web fonts (config/typefaces.js) are inlined as data: URLs, so the signs look right offline
   const external = [...html.matchAll(/<link[^>]+>/g)].map((m) => m[0]).filter((tag) => /https?:/.test(tag));

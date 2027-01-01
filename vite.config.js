@@ -21,8 +21,8 @@ export default {
   // Only the real page decides what gets pre-bundled, not any other .html left in dist-single/ or a worktree.
   optimizeDeps: { entries: ['index.html'] },
   server: {
-    // Compile the game while the server starts, not while the browser waits. boot.js imports main.js dynamically and the music is a
-    // worker, so neither is reached by following boot.js's own imports: each is listed. Vite follows the rest from these.
+    // Compile the game while the server starts, not while the browser waits. index.html loads boot.js and main.ts statically and
+    // the music is a worker, so neither main.ts nor the worker is reached by following boot.js's own imports: each is listed.
     warmup: { clientFiles: ['./src/boot.js', './src/main.ts', './src/audio/musicWorker.js'] },
     watch: { ignored: isNotSource },
   },

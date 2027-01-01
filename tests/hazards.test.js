@@ -1365,6 +1365,43 @@ test('Play again (resetRun) clears active paLure state, releases holds without f
   assert.deepEqual(snapshot(g), fresh);
 });
 
+test('cosmetic fountain and fryer updates never consume Math.random', (t) => {
+  const game = headlessGame();
+  t.after(() => game.g.map.dispose());
+  const { g } = game;
+  game.tick(1);
+  g.rounds.update = () => {};
+  g.zombies.clear();
+  g.map.areaUnlocks.unlock('atrium');
+  g.map.areaUnlocks.unlock('foodCourt');
+
+  const fountain = getFountainInstance(g);
+  const fryer = getFryerInstance(g);
+  let tracers = 0;
+  let splats = 0;
+  const originalEffects = { tracer: g.effects.tracer, flash: g.effects.flash, splat: g.effects.splat };
+  g.effects.tracer = () => { tracers++; };
+  g.effects.flash = () => {};
+  g.effects.splat = () => { splats++; };
+
+  const realRandom = Math.random;
+  Math.random = () => { throw new Error('cosmetic hazard update consumed Math.random'); };
+  try {
+    assert.equal(fountain.trigger(), true);
+    assert.equal(fryer.trigger(), true);
+    const steps = Math.ceil(Math.max(cfg.durationSeconds, fryerCfg.durationSeconds) / dt) + 2;
+    for (let i = 0; i < steps; i++) {
+      fountain.update(dt);
+      fryer.update(dt);
+    }
+    assert.ok(tracers > 0, 'the fountain fired lightning bolts');
+    assert.ok(splats > 0, 'the hazards emitted cosmetic sparks/steam');
+  } finally {
+    Math.random = realRandom;
+    Object.assign(g.effects, originalEffects);
+  }
+});
+
 test('boss and Mascot hazard damage is capped at maxHealthCap without lifting baseDamage up to the cap', (t) => {
   const game = headlessGame();
   t.after(() => game.g.map.dispose());

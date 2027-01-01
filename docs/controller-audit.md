@@ -1,6 +1,6 @@
 # Controller audit (13 November 2026, `claude/controller`)
 
-Goal: everything in Sunset Galleria playable and navigable with only a controller. `core/gamepad.js` had not changed since late
+Goal: everything in Sunset Galleria playable and navigable with only a controller. `core/gamepad.ts` had not changed since late
 October; this checks every feature added since, fixes what a pad couldn't do, and puts every menu on one navigation model.
 
 How it was checked: reading the code (every `keydown` / `click` / `wheel` / `mouseenter` listener under `src/`, every raw `Pad*` read,
@@ -12,7 +12,7 @@ see "Browser walkthrough" below). No real controller was used: the last section 
 
 | Control | In every menu |
 |---|---|
-| D-pad / left stick | move to the nearest item that way (`core/menuNav.js` `spatialStep`); held, it repeats after 0.4 s, then every 0.11 s |
+| D-pad / left stick | move to the nearest item that way (`core/menuNav.ts` `spatialStep`); held, it repeats after 0.4 s, then every 0.11 s |
 | left / right on a setting | change it (a slider keeps sliding while held) |
 | A | select / press (a "press again" button asks twice) |
 | B | back (Resume on the pause screen) |
@@ -21,10 +21,10 @@ see "Browser walkthrough" below). No real controller was used: the last section 
 | Start | Play / Continue on the title, Resume on the pause screen, closes Settings and Controls |
 | Y / X | Settings / Controls on the title and pause screens; Diagram or List in Controls |
 
-The DOM menus read the pad-only `ui*` actions (`config/controls.js`); the in-run menus (order form, fitting room) read the `menu*` actions,
-which keys share. Both go through `createMenuNav` (`core/menuNav.js`), whose feel numbers are `config/controls.js` `menuNav`. With a
+The DOM menus read the pad-only `ui*` actions (`config/controls.ts`); the in-run menus (order form, fitting room) read the `menu*` actions,
+which keys share. Both go through `createMenuNav` (`core/menuNav.ts`), whose feel numbers are `config/controls.ts` `menuNav`. With a
 controller in use the cursor shows as soon as a screen opens. Hint lines and How to play's keycaps name the buttons of the device used
-last (`ui/glyphs.js`; Xbox or PlayStation names; with a keyboard the lines still advertise the controller, in Xbox names).
+last (`ui/glyphs.ts`; Xbox or PlayStation names; with a keyboard the lines still advertise the controller, in Xbox names).
 
 ## Audit table
 
@@ -32,14 +32,14 @@ last (`ui/glyphs.js`; Xbox or PlayStation names; with a keyboard the lines still
 
 | Feature | How it's used | Before | Fix |
 |---|---|---|---|
-| Move, look, sprint, jump, crouch / slide, prone | actions; sticks through `core/gamepad.js` (deadzones, curve, turn ramp, L3 sprint latch) | yes | none |
+| Move, look, sprint, jump, crouch / slide, prone | actions; sticks through `core/gamepad.ts` (deadzones, curve, turn ramp, L3 sprint latch) | yes | none |
 | Shoot, aim, reload, swap, box cutter | RT, LT, X (tap), Y, R3 | yes | none |
-| Buying (doors, wall buys, RESTOCK-O-MATIC, Customer Service, attachments, Night Safe, Lost and Found logging, prize counter, escape van) | hold X near it (`game/interactions.js`: tap X = reload, hold = buy) | yes | none |
+| Buying (doors, wall buys, RESTOCK-O-MATIC, Customer Service, attachments, Night Safe, Lost and Found logging, prize counter, escape van) | hold X near it (`game/interactions.ts`: tap X = reload, hold = buy) | yes | none |
 | Kiosk Kevin | not a menu: three buy spots on his cart (hold X), Lethal on RB, Tactical on D-pad right | yes | Soda Bomb burst and Air Horn now rumble |
 | GRAB-A-GUN claw machine | hold X to pay; the drop is a single press (instant: never turns into a reload); hold X to take the prize | yes | a jackpot rumble when you take the prize (and on prize tickets) |
-| Build-A-Blaster order form | in-run menu: D-pad / left stick, A order, B cancel | partly: one step per push, no hold-to-repeat; its stick numbers hard-coded | shared `createMenuNav` (held D-pad, stick or key repeats; a direction held when it opens never counts); numbers in `config/controls.js` |
+| Build-A-Blaster order form | in-run menu: D-pad / left stick, A order, B cancel | partly: one step per push, no hold-to-repeat; its stick numbers hard-coded | shared `createMenuNav` (held D-pad, stick or key repeats; a direction held when it opens never counts); numbers in `config/controls.ts` |
 | Fitting room picker (Wardrobe) | in-run menu, as above | partly (same) | same |
-| Barcode Scanner (charge) | hold RT to scan (trigger past 0.3 counts as held), let go to fire | yes, but no feel of the wind-up on the pad | a hum that grows as the scan fills (`config/haptics.js` charge) |
+| Barcode Scanner (charge) | hold RT to scan (trigger past 0.3 counts as held), let go to fire | yes, but no feel of the wind-up on the pad | a hum that grows as the scan fills (`config/haptics.ts` charge) |
 | Stargazer (scope) | LT to scope in; look speed follows the zoom; ADS snap and slowdown apply | yes | none (aim assist stops at 25 m: long shots are skill, as intended) |
 | Tennis Ball Launcher, Bottle Rocket Bazooka, Balloon Launcher | RT; projectiles | yes; rocket / balloon bursts had no rumble | burst rumble (`gunBlast`) |
 | Aim assist on the new guns | gun-agnostic: slowdown, rotational, ADS snap at the chest, alive and visible targets, 25 m | yes | none; projectiles aren't lead-corrected (assist only slows and follows): see "By hand" |
@@ -56,14 +56,14 @@ last (`ui/glyphs.js`; Xbox or PlayStation names; with a keyboard the lines still
 | How to play | Back | yes; text named F / C / Space / V / Ctrl with an Xbox X / LB mixed in | keycaps follow the device (`data-glyph`) |
 | Settings | rows, tabs, footer | partly: a slider moved one step per press; the footer only by up/down; raw codes | hold to keep changing; left / right walk the footer; `ui*` actions |
 | Controls | Keyboard / Controller tabs, Diagram / List | yes (read-only) | opens on the Controller page when a pad opened it; an "In menus" list under it; stick / trigger scroll |
-| Rebinding | none in the game: the Controls screen is a reference | n/a | not built (a feature, not a fix); bindings live in `config/controls.js` |
+| Rebinding | none in the game: the Controls screen is a reference | n/a | not built (a feature, not a fix); bindings live in `config/controls.ts` |
 | Notices & certificates | scroll, back | partly: page jumps only | stick / trigger scroll |
 | Staff Survival Guide | index of entries, a page each, long pages | partly: a straight walk through every entry; long pages couldn't be scrolled | nearest-that-way moves, LB / RB jump a section, right stick scrolls the page |
 | Weapon locker (skins) | guns column, skins column, equip | partly: a straight walk through 14 guns to reach the skins | LB / RB change gun; left / right cross the columns |
 | Challenges board | groups, challenges, pin | partly: the same; a focused challenge row had no cursor style | LB / RB change group; `.locker-skin.focused` style |
-| Menu hint lines | under each screen | partly: always Xbox names after "Controller:", even on a PlayStation pad; three screens mixed keyboard and pad in one line | `data-hint` lines from `config/controls.js` menuHints, per device |
-| In-run prompts (buy, reload, throws, vault, clock in, order form, fitting room) | button names per device | yes (`buttonLabels`) | the helper moved to `ui/glyphs.js` |
-| Raw key / mouse listeners outside `main.js` | `keydown` (Escape, arrows, Tab) in screens, locker, guide, Challenges, modal; `click` on buttons; `mouseenter` on guide and locker rows | keyboard / mouse only by design | none needed: each has a pad path (the hover preview follows the pad cursor through focus) |
+| Menu hint lines | under each screen | partly: always Xbox names after "Controller:", even on a PlayStation pad; three screens mixed keyboard and pad in one line | `data-hint` lines from `config/controls.ts` menuHints, per device |
+| In-run prompts (buy, reload, throws, vault, clock in, order form, fitting room) | button names per device | yes (`buttonLabels`) | the helper moved to `ui/glyphs.ts` |
+| Raw key / mouse listeners outside `main.ts` | `keydown` (Escape, arrows, Tab) in screens, locker, guide, Challenges, modal; `click` on buttons; `mouseenter` on guide and locker rows | keyboard / mouse only by design | none needed: each has a pad path (the hover preview follows the pad cursor through focus) |
 | Debug panel and keys | keyboard | n/a | debug only |
 
 ## Browser walkthrough
@@ -96,9 +96,9 @@ calls are logged. Everything below was done with the pad alone (no clicks, no ke
 ## By hand (needs a real pad)
 
 - Rumble strengths and feel: every new effect (blast, air horn, boss spawn / defeat, jackpot, Doorbuster, the scan hum) was checked only
-  as calls to `playEffect`; how strong each feels on a real motor is a matter of taste (`config/haptics.js`).
+  as calls to `playEffect`; how strong each feels on a real motor is a matter of taste (`config/haptics.ts`).
 - Aim assist with the projectile guns (Tennis Ball Launcher, Bottle Rocket, Balloon Launcher): assist aims at the chest with no lead or drop.
 - Trigger feel for the Barcode Scanner: the trigger counts as held past 30% (`gamepad.triggerThreshold`).
-- Stick repeat timings in menus (`config/controls.js` menuNav: 0.4 s, then every 0.11 s) and the stick's push threshold (0.6).
+- Stick repeat timings in menus (`config/controls.ts` menuNav: 0.4 s, then every 0.11 s) and the stick's push threshold (0.6).
 - A PlayStation pad's id detection (`/054c|sony|playstation|dualsense|dualshock/`), which switches every prompt to ✕ ○ △ □.
 - Pointer: with a pad the mouse cursor stays visible over the game (the pane can't lock it anyway).

@@ -27,7 +27,7 @@ var gameFiles embed.FS
 var Version = "dev"
 
 // defaultPort is fixed so browser localStorage (saves, settings, stats, skins) keeps the same origin between launches:
-// localStorage is scoped to scheme + host + port. 19890 is high, unprivileged and a nod to the mall's opening year (1989).
+// localStorage is scoped to scheme + host + port. 19890 is high, unprivileged, and kept fixed so existing saves keep the same origin (the mall itself opened in 1986).
 const defaultPort = 19890
 
 // Windows reads MIME types from the registry, where .js is sometimes text/plain, and a browser refuses module scripts and

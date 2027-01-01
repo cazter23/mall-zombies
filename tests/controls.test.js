@@ -8,6 +8,9 @@ import { createAim } from '../src/weapons/aim.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.ts';
 import { settingDefs, settingPresets } from '../src/config/settings.ts';
+import { menuDom } from './helpers/menuDom.js';
+import { Input } from '../src/core/input.ts';
+import { createControlsMenu } from '../src/ui/controlsMenu.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 const box = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(
@@ -384,4 +387,80 @@ test('toggleAds default hold behavior is preserved when toggle is false', () => 
   f.input.held.delete('aim');
   f.aim.update(dt);
   assert.equal(f.aim.isAiming, false, 'drops ADS immediately when aim button is released in hold mode');
+});
+
+test('Input.dispose removes window/document listeners, clears state, and is idempotent', () => {
+  const { window, document } = menuDom();
+  const target = {};
+  const input = new Input(target);
+
+  // Before dispose the listeners track input normally.
+  window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code: 'KeyW', repeat: false }));
+  input.locked = true;
+  document.dispatchEvent(Object.assign(new Event('mousedown', { cancelable: true }), { button: 0 }));
+  input.lockListeners.push(() => {});
+  assert.equal(input.held.has('KeyW'), true);
+  assert.equal(input.held.has('Mouse0'), true);
+
+  input.dispose();
+  input.dispose();
+  assert.equal(input.held.size, 0, 'held cleared');
+  assert.equal(input.pressed.size, 0, 'pressed cleared');
+  assert.equal(input.lockListeners.length, 0, 'lock listeners cleared');
+
+  // After dispose, no window/document event reaches the input.
+  input.locked = true;
+  input.held.add('KeyHold');
+  input.held.add('KeyBlur');
+  input.held.add('Mouse0');
+  window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code: 'KeyW', repeat: false }));
+  window.dispatchEvent(Object.assign(new Event('keyup'), { code: 'KeyHold' }));
+  window.dispatchEvent(new Event('blur'));
+  document.dispatchEvent(Object.assign(new Event('mousedown', { cancelable: true }), { button: 2 }));
+  document.dispatchEvent(Object.assign(new Event('mouseup'), { button: 0 }));
+  document.dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaY: -10 }));
+  const menuEvent = new Event('contextmenu', { cancelable: true });
+  document.dispatchEvent(menuEvent);
+  document.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: 5, movementY: 6 }));
+  document.pointerLockElement = null;
+  document.dispatchEvent(new Event('pointerlockchange'));
+  input.lockListeners.push(() => { assert.fail('lock listener ran after dispose'); });
+  document.pointerLockElement = target;
+  document.dispatchEvent(new Event('pointerlockchange'));
+
+  assert.equal(input.held.has('KeyW'), false, 'keydown ignored');
+  assert.equal(input.held.has('KeyHold'), true, 'keyup ignored');
+  assert.equal(input.held.has('KeyBlur'), true, 'blur ignored');
+  assert.equal(input.held.has('Mouse2'), false, 'mousedown ignored');
+  assert.equal(input.held.has('Mouse0'), true, 'mouseup ignored');
+  assert.equal(input.pressed.size, 0, 'wheel ignored');
+  assert.equal(input.mouseDX, 0, 'mousemove ignored');
+  assert.equal(input.mouseDY, 0, 'mousemove ignored');
+  assert.equal(menuEvent.defaultPrevented, false, 'contextmenu ignored');
+  assert.equal(input.locked, true, 'pointerlockchange ignored');
+});
+
+test('createControlsMenu.dispose closes the modal, disconnects the ResizeObserver, and removes the root', () => {
+  const { document } = menuDom();
+  document.createElementNS = (_ns, tag) => document.createElement(tag);
+  const previous = globalThis.ResizeObserver;
+  let disconnected = 0;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() { disconnected++; }
+  };
+  try {
+    const menu = createControlsMenu();
+    assert.equal(document.body.children.length, 1);
+    menu.open();
+    assert.equal(menu.isOpen, true);
+    menu.dispose();
+    menu.dispose();
+    assert.equal(menu.isOpen, false, 'modal closed');
+    assert.equal(disconnected, 1, 'ResizeObserver disconnected once');
+    assert.equal(document.body.children.length, 0, 'root removed from the document');
+  } finally {
+    if (previous === undefined) delete globalThis.ResizeObserver;
+    else globalThis.ResizeObserver = previous;
+  }
 });

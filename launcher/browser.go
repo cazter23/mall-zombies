@@ -87,6 +87,16 @@ func browserArgs(browserPath, url string, autoDetected bool) []string {
 	return []string{url}
 }
 
+// startDetached starts a browser helper and reaps it in the background, so a child that exits while the launcher keeps
+// running does not linger as a zombie process.
+func startDetached(cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
+}
+
 // openGame opens url in a window of its own when a Chromium browser is installed, else in the default browser.
 func openGame(url, browser string) error {
 	explicit := browser != ""
@@ -98,7 +108,7 @@ func openGame(url, browser string) error {
 	if browser != "" {
 		// A separate profile would stop the window from joining an already-open browser, which would ignore --app on some platforms;
 		// the default profile is used so the player's own audio and fullscreen permissions behave as in their browser.
-		err := exec.Command(browser, browserArgs(browser, url, autoDetected)...).Start()
+		err := startDetached(exec.Command(browser, browserArgs(browser, url, autoDetected)...))
 		if err == nil {
 			return nil
 		}
@@ -109,12 +119,12 @@ func openGame(url, browser string) error {
 	}
 	switch runtime.GOOS {
 	case "windows":
-		return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+		return startDetached(exec.Command("rundll32", "url.dll,FileProtocolHandler", url))
 	case "darwin":
-		return exec.Command("open", url).Start()
+		return startDetached(exec.Command("open", url))
 	default:
 		if path, err := exec.LookPath("xdg-open"); err == nil {
-			return exec.Command(path, url).Start()
+			return startDetached(exec.Command(path, url))
 		}
 		return errors.New("no browser found (install Chrome, Chromium or Firefox, or use --browser)")
 	}

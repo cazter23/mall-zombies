@@ -59,6 +59,7 @@ export interface InputController {
   endTick(): void;
   consumeMouse(): { dx: number; dy: number };
   clear(): void;
+  dispose?(): void;
 }
 
 // Keys whose default browser behaviour (scrolling, etc.) we block while playing.
@@ -81,24 +82,30 @@ export class Input implements InputController {
   padLook: StickVector = { x: 0, y: 0 };
   // Last device used: 'keyboard' (keyboard + mouse) or 'gamepad'. Drives prompts and aim assist.
   device: InputDevice = 'keyboard';
+  private readonly unlisten: (() => void)[] = [];
+  private disposed = false;
 
   constructor(lockTarget: InputLockTarget) {
     this.lockTarget = lockTarget;
 
-    window.addEventListener('keydown', (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent): void => {
       if (this.locked && GAME_KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.held.add(e.code);
       this.device = 'keyboard';
-    });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    this.unlisten.push(() => window.removeEventListener('keydown', onKeyDown));
 
-    window.addEventListener('keyup', (e: KeyboardEvent) => {
+    const onKeyUp = (e: KeyboardEvent): void => {
       this.held.delete(e.code);
-    });
+    };
+    window.addEventListener('keyup', onKeyUp);
+    this.unlisten.push(() => window.removeEventListener('keyup', onKeyUp));
 
     // Mouse buttons are tracked like keys: 'Mouse0' = left, 'Mouse1' = middle, 'Mouse2' = right.
     // Only while locked, so the click that starts the game doesn't also fire a shot.
-    document.addEventListener('mousedown', (e: MouseEvent) => {
+    const onMouseDown = (e: MouseEvent): void => {
       // Middle click is the Tactical throw: never let it start the browser's autoscroll (or paste), locked or not.
       if (e.button === 1) e.preventDefault();
       if (!this.locked) return;
@@ -106,40 +113,63 @@ export class Input implements InputController {
       this.pressed.add(code);
       this.held.add(code);
       this.device = 'keyboard';
-    });
-    document.addEventListener('mouseup', (e: MouseEvent) => {
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    this.unlisten.push(() => document.removeEventListener('mousedown', onMouseDown));
+
+    const onMouseUp = (e: MouseEvent): void => {
       this.held.delete(`Mouse${e.button}`);
-    });
+    };
+    document.addEventListener('mouseup', onMouseUp);
+    this.unlisten.push(() => document.removeEventListener('mouseup', onMouseUp));
+
     // Mouse wheel: each notch is a one-shot press 'WheelUp' / 'WheelDown' (weapon switching).
-    document.addEventListener(
-      'wheel',
-      (e: WheelEvent) => {
-        if (!this.locked || e.deltaY === 0) return;
-        this.pressed.add(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
-        this.device = 'keyboard';
-      },
-      { passive: true },
-    );
-    document.addEventListener('contextmenu', (e: MouseEvent) => {
+    const onWheel = (e: WheelEvent): void => {
+      if (!this.locked || e.deltaY === 0) return;
+      this.pressed.add(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
+      this.device = 'keyboard';
+    };
+    document.addEventListener('wheel', onWheel, { passive: true });
+    this.unlisten.push(() => document.removeEventListener('wheel', onWheel));
+
+    const onContextMenu = (e: MouseEvent): void => {
       if (this.locked) e.preventDefault();
-    });
+    };
+    document.addEventListener('contextmenu', onContextMenu);
+    this.unlisten.push(() => document.removeEventListener('contextmenu', onContextMenu));
 
     // Losing focus (alt-tab) would otherwise leave keys "stuck" down.
-    window.addEventListener('blur', () => this.clear());
+    const onBlur = (): void => this.clear();
+    window.addEventListener('blur', onBlur);
+    this.unlisten.push(() => window.removeEventListener('blur', onBlur));
 
-    document.addEventListener('mousemove', (e: MouseEvent) => {
+    const onMouseMove = (e: MouseEvent): void => {
       if (!this.locked) return;
       if (Math.abs(e.movementX) > MAX_MOUSE_DELTA || Math.abs(e.movementY) > MAX_MOUSE_DELTA) return;
       this.mouseDX += e.movementX;
       this.mouseDY += e.movementY;
       if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) this.device = 'keyboard';
-    });
+    };
+    document.addEventListener('mousemove', onMouseMove);
+    this.unlisten.push(() => document.removeEventListener('mousemove', onMouseMove));
 
-    document.addEventListener('pointerlockchange', () => {
+    const onPointerLockChange = (): void => {
       this.locked = document.pointerLockElement === (this.lockTarget as Element | null | undefined);
       this.clear();
       for (const fn of this.lockListeners) fn(this.locked);
-    });
+    };
+    document.addEventListener('pointerlockchange', onPointerLockChange);
+    this.unlisten.push(() => document.removeEventListener('pointerlockchange', onPointerLockChange));
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const remove of this.unlisten) remove();
+    this.unlisten.length = 0;
+    this.clear();
+    this.lockListeners.length = 0;
+    this.locked = false;
   }
 
   // Must be called from a user gesture (click). Browsers refuse otherwise, and

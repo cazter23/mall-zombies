@@ -9,7 +9,6 @@
 //   priceOf('ammoCache')           economy.ammoCache.price
 //   priceOf('secondChance')        economy.secondChance.price
 //   priceOf('tier', tierId)        economy.upgrades.tiers[tierId] (Extended Warranty: deluxe / premium / platinum)
-//   priceOf('melee', tierId)       economy.upgrades.melee[tierId] (box cutter tiers: sharpened / pro)
 //   priceOf('attachment', id)     economy.upgrades.attachments[id]
 //   priceOf('wardrobe', id)      economy.wardrobe[id]
 //   priceOf('wearOMatic', id)    economy.wardrobe[id] x economy.wearOMatic.markup (the arenas' WEAR-O-MATIC)
@@ -128,7 +127,7 @@ const BASE: Record<PriceCategory, BasePriceFn> = {
     const transfer = /^transfer:(\w+)$/.exec(id ?? '');
     if (transfer) {
       const transferTier = ownValue<number>(economy.upgrades.tiers, transfer[1]);
-      if (transferTier !== undefined) return Math.round(transferTier * upgrades.transfer.feeFraction);
+      if (transferTier !== undefined) return Math.round((transferTier * upgrades.transfer.feeFraction) / economy.discountRoundTo) * economy.discountRoundTo;
     }
     return undefined;
   },
@@ -209,7 +208,7 @@ export function createPricing({ getPriceMultiplier = () => 1 }: PricingOptions =
       const salePrice = off > 0 ? Math.round((base * (1 - off)) / step) * step : base;
       const couponPrice = coupon ? salePrice - Math.min(coupon.maxSaving, Math.floor(salePrice * coupon.fraction / step) * step) : salePrice;
       return applies(category, id) ? couponPrice - Math.min(voucher!.maxSaving ?? Infinity,
-        Math.floor(couponPrice * voucher!.fraction / step) * step) : couponPrice;
+        voucher!.fraction >= 1 ? couponPrice : Math.floor(couponPrice * voucher!.fraction / step) * step) : couponPrice;
     },
 
     setCoupon(value) { coupon = value; },

@@ -11,17 +11,17 @@ is a mini map: you are the arrow, drag the zombie round you.
 ## The pieces
 | File | What it does |
 |---|---|
-| `config/spatialAudio.js` | Every number: mode, quality, voices, distance profiles, occlusion levels, floors, the crowd bed. |
+| `config/spatialAudio.ts` | Every number: mode, quality, voices, distance profiles, occlusion levels, floors, the crowd bed. |
 | `audio/spatial.js` | Pure maths: a point in the listener's space, distance gain, occlusion level, voice scores. |
-| `game/soundStage.js` | DOM-free, runs in the headless tests. Where each zombie sound comes from, how muffled it is, the crowd bed. |
+| `game/soundStage.ts` | DOM-free, runs in the headless tests. Where each zombie sound comes from, how muffled it is, the crowd bed. |
 | `audio/sound.js` | The Web Audio side: positional voices, the voice cap, extra room reverbs, the crowd bed's looped voice. |
 | `audio/crowdBed.js` | Pure: the horde's murmur as one seamless loop of PCM. |
-| `config/zombies.js` | Each zombie sound names a `profile`; `zombieSoundCues` (the swing wind-up, a boss walking in). |
+| `config/zombies.ts` | Each zombie sound names a `profile`; `zombieSoundCues` (the swing wind-up, a boss walking in). |
 | `tools/auditionSpatial.js` | The audition page's 3D card. |
 
 A zombie calls `playSound(def)`. The zombie manager hands it on as `onSound(name, volume, zombie, def)`, and createGame passes
 that to `g.soundStage.play(name, { emitter: zombie, def })`. The stage hands `sound.play` a `place()` function. The engine calls it
-once when the sound starts and again every frame (`sound.updateSpatial()` in main.js render), so a sound follows a zombie that moves
+once when the sound starts and again every frame (`sound.updateSpatial()` in main.ts render), so a sound follows a zombie that moves
 while it plays, and it turns as you turn.
 
 A positional voice: recipe -> volume -> **lowpass** (walls, the floor) -> **level** (distance x walls) -> **PannerNode** -> the world
@@ -38,7 +38,7 @@ The camera is the listener. Each frame every voice is placed relative to it: +x 
 back, so a sound behind you is darker (down to 3.2 kHz) and 20% quieter (`speakersBehind`).
 
 ## Distance profiles (`profiles`)
-Each zombie sound names one; its own `maxDistance` (config/zombies.js) replaces the profile's `max`.
+Each zombie sound names one; its own `maxDistance` (config/zombies.ts) replaces the profile's `max`.
 Gain = `(ref / max(ref, d)) ^ rolloff`, faded out over the last `fade` of `max`. Nothing starts past `max`. `minGain` is a floor
 inside the range (the cues). `priority` decides who keeps a voice.
 
@@ -123,7 +123,7 @@ Math.random, so sounds never change what a seeded test or a gait roll gets next.
 - **Settings > Graphics > Zombie sound voices:** Full (12, 3D) or Fewer (6, stereo only, no extra rooms). It has a medium cost
   tag. The Potato preset picks Fewer; Low, Medium and High pick Full.
 
-Both write config/spatialAudio.js and call `sound.setSpatial()`; live voices switch at once.
+Both write config/spatialAudio.ts and call `sound.setSpatial()`; live voices switch at once.
 
 ## What it costs (measured 15 November 2026, Chrome 156, this PC)
 **In the game:** round 30, 40 zombies round you (shoppers, Shoplifters, carts, mannequins, Mascots), turning:
@@ -157,7 +157,7 @@ tab, `window.__spatialRender({ positional, hrtf, quality, seconds })` repeats on
 
 ## How to tune
 - **A sound too loud or soft overall:** its recipe's `volume` (config/audio.js).
-- **Reach or importance:** its `maxDistance` and `profile` (config/zombies.js), or the profile itself (config/spatialAudio.js).
+- **Reach or importance:** its `maxDistance` and `profile` (config/zombies.ts), or the profile itself (config/spatialAudio.ts).
 - **Walls too strong or weak:** `occlusion` levels (gain and cutoffHz).
 - **Up/down not clear enough:** raise `elevationScale`.
 - **The horde too present:** `crowd.maxGain`, `knee` and `minZombies`.

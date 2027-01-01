@@ -456,7 +456,7 @@ export const economy: EconomyConfig = {
     tiers: { deluxe: 1000, premium: 3000, platinum: 6000 },
     renewals: [4000, 5000, 6500, 8000, 10000, 12500, 15000, 18000, 21000, 25000], // Warranty Renewals past Platinum (config/upgrades.ts renewals), each dearer than the last
     attachments: {
-      extendedNozzle: 1000, sawnOff: 1000, // barrel (Mega Mart hardware)
+      extendedNozzle: 1000, sawnOff: 1000, // barrel (Nuts & Bolts)
       laserPointer: 750, zoomLens: 750, // sight (Byte Me Electronics)
       gripTape: 750, wristband: 750, // grip (Good Sports)
       jumboPack: 1000, speedLoader: 1000, // magazine (Play Time Toys)

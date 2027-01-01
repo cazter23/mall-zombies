@@ -5,10 +5,10 @@
 // gun for a share of its price. Prices come from g.pricing ('tier'). No prompt while switching guns, on the loaner, before its area is open,
 // or once nothing is left to sell. Buying does NOT refill ammo: the bigger magazine fills on the next reload or ammo buy.
 // The desk's body is map geometry (mall/props.js serviceDesk).
-// Two more windows share the counter: Sharpening (the box cutter tiers, meleeDeskItem) on one side and SECOND CHANCE on the other
+// A second window shares the counter: SECOND CHANCE
 // (secondChanceItem: the one self-revive per run, game/secondChance.js, g.pricing 'secondChance').
 //
-// feature: { kind: 'upgradeDesk', name, zone, position (the buy spot), normal, meleePosition, secondChancePosition }
+// feature: { kind: 'upgradeDesk', name, zone, position (the buy spot), normal, secondChancePosition }
 // =============================================================================
 
 import * as THREE from 'three';

@@ -17,6 +17,19 @@ import { createHazard, dealHazardDamage } from './hazards.ts';
 import type { HazardContext, HazardController, HazardFeature } from './hazards.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const VISUAL_SEED = 0xf2a7e5;
+
+// Cosmetic bubble placement and steam never draw from Math.random (gameplay determinism).
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function floorMaterial(color: number, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
@@ -95,10 +108,11 @@ export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): Ha
   floorBubbles.name = 'fryer_floor_bubbles';
   floorBubbles.frustumCulled = false; // (instances spread over the apron; the base geometry sits at the origin)
   const bubbles: FloorBubble[] = Array.from({ length: fb.count }, (_, i) => ({ x: 0, z: 0, size: 0, age: (i / fb.count) * fb.seconds }));
+  let visualRandom = mulberry32(VISUAL_SEED);
   const placeBubble = (b: FloorBubble): void => {
-    b.x = minX + ew + Math.random() * (spanX - ew * 2);
-    b.z = minZ + ew + Math.random() * (spanZ - ew * 2);
-    b.size = fb.minSize + Math.random() * (fb.maxSize - fb.minSize);
+    b.x = minX + ew + visualRandom() * (spanX - ew * 2);
+    b.z = minZ + ew + visualRandom() * (spanZ - ew * 2);
+    b.size = fb.minSize + visualRandom() * (fb.maxSize - fb.minSize);
   };
   bubbles.forEach(placeBubble);
   fieldGroup.add(floorBubbles);
@@ -189,7 +203,7 @@ export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): Ha
     return pos.x >= minX && pos.x <= maxX && pos.z >= minZ && pos.z <= maxZ;
   }
 
-  return createHazard({
+  const hazard = createHazard({
     feature,
     ctx,
     cfg,
@@ -225,7 +239,7 @@ export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): Ha
         effects?.splat?.(steamPoint.set(vat.x, vat.y + 0.1, vat.z), UP, cfg.steam.colors, cfg.steam.perVat);
       }
       for (let i = 0; i < cfg.steam.onApron; i++) {
-        steamPoint.set(minX + Math.random() * spanX, cfg.waveY, minZ + Math.random() * spanZ);
+        steamPoint.set(minX + visualRandom() * spanX, cfg.waveY, minZ + visualRandom() * spanZ);
         effects?.splat?.(steamPoint, UP, cfg.steam.colors, cfg.steam.perVat);
       }
 
@@ -261,4 +275,10 @@ export function buildFryerHazard(feature: HazardFeature, ctx: HazardContext): Ha
       fieldGroup.visible = false;
     },
   });
+  const resetHazard = hazard.reset;
+  hazard.reset = () => {
+    visualRandom = mulberry32(VISUAL_SEED);
+    resetHazard();
+  };
+  return hazard;
 }

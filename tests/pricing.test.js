@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPricing, PRICE_CATEGORIES } from '../src/game/pricing.ts';
 import { economy } from '../src/config/economy.ts';
+import { upgrades } from '../src/config/upgrades.ts';
 import { powerUps as incentives } from '../src/config/powerUps.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 
@@ -185,4 +186,37 @@ test('Flash Sale + employee incentive coupon still stack identically (and work w
   t.press('KeyF', 30);
   assert.equal(before - g.wallet.points, pgCombined);
   g.map.dispose();
+});
+
+test('warranty transfer fees round to economy.discountRoundTo', () => {
+  const p = createPricing();
+  const step = economy.discountRoundTo;
+  const original = upgrades.transfer.feeFraction;
+  try {
+    upgrades.transfer.feeFraction = 0.251; // 3,000 * 0.251 = 753 -> 750
+    const raw = economy.upgrades.tiers.premium * upgrades.transfer.feeFraction;
+    assert.equal(p.priceOf('tier', 'transfer:premium'), Math.round(raw / step) * step);
+    assert.equal(p.priceOf('tier', 'transfer:premium'), 750);
+    assert.equal(p.priceOf('tier', 'transfer:premium') % step, 0);
+  } finally {
+    upgrades.transfer.feeFraction = original;
+  }
+  assert.equal(p.priceOf('tier', 'transfer:premium'), Math.round((economy.upgrades.tiers.premium * original) / step) * step);
+});
+
+test('a 100% voucher makes the price free even when the pre-voucher price is not a multiple of discountRoundTo', () => {
+  const p = createPricing();
+  const step = economy.discountRoundTo;
+  // A coupon with a small non-round maxSaving leaves a price that is not a multiple of 10.
+  p.setCoupon({ fraction: 0.5, maxSaving: 5 });
+  const pre = p.priceOf('weapon', 'nailGun');
+  assert.notEqual(pre % step, 0, 'the pre-voucher price has a remainder');
+  p.setVoucher({ fraction: 1, pointsInstead: 0 });
+  assert.equal(p.priceOf('weapon', 'nailGun'), 0);
+
+  // A maxSaving cap still limits how much a 100% voucher takes off.
+  p.clearVoucher();
+  p.clearCoupon();
+  p.setVoucher({ fraction: 1, maxSaving: 100, pointsInstead: 0 });
+  assert.equal(p.priceOf('weapon', 'nailGun'), economy.wallBuys.nailGun.weapon - 100);
 });

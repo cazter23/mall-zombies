@@ -19,7 +19,6 @@
     "audition": "node tools/openAudition.mjs",
     "balance": "node tools/gunReport.mjs",
     "perf": "node tools/perfReport.mjs",
-    "melee": "node tools/meleeReport.mjs",
     "kiosk": "node tools/kioskReport.mjs",
     "sim:claw": "node tools/clawSim.mjs",
     "sim:economy": "node tools/economySim.mjs",
@@ -36,8 +35,7 @@
     "typescript": "^7.1.2",
     "vite": "^5.4.11"
   },
-  "description": "<p align=\"center\">\r   <img src=\"src/icons/icon-64.png\" alt=\"Sunset Galleria\" width=\"96\" />\r </p>",
-  "main": "vite.config.js",
+  "description": "Sunset Galleria — a 1986 shopping mall wave-survival FPS built with Three.js and Vite.",
   "directories": {
     "doc": "docs",
     "test": "tests"

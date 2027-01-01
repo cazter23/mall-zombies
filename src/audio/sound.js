@@ -67,7 +67,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   let world = null; // (the ducked bus: see unlock)
   let noiseBuffer = null;
   const isOffline = () => typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext;
-  const canPlay = () => !!ctx && (ctx.state === 'running' || isOffline());
+  const canPlay = () => !disposed && !!ctx && (ctx.state === 'running' || isOffline());
   const ambientVoices = new Map();
   const ambientPulseBuffers = new Map();
   let deathVoice = null;
@@ -156,7 +156,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   // ---- Galleria FM: the opener (After Closing), then a shuffled rotation (every song once before any repeats, never the same
   // song twice running). Only the song playing and the one after it are held; the next is rendered while the current plays.
   // The speakers share one timeline, which moves only while one is audible (so the radio waits for you while you are out of earshot).
-  const station = { order: [], at: 0, last: null, current: null, next: null, loading: false, failed: false, cursor: 0, wear: 0, gen: 0 };
+  const station = { order: [], at: 0, last: null, current: null, next: null, loading: false, failures: 0, retryAt: 0, cursor: 0, wear: 0, gen: 0 };
   const byId = new Map(radioTracks.map(t => [t.id, t]));
   function nextTrackId() {
     if (station.at >= station.order.length) {
@@ -170,7 +170,8 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     return (station.last = station.order[station.at++]);
   }
   function prepareMusic() {
-    if (station.loading || station.failed || (station.current && station.next)) return;
+    if (disposed || station.loading || (station.current && station.next)) return;
+    if (station.retryAt && Date.now() < station.retryAt) return;
     const id = nextTrackId();
     const gen = station.gen;
     const studio = useStudio(id);
@@ -184,15 +185,25 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
         return buffer;
       });
     pending.then((buffer) => {
-      if (gen !== station.gen) return;
+      if (gen !== station.gen || disposed) return;
       const song = { track: byId.get(id), buffer };
       if (!station.current) station.current = song; else station.next = song;
       station.loading = false;
+      station.failures = 0;
+      station.retryAt = 0;
       prepareMusic(); // (the one after it, while this one plays)
     }).catch((error) => {
-      if (gen !== station.gen) return;
-      station.loading = false; station.failed = true;
+      if (gen !== station.gen || disposed) return;
+      station.loading = false;
+      station.failures++;
       console.warn('Galleria FM could not prepare a song:', error);
+      // Skip a single transient failure; back off once a full cycle of tracks has failed.
+      if (station.failures < radioTracks.length) {
+        prepareMusic();
+      } else {
+        const backoffMs = Math.min(30000, 1000 * 2 ** (station.failures - radioTracks.length));
+        station.retryAt = Date.now() + backoffMs;
+      }
     });
   }
   const wearCents = () => (station.wear ? station.wear * radio.tapeWear.detuneCents : 0);
@@ -223,7 +234,23 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     return node;
   }
 
+  let sleeping = false;
+  let disposed = false;
+  let unlockAttached = false;
+  let crowdTimer = null;
+  function attachUnlockListeners() {
+    if (unlockAttached || disposed || typeof window === 'undefined' || !window.addEventListener) return;
+    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, unlock);
+    unlockAttached = true;
+  }
+  function detachUnlockListeners() {
+    if (!unlockAttached || typeof window === 'undefined' || !window.removeEventListener) return;
+    for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, unlock);
+    unlockAttached = false;
+  }
+
   function unlock() {
+    if (disposed) return;
     if (!ctx) {
       if (context) ctx = context;
       else {
@@ -251,19 +278,27 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
       } else limiter.connect(ctx.destination);
       noiseBuffer = makeNoiseBuffer();
       // The crowd bed's loop takes a moment to synthesise: done now offline, a little after the first click live (the title).
-      if (isOffline()) buildCrowdBuffer(); else setTimeout(buildCrowdBuffer, 1500).unref?.(); // (unref: never holds Node open in tests)
+      if (isOffline()) buildCrowdBuffer();
+      else { crowdTimer = setTimeout(() => { crowdTimer = null; if (!disposed) buildCrowdBuffer(); }, 1500); crowdTimer.unref?.(); } // (unref: never holds Node open in tests)
       // Pre-decode Galleria FM's opener while still on the title screen so it starts instantly on Play.
       if (!isOffline() && useStudio(radio.opener)) loadStudioBuffer(radio.opener).catch(() => {});
       if (!isOffline()) preloadSfx();
     }
-    if (ctx.state === 'suspended' && !isOffline()) {
+    if (ctx.state === 'running') {
+      detachUnlockListeners();
+      if (title.wanted && !title.voice) startTitleMusic();
+    } else if (ctx.state === 'suspended' && !isOffline() && !sleeping) {
       const resumed = ctx.resume();
-      resumed?.then?.(() => { if (title.wanted && !title.voice) startTitleMusic(); }, () => {});
-    } else if (title.wanted && !title.voice) {
+      resumed?.then?.(() => {
+        if (disposed) return;
+        if (ctx.state === 'running') detachUnlockListeners();
+        if (title.wanted && !title.voice) startTitleMusic();
+      }, () => {});
+    } else if (!sleeping && title.wanted && !title.voice) {
       startTitleMusic();
     }
   }
-  if (typeof window !== 'undefined' && window.addEventListener) for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, unlock);
+  attachUnlockListeners();
 
   // Volume envelope: quick rise to `peak`, then an exponential fade to silence.
   function envelope(param, start, peak, attack, decay) {
@@ -815,7 +850,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   // At most a few nearby emitters. Removed sources fade, stop and disconnect;
   // paused/dead games never retain a running soundtrack.
   function setAmbience(mix) {
-    if (!ctx) return;
+    if (disposed || !ctx) return;
     if (score.wanted && !score.voice) playScore(score.trackId ?? closingMusic.track.id, { synthFallback: score.synthFallback }); // (wanted before the audio could start it, or before it was rendered)
     if (title.wanted && !title.voice) startTitleMusic();
     const now = ctx.currentTime, cfg = atmosphere.ambience;
@@ -867,6 +902,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
         source.connect(filter); filter.connect(gain); gain.connect(pan); pan.connect(world);
         const nodes = [source, filter, gain, pan];
         let rate = 1;
+        let wobbleDepth = null;
         if (isMusic) {
           source.disconnect();
           const highpass = ctx.createBiquadFilter(); highpass.type = 'highpass'; highpass.frequency.value = def.highpassHz;
@@ -878,11 +914,12 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
           if (source.detune) { depth.connect(source.detune); source.detune.value = wearCents(); }
           wobble.start(now);
           nodes.push(wobble, depth);
+          wobbleDepth = depth;
           rate = 2 ** (wearCents() / 1200);
           if (station.cursor < 0.05) onTrackChange?.(def);
         }
         source.start(now, isMusic ? station.cursor : def.clickEverySeconds ? now % def.clickEverySeconds : 0);
-        voice = { source, gain, pan, nodes, kind: item.kind, startedAt: now, offset: isMusic ? station.cursor : 0, rate, def };
+        voice = { source, gain, pan, nodes, kind: item.kind, startedAt: now, offset: isMusic ? station.cursor : 0, rate, def, wobbleDepth };
         ambientVoices.set(item.id, voice);
       }
       voice.pan.pan.setTargetAtTime(item.pan, now, cfg.fadeSeconds);
@@ -905,6 +942,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   }
 
   function playDeathMusic({ receiptAt } = {}) {
+    if (disposed) return;
     stopDeathMusic();
     if (!ctx || ctx.state !== 'running') return;
     const gain = ctx.createGain();
@@ -974,6 +1012,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     });
   }
   function playTitleMusic() {
+    if (disposed) return;
     title.wanted = true;
     if (useStudio('titleTheme')) prefetchStudio('titleTheme')?.catch?.(() => {});
     if (!ctx && typeof window !== 'undefined') unlock();
@@ -1128,6 +1167,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     src.start(startAt);
   }
   function playPA(text, { delay = 0, important = false } = {}) {
+    if (disposed) return false;
     const mode = paVoiceMode(audio.paVoice);
     if (!paAllows(mode, important) || !text || !paClips?.[text]) return false;
     stopPA();
@@ -1175,6 +1215,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     score.voice = { source, gain };
   }
   function playScore(trackId = closingMusic.track.id, { synthFallback = false } = {}) {
+    if (disposed) return;
     const studio = useStudio(trackId);
     score.synthFallback = synthFallback;
     // Clean no-op in Classic synth mode for mid-run boss tracks unless synthFallback is requested (e.g. Boss Rush):
@@ -1265,7 +1306,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     audio.soundtrack = mode;
     if (mode === 'studio' && ctx && !isOffline()) preloadSfx();
     station.gen++;
-    station.current = null; station.next = null; station.cursor = 0; station.failed = false; station.loading = false;
+    station.current = null; station.next = null; station.cursor = 0; station.failures = 0; station.retryAt = 0; station.loading = false;
     if (ctx) {
       const voice = ambientVoices.get('mall_music');
       if (voice) { fadeOut(voice, ctx.currentTime, atmosphere.ambience.fadeSeconds); ambientVoices.delete('mall_music'); }
@@ -1314,13 +1355,88 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
       if (!voice) return;
       voice.offset = positionOf(voice, now); voice.startedAt = now; voice.rate = 2 ** (wearCents() / 1200);
       if (voice.source.detune) voice.source.detune.value = wearCents();
-      voice.nodes.at(-1).gain.value = wear * radio.tapeWear.wobbleCents;
+      if (voice.wobbleDepth) voice.wobbleDepth.gain.value = wear * radio.tapeWear.wobbleCents;
     },
     // The idle saver (core/idleSaver.js): the whole audio graph stops while nobody is there, and carries on from the same spot.
-    setSleeping(sleeping) {
-      if (!ctx) return;
+    setSleeping(isSleeping) {
+      sleeping = Boolean(isSleeping);
+      if (!ctx || disposed) return;
       if (sleeping) ctx.suspend?.()?.catch?.(() => {});
-      else if (ctx.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
+      else if (ctx.state === 'suspended') {
+        const resumed = ctx.resume?.();
+        resumed?.then?.(() => {
+          if (disposed) return;
+          if (ctx.state === 'running') detachUnlockListeners();
+          else if (!sleeping) attachUnlockListeners();
+        }, () => {
+          if (!disposed && !sleeping) attachUnlockListeners();
+        });
+      }
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      detachUnlockListeners();
+      if (crowdTimer !== null) { clearTimeout(crowdTimer); crowdTimer = null; }
+      station.gen++;
+      station.loading = false;
+      score.gen++;
+      score.loading = false;
+      score.wanted = false;
+      score.trackId = null;
+      score.chimePending = false;
+      score.radioReturnAt = 0;
+      score.duck = 1;
+      title.wanted = false;
+      title.loading = false;
+      stopPA();
+      if (ctx) {
+        const now = ctx.currentTime;
+        if (deathVoice) {
+          const voice = deathVoice;
+          deathVoice = null;
+          for (const source of voice.sources) { try { source.stop(now); } catch {} }
+          try { voice.gain.disconnect?.(); } catch {}
+        }
+        if (title.voice) {
+          const voice = title.voice;
+          title.voice = null;
+          voice.source.onended = null;
+          try { voice.source.stop(now); } catch {}
+          try { voice.source.disconnect?.(); } catch {}
+          try { voice.gain.disconnect?.(); } catch {}
+        }
+        if (score.voice) {
+          const voice = score.voice;
+          score.voice = null;
+          voice.source.onended = null;
+          try { voice.source.stop(now); } catch {}
+          try { voice.source.disconnect?.(); } catch {}
+          try { voice.gain.disconnect?.(); } catch {}
+        }
+        if (crowd.voice) {
+          const voice = crowd.voice;
+          crowd.voice = null;
+          crowd.offAt = null;
+          voice.source.onended = null;
+          for (const node of voice.nodes) {
+            try { if (node.stop) node.stop(now); } catch {}
+            try { node.disconnect?.(); } catch {}
+          }
+        }
+        for (const voice of ambientVoices.values()) {
+          voice.source.onended = null;
+          for (const node of voice.nodes) {
+            try { if (node.stop) node.stop(now); } catch {}
+            try { node.disconnect?.(); } catch {}
+          }
+        }
+      }
+      ambientVoices.clear();
+      for (const voice of liveVoices.slice()) {
+        try { steal(voice); } catch {}
+        forget(voice);
+      }
     },
     setMusicVolume(volume) {
       audio.musicVolume = volume;

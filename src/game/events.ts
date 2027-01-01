@@ -22,7 +22,6 @@
 //   'shoplifterTheft' { zombie, points }                 a Shoplifter's hit stole `points` and it is running (game/shoplifting.js)
 //   'shoplifterRecovered' { zombie, points }             it was killed before it got away: the points came back
 //   'shoplifterEscaped' { zombie, points, position }     it got away with them: removed without a kill (no pay, no kill stats)
-//   'meleeUpgrade' { tier, id }                          a box cutter tier was bought at Customer Service (game/meleeUpgrades.js; 1 sharpened, 2 pro)
 //   'reload'      { weaponId }                           a reload began on the gun in hand
 //   'hit'         { target, killed, headshot, melee, weaponId }  a PLAYER attack hit a shootable (one per target per shot
 //                                                        or swing). Non-lethal zombie hits pay +10 here. weaponId = the gun (a
@@ -165,8 +164,6 @@
 //                                                        (game/features/clawMachine.js takeOutcome); refurbished = the attachment fitted, or null
 //   'clawClosed'  { reason 'plush' | 'soldOut', siteId, nextSiteId, pa }   out of service (a plush refunds; nextSiteId: picked at the plush)
 //   'clawMoved'   { siteId, area, moved, pa }            reopened at the next 'roundStart' (moved false: restocked where it stood)
-//   'ticketsWon'  { amount, total, reason }              prize tickets paid out (game/tickets.js; reason 'prize' | 'plush' | 'sunny'): never points
-//   'prizeRedeemed' { id, tickets }                      a Prize Counter prize was taken (game/features/prizeCounter.js)
 //   'sunnyEscape' { fromId, toId, lap }                  the plush climbed out and is walking to the next site (game/features/clawSunny.js)
 //   'sunnyArrived' { siteId }                            he climbed into that cabinet (it shakes)
 //   'sunnyPopped' { siteId, points? }                    shot or slashed: stuffing everywhere, tickets paid, the next site re-picked
@@ -366,11 +363,6 @@ export interface ShoplifterEscapedEvent {
   zombie: ZombieLike;
   points: number;
   position: THREE.Vector3;
-}
-
-export interface MeleeUpgradeEvent {
-  tier: number;
-  id: string;
 }
 
 export interface ReloadEvent {
@@ -969,17 +961,6 @@ export interface ClawMovedEvent {
   pa: PaAnnouncement;
 }
 
-export interface TicketsWonEvent {
-  amount: number;
-  total: number;
-  reason: 'prize' | 'plush' | 'sunny' | (string & {});
-}
-
-export interface PrizeRedeemedEvent {
-  id: string;
-  tickets: number;
-}
-
 export interface SunnyEscapeEvent {
   fromId: string;
   toId: string;
@@ -1056,7 +1037,6 @@ export interface GameEventMap {
   shoplifterTheft: ShoplifterEvent;
   shoplifterRecovered: ShoplifterEvent;
   shoplifterEscaped: ShoplifterEscapedEvent;
-  meleeUpgrade: MeleeUpgradeEvent;
   reload: ReloadEvent;
   hit: HitEvent;
   kill: KillEvent;
@@ -1146,8 +1126,6 @@ export interface GameEventMap {
   clawPrize: ClawPrizeEvent;
   clawClosed: ClawClosedEvent;
   clawMoved: ClawMovedEvent;
-  ticketsWon: TicketsWonEvent;
-  prizeRedeemed: PrizeRedeemedEvent;
   sunnyEscape: SunnyEscapeEvent;
   sunnyArrived: SunnySiteEvent;
   sunnyPopped: SunnyPoppedEvent;

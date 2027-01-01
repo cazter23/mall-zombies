@@ -2,20 +2,20 @@
 
 Every string in `src/config/` belongs to a specific speaker. Match the voice, tone, punctuation, and length of the pool you edit.
 
-## 1. Mall PA (`config/clawMachine.js` `pa`, `kiosk.js` `pa`, `bosses.js`, `economy.js`, `feel.js`, `shutters.js` `opening.welcome`)
+## 1. Mall PA (`config/clawMachine.ts` `pa`, `kiosk.ts` `pa`, `bosses.ts`, `economy.ts`, `feel.ts`, `shutters.ts` `opening.welcome`)
 - Deadpan corporate-retail intercom: calm, dry, bureaucratic; never excited, panic-stricken, or chatty.
 - No exclamation marks (two old lines have one: the last-shoppers and clock-in originals; do not add more).
 - Treat absurd zombie reality as routine mall policy, store procedure, or customer-service logistics.
 - Keep lines short enough to read cleanly during the PA banner window (see `docs/ui-readability.md`).
 
 Real examples:
-- `'GRAB-A-GUN is temporarily out of service. Sunny has been informed.'` (`config/clawMachine.js`)
-- `"Kevin's cart has relocated to {where}. Mall management did not approve this. Mall management is a zombie."` (`config/kiosk.js`)
-- `'One free area unlock. Please return the key to a member of staff who is still alive.'` (`config/bosses.js`)
+- `'GRAB-A-GUN is temporarily out of service. Sunny has been informed.'` (`config/clawMachine.ts`)
+- `"Kevin's cart has relocated to {where}. Mall management did not approve this. Mall management is a zombie."` (`config/kiosk.ts`)
+- `'One free area unlock. Please return the key to a member of staff who is still alive.'` (`config/bosses.ts`)
 
 Never: `'WATCH OUT! Zombies incoming!'`, `'Hey everyone, Kevin moved his cart over to the arcade!'`
 
-## 2. Kiosk Kevin (`config/kiosk.js` `hawk`)
+## 2. Kiosk Kevin (`config/kiosk.ts` `hawk`)
 - Pushy, desperate kiosk salesman: loud, frantic, and packed with exclamation marks (`!` or `!!`).
 - Keep each line short enough to fit cleanly inside his overhead speech bubble.
 - Mix hard-sell pitches (`{product}` placeholders for stock lines) with panicked self-preservation (`duck` / `back`).
@@ -28,7 +28,7 @@ Real examples:
 
 Never: `'Kiosk Kevin clearance items are now available for purchase.'`, `'Buy a Soda Bomb, it deals high area damage.'`
 
-## 3. GRAB-A-GUN Screen (`config/clawMachine.js` `screen`)
+## 3. GRAB-A-GUN Screen (`config/clawMachine.ts` `screen`)
 - Cheerful, slightly shady arcade cabinet: upbeat carnival hype undercut by rigged fine print naming Sunny.
 - `attract` slides are strictly 3 very short lines in ALL CAPS (the CRT screen is tiny).
 - Live prompts (`idle`, `sweeping`, `lifting`, `closed`, `soldOut`) stay to 1–2 crisp uppercase words or phrases.
@@ -41,7 +41,7 @@ Real examples:
 
 Never: `'INSERT POINTS NOW TO OPERATE THE PRIZE CLAW UNIT'`, `'Out of order. Management apologizes for the inconvenience.'`
 
-## 4. Death Reports — Form 109-C (`config/deathReports.js`)
+## 4. Death Reports — Form 109-C (`config/deathReports.ts`)
 - Deadpan HR workplace-incident report: `cause` reads like an OSHA/insurance filing; `tip` starts with `'Associate Tip:'`.
 - **Words-only rule**: no `%`, multipliers, or raw numbers; describe intensity and behaviour in plain words.
 - No exclamation marks; frame fatal attacks as customer-service or safety compliance lapses.
@@ -54,7 +54,7 @@ Real examples:
 
 Never: `'You got run over by a cart! Dodge sideways next time!'`, `'Associate Tip: Stay 5 m back — charges deal 45% bonus damage.'`
 
-## 5. Survival Guide Forms (`config/guide.js`)
+## 5. Survival Guide Forms (`config/guide.ts`)
 - **Two voices on one page**: `memo` is the company's printed training sheet (calm, oblivious, bureaucratic, no `!`).
 - `notes` and `tip` are a survivor's pen and sticky-note scribbles on top of it: blunt, practical, first-person (`I`, `me`, `you`).
 - Handwritten `notes` MAY cite exact stats (`damage`, `hp`), always interpolated from live config (`${shopper.attack.damage}`, `pct(...)`) rather than hardcoded.
@@ -67,7 +67,7 @@ Real examples:
 
 Never: `'25 damage a hit'` (hardcoded number in `notes`), `'RUN FOR YOUR LIFE!!'` (panicked `memo`), or `'Associates should optimize evasion spacing.'` (HR jargon in `tip`).
 
-## 6. Boss Lines (`config/bosses.js`)
+## 6. Boss Lines (`config/bosses.ts`)
 - Store-crisis incidents disguised as mall-operations notices (`introBanner`, `phases`, `defeatBanner`): deadpan, no `!`.
 - Pair a short title with one crisp sentence; each boss speaks through their literal store role (guard, manager, janitor, customer).
 - `phases` explain the active mechanic clearly in character (headshots to cancel lockdown, shooting the presenter, etc.).
@@ -80,13 +80,13 @@ Real examples:
 
 Never: `'BOSS INCOMING: DEFEAT MURRAY!'`, `'Phase 2: Manager gains a 2x speed buff!'`
 
-## 7. HUD & Effect Words (`config/effectWords.js`, `upgrades.js`, `wardrobe.js`, `workshop.js`, `powerUps.js`)
+## 7. HUD & Effect Words (`config/effectWords.ts`, `upgrades.ts`, `wardrobe.ts`, `workshop.ts`, `powerUps.ts`)
 - **Words-only rule**: zero digits with stat units (`%`, `×`, `x`, `s`, `m`, `°`, `→`), enforced by `hasStatNumber`; spell out small counts (`once`, `three`).
-- Intensity words come only from `effectWords.js` `sizeBands` (`<= 0.12` `'a little'`, `<= 0.35` `'noticeably'`, above `'much'`) via `{size}` / `{Size}`.
+- Intensity words come only from `effectWords.ts` `sizeBands` (`<= 0.12` `'a little'`, `<= 0.35` `'noticeably'`, above `'much'`) via `{size}` / `{Size}`.
 - Keep each line terse and scannable so cards and HUD badges never wrap awkwardly.
 - Use plain gear/perk shorthand without hype or exclamation marks.
 
-Real examples (`config/upgrades.js`):
+Real examples (`config/upgrades.ts`):
 - `'{Size} bigger magazine'`
 - `'Reloads {size} faster'`
 - `'Run dry? Ammo replaced free, once a round'`

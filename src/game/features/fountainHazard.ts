@@ -14,6 +14,19 @@ import { createHazard, dealHazardDamage } from './hazards.ts';
 import type { HazardContext, HazardController, HazardFeature } from './hazards.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const VISUAL_SEED = 0x46f0a1;
+
+// Cosmetic lightning jitter never draws from Math.random (gameplay determinism).
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext): HazardController {
   const cfg = hazards.fountain;
@@ -153,9 +166,11 @@ export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext):
   const prevPt = new THREE.Vector3();
   const nextPt = new THREE.Vector3();
   const forkPt = new THREE.Vector3();
+  const forkDir = new THREE.Vector3();
   const floorArcEnd = new THREE.Vector3();
   let rippleAge = 0;
   let idleAngle = 0;
+  let visualRandom = mulberry32(VISUAL_SEED);
 
   /** Fires a jagged multi-segment lightning bolt (with a forked side branch) from `from` to `to`. */
   function fireJaggedBolt(from: THREE.Vector3, to: THREE.Vector3, jitterScale = 1): void {
@@ -168,14 +183,12 @@ export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext):
       nextPt.lerpVectors(from, to, t);
       if (i < segs) {
         const envelope = Math.sin(t * Math.PI);
-        nextPt.x += (Math.random() - 0.5) * 2 * jitter * envelope;
-        nextPt.y += (Math.random() - 0.35) * 1.6 * jitter * envelope;
-        nextPt.z += (Math.random() - 0.5) * 2 * jitter * envelope;
+        nextPt.x += (visualRandom() - 0.5) * 2 * jitter * envelope;
+        nextPt.y += (visualRandom() - 0.35) * 1.6 * jitter * envelope;
+        nextPt.z += (visualRandom() - 0.5) * 2 * jitter * envelope;
         if (i === Math.ceil(segs / 2)) {
-          forkPt.copy(nextPt).addScaledVector(
-            new THREE.Vector3(Math.random() - 0.5, -0.35, Math.random() - 0.5).normalize(),
-            cfg.arcForkLength * jitterScale,
-          );
+          forkDir.set(visualRandom() - 0.5, -0.35, visualRandom() - 0.5).normalize();
+          forkPt.copy(nextPt).addScaledVector(forkDir, cfg.arcForkLength * jitterScale);
           effects.tracer(nextPt, forkPt, cfg.arcColor);
         }
       }
@@ -203,7 +216,7 @@ export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext):
     return Math.hypot(pos.x - fx, pos.z - fz) <= cfg.radius;
   }
 
-  return createHazard({
+  const hazard = createHazard({
     feature,
     ctx,
     cfg,
@@ -247,7 +260,7 @@ export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext):
       // Ambient crackling bolts from the spout & corner brass posts to the wet floor ring.
       const idleCount = cfg.idleArcCount;
       for (let i = 0; i < idleCount; i++) {
-        idleAngle += cfg.idleArcTurn.base + Math.random() * cfg.idleArcTurn.random;
+        idleAngle += cfg.idleArcTurn.base + visualRandom() * cfg.idleArcTurn.random;
         const dist = r + 0.5 + ((i + 0.35) / idleCount) * (cfg.radius - r - 0.7);
         floorArcEnd.set(fx + Math.cos(idleAngle) * dist, 0.06, fz + Math.sin(idleAngle) * dist);
         const from = i === 0 ? spoutOrigin : cornerPosts[i % cornerPosts.length];
@@ -278,4 +291,10 @@ export function buildFountainHazard(feature: HazardFeature, ctx: HazardContext):
       fieldGroup.visible = false;
     },
   });
+  const resetHazard = hazard.reset;
+  hazard.reset = () => {
+    visualRandom = mulberry32(VISUAL_SEED);
+    resetHazard();
+  };
+  return hazard;
 }

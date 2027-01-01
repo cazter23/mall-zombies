@@ -3,10 +3,9 @@
 // Tap the melee key: a quick slash at whatever is right in front of you.
 //   - If a target is just out of reach (but within lunge range), you lurch at it.
 //   - The hit lands partway through the swing and strikes the nearest target in
-//     a cone in front of you (walls block it). One target per swing, or the nearest
-//     stats.meleeMaxTargets of them after the Box Cutter Pro (game/meleeUpgrades.js).
-//   - Melee ignores headshots, like COD. Damage x stats.meleeDamageMultiplier x
-//     stats.meleeUpgradeDamage (the Customer Service tiers); the cone is stats.meleeHalfAngleDegrees.
+//     a cone in front of you (walls block it). One target per swing.
+//   - Melee ignores headshots, like COD. Damage x stats.meleeDamageMultiplier;
+//     the cone and reach come from config/weapons.ts (melee.boxCutter).
 //   - Commit the attack direction until impact; misses recover more slowly than hits.
 //   - Swinging cancels a reload, and the gun can't fire mid-swing/recovery.
 // Runs on the fixed tick. The slash animation lives in viewmodel.js.
