@@ -1,6 +1,6 @@
 // The outfit rail's brain (game/outfitRail.js, g.outfitRail): each worn item's tag pulses on ITS trigger and nothing else, never when the
 // item is only owned, never after death, and the rail's data (what is worn, what each item is doing, the receipt's DIED WEARING)
-// is right. Triggers are driven through the real game: events, real keys, real zombies. The drawing (ui/outfitRail.js) is DOM and is
+// is right. Triggers are driven through the real game: events, real keys, real zombies. The drawing (ui/outfitRail.ts) is DOM and is
 // checked in the browser; here only its data and its icons.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { wardrobeItems, wardrobeSlots, outfitRail as cfg } from '../src/config/wardrobe.ts';
 import { triggers } from '../src/game/outfitRail.ts';
-import { ICON_IDS, iconSvg, slotSvg } from '../src/ui/outfitIcons.js';
+import { ICON_IDS, iconSvg, slotSvg } from '../src/ui/outfitIcons.ts';
 
 function scenario(t) {
   const game = headlessGame();

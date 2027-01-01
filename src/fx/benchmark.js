@@ -15,7 +15,7 @@
 // No game state is touched here; the caller opens doors etc. around it.
 // =============================================================================
 
-import { createTitleCamera } from '../ui/titleCamera.js';
+import { createTitleCamera } from '../ui/titleCamera.ts';
 
 const average = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
 const percentile = (list, p) => {

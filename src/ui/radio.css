@@ -1,4 +1,4 @@
-/* Galleria FM's "Now playing" card (ui/radioTicker.js): a little radio display, bottom left above the health bars. */
+/* Galleria FM's "Now playing" card (ui/radioTicker.ts): a little radio display, bottom left above the health bars. */
 .radio-ticker {
   position: absolute; left: var(--hud-margin); bottom: calc(150 * var(--ui-space) + var(--hud-margin));
   display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 6px 30px; min-width: 150px; max-width: 40vw;

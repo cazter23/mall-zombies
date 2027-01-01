@@ -11,7 +11,7 @@ import './ui/minimap.css';
 import './ui/radio.css';
 import './ui/receiptArt.css';
 import './ui/menus.css';
-import { createNoticesMenu } from './ui/noticesMenu.js';
+import { createNoticesMenu } from './ui/noticesMenu.ts';
 import * as THREE from 'three';
 import { feel } from './config/feel.ts';
 import { debug } from './config/debug.ts';
@@ -21,14 +21,18 @@ import { createIdleSaver } from './core/idleSaver.ts';
 import { Input } from './core/input.ts';
 import { createGamepad } from './core/gamepad.ts';
 import { createHaptics } from './core/haptics.ts';
-import { promptDevice as devicePrompted, buttonLabel as labelOf, setPromptDevice } from './ui/glyphs.js';
+import { promptDevice as devicePrompted, buttonLabel as labelOf, setPromptDevice } from './ui/glyphs.ts';
 import { buildTestRange } from './maps/testRange/testRange.js';
-import { createHud } from './ui/hud.js';
-import { createMinimap } from './ui/minimap.js';
-import { createRadioTicker } from './ui/radioTicker.js';
+import { createHud } from './ui/hud.ts';
+import type { HudController } from './ui/hud.ts';
+import { createMinimap } from './ui/minimap.ts';
+import type { MinimapController } from './ui/minimap.ts';
+import type { ScreenPadEvent, ScreensController } from './ui/screens.ts';
+import type { IncentiveHudStatus } from './ui/incentiveHud.ts';
+import { createRadioTicker } from './ui/radioTicker.ts';
 import { tapeWear } from './audio/mallMusic.js';
 import { buildMinimapPlan, minimapState } from './game/minimapPlan.ts';
-import { createDamageIndicatorQueue } from './ui/damageDirection.js';
+import { createDamageIndicatorQueue } from './ui/damageDirection.ts';
 import { weapons, melee as meleeWeapons } from './config/weapons.ts';
 import { createViewmodel } from './weapons/viewmodel.js';
 import { scopeOverlay } from './weapons/scope.js';
@@ -41,17 +45,15 @@ import { paClips } from './audio/paClips.js';
 import { sfxClips } from './audio/sfxClips.js';
 import { createSettings, hasSavedSettings, readSavedSetting } from './game/settings.ts';
 import { debugModeOn } from './game/debugMode.ts';
-import { createRangeReadout } from './ui/rangeReadout.js';
-import { createBenchFormView } from './ui/benchForm.js';
-import { createMovementReadout } from './ui/movementReadout.js';
+import { createRangeReadout } from './ui/rangeReadout.ts';
+import { createBenchFormView } from './ui/benchForm.ts';
+import { createMovementReadout } from './ui/movementReadout.ts';
 import { settingPresets } from './config/settings.ts';
-import { createSettingsMenu } from './ui/settingsMenu.js';
-import { createControlsMenu } from './ui/controlsMenu.js';
+import { createSettingsMenu } from './ui/settingsMenu.ts';
+import { createControlsMenu } from './ui/controlsMenu.ts';
 import { createGame } from './game/createGame.ts';
 import type { GameMap, GameRunSummary } from './game/createGame.ts';
 import type { ZombieLike } from './game/events.ts';
-import type { PowerUpPickup } from './game/powerUps.ts';
-import type { IncentiveEffect } from './game/incentiveEffects.ts';
 import { tierById, tierOf, renewalsOf, attachmentsOf } from './weapons/upgrades.ts';
 import { upgrades } from './config/upgrades.ts';
 import { gunStyle } from './config/gunStyle.js';
@@ -60,10 +62,11 @@ import { PRICE_CATEGORIES } from './game/pricing.ts';
 import type { PriceCategory } from './game/pricing.ts';
 import { createSaleTagView } from './fx/saleTagView.js';
 import { createDoorOpenView } from './fx/doorOpenView.js';
-import { createDebugPanel } from './ui/debugPanel.js';
-import { createTitleCamera } from './ui/titleCamera.js';
-import { menuKey } from './ui/menuFocus.js';
-import { createRunStart } from './ui/runStart.js';
+import { createDebugPanel } from './ui/debugPanel.ts';
+import { createTitleCamera } from './ui/titleCamera.ts';
+import type { TitleShot } from './ui/titleCamera.ts';
+import { menuKey } from './ui/menuFocus.ts';
+import { createRunStart } from './ui/runStart.ts';
 import { createBenchmark } from './fx/benchmark.js';
 import { createBallView } from './fx/ballView.js';
 import { createRungUpView } from './fx/rungUpView.js';
@@ -94,12 +97,12 @@ import { look } from './config/look.js';
 import { powerUps } from './config/powerUps.ts';
 import { createCareerStats } from './game/careerStats.ts';
 import { createSkinSave } from './game/skinSave.ts';
-import { createLocker } from './ui/locker.js';
+import { createLocker } from './ui/locker.ts';
 import { createChallengePins } from './game/challengePins.ts';
-import { createChallengeBoard } from './ui/challengeBoard.js';
-import { connectChallengeTracker } from './ui/challengeTracker.js';
+import { createChallengeBoard } from './ui/challengeBoard.ts';
+import { connectChallengeTracker } from './ui/challengeTracker.ts';
 import { createGuideSave } from './game/guideSave.ts';
-import { createGuideScreen } from './ui/guide.js';
+import { createGuideScreen } from './ui/guide.ts';
 import { guide as guideCfg } from './config/guide.ts';
 import { fonts } from './config/fonts.js';
 import { waitForFonts } from './core/fontsReady.ts';
@@ -153,7 +156,7 @@ const challengeBoard = createChallengeBoard({
   save: skinSave, pins: challengePins, onBack: () => hud.screens.show('employeeFile'),
   trackerEnabled: () => Boolean(settings.get('challengeTracker')), getChallenges: () => g.challenges, guideSave,
 });
-const hud: ReturnType<typeof createHud> & { minimap?: ReturnType<typeof createMinimap> } = createHud({
+const hud: HudController = createHud({
   locker,
   guide: guideScreen,
   challenges: challengeBoard,
@@ -161,17 +164,19 @@ const hud: ReturnType<typeof createHud> & { minimap?: ReturnType<typeof createMi
 });
 hud.setDimmed(true); // keep combat HUD hidden from the first paint until a run actually starts
 // The mall directory (ui/minimap.js): a tap of the minimap button shows or hides the corner map (remembered), a hold shows it all.
-const minimap = createMinimap({ onCornerChange: (on: boolean) => settings.set('minimap', on) });
+const minimap: MinimapController = createMinimap({ onCornerChange: (on: boolean) => settings.set('minimap', on) });
 hud.minimap = minimap;
 hud.element.append(minimap.element);
 let minimapPlan: ReturnType<typeof buildMinimapPlan> | undefined;
 let minimapMap: GameMap | null = null;
 let minimapArena: string | null | undefined = undefined;
 const noticesMenu = createNoticesMenu(hud.history);
-// Galleria FM's "Now playing" card, shown when a song starts where you can hear it (ui/radioTicker.js).
+// Galleria FM's "Now playing" card, shown when a song starts where you can hear it (ui/radioTicker.ts).
 const radioTicker = createRadioTicker();
 hud.element.append(radioTicker.element);
-const sound = createSound({ studioTracks, paClips, sfxClips, onTrackChange: (track) => radioTicker.show(track) }); // synthesized sound effects + CC0 SFX + Studio OST + PA voice (starts on the first click/key press)
+const sound = createSound({ studioTracks, paClips, sfxClips, onTrackChange: (track) => {
+  if (track && typeof track === 'object' && 'title' in track && typeof track.title === 'string') radioTicker.show({ title: track.title });
+} }); // synthesized sound effects + CC0 SFX + Studio OST + PA voice (starts on the first click/key press)
 const viewmodel = createViewmodel(Object.values(weapons), meleeWeapons.boxCutter, {
   skinFor: (gunId) => g.debug.skinFor(gunId) ?? g.skins.skinFor(gunId),
 });
@@ -242,11 +247,11 @@ g.events.on('runReset', () => {
 });
 
 // Which button set prompts show: the device used last ('keyboard', or the controller's type: 'xbox', 'playstation'...),
-// and a button's name on it ("R" vs "X" vs "□"): ui/glyphs.js.
+// and a button's name on it ("R" vs "X" vs "□"): ui/glyphs.ts.
 function promptDevice() {
   return devicePrompted(input, gamepad);
 }
-function buttonLabel(action: string): string {
+function buttonLabel(action: string): string | undefined {
   return labelOf(action, promptDevice());
 }
 
@@ -456,7 +461,7 @@ const firstFrameGate = shaderWarmup ? createFirstFrameGate({
 // title (live flyover) -> playing <-> paused -> dead -> results receipt -> playing again / title.
 // With the mouse, PLAYING means the pointer is locked (a click on Play/Resume asks for the lock; the game starts
 // when the browser grants it). With a controller, the game runs without the lock (game.padPlaying).
-const screens = hud.screens;
+const screens: ScreensController = hud.screens;
 let lastMenuCue = -Infinity;
 function menuCue(name: string) {
   const now = performance.now();
@@ -484,7 +489,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.code === 'Escape' && !event.repeat && screens.current && screens.current !== 'title') menuCue('menuBack');
 }, true);
-const arenaPreviews: Record<string, unknown> = {
+const arenaPreviews: Record<string, TitleShot | undefined> = {
   startRoom: map.benchmarkShots.find((shot) => shot.name === 'start room'),
   cinema: map.benchmarkShots.find((shot) => shot.name === 'cinema screen'),
   parkingLot: map.benchmarkShots.find((shot) => shot.name === 'parking lot'),
@@ -521,10 +526,6 @@ g.events.on('runWon', ({ summary, reason }) => {
   vanLights.start(() => showWin(runSummary)); // the van starts, its lights come on, the screen fades to the receipt (the run is frozen)
 });
 
-interface PlayHow {
-  pad?: boolean;
-}
-
 function enterPlaying() {
   // A delayed pointer-lock grant can arrive after another menu was opened.
   // Playing must remove every overlay, including its backdrop-filter layer.
@@ -534,7 +535,7 @@ function enterPlaying() {
   screens.show(null);
   hud.setDimmed(false);
 }
-function play({ pad }: PlayHow) {
+function play({ pad }: ScreenPadEvent) {
   sound.unlock(); // browsers only allow audio after a click / button press
   if (pad) {
     game.padPlaying = true;
@@ -564,7 +565,7 @@ function pauseRun() {
   hud.setDimmed(true);
 }
 // A fresh run: everything reset, then straight into play (if the mouse lock is refused, "Back to work" waits).
-function freshRun(how: PlayHow) {
+function freshRun(how: ScreenPadEvent) {
   runStart.clearPending();
   g.leaveRun(); // (a won run left by Restart run is recorded first)
   screens.setCareerResult(null);
@@ -605,7 +606,7 @@ function saveAndQuit() {
   else screens.show('pause', runSoFar()); // (the write was refused: the button now says why)
 }
 // Continue: the save is used up, and the run resumes at the start of its round's break.
-function continueRun(how: PlayHow) {
+function continueRun(how: ScreenPadEvent) {
   runStart.clearPending();
   screens.setCareerResult(null);
   if (!g.saveGame.load()) return goToTitle(); // (an unreadable save is dropped: back to a title without Continue)
@@ -633,14 +634,14 @@ screens.on('playAgain', freshRun);
 screens.on('clockOut', () => {
   if (g.clockOut() && g.winSummary) showWin(g.winSummary, true);
 });
-screens.on('overtime', (how: PlayHow) => {
+screens.on('overtime', (how: ScreenPadEvent) => {
   if (!g.stayForOvertime()) return;
   // A browser can refuse a quick re-lock. Leave Resume available until it grants the lock.
   screens.show('pause', runSoFar());
   play(how);
 });
-screens.on('quit', goToTitle);
-screens.on('mainMenu', goToTitle);
+screens.on('quit', () => goToTitle());
+screens.on('mainMenu', () => goToTitle());
 screens.on('settings', () => settingsMenu.open());
 screens.on('stats', () => screens.show('stats', careerStats.snapshot()));
 screens.on('clearStats', () => screens.show('stats', careerStats.reset()));
@@ -745,9 +746,9 @@ const upgradeBuildScratch: { color: number; accent: number | null; label: string
 const upgradeRowScratch: { renewals: number; build: typeof upgradeBuildScratch | null; slots: typeof upgradeSlotsScratch } = {
   renewals: 0, build: null, slots: upgradeSlotsScratch,
 };
-const powerUpsScratch: { pickup: PowerUpPickup | null; effects: IncentiveEffect[] | null } = { pickup: null, effects: null };
-const menuLabelsScratch = { confirm: '', back: '', move: '', switch: '' };
-const pocketsKeysScratch = { lethal: '', tactical: '' };
+const powerUpsScratch: IncentiveHudStatus = { pickup: null, effects: undefined };
+const menuLabelsScratch: { confirm: string | undefined; back: string | undefined; move: string | undefined; switch: string | undefined } = { confirm: '', back: '', move: '', switch: '' };
+const pocketsKeysScratch: { lethal: string | undefined; tactical: string | undefined } = { lethal: '', tactical: '' };
 const emptyClosingMarkers = {};
 const stragglersScratch: Array<{ x: number; z: number; floor: number }> = [];
 const heartColorsById = gunStyle.heart.colors as Record<string, number | undefined>;
@@ -1008,7 +1009,8 @@ function renderTitle(frameTime: number) {
     return;
   }
   autoGraphics.frame(frameTime);
-  titleCamera.update(frameTime, arenaPreviews[screens.arenaPreview]);
+  const arenaPreview = screens.arenaPreview;
+  titleCamera.update(frameTime, arenaPreview ? arenaPreviews[arenaPreview] : null);
   if (camera.fov !== feel.titleScreen.fov) {
     camera.fov = feel.titleScreen.fov;
     camera.updateProjectionMatrix();

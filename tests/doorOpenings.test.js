@@ -7,7 +7,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { createShutter } from '../src/world/shutter.js';
 import { shutters, shutterFinish } from '../src/config/shutters.ts';
 import { feel } from '../src/config/feel.ts';
-import { createAnnouncements } from '../src/ui/announcements.js';
+import { createAnnouncements } from '../src/ui/announcements.ts';
 import { createAnnouncer } from '../src/game/announcer.ts';
 import { createEvents } from '../src/game/events.ts';
 

@@ -233,7 +233,7 @@ test('the HUD wears its own styles and keeps its ammo and reticle live through s
   const before = { document: globalThis.document, window: globalThis.window };
   t.after(() => Object.assign(globalThis, before));
   const { document } = menuDom();
-  const { createHud } = await import('../src/ui/hud.js');
+  const { createHud } = await import('../src/ui/hud.ts');
   const hud = createHud();
   const events = createEvents();
   hud.connectEvents(events);

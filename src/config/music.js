@@ -51,6 +51,6 @@ export const radio = {
   // Later rounds: the radio sounds like a worn tape (pitch sags, a slow wobble), with the horror layer and its setting.
   tapeWear: { fromRound: 14, fullRound: 30, detuneCents: -45, wobbleCents: 14, wobbleHz: 0.45 },
 
-  // The "now playing" card (ui/radioTicker.js) when a song starts where you can hear it.
+  // The "now playing" card (ui/radioTicker.ts) when a song starts where you can hear it.
   ticker: { seconds: 5.5, label: 'Now playing' },
 };

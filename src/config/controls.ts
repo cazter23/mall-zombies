@@ -96,7 +96,7 @@ export interface MenuHintConfig {
   pad: MenuHintEntry[];
 }
 
-// The hint line under each menu (data-hint="<id>", filled by ui/glyphs.js for the device used last).
+// The hint line under each menu (data-hint="<id>", filled by ui/glyphs.ts for the device used last).
 // `pad`: [label key in buttonLabels, what it does]; an entry whose key has no label on the device is left out.
 // `keyboard`: the line shown with the keyboard and mouse; without one, the pad line (Xbox names) after "Controller:".
 export interface MenuHintsConfig {
@@ -228,7 +228,7 @@ export interface ButtonLabelSet {
 
 export type ButtonLabelsConfig = Record<ControlDevice, ButtonLabelSet>;
 
-// Button names shown in on-screen prompts, per device (ui/glyphs.js picks the device used last).
+// Button names shown in on-screen prompts, per device (ui/glyphs.ts picks the device used last).
 // ui*: the menu hint lines (menuHints above); the keyboard has none of them (its menus are plain web pages).
 export const buttonLabels: ButtonLabelsConfig = {
   keyboard: { reload: 'R', melee: 'V', lethal: 'G', tactical: 'MMB', confirm: 'Click', interact: 'F', inspect: 'I', jump: 'Space', menuConfirm: 'F', menuBack: 'Q', menuMove: 'W/S', menuSwitch: 'A/D', weapon1: '1', weapon2: '2', crouch: 'C', prone: 'Ctrl' },

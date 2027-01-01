@@ -5,7 +5,7 @@ import { dt, headlessGame } from './helpers/headlessGame.js';
 import { bossRush } from '../src/config/bossRush.ts';
 import { bossComfort, bossTypes } from '../src/config/bosses.ts';
 import { bossTrackId, selectScoreTrack } from '../src/audio/scoreSelect.ts';
-import { createAnnouncements } from '../src/ui/announcements.js';
+import { createAnnouncements } from '../src/ui/announcements.ts';
 import { createBossRushShow } from '../src/fx/bossRushShow.js';
 import { wireRunIntro } from '../src/game/runIntro.ts';
 import { createZoneGrading } from '../src/fx/zoneGrading.js';

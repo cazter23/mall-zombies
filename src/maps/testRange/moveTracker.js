@@ -1,6 +1,6 @@
 // =============================================================================
 // THE MOVEMENT READOUT'S NUMBERS (debug mode: the test range's movement course). Watches the player each tick and keeps what the
-// last move did, for ui/movementReadout.js:
+// last move did, for ui/movementReadout.ts:
 //   speed now and the best of the last second (m/s, flat); the stance
 //   the last time in the air: how high it rose above the take-off, how far it went, how far it dropped (take-off to landing)
 //   the last fall damage (the controller's own number: player.onFall, feel.fall)
@@ -66,7 +66,7 @@ export function createMoveTracker() {
       }
     },
 
-    /** What ui/movementReadout.js draws. */
+    /** What ui/movementReadout.ts draws. */
     get view() {
       if (!player) return null;
       return {

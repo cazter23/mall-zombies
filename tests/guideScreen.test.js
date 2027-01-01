@@ -9,11 +9,11 @@ import { lostFound, lostItem } from '../src/config/lostFound.ts';
 
 const VISIBLE_ENTRIES = guideEntries.filter((entry) => !entry.hiddenUntilSeen);
 const PAGES = VISIBLE_ENTRIES.length + incentiveEntries.length + lostFound.items.length + 1; // visible zombies/bosses, incentives, lost property, summary
-import { createGuideScreen, createGuidePreview } from '../src/ui/guide.js';
+import { createGuideScreen, createGuidePreview } from '../src/ui/guide.ts';
 import { padInput } from './helpers/padInput.js';
 
 menuDom();
-const { createScreens } = await import('../src/ui/screens.js');
+const { createScreens } = await import('../src/ui/screens.ts');
 
 function fixture(prepare = () => {}) {
   const dom = menuDom();

@@ -443,7 +443,7 @@ export const closingTime: ClosingTimeConfig = {
     },
     drop: (key) => ({ kicker: 'Closing time', text: key + ' is on the floor. Associates, please collect it for the closing checklist.' }),
     // The Van Keys tick nothing by themselves: line 4 is ticked by the win (game/createGame.js onRunWon).
-    // keep: these line-opening and line-complete messages are never dropped from the PA queue (ui/announcements.js).
+    // keep: these line-opening and line-complete messages are never dropped from the PA queue (ui/announcements.ts).
     vanKeys: (key) => ({ kicker: 'Closing time', keep: true, text: key + ' collected. Finish the duties, then validate parking at the ticket machine by the van.' }),
     openFountain: (key, needed) => ({ kicker: 'Closing time', keep: true, text: `${key} collected. Use the Electrified Fountain in the Grand Atrium to take out ${needed} zombies.` }),
     openNightSafe: (key, needed) => ({ kicker: 'Closing time', keep: true, text: `${key} collected. Make ${needed} deposits at the Night Safe beside Customer Service.` }),

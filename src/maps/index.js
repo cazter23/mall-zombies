@@ -19,7 +19,7 @@
 //                 the player interacts with; built by kind in game/features/ (an unknown kind is an error).
 //                 Kinds now: 'wallBuy' (+ weapon: a config/weapons.ts id), 'ammoCache'
 //   playerSpawn   { position, yaw }
-//   titleShots    [{ from, to, lookFrom, lookTo }]   the main menu's camera flyover (ui/titleCamera.js)
+//   titleShots    [{ from, to, lookFrom, lookTo }]   the main menu's camera flyover (ui/titleCamera.ts)
 //   benchmarkShots [{ name, from, to, lookFrom, lookTo }]  optional: the timed camera route of the benchmark (fx/benchmark.js)
 //   gradeZones    [{ grade, minX, maxX, minZ, maxZ, minY?, maxY? }]  optional: zone lighting (fx/zoneGrading.js, config/look.js grading)
 //   minimap       optional { floors: [{ id, label, below?, rooms: [cullArea ids] }], shapes?: { roomId: rect }, voids?: [{ floor, ...rect }] }

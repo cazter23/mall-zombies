@@ -431,8 +431,8 @@ test('Boss Rush gates out weapon skin challenges and guarantees Round 5->6 stock
 test('Boss Rush UI: chooser button, preview, runStart persistence, Continue label, receipt, and stats card', async (t) => {
   const { g } = game(t);
   const { document } = menuDom();
-  const { createScreens, receiptLinesFor } = await import('../src/ui/screens.js');
-  const { createRunStart } = await import('../src/ui/runStart.js');
+  const { createScreens, receiptLinesFor } = await import('../src/ui/screens.ts');
+  const { createRunStart } = await import('../src/ui/runStart.ts');
   const { createSettings } = await import('../src/game/settings.ts');
 
   const stored = new Map();

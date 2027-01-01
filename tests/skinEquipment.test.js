@@ -10,7 +10,7 @@ import { gunStyle } from '../src/config/gunStyle.js';
 import { workshopStuffings, workshopRitual } from '../src/config/workshop.ts';
 import { createViewmodel } from '../src/weapons/viewmodel.js';
 import { buildWeaponDisplay } from '../src/weapons/models/index.js';
-import { receiptLinesFor } from '../src/ui/screens.js';
+import { receiptLinesFor } from '../src/ui/screens.ts';
 
 function memory() {
   const values = new Map();

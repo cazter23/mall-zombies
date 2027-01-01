@@ -240,8 +240,8 @@ test('the Challenges tab lists Lost and Found as one collection: the count from 
   const { challengeCatalog, catalogEntry, LOST_FOUND_PIN } = await import('../src/game/challengeCatalog.ts');
   const { createChallengePins } = await import('../src/game/challengePins.ts');
   const { createSkinSave } = await import('../src/game/skinSave.ts');
-  const { createChallengeBoard } = await import('../src/ui/challengeBoard.js');
-  const { createChallengeTracker, connectChallengeTracker } = await import('../src/ui/challengeTracker.js');
+  const { createChallengeBoard } = await import('../src/ui/challengeBoard.ts');
+  const { createChallengeTracker, connectChallengeTracker } = await import('../src/ui/challengeTracker.ts');
 
   const category = challengeCatalog().find(({ id }) => id === 'collections');
   assert.equal(category.label, words.categories.collections);

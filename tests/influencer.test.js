@@ -6,7 +6,7 @@ import { bossTypes, bossVouchers, bossComfort } from '../src/config/bosses.ts';
 import { maxAliveForRound, zombieHealthFor } from '../src/config/economy.ts';
 import { chooseFilmingSpot } from '../src/zombies/bosses/filmingSpots.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
-import { flashPresentation } from '../src/ui/bossFlash.js';
+import { flashPresentation } from '../src/ui/bossFlash.ts';
 
 const cfg=bossTypes.influencer;
 function fixture(t) {

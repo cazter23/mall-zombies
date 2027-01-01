@@ -282,7 +282,7 @@ test('music volume is saved/restored and independent of master and environmental
 test('the now-playing card shows the station and the song', async () => {
   const { menuDom } = await import('./helpers/menuDom.js');
   menuDom();
-  const { createRadioTicker } = await import('../src/ui/radioTicker.js');
+  const { createRadioTicker } = await import('../src/ui/radioTicker.ts');
   const ticker = createRadioTicker();
   assert.equal(ticker.showing, false);
   ticker.show(trackById('escalatorBossa'));

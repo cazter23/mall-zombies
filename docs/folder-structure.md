@@ -131,7 +131,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     lostFound.ts        LOST AND FOUND: the eleven items (id, name, zone, area, spot `at`, tag line, cue sound, model parts), the tag's look, the cue and pickup
                         numbers, the PA line and the incident report's text. lostItem(id). Fixed spots; tests/lostFound.test.js checks each is clear and
                         reachable.
-    minimap.ts          The mall directory (ui/minimap.js): hold time, the corner map's size and span, the directory's layout, flicker, palette, each area's
+    minimap.ts          The mall directory (ui/minimap.ts): hold time, the corner map's size and span, the directory's layout, flicker, palette, each area's
                         floor colour and ink, wall widths, fonts, the places by feature kind (pictogram, legend and index words), the store index's groups, the
                         board's words, the you-are-here marker. Hidden by default; never zombies, bosses, lost property or quest steps.
     music.js            Galleria FM, the mall radio: sample rate, mastering peak, tail and crossfade, timing looseness, the station chime, chord voicing, every
@@ -466,7 +466,7 @@ src/                    The game. Everything the browser loads starts at boot.js
     autoGraphics.ts     First launch only: measures frame times during the title flyover and picks a Graphics preset.
     bagDrops.ts         createBagDrops() (g.bagDrops): a bag-carrying zombie sometimes drops a shopping bag with one of Kevin's items (config/kiosk.ts bagDrops:
                         a product charge or a Bubble Wrap layer, never the Sentry), only something you have ROOM for; walk over it to take it. One bag at a
-                        time. Emits bagDrop / bagTaken; `status` feeds ui/bagMarker.js.
+                        time. Emits bagDrop / bagTaken; `status` feeds ui/bagMarker.ts.
     bossDirector.ts     createBossDirector(): picks debut rounds (never a zombie type's or Mascot costume's; bossIntroRounds, isEncoreRound; bossTiming) or a
                         gauntlet order (game/runRules.ts), spawns one or more bosses (`active`, `actives`, `bossMaxConcurrent`, `bossSpawnFallback`), holds the
                         round open while bosses are pending, owns each encounter's behaviour and emits 'bossSpawn' (encore: true for an encore), 'bossPhase',
@@ -554,7 +554,7 @@ src/                    The game. Everything the browser loads starts at boot.js
       escapeVan.ts      Customer Parking's ticket machine and van holds. The machine needs four keys and the first three duties and pays g.pricing 'closing'
                         validation; the van also needs validation and the Last Customer defeated. Directed lists what is missing (vanNeeds), Classic names one
                         thing (vanNeedsClassic). Emits escapeVanStart after the van hold.
-      fittingRoomPicker.ts The fitting-room picker (DOM-free; `view` is what ui/fittingRoomPicker.js draws): slots side by side, menu actions pick a slot and an
+      fittingRoomPicker.ts The fitting-room picker (DOM-free; `view` is what ui/fittingRoomPicker.ts draws): slots side by side, menu actions pick a slot and an
                         owned item, confirm wears it. `shop` mode (the WEAR-O-MATIC) lists every item with prices and confirm buys (wallet.spend, wardrobe.buy,
                         a 'purchase'; short: 'denied'). Sets state.menu while open; closes on back, a 'playerHit', moving away, death, reset.
       fountainHazard.ts Kind 'fountainHazard': the Grand Atrium fountain's breaker: energizes the basin and floor ring (arcs, source 'hazard', a slow). Emits
@@ -845,15 +845,15 @@ src/                    The game. Everything the browser loads starts at boot.js
       backOfHouse.js    The range's look: blockWallMaterial + worldUVs (concrete block at 1 m = 1 m), dressInterior (a ceiling and fluorescent strips over every
                         room, safety stripes, cones, pallets; one instanced draw for the strips and each cone part; no lights).
       benchForm.js      createBenchForm(): the menu behind a range bench (pages of columns; confirm applies at once and marks the run assisted; state.menu while
-                        open; closes on a hit, death or moving away; choose() for tests). Drawn by ui/benchForm.js.
+                        open; closes on a hit, death or moving away; choose() for tests). Drawn by ui/benchForm.ts.
       dummy.js          createDummy({ parent, colliders, position, health, round, onHit }): a practice mannequin (a shootable: head and body hitboxes, a health
                         bar, tips over when "killed", pops back up); round, maxHealth, setRound.
       gallery.js        createGallery(): the SHOOTING GALLERY's numbers: each hit's damage / part / distance / falloff, hit rate by distance, a kill's shots and
-                        time, the round counter's prompts (config/debug.ts gallery). Connected by createGame (arena.connect); ui/rangeReadout.js draws it.
+                        time, the round counter's prompts (config/debug.ts gallery). Connected by createGame (arena.connect); ui/rangeReadout.ts draws it.
       movementCourse.js buildMovementCourse(): today's movement rules as stations (COURSE holds the numbers): the vault row, the ramp to a 3 m landing and a 6.3
                         m balcony with rails (`ledge`), the reach-rule blocks.
       moveTracker.js    createMoveTracker(): the movement readout's numbers (speed, the last jump / drop, fall damage via player.onFall, slide, vault);
-                        ui/movementReadout.js draws it.
+                        ui/movementReadout.ts draws it.
       pen.js            createPen(): the ZOMBIE PEN's console: spawns any zombie type, Mascot costume (plain or gold) or mall boss (bossDirector.summon(id, at))
                         at the pen's far end; Stand still holds them (bosses pinned, failsafe timers reset); the Mascot cap and one boss per round still hold;
                         pen zombies pay nothing; leaving the range clears the pen.
@@ -1021,93 +1021,93 @@ src/                    The game. Everything the browser loads starts at boot.js
                         group the batcher sees).
   ui/                   The DOM: HUD, menus and screens (main.js builds them; game code never touches the DOM). Text sizes and lanes: docs/ui-readability.md;
                         controller behaviour: docs/controller-audit.md.
-    announcements.js    The bounded PA queue: type introductions priority 2, incentives 1, routine 0; a message flagged `keep` is never trimmed (re-queued if
+    announcements.ts    The bounded PA queue: type introductions priority 2, incentives 1, routine 0; a message flagged `keep` is never trimmed (re-queued if
                         cut off), one flagged `ifQuiet` is dropped when anything is showing or queued (push() returns false; the announcer skips its chime).
                         Cleared on pause, death, reset; wall-clock timers only.
-    bagMarker.js        The HUD arrow to a shopping bag (game/bagDrops.ts) or a closing key: name, distance, floor and time left.
-    benchForm.js        createBenchFormView(): a test range bench's form (the armory bench, the pen's console): kicker, title, page names, the page's columns
+    bagMarker.ts        The HUD arrow to a shopping bag (game/bagDrops.ts) or a closing key: name, distance, floor and time left.
+    benchForm.ts        createBenchFormView(): a test range bench's form (the armory bench, the pen's console): kicker, title, page names, the page's columns
                         (each scrolled to its choice), the current values, the last change. On the order form's paper (retail.css .armory-*).
-    birthCertificate.js The Build-A-Blaster Birth Certificate notice when you collect a build. Clears itself; nothing pauses.
-    bossFlash.js        createBossFlashView(): the full-screen flash of Skylar's phone and a Clearance (flashPresentation(flash): dimmed when the Comfort option
-    boutCardArt.js      boutCardEmblemSvg(theme): bespoke inline SVG emblems for Boss Rush theatrical entrance title slams (ui/hud.js showBoutCard).
+    birthCertificate.ts The Build-A-Blaster Birth Certificate notice when you collect a build. Clears itself; nothing pauses.
+    bossFlash.ts        createBossFlashView(): the full-screen flash of Skylar's phone and a Clearance (flashPresentation(flash): dimmed when the Comfort option
+    boutCardArt.ts      boutCardEmblemSvg(theme): bespoke inline SVG emblems for Boss Rush theatrical entrance title slams (ui/hud.ts showBoutCard).
                         bossComfort.dimPhoneFlash is on); cancelled on death and reset.
-    challengeBoard.js   The title screen's Challenges tab (a screens.js "book" like the locker): groups by category on the left, the chosen group's challenges
+    challengeBoard.ts   The title screen's Challenges tab (a screens.ts "book" like the locker): groups by category on the left, the chosen group's challenges
                         with tag, sentence, progress and a pin on the right; the pin count; a note while the tracker setting is off. Mouse, keyboard and pad.
-    challengeTracker.js createChallengeTracker(): the HUD tracker under the round box (the 'challengeTracker' setting, off by default): show(lines, { changed,
+    challengeTracker.ts createChallengeTracker(): the HUD tracker under the round box (the 'challengeTracker' setting, off by default): show(lines, { changed,
                         failed }). connectChallengeTracker (main.js) shows pinned challenges' 'challengeProgress' and 'challengeLive'; a failed attempt is
                         struck through. Cleared by Play again and Continue.
-    controlsDiagram.js  buildControlsDiagram(device, entries): SVG keyboard + mouse / controller with coloured labels placed AROUND the drawing (hand-set
+    controlsDiagram.ts  buildControlsDiagram(device, entries): SVG keyboard + mouse / controller with coloured labels placed AROUND the drawing (hand-set
                         `slots` per part) and elbow lines to each entry's first `anchor`. New part = id + slot there, then list it in controlsHelp.
-    controlsMenu.js     createControlsMenu({ debugKeys }): the Controls screen (pause > Controls, controller X): Keyboard & mouse / Controller tabs, each as a
+    controlsMenu.ts     createControlsMenu({ debugKeys }): the Controls screen (pause > Controls, controller X): Keyboard & mouse / Controller tabs, each as a
                         Diagram or List (controller Y), from config/controls.ts controlsHelp + debug-key hints.
-    damageDirection.js  The relative angle of incoming damage (0 = front, 90 = right...) and the HUD's damage indicators.
-    debugPanel.js       createDebugPanel({ status }): the small read-only debug window (the ` key): every debug key by group, live round / points / enemies /
+    damageDirection.ts  The relative angle of incoming damage (0 = front, 90 = right...) and the HUD's damage indicators.
+    debugPanel.ts       createDebugPanel({ status }): the small read-only debug window (the ` key): every debug key by group, live round / points / enemies /
                         sale, selected spawn type and boss, next gun, god mode, the last result. Never takes clicks.
-    fittingRoomPicker.js Draws the fitting-room picker from its view (hud.setFittingRoom): four slot columns on the order form's paper, keycaps, the highlighted
+    fittingRoomPicker.ts Draws the fitting-room picker from its view (hud.setFittingRoom): four slot columns on the order form's paper, keycaps, the highlighted
                         item's lines in green and red; shop mode (the WEAR-O-MATIC) adds prices and a Buy button. Only draws.
-    glyphs.js           Which buttons prompts name: promptDevice(input, gamepad) ('keyboard' | 'xbox' | 'playstation'), buttonLabel, hintHtml(id) (a menu's hint
+    glyphs.ts           Which buttons prompts name: promptDevice(input, gamepad) ('keyboard' | 'xbox' | 'playstation'), buttonLabel, hintHtml(id) (a menu's hint
                         line from controls.ts menuHints), glyphHtml(action) (a keycap in running text), setPromptDevice(device) (main.js each tick: on a change
                         rewrites every [data-hint] and [data-glyph] and sets <body data-input>).
-    guide.js            createGuideScreen: the Staff Survival Guide, opened from the title like the locker: a ring binder (divider tabs, a printed sheet per
+    guide.ts            createGuideScreen: the Staff Survival Guide, opened from the title like the locker: a ring binder (divider tabs, a printed sheet per
                         page with the survivor's pen notes, tallies, a sticky-note tip, a stage stamp) with a turning model (createGuidePreview: a real Zombie
                         never ticked, Lost and Found props, incentive models; userData.shared resources are never disposed). Page kinds include `item` and
                         `report`. onTurn (main.js plays 'pageTurn'). Styles in retail.css.
-    hud.js              createHud(): the combat HUD: crosshair (gap = spread cone) + hit marker, points with +N pop-ups, round box and banner, health / stamina,
+    hud.ts              createHud(): the combat HUD: crosshair (gap = spread cone) + hit marker, points with +N pop-ups, round box and banner, health / stamina,
                         ammo (setAmmoTier, setPockets), reload and buy prompts (setInteract: red when unaffordable, shake when denied, hold progress), hurt
                         edges, the boss bar (data-boss: each boss's design in retail.css), setScope(opacity, look), showAnnouncement({ kicker, text }) (the PA
                         banner), the skin-unlock toast, the FPS counter, and one setter per HUD piece (setClockIn, setVoucher, setSecondChance, setFlashSale,
                         setObjective, setClawMachine, setRitual, setOrderForm, setFittingRoom, setBagDrop, setArmour, setVaultPrompt, setUiScale,
-                        setTextSize...). hud.screens = ui/screens.js; hud.minimap = ui/minimap.js.
-    incentiveHud.js     The Employee of the Hour bar ('powerUpMeter': hidden before unlock or by setting, near-full glow + chime, dimmed when capped), the
+                        setTextSize...). hud.screens = ui/screens.ts; hud.minimap = ui/minimap.ts.
+    incentiveHud.ts     The Employee of the Hour bar ('powerUpMeter': hidden before unlock or by setting, near-full glow + chime, dimmed when capped), the
                         uncollected pickup's countdown with its SVG icon (incentiveIconSvg), and active effect timers / charges.
     launch.css          Left-rail layout over the live mall camera shared by Title, Run Mode, Extra Modes, Employee File and Pause.
-    locker.js           The title screen's weapon locker: browse by mouse, keyboard or controller, equip at once (saved), a turning buildWeaponDisplay preview.
+    locker.ts           The title screen's weapon locker: browse by mouse, keyboard or controller, equip at once (saved), a turning buildWeaponDisplay preview.
                         Its renderer, meshes, materials and textures exist only while open; main's idle-governed loop drives it.
-    menuFocus.js        The DOM side of the menu model: menuNav (the one navigator every DOM menu reads; one menu per tick), createFocusList (the controller
+    menuFocus.ts        The DOM side of the menu model: menuNav (the one navigator every DOM menu reads; one menu per tick), createFocusList (the controller
     menus.css           Staff-stationery menu theme, compact pause/receipt panels, tabbed record cards, Sunny mascot placement and mode preview signs.
                         cursor: class 'focused', DOM focus, scrolled into view, moved with spatialStep), padBook (the shared padNav of the locker, Survival
                         Guide and Challenges), scrollPage.
     minimap.css         The directory's look: brass frames with screw heads and glare, the corner's area strip and floor tab, the teal serif header and index
                         strip, the backlight flicker and slide-in (none with reduced motion); moves .hud-right-stack down under the corner map.
-    minimap.js          createMinimap({ onCornerChange }) (hud.minimap): update({ plan, state, held, active, dt, guidance }) each frame. A tap of the `minimap`
+    minimap.ts          createMinimap({ onCornerChange }) (hud.minimap): update({ plan, state, held, active, dt, guidance }) each frame. A tap of the `minimap`
                         action (Tab / PadBack) toggles the corner map (turned so you face up; the 'minimap' setting); a hold shows the whole directory while
                         held (both floors, north-up, price tags, numbered pictograms, the store index). Drawn from game/minimapPlan.ts. pictogramNames (tests).
                         The corner map redraws a few times a second, not every frame.
-    modal.js            Shared Settings/Controls dialog behaviour: inert background, focus trap, Escape, focus restored on close.
-    movementReadout.js  createMovementReadout(): the movement course's readout (debug mode): moveTracker's view while you are in the range's main hall and no
+    modal.ts            Shared Settings/Controls dialog behaviour: inert background, focus trap, Escape, focus restored on close.
+    movementReadout.ts  createMovementReadout(): the movement course's readout (debug mode): moveTracker's view while you are in the range's main hall and no
                         menu is open.
-    noticeHistory.js    The run's PA notices, kept for the Notices menu (queued and pre-empted ones too); pausing never clears it.
-    noticesMenu.js      createNoticesMenu(history): the pause screen's list of this run's PA notices.
-    orderForm.js        Draws Build-A-Blaster's order form from its view (choices come in on the fixed tick): sized from the screen height (retail.css
+    noticeHistory.ts    The run's PA notices, kept for the Notices menu (queued and pre-empted ones too); pausing never clears it.
+    noticesMenu.ts      createNoticesMenu(history): the pause screen's list of this run's PA notices.
+    orderForm.ts        Draws Build-A-Blaster's order form from its view (choices come in on the fixed tick): sized from the screen height (retail.css
                         --order-base, everything in em), keycaps(), orderSummary(), unpickable stuffings folded into a short "Not in stock" list.
-    outfitIcons.js      The outfit rail's SVG pictures: one icon per item (config/wardrobe.ts `icon`) and a dashed silhouette per slot.
-    outfitRail.js       createOutfitRail({ variant }): a chrome hanger rail with four price tags in the items' colours, dashed silhouettes for empty slots, a
+    outfitIcons.ts      The outfit rail's SVG pictures: one icon per item (config/wardrobe.ts `icon`) and a dashed silhouette per slot.
+    outfitRail.ts       createOutfitRail({ variant }): a chrome hanger rail with four price tags in the items' colours, dashed silhouettes for empty slots, a
                         swing + glow on pulse. Variants 'hud' (over the health bar), 'pause' (large, with each item's lines), 'receipt' (the death receipt's
                         DIED WEARING row).
     radio.css           The now-playing card's look (a little radio display with a speaker grille and a blinking light), bottom left above the health bars; no
                         slide with reduced motion.
-    radioTicker.js      createRadioTicker(): Galleria FM's "Now playing" card (main.js passes `show` to createSound as onTrackChange): show(track) slides it in
+    radioTicker.ts      createRadioTicker(): Galleria FM's "Now playing" card (main.js passes `show` to createSound as onTrackChange): show(track) slides it in
                         for config/music.js ticker.seconds.
-    rangeReadout.js     createRangeReadout(): the shooting gallery's readout panel (debug mode): gallery.view while you play in it.
+    rangeReadout.ts     createRangeReadout(): the shooting gallery's readout panel (debug mode): gallery.view while you play in it.
     readability.css     Readability and layout over retail.css: text sizes, the corner lanes, the centred boss/round lane (docs/ui-readability.md).
     receiptArt.css      The SHIFT COMPLETE receipt's extras, the win's sunset backdrop (.results-screen.won) and the double-ringed stamp.
-    receiptArt.js       The SHIFT COMPLETE receipt's extras, filled in by screens.js: the printed picture (the van leaving into a dithered sunset), the Last
+    receiptArt.ts       The SHIFT COMPLETE receipt's extras, filled in by screens.ts: the printed picture (the van leaving into a dithered sunset), the Last
                         Customer's return slip, the overtime coupon while the choice is open. Words: closingTime.receipt.art.
     retail.css          The retail presentation layer over style.css: mall directory, combat signs, shelf tickets, personnel paperwork (the bosses' HUD
                         designs), settings and handbook, the guide. Responsive + reduced motion.
-    ritualHud.js        The Build-A-Blaster order ticket on the HUD: the gun's stage, a progress bar, the gauge and time (reads the ritual's status).
-    runStart.js         createRunStart({ game, screens, settings, play }): a mode confirmed on the chooser is stored (game.closingMode, the setting) and play()
+    ritualHud.ts        The Build-A-Blaster order ticket on the HUD: the gun's stage, a progress bar, the gauge and time (reads the ritual's status).
+    runStart.ts         createRunStart({ game, screens, settings, play }): a mode confirmed on the chooser is stored (game.closingMode, the setting) and play()
                         asked once; an arena button stores 'arenaChoice' and calls setArena(id) (a mode: setArena(null)). acceptsLock() tells main.js whether an
                         arriving pointer lock may start play.
-    screens.js          The menus around a run as plain DOM over the canvas: title, the run mode chooser (config/closingTime.ts modes; setRunMode,
+    screens.ts          The menus around a run as plain DOM over the canvas: title, the run mode chooser (config/closingTime.ts modes; setRunMode,
                         startRequested), Extra Modes ('arenaMode': setArenaBests, setArenaChoice), Statistics, the locker, the guide and Challenges books, pause
                         (screens.on('settings' | 'controls')), results (the receipt). An arena run is named on the receipt, the pause kicker, Statistics and
                         Continue.
-    settingsMenu.js     createSettingsMenu(settings): the options screen built from the settings list (tabs; checkbox / range + readout / select rows). Opened
+    settingsMenu.ts     createSettingsMenu(settings): the options screen built from the settings list (tabs; checkbox / range + readout / select rows). Opened
                         from the pause screen (controller Y); Esc / Back / B closes. padNav(input) (core/menuNav.js): up/down move, left/right change (held:
                         repeat), A toggles, LB/RB tabs, B / Start back; main.js routes controller input to it while open.
-    sunny.js            Sunny mascot SVG poses (wave, break, headset, file, goggles, heart), hiring/return quips, mode preview signs and receipt courtesy lines.
-    titleCamera.js      The title flyover: plays map.titleShots forever behind the main menu.
+    sunny.ts            Sunny mascot SVG poses (wave, break, headset, file, goggles, heart), hiring/return quips, mode preview signs and receipt courtesy lines.
+    titleCamera.ts      The title flyover: plays map.titleShots forever behind the main menu.
 tests/                  node:test files, one per system or area (each described in docs/tests.md); helpers/headlessGame.js = the real game running headless
                         (also used by the tools' bots), plus small helpers (gunMaterials, menuDom, padInput, weaponTrial).
 tools/                  Dev scripts and pages (never bundled into the game). The npm commands: CLAUDE.md.

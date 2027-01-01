@@ -352,7 +352,7 @@ test('debug clear retries safely after a failed write', () => {
 
 test('unlock toast shows the skin and gun, expires, and clears on pause, death and reset', async context => {
   menuDom();
-  const { createHud } = await import('../src/ui/hud.js');
+  const { createHud } = await import('../src/ui/hud.ts');
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const hud = createHud();
   const events = createEvents();

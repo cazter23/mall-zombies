@@ -16,7 +16,7 @@
 // =============================================================================
 
 import { menuNav as defaults } from '../config/controls.ts';
-import type { ActionName, StickVector } from './input.ts';
+import type { ActionName, InputDevice, StickVector } from './input.ts';
 
 export type MenuAction =
   | 'uiUp' | 'uiDown' | 'uiLeft' | 'uiRight' | 'uiConfirm' | 'uiBack'
@@ -40,6 +40,7 @@ export interface MenuNavSettings {
 }
 
 export interface MenuNavInput {
+  readonly device?: InputDevice;
   readonly padMove?: StickVector;
   readonly padLook?: StickVector;
   consumeAction?(action: ActionName): boolean;

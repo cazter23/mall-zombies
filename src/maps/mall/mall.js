@@ -1086,7 +1086,7 @@ export function buildMall(scene, colliders) {
   // Player start: middle of the start room, facing into the room (+Z) toward the vents
   const playerSpawn = { position: new THREE.Vector3(0, 0, 12), yaw: feel.player.spawnYaw ?? Math.PI };
 
-  // The main menu's flyover (ui/titleCamera.js): slow camera glides through the mall, one after another.
+  // The main menu's flyover (ui/titleCamera.ts): slow camera glides through the mall, one after another.
   // Each: from -> to (the camera), lookFrom -> lookTo (where it looks). Keep them clear of walls and shutters.
   const titleShots = [
     { from: [16, 2.4, 4.2], to: [6, 2.0, 3.0], lookFrom: [0, 2.0, 1.5], lookTo: [-12, 2.6, 2.0] }, // down the hallway to the escalator

@@ -20,9 +20,9 @@ import { workshopRitual } from '../src/config/workshop.ts';
 import { powerUps as pickupConfig } from '../src/config/powerUps.ts';
 import { parkingLot } from '../src/config/parkingLot.js';
 import { overlapsSolid, rampHeightAt } from '../src/world/collision.ts';
-import { createHud } from '../src/ui/hud.js';
+import { createHud } from '../src/ui/hud.ts';
 import { menuDom } from './helpers/menuDom.js';
-import { createScreens, receiptLinesFor } from '../src/ui/screens.js';
+import { createScreens, receiptLinesFor } from '../src/ui/screens.ts';
 import { padInput } from './helpers/padInput.js';
 
 const bossIds = Object.keys(closingTime.lines);

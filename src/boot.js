@@ -2,7 +2,7 @@
 import './fonts/fonts.css'; // the bundled web fonts (config/typefaces.js lists them)
 
 import './style.css';
-import { sunny } from './ui/sunny.js';
+import { sunny } from './ui/sunny.ts';
 
 if (typeof document !== 'undefined' && document.body && !document.getElementById('boot-splash')) {
   const splash = document.createElement('div');

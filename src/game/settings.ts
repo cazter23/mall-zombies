@@ -65,7 +65,7 @@ export type SettingsListener = (id: string | null, value: unknown) => void;
 /** The settings store returned by createSettings. */
 export interface SettingsController {
   defs: readonly SettingDefinition[];
-  get(id: string): unknown;
+  get(id: string): SettingValue | undefined;
   set(id: string, value: unknown): void;
   reset(tab?: string | null): void;
   onChange(fn: SettingsListener): void;

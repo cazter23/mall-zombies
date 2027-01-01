@@ -2,7 +2,7 @@
 // THE SHOOTING GALLERY (debug mode: part of the test range, maps/testRange/testRange.js; numbers: config/debug.ts gallery)
 // A hall through the range's north wall: targets at 5 to 40 m from a firing line, and a counter where F sets the round the targets
 // stand in for (their health, and the round a gun with round scaling reads). It keeps the numbers the readout shows
-// (ui/rangeReadout.js draws `view`):
+// (ui/rangeReadout.ts draws `view`):
 //   - every hit: its damage, head or body, how far, and how much of the gun's damage the distance left (weapons/gunStats.ts damageFalloff)
 //   - each target's last kill: how many hit shots and how long from the first hit
 //   - your hit rate at each distance: a shot counts toward the target you aimed nearest (within aimCone degrees), and a target hit
@@ -116,7 +116,7 @@ export function createGallery({ targets, cfg, healthFor }) {
       time += dt;
     },
 
-    /** What ui/rangeReadout.js draws. */
+    /** What ui/rangeReadout.ts draws. */
     get view() {
       return {
         round: cfg.rounds[roundIndex],

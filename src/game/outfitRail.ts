@@ -1,6 +1,6 @@
 // =============================================================================
 // OUTFIT RAIL (g.outfitRail): the DOM-free half of the Wardrobe's HUD rail. It decides WHEN an item's tag pulses (its item just
-// did its job) and what the rail shows; ui/outfitRail.js draws it. Nothing here changes gameplay.
+// did its job) and what the rail shows; ui/outfitRail.ts draws it. Nothing here changes gameplay.
 //
 // An item names its trigger in config/wardrobe.ts (`pulse`); `triggers` below says what each name means. Only the item WORN in a
 // slot can pulse, and only on its own trigger, so a tag swinging is a true "this just helped you".

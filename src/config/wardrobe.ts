@@ -3,7 +3,7 @@
 // `ticket` is the joke line on the shelf ticket. WORDS ONLY (config/effectWords.ts): the player never sees a factor. What the item does is the
 // `lines` next to it, one short line per upside or downside, `effect` = the factor whose size fills {size}; an upside or a downside is worked out
 // from the factor's direction and `statBetter` below.
-// `color` (the item's signature colour) and `icon` (an id the HUD draws in SVG, ui/outfitIcons.js) are for the outfit rail and the showpieces.
+// `color` (the item's signature colour) and `icon` (an id the HUD draws in SVG, ui/outfitIcons.ts) are for the outfit rail and the showpieces.
 // `pulse` names the trigger that makes the item's tag on the outfit rail swing and flash (game/outfitRail.js `triggers` has one entry per name).
 import type { EffectDescribeLineConfig } from './effectWords.ts';
 
@@ -227,7 +227,7 @@ export const wardrobeMachine: WardrobeMachineConfig = {
   tagline: 'CLOTHES  ·  NOW  ·  NO MIRROR',
 };
 
-// The outfit rail (HUD, pause screen, death receipt; game/outfitRail.js decides when a tag pulses, ui/outfitRail.js draws it).
+// The outfit rail (HUD, pause screen, death receipt; game/outfitRail.js decides when a tag pulses, ui/outfitRail.ts draws it).
 export interface OutfitRailConfig {
   pulseSeconds: number;
   emptyLabels: Record<string, string>;

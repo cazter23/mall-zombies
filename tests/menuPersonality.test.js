@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { audio } from '../src/config/audio.js';
 import { validateRecipe } from '../src/audio/recipes.js';
 import { menuDom } from './helpers/menuDom.js';
-import { returnLine, courtesyLine } from '../src/ui/sunny.js';
+import { returnLine, courtesyLine } from '../src/ui/sunny.ts';
 
 test('front desk sounds use valid audio recipes', () => {
   for (const id of ['menuTick', 'menuScan', 'menuPunch', 'menuBack', 'menuPrint']) {
@@ -13,7 +13,7 @@ test('front desk sounds use valid audio recipes', () => {
 
 test('the receipt joke follows the run and leaves the points alone', async () => {
   const { document } = menuDom();
-  const { createScreens } = await import('../src/ui/screens.js');
+  const { createScreens } = await import('../src/ui/screens.ts');
   const screens = createScreens();
   const run = { round: 8, timeAlive: 390, kills: 135, pointsEarned: 8500, accuracy: .6, headshotKills: 10, meleeKills: 2 };
   const played = [];

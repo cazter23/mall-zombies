@@ -495,7 +495,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .second-chance[hidden] { display: none; }
 .second-chance svg { width: 14px; height: 14px; }
-/* THE OUTFIT RAIL (ui/outfitRail.js): a chrome hanger rail with four price tags, in the item's colour (--tag) with its ink (--ink).
+/* THE OUTFIT RAIL (ui/outfitRail.ts): a chrome hanger rail with four price tags, in the item's colour (--tag) with its ink (--ink).
    .empty = a dashed silhouette; .pulse = the item just did its job (swing + glow). Variants: hud (here), pause, receipt. */
 .outfit-rail { position: relative; display: flex; gap: 6px; width: min(268px, 46vw); padding-top: 8px; pointer-events: none; }
 .outfit-bar {
@@ -1196,7 +1196,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .locker-skin span, .locker-skin small { font-size: 12px; line-height: 1.5; }
 .locker-skin.locked { background: var(--locker-lockedPaper); color: var(--locker-lockedInk); border-style: dashed; }
 .locker-skin.highlighted, .locker-skin:focus-visible { outline: 2px solid var(--locker-highlight); outline-offset: 2px; }
-.locker-skin.focused { outline: 3px solid var(--locker-highlight); outline-offset: 2px; } /* (the controller cursor: ui/menuFocus.js) */
+.locker-skin.focused { outline: 3px solid var(--locker-highlight); outline-offset: 2px; } /* (the controller cursor: ui/menuFocus.ts) */
 .locker-skin[aria-pressed="true"] { border-bottom: 4px solid var(--locker-stamp); }
 .locker-card > .menu-row { margin-top: 20px; }
 /* The Challenges board (ui/challengeBoard.js) reuses the locker's form; a challenge row adds its slot tag and a pin. */

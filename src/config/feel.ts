@@ -739,7 +739,7 @@ export const feel: FeelConfig = {
     },
   },
 
-  // The main menu's flyover through the mall (ui/titleCamera.js; the shots are map data: map.titleShots).
+  // The main menu's flyover through the mall (ui/titleCamera.ts; the shots are map data: map.titleShots).
   titleScreen: {
     shotSeconds: 11, // each camera glide
     fadeSeconds: 0.45, // brief fade through sunset plum at each cut

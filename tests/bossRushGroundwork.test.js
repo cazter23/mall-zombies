@@ -390,7 +390,7 @@ test('Save & Quit preserves runRules and multi-boss schedules, and loads legacy 
 
 test('HUD setBosses stacks multiple boss bars and collapses cleanly back through setBoss', async () => {
   menuDom();
-  const { createHud } = await import('../src/ui/hud.js');
+  const { createHud } = await import('../src/ui/hud.ts');
   const hud = createHud();
 
   const murray = { type: bossTypes.janitor, health: 700, maxHealth: 1050, state: 'chasing' };

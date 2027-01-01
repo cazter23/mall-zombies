@@ -13,7 +13,7 @@ import { createChallenges } from '../src/game/challenges.ts';
 import { challengeCatalog, catalogEntry, skinPinId } from '../src/game/challengeCatalog.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { peakGlow } from '../src/weapons/models/skinTreatments.js';
-import { receiptLinesFor } from '../src/ui/screens.js';
+import { receiptLinesFor } from '../src/ui/screens.ts';
 
 const [employee, afterHours] = closingRewards;
 const guns = Object.keys(skins);

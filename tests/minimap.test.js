@@ -99,7 +99,7 @@ test('the store index numbers every place once; places of one kind and name in o
 
 test('every area has its colour, every place a pictogram, and every shutter a doorway in the walls', async () => {
   menuDom();
-  const { pictogramNames } = await import('../src/ui/minimap.js');
+  const { pictogramNames } = await import('../src/ui/minimap.ts');
   for (const zone of Object.keys(g.map.zones)) assert.ok(config.areas[zone], `${zone} has no colour`);
   for (const look of [...Object.values(config.places), config.key]) assert.ok(pictogramNames.includes(look.picto), `no pictogram "${look.picto}"`);
   for (const shutter of plan.shutters) assert.ok(plan.openings.some((o) => o.door === shutter.id), `${shutter.id} has no doorway`);
@@ -148,7 +148,7 @@ async function board() {
     }
     return node;
   };
-  const { createMinimap } = await import('../src/ui/minimap.js');
+  const { createMinimap } = await import('../src/ui/minimap.ts');
   const changes = [];
   const view = createMinimap({ onCornerChange: (on) => changes.push(on) });
   const host = dom.document.createElement('div');
@@ -271,7 +271,7 @@ test('the corner map measures its box when it appears or the window resizes, and
     }
     return node;
   };
-  const { createMinimap } = await import('../src/ui/minimap.js');
+  const { createMinimap } = await import('../src/ui/minimap.ts');
   const view = createMinimap();
   const host = dom.document.createElement('div'); host.append(view.element);
   const [corner] = view.element.children;
@@ -383,7 +383,7 @@ test('straggler ping ring stroke uses minimap.colors.stragglerRing', async () =>
     }
     return node;
   };
-  const { createMinimap } = await import('../src/ui/minimap.js');
+  const { createMinimap } = await import('../src/ui/minimap.ts');
   const view = createMinimap();
   view.setCornerOn(true);
   const state = minimapState(plan, g);

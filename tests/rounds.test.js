@@ -133,7 +133,7 @@ test('waveEnding does not fire if toSpawn is greater than 0', () => {
 
 test('HUD occupancy counter renders STORE OCCUPANCY and CLOSED FOR RESTOCK', async () => {
   menuDom();
-  const { createHud } = await import('../src/ui/hud.js');
+  const { createHud } = await import('../src/ui/hud.ts');
   const hud = createHud();
 
   const occupancyEl = hud.element.querySelector('.round-occupancy');
@@ -406,7 +406,7 @@ test('real game: holding Clock in during the break brings the next round early, 
 
 test('HUD clock-in prompt shows the button and the hold progress, and hides', async () => {
   menuDom();
-  const { createHud } = await import('../src/ui/hud.js');
+  const { createHud } = await import('../src/ui/hud.ts');
   const hud = createHud();
   const box = hud.element.querySelector('.clock-in');
   assert.ok(box, 'clock-in element exists in HUD');

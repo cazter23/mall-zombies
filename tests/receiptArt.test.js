@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
 
 menuDom(); // window mock for module imports
-const { createScreens } = await import('../src/ui/screens.js');
-const { receiptArtHtml, overtimeCouponHtml } = await import('../src/ui/receiptArt.js');
+const { createScreens } = await import('../src/ui/screens.ts');
+const { receiptArtHtml, overtimeCouponHtml } = await import('../src/ui/receiptArt.ts');
 const { closingTime } = await import('../src/config/closingTime.ts');
 
 const summary = { timeAlive: 1500, round: 17, kills: 400, headshotKills: 90, meleeKills: 20, accuracy: 0.4, pointsEarned: 80000,

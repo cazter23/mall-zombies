@@ -14,7 +14,7 @@ import { zombieTypes } from '../src/config/zombies.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentsOf, withAttachment } from '../src/weapons/upgrades.ts';
 import { createDebugCommands } from '../src/game/debugCommands.ts';
-import { createDebugPanel } from '../src/ui/debugPanel.js';
+import { createDebugPanel } from '../src/ui/debugPanel.ts';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
 import { debugModeOn } from '../src/game/debugMode.ts';
 import * as THREE from 'three';

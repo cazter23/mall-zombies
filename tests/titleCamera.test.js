@@ -1,10 +1,10 @@
-// The main menu's flyover (ui/titleCamera.js) and the mall's camera shots (map.titleShots): shots play in order and loop,
+// The main menu's flyover (ui/titleCamera.ts) and the mall's camera shots (map.titleShots): shots play in order and loop,
 // the camera glides smoothly from `from` to `to`, the picture fades through black only at the cuts, and no shot in
 // the REAL mall ever puts the camera inside (or brushing) a wall, a shutter or a prop.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createTitleCamera } from '../src/ui/titleCamera.js';
+import { createTitleCamera } from '../src/ui/titleCamera.ts';
 import { feel } from '../src/config/feel.ts';
 
 const ctx = new Proxy({}, {

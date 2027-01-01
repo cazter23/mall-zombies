@@ -8,7 +8,7 @@ import { upgrades } from '../src/config/upgrades.ts';
 import { ui } from '../src/config/ui.ts';
 
 menuDom();
-const { createHud } = await import('../src/ui/hud.js');
+const { createHud } = await import('../src/ui/hud.ts');
 
 test('createHud initializes with inactive secondary indicator hidden', () => {
   menuDom();

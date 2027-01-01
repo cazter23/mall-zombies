@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
-import { createIncentiveHud } from '../src/ui/incentiveHud.js';
-import { createRitualHud } from '../src/ui/ritualHud.js';
+import { createIncentiveHud } from '../src/ui/incentiveHud.ts';
+import { createRitualHud } from '../src/ui/ritualHud.ts';
 
 test('pre-unlock meter hides, capped round dims clearly, setting off hides meter, and active benefits/drops stay crisp', () => {
   menuDom(); const view = createIncentiveHud();

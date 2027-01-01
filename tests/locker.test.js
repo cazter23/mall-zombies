@@ -4,11 +4,11 @@ import { menuDom } from './helpers/menuDom.js';
 import { createSkinSave } from '../src/game/skinSave.ts';
 import { skins, challengeText, locker as cfg, skinStorage } from '../src/config/skins.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { createLocker, createLockerPreview } from '../src/ui/locker.js';
+import { createLocker, createLockerPreview } from '../src/ui/locker.ts';
 import { padInput } from './helpers/padInput.js';
 
 menuDom();
-const { createScreens } = await import('../src/ui/screens.js');
+const { createScreens } = await import('../src/ui/screens.ts');
 
 function fixture() {
   const dom = menuDom();

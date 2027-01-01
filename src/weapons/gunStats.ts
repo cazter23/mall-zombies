@@ -273,7 +273,7 @@ export interface WeaponDefinition {
   muzzleFlash?: Record<string, unknown>;
   sounds?: WeaponSounds;
   viewmodel?: WeaponViewmodel;
-  scope?: Record<string, unknown>;
+  scope?: { look?: { ring?: string; glass?: string; reticle?: string; stars?: string }; [key: string]: unknown };
   rungUp?: Record<string, unknown>;
   scanLine?: Record<string, unknown>;
   beam?: Record<string, unknown>;

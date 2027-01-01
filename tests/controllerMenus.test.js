@@ -1,5 +1,5 @@
-// Controller menus: the one navigation model (core/menuNav.js), the cursor (ui/menuFocus.js), the button names prompts show
-// for the device used last (ui/glyphs.js), and the screens driven by them with only a pad.
+// Controller menus: the one navigation model (core/menuNav.js), the cursor (ui/menuFocus.ts), the button names prompts show
+// for the device used last (ui/glyphs.ts), and the screens driven by them with only a pad.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
@@ -8,8 +8,8 @@ import { createMenuNav, spatialStep, UI_ACTIONS, GAME_MENU_ACTIONS } from '../sr
 import { bindings, buttonLabels, menuHints, menuNav as navCfg, controlsHelp } from '../src/config/controls.ts';
 
 menuDom(); // (config/settings reads the display density once when imported; the screens build DOM)
-const { promptDevice, buttonLabel, hintParts, hintHtml, glyphHtml, setPromptDevice } = await import('../src/ui/glyphs.js');
-const { createScreens } = await import('../src/ui/screens.js');
+const { promptDevice, buttonLabel, hintParts, hintHtml, glyphHtml, setPromptDevice } = await import('../src/ui/glyphs.ts');
+const { createScreens } = await import('../src/ui/screens.ts');
 const { menuFeel } = await import('../src/config/settings.ts');
 
 const DT = 1 / 60;
@@ -200,7 +200,7 @@ test('with only a pad: the cursor shows at once, Y / X open Settings / Controls,
 });
 
 test('WASD moves the menu cursor and keyboard confirmation starts a mouse run', async () => {
-  const { menuKey } = await import('../src/ui/menuFocus.js');
+  const { menuKey } = await import('../src/ui/menuFocus.ts');
   const { document } = menuDom();
   const screens = createScreens();
   screens.show('title');
@@ -251,7 +251,7 @@ test('pause and receipt open compactly every time, without losing detail', () =>
 });
 
 test('record tabs show one page and empty records have no clear action', async () => {
-  const { menuKey } = await import('../src/ui/menuFocus.js');
+  const { menuKey } = await import('../src/ui/menuFocus.ts');
   const { document } = menuDom();
   const screens = createScreens();
   screens.show('stats', { totals: { runs: 1, kills: 2, headshotKills: 1, meleeKills: 0,

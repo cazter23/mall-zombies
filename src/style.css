@@ -2026,7 +2026,7 @@ kbd {
   pointer-events: none;
   user-select: none;
 }
-/* The shooting gallery's readout (debug mode, ui/rangeReadout.js): left side, clear of the HUD's corners. */
+/* The shooting gallery's readout (debug mode, ui/rangeReadout.ts): left side, clear of the HUD's corners. */
 .range-readout {
   position: fixed;
   top: 150px;

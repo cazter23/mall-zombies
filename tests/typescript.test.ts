@@ -59,6 +59,7 @@ import type { GuardBehavior } from '../src/zombies/bosses/guard.ts';
 import type { ManagerBehavior } from '../src/zombies/bosses/manager.ts';
 import { createGame } from '../src/game/createGame.ts';
 import type { CreateGameOptions, GameHud, GameInstance, GameSound, GameState, GameViewmodel } from '../src/game/createGame.ts';
+import type { HudController } from '../src/ui/hud.ts';
 import { ARENA_IDS, arenaById, arenas } from '../src/config/arenas.ts';
 import { CAREER_STATS_VERSION } from '../src/config/careerStats.ts';
 import { challengeBoard } from '../src/config/challengeBoard.ts';
@@ -127,6 +128,18 @@ import {
 import { vanNeeds, vanNeedsClassic } from '../src/game/features/escapeVan.ts';
 import { dealHazardDamage } from '../src/game/features/hazards.ts';
 import { isStuffingId } from '../src/config/workshop.ts';
+import { announcementSeconds, createAnnouncements } from '../src/ui/announcements.ts';
+import { boutCardEmblemSvg } from '../src/ui/boutCardArt.ts';
+import { computeDamageAngle } from '../src/ui/damageDirection.ts';
+import { buttonLabel, glyphHtml, hintHtml, hintParts, promptDevice } from '../src/ui/glyphs.ts';
+import { incentiveIconSvg } from '../src/ui/incentiveHud.ts';
+import { createNoticeHistory } from '../src/ui/noticeHistory.ts';
+import { orderSummary } from '../src/ui/orderForm.ts';
+import { iconSvg } from '../src/ui/outfitIcons.ts';
+import { receiptArtHtml } from '../src/ui/receiptArt.ts';
+import { evaluatePerformance, receiptLinesFor } from '../src/ui/screens.ts';
+import { sunny } from '../src/ui/sunny.ts';
+import { createTitleCamera } from '../src/ui/titleCamera.ts';
 
 interface TsConfigShape {
   compilerOptions: {
@@ -344,8 +357,10 @@ test('Phase 5 TypeScript modules interoperate with strict types at compile and r
   const checkSeamTypes = (hud: GameHud, sound: GameSound, viewmodel: GameViewmodel, state: GameState) => ({
     hud, sound, viewmodel, state,
   });
+  const checkHudSatisfiesSeam = (hud: HudController): GameHud => hud;
   assert.equal(typeof checkCreateGameSignature, 'function');
   assert.equal(typeof checkSeamTypes, 'function');
+  assert.equal(typeof checkHudSatisfiesSeam, 'function');
 });
 
 test('Phase 7 config TypeScript modules interoperate with strict types and stay runtime-mutable', () => {
@@ -546,4 +561,58 @@ test('Phase 9 src/game/features TypeScript modules interoperate with strict type
   };
   assert.ok(vanNeeds(fakeClosing).includes('Janitor Key'));
   assert.ok(vanNeedsClassic(fakeClosing)?.includes('Janitor Key'));
+});
+
+test('Phase 10 src/ui TypeScript modules interoperate with strict types at compile and runtime', () => {
+  assert.ok(announcementSeconds({ text: 'Clean up on aisle four.' }) > 0);
+  const shown: string[] = [];
+  const pa = createAnnouncements({
+    show: (msg) => { shown.push(msg.text ?? ''); },
+    hide: () => {},
+  });
+  assert.equal(pa.push({ text: 'Attention shoppers' }), true);
+  assert.deepEqual(shown, ['Attention shoppers']);
+  pa.clear();
+
+  assert.equal(computeDamageAngle(0, { x: 0, z: 0 }, { attackerPosition: { x: 0, z: -5 } }), 0);
+  assert.equal(computeDamageAngle(0, { x: 0, z: 0 }, { attackerPosition: { x: 5, z: 0 } }), 90);
+
+  assert.equal(promptDevice({ device: 'gamepad' }, { type: 'playstation' }), 'playstation');
+  assert.equal(buttonLabel('interact', 'keyboard'), 'F');
+  assert.ok(hintParts('title', 'xbox').parts?.length);
+  assert.ok(hintHtml('title', 'xbox').includes('<kbd>'));
+  assert.ok(glyphHtml('interact', 'keyboard').includes('data-glyph="interact"'));
+
+  const history = createNoticeHistory();
+  history.addMessage({ text: 'Store closes in five minutes.' });
+  history.addCertificate({ name: 'Gerald', gunName: 'Nail Gun' });
+  assert.equal(history.snapshot().messages.length, 1);
+  assert.equal(history.snapshot().certificates.length, 1);
+  history.clear();
+
+  assert.ok(iconSvg('hat').includes('<svg'));
+  assert.ok(incentiveIconSvg('stockroomDelivery').includes('<svg'));
+  assert.ok(boutCardEmblemSvg('overtime').includes('<svg'));
+  assert.ok(receiptArtHtml().includes('<svg'));
+  assert.ok(sunny('wave').includes('sunny'));
+
+  assert.equal(
+    orderSummary({ blurb: 'Slows everything round the hit.' }, { blurb: 'Fires on a headshot.' }),
+    'Fires on a headshot: slows everything round the hit.',
+  );
+  assert.ok(evaluatePerformance({ round: 1, timeAlive: 30 }).title.length > 0);
+  const receipt = receiptLinesFor({
+    round: 3,
+    kills: 20,
+    survivedBy: [{ name: 'Gerald', combo: 'Brain Freeze', confirmed: 7 }],
+    skinsUnlocked: [{ gunId: 'stapleGun', skinId: skins.stapleGun[0].id }],
+  });
+  assert.ok(receipt.some(([label, val]) => label === 'Survived by' && String(val).includes('Gerald')));
+
+  const cam = createTitleCamera([
+    { from: [0, 2, 0], to: [0, 2, -5], lookFrom: [0, 2, -10], lookTo: [0, 2, -15] },
+  ]);
+  const threeCam = new THREE.PerspectiveCamera();
+  cam.update(1);
+  assert.equal(typeof cam.apply(threeCam), 'number');
 });

@@ -5,7 +5,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { powerUps } from '../src/config/powerUps.ts';
 import { weapons, melee as meleeWeapons } from '../src/config/weapons.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
-import { createIncentiveHud } from '../src/ui/incentiveHud.js';
+import { createIncentiveHud } from '../src/ui/incentiveHud.ts';
 import { createPowerUpView } from '../src/fx/powerUpView.js';
 import { menuDom } from './helpers/menuDom.js';
 import { Zombie } from '../src/zombies/zombie.ts';

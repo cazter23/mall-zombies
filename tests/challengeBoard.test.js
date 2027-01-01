@@ -13,13 +13,13 @@ import { createSkinSave } from '../src/game/skinSave.ts';
 import { createChallenges } from '../src/game/challenges.ts';
 import { createChallengePins } from '../src/game/challengePins.ts';
 import { challengeCatalog, catalogEntry, skinPinId } from '../src/game/challengeCatalog.ts';
-import { createChallengeBoard } from '../src/ui/challengeBoard.js';
-import { createChallengeTracker, connectChallengeTracker } from '../src/ui/challengeTracker.js';
+import { createChallengeBoard } from '../src/ui/challengeBoard.ts';
+import { createChallengeTracker, connectChallengeTracker } from '../src/ui/challengeTracker.ts';
 import { padInput } from './helpers/padInput.js';
 
 const STREAK = skins.rivetRifle[2].challenge.count; // (phase 8 tunes it)
 menuDom();
-const { createScreens } = await import('../src/ui/screens.js');
+const { createScreens } = await import('../src/ui/screens.ts');
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));

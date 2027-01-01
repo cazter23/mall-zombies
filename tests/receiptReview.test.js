@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
 
 menuDom(); // window mock for module imports
-const { evaluatePerformance, receiptLinesFor, getDeathReport, createScreens } = await import('../src/ui/screens.js');
+const { evaluatePerformance, receiptLinesFor, getDeathReport, createScreens } = await import('../src/ui/screens.ts');
 const { deathReports } = await import('../src/config/deathReports.ts');
 const { hasStatNumber } = await import('../src/config/effectWords.ts');
 const { createPlayerHealth } = await import('../src/player/health.ts');

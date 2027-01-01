@@ -42,6 +42,10 @@ import type { BossDirector, BossDirectorMap } from './bossDirector.ts';
 import { configureBossVouchers } from './bossVouchers.ts';
 import { createShutterSounds } from './shutterSounds.ts';
 import { createDoorOpenings } from './doorOpenings.ts';
+import type { TitleShot } from '../ui/titleCamera.ts';
+import type { RangeReadoutView } from '../ui/rangeReadout.ts';
+import type { MovementReadoutView } from '../ui/movementReadout.ts';
+import type { BenchFormViewData } from '../ui/benchForm.ts';
 import { mascotGold, zombieSoundCues } from '../config/zombies.ts';
 import { weapons, melee as meleeWeapons } from '../config/weapons.ts';
 import type { WeaponId } from '../config/weapons.ts';
@@ -94,7 +98,7 @@ import { createMascotCostumes } from './mascotCostumes.ts';
 import { createSurfaceSlows } from './surfaceSlows.ts';
 import type { SurfaceSlows } from './surfaceSlows.ts';
 import { createEvents } from './events.ts';
-import type { EventBus, GameEventMap, HitEvent, PaAnnouncement } from './events.ts';
+import type { EventBus, GameEventMap, HitEvent, PaAnnouncement, RitualCertificateInfo } from './events.ts';
 import { createPricing } from './pricing.ts';
 import type { PriceVoucher, Pricing, PricingSnapshot } from './pricing.ts';
 import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, reachableInTime } from './flashSales.ts';
@@ -178,8 +182,8 @@ export interface GameRunSummary extends CareerRunSummary {
   killedBy: PlayerDeathSource | null;
   secondChanceUsed: boolean;
   wearing: Readonly<Record<string, string | null>>;
-  survivedBy: Array<{ name: string | undefined; combo: string; confirmed: number }>;
-  skinsUnlocked: readonly unknown[];
+  survivedBy: Array<{ name: string; combo: string; confirmed: number }>;
+  skinsUnlocked: readonly { gunId: string; skinId: string }[];
   closingDone: number | null;
   closingMode: ClosingMode;
   mode: GameMode;
@@ -214,7 +218,7 @@ export interface GameState {
   readonly running: boolean;
 }
 
-/** Browser-supplied HUD seam consumed by createGame (tests pass a stand-in). */
+/** Browser-supplied HUD seam consumed by createGame (tests pass a DOM-free stand-in). */
 export interface GameHud extends PlayerGunHud {
   supportsAnnouncementHooks?: boolean;
   showAnnouncement(announcement: PaAnnouncement, hooks?: { onStart?: () => void } | null): boolean | void;
@@ -225,7 +229,7 @@ export interface GameHud extends PlayerGunHud {
   setRound(round: number): void;
   setRoundFlashing(flashing: boolean): void;
   showRoundBanner(round: number, banner?: string | null): void;
-  showCertificate(certificate: unknown): void;
+  showCertificate(certificate: RitualCertificateInfo): void;
   setBoss(boss: Zombie | null): void;
   setBosses?(bosses: readonly Zombie[]): void;
   showBoutCard?(card: GameBoutCard): void;
@@ -313,8 +317,8 @@ export interface GameMap extends SoundStageMap, BossDirectorMap {
   arena?: string | null;
   navigation?: ZombieManagerNavigationOptions;
   features?: readonly GameMapFeature[];
-  titleShots: readonly { name?: string; [key: string]: unknown }[];
-  benchmarkShots: readonly { name?: string; [key: string]: unknown }[];
+  titleShots: readonly TitleShot[];
+  benchmarkShots: readonly TitleShot[];
   horror?: { state?: Record<string, unknown> };
   cinema?: { presentation?: { screen: { userData: { overdrive?: boolean } }; setOverdrive?(active: boolean, elapsed?: number): void } };
   areaAt?(point: THREE.Vector3): string | null;
@@ -343,10 +347,10 @@ export interface GameArena {
   group: THREE.Group;
   playerSpawn: PlayerTeleportTarget;
   shootables: readonly ShootableTarget[];
-  gallery?: { view: unknown };
-  armory?: { view: unknown };
-  pen?: { form: { view: unknown } };
-  movement?: { view: unknown };
+  gallery?: { view: RangeReadoutView | null };
+  armory?: { view: BenchFormViewData | null };
+  pen?: { form: { view: BenchFormViewData | null } };
+  movement?: { view: MovementReadoutView | null };
   contains(pos: THREE.Vector3): boolean;
   inGallery?(pos: THREE.Vector3): boolean;
   inHall?(pos: THREE.Vector3): boolean;
@@ -716,7 +720,7 @@ export function createGame({
       // What you were wearing (slot -> item id or null): the receipt's DIED WEARING line.
       wearing: Object.freeze(Object.fromEntries(outfitRail.snapshot().map(({ slot, id }: { slot: string; id: string | null }) => [slot, id]))),
       // The guns you named at Build-A-Blaster (the receipt reads them out).
-      survivedBy: gun.namedBuilds.map((build) => ({ name: build.name, combo: comboName({ heart: build.heart, stuffing: build.stuffing }), confirmed: build.confirmed ?? 0 })),
+      survivedBy: gun.namedBuilds.map((build) => ({ name: build.name ?? '', combo: comboName({ heart: build.heart, stuffing: build.stuffing }), confirmed: build.confirmed ?? 0 })),
       skinsUnlocked: challenges.earned,
       closingDone: closing.done,
       closingMode: state.closingMode, // 'directed' | 'classic': the Closing Time rewards read it (game/challenges.js closingWin)
