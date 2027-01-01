@@ -43,7 +43,7 @@ import type { ShootableTarget, TargetHitInput, TargetHitResult } from './hitscan
 import { isZombieTarget } from '../zombies/targets.ts';
 import type { WeaponProjectile } from './gunStats.ts';
 import type { HitPart } from './gunStats.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 /** The homing block of a projectile (the Balloon Launcher). */
 export interface BallisticsHoming {

@@ -53,3 +53,40 @@ test('the bucket queue draws the heap\'s field: the whole mall open, every floor
   tick(2);
   assert.ok(compareFields(g, { targets: 14, seed: 4 }) > 100000, 'fields were drawn and compared');
 });
+
+test('wallBetween produces identical fields with an active collider grid and with noGrid', () => {
+  const { g, tick } = headlessGame();
+  tick(2);
+  const cloneList = (src, noGrid) => {
+    const copy = src.slice();
+    copy.ramps = src.ramps;
+    copy.version = src.version;
+    if (noGrid) copy.noGrid = true;
+    return copy;
+  };
+  const agent = { radius: zombieTypes.shopper.radius, height: zombieTypes.shopper.height };
+  const withGridColliders = cloneList(g.colliders, false);
+  const noGridColliders = cloneList(g.colliders, true);
+  const withGrid = createNavigation(withGridColliders, agent, g.map.navigation);
+  const noGrid = createNavigation(noGridColliders, agent, g.map.navigation);
+  const random = seeded(7);
+  let reachable = 0;
+  for (let n = 0; n < 10; n++) {
+    const target = { x: -45 + random() * 107, y: [0, 0, 6.3, 3.1, 11.1][Math.floor(random() * 5)], z: -24 + random() * 54 };
+    withGrid.update(1, target);
+    noGrid.update(1, target);
+    for (const y of [0, 6.3, 11.1]) {
+      for (let x = -46; x <= 63; x += 0.5) {
+        for (let z = -24; z <= 31; z += 0.5) {
+          const a = withGrid.distanceToTarget(x + 0.25, z + 0.25, y);
+          const b = noGrid.distanceToTarget(x + 0.25, z + 0.25, y);
+          if (a !== b) assert.fail(`target ${JSON.stringify(target)}: cell (${x}, ${y}, ${z}) is ${a} with grid, ${b} without grid`);
+          if (a < Infinity) reachable++;
+        }
+      }
+    }
+  }
+  assert.equal(Boolean(withGridColliders.grid?.usable), true, 'collider grid should be active');
+  assert.equal(Boolean(noGridColliders.grid?.usable), false, 'noGrid list should not build a grid');
+  assert.ok(reachable > 1000, 'fields were drawn and compared');
+});

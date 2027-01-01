@@ -20,7 +20,7 @@ import type { MeleeConfig } from '../config/weapons.ts';
 import type { InputController } from '../core/input.ts';
 import type { PlayerStats } from '../player/stats.ts';
 import type { PlayerStance } from '../player/controller.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 /** A shootable the box cutter can hit. */
 export interface MeleeTarget extends ShootableTarget, HitTarget {

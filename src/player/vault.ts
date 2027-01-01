@@ -15,36 +15,13 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
 import { colliderSignature, overlapsSolid, rampHeightAt } from '../world/collision.ts';
+import type { ColliderList, VaultCollider, VaultRamp } from '../world/collision.ts';
 import type { PlayerStats } from './stats.ts';
+
+export type { ColliderList, VaultCollider, VaultRamp };
 
 const DEG_TO_RAD = Math.PI / 180;
 const ease = (t: number): number => t * t * (3 - 2 * t);
-
-/** A world collider box, optionally tagged as vaultable or as a balcony rail. */
-export interface VaultCollider extends THREE.Box3 {
-  vaultable?: boolean;
-  ledge?: boolean;
-  ignoreShots?: boolean;
-}
-
-/** A walkable ramp stored on the collider list (world/collision.ts). */
-export interface VaultRamp {
-  axis: 'x' | 'z';
-  origin: number;
-  dir: number;
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  points: [number, number][];
-  enabled?: boolean;
-}
-
-/** The shared collider array plus its ramps and change counter. */
-export interface ColliderList extends Array<VaultCollider> {
-  ramps?: VaultRamp[];
-  version?: number;
-}
 
 /** One shootable body's hitbox (a live combat body can block a vault path or landing). */
 export interface VaultBodyHitbox {

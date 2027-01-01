@@ -11,9 +11,32 @@
 
 import type * as THREE from 'three';
 import { cellFor, covers, indexAfter } from './colliderGrid.ts';
-import type { ColliderList, VaultCollider, VaultRamp } from '../player/vault.ts';
 
-export type { ColliderList, VaultCollider, VaultRamp };
+/** A world collider box, optionally tagged as vaultable or as a balcony rail. */
+export interface VaultCollider extends THREE.Box3 {
+  vaultable?: boolean;
+  ledge?: boolean;
+  ignoreShots?: boolean;
+}
+
+/** A walkable ramp stored on the collider list (world/collision.ts). */
+export interface VaultRamp {
+  axis: 'x' | 'z';
+  origin: number;
+  dir: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  points: [number, number][];
+  enabled?: boolean;
+}
+
+/** The shared collider array plus its ramps and change counter. */
+export interface ColliderList extends Array<VaultCollider> {
+  ramps?: VaultRamp[];
+  version?: number;
+}
 
 /** The ramp step tolerances: how far below/above the surface still counts as standing on it. */
 export interface RampTuning {
@@ -79,6 +102,36 @@ export function rampHeightAt(ramp: VaultRamp, x: number, z: number): number | nu
     }
   }
   return pts[pts.length - 1][1];
+}
+
+/**
+ * The supporting floor surface height near `y` at `(x, z)`, or `null` if no box top
+ * or enabled ramp sits within `floorTolerance`. When `colliders` is null/undefined, returns `y`.
+ */
+export function supportedFloorHeightAt(
+  x: number,
+  y: number,
+  z: number,
+  colliders: ColliderList | null | undefined,
+  floorTolerance: number,
+): number | null {
+  if (!colliders) return y;
+  const boxes = cellFor(colliders, x, z, 0.15)?.boxes ?? colliders;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (Math.abs(b.max.y - y) <= floorTolerance
+      && x >= b.min.x && x <= b.max.x
+      && z >= b.min.z && z <= b.max.z) {
+      return b.max.y;
+    }
+  }
+  if (colliders.ramps) {
+    for (let i = 0; i < colliders.ramps.length; i++) {
+      const h = rampHeightAt(colliders.ramps[i], x, z);
+      if (h !== null && Math.abs(h - y) <= floorTolerance) return h;
+    }
+  }
+  return null;
 }
 
 // Distance-squared from point (x, z) to a box's footprint on the ground plane.

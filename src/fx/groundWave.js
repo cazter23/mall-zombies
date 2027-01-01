@@ -7,33 +7,12 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { overlapsSolid, rampHeightAt } from '../world/collision.ts';
-import { cellFor } from '../world/colliderGrid.ts';
+import { overlapsSolid, supportedFloorHeightAt } from '../world/collision.ts';
 
 const SEGMENTS = 36;
 const UP = new THREE.Vector3(0, 1, 0);
 const TWO_PI = Math.PI * 2;
 const samplePos = new THREE.Vector3();
-
-function hasSupportedFloorAt(x, y, z, colliders, floorTolerance) {
-  if (!colliders) return true;
-  const boxes = cellFor(colliders, x, z, 0.15)?.boxes ?? colliders;
-  for (let i = 0; i < boxes.length; i++) {
-    const b = boxes[i];
-    if (Math.abs(b.max.y - y) <= floorTolerance
-      && x >= b.min.x && x <= b.max.x
-      && z >= b.min.z && z <= b.max.z) {
-      return true;
-    }
-  }
-  if (colliders.ramps) {
-    for (let i = 0; i < colliders.ramps.length; i++) {
-      const h = rampHeightAt(colliders.ramps[i], x, z);
-      if (h !== null && Math.abs(h - y) <= floorTolerance) return true;
-    }
-  }
-  return false;
-}
 
 function marchRayRadius(x, y, z, cosA, sinA, maxRadius, colliders, floorTolerance) {
   const step = 0.25;
@@ -44,7 +23,7 @@ function marchRayRadius(x, y, z, cosA, sinA, maxRadius, colliders, floorToleranc
     const pz = z + sinA * cr;
     samplePos.set(px, y, pz);
     if (overlapsSolid(samplePos, 0.16, 0.55, colliders, 0.14, 0.01)) break;
-    if (!hasSupportedFloorAt(px, y, pz, colliders, floorTolerance)) break;
+    if (supportedFloorHeightAt(px, y, pz, colliders, floorTolerance) === null) break;
     safe = cr;
   }
   return safe;

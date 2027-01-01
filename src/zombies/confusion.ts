@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
 import { zombieConfusion as cfg } from '../config/zombies.ts';
 import { moveAndCollide } from '../world/collision.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 import type { Zombie, ZombieBody, ZombieUpdateContext } from './zombie.ts';
 
 const body: ZombieBody = { position: new THREE.Vector3(), height: 0 }; // (a zombie, as canHit and wallBetween expect to be told about a target)

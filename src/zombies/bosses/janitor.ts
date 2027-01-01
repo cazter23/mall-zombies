@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { moveAndCollide, overlapsSolid, hasHeadroom, rampHeightAt } from '../../world/collision.ts';
-import { cellFor, raycastColliders } from '../../world/colliderGrid.ts';
+import { moveAndCollide, overlapsSolid, hasHeadroom, supportedFloorHeightAt } from '../../world/collision.ts';
+import { raycastColliders } from '../../world/colliderGrid.ts';
 import { feel } from '../../config/feel.ts';
 import type { JanitorBossConfig } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions, BossPatch } from '../../game/bossDirector.ts';
-import type { ColliderList } from '../../player/vault.ts';
+import type { ColliderList } from '../../world/collision.ts';
 import { createGroundWaves } from '../../fx/groundWave.js';
 import type { Zombie, ZombieHitbox, ZombieUpdateContext } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
+import { createBossCuePlayer } from './bossAudio.ts';
 import { computeJanitorTankWorldMatrix } from './janitorModel.js';
 import {
   createWetPuddleTexture,
@@ -204,32 +205,13 @@ function raySegmentWallBlocked(ax: number, az: number, bx: number, bz: number, y
   return Boolean(raycastColliders(colliders, rayScratch, dist, hitScratch, { skipContainingOrigin: true }));
 }
 
-function hasSupportedFloorPoint(x: number, y: number, z: number, colliders: ColliderList, floorTolerance: number): number | null {
-  const boxes = cellFor(colliders, x, z, 0.15)?.boxes ?? colliders;
-  for (let i = 0; i < boxes.length; i++) {
-    const b = boxes[i];
-    if (Math.abs(b.max.y - y) <= floorTolerance
-      && x >= b.min.x && x <= b.max.x
-      && z >= b.min.z && z <= b.max.z) {
-      return b.max.y;
-    }
-  }
-  if (colliders.ramps) {
-    for (let i = 0; i < colliders.ramps.length; i++) {
-      const h = rampHeightAt(colliders.ramps[i], x, z);
-      if (h !== null && Math.abs(h - y) <= floorTolerance) return h;
-    }
-  }
-  return null;
-}
-
 function hasSupportedFloorDisk(x: number, y: number, z: number, radius: number, colliders: ColliderList, floorTolerance: number): number | null {
-  const centerY = hasSupportedFloorPoint(x, y, z, colliders, floorTolerance);
+  const centerY = supportedFloorHeightAt(x, y, z, colliders, floorTolerance);
   if (centerY === null) return null;
   const samples = 8;
   for (let i = 0; i < samples; i++) {
     const a = (i / samples) * Math.PI * 2;
-    const sy = hasSupportedFloorPoint(x + Math.cos(a) * radius, centerY, z + Math.sin(a) * radius, colliders, floorTolerance);
+    const sy = supportedFloorHeightAt(x + Math.cos(a) * radius, centerY, z + Math.sin(a) * radius, colliders, floorTolerance);
     if (sy === null) return null;
   }
   return centerY;
@@ -255,16 +237,7 @@ export function createJanitorBehavior(options: BossBehaviorOptions): JanitorBeha
   const enrageCfg = zombie.type.enrage;
   const guardCfg = zombie.type.guard ?? null;
 
-  function playCue(name: string, position: THREE.Vector3 | null = null): void {
-    if (!name) return;
-    if (soundStage) {
-      soundStage.play(name, position
-        ? { position, def: { profile: 'boss', maxDistance: 42 } }
-        : { emitter: zombie, def: { profile: 'boss', maxDistance: 42 } });
-    } else {
-      sound?.play?.(name);
-    }
-  }
+  const playCue = createBossCuePlayer({ zombie, sound, soundStage });
 
   let disposed = false;
   zombie.skipGenericMelee = true;
@@ -800,7 +773,7 @@ export function createJanitorBehavior(options: BossBehaviorOptions): JanitorBeha
           clear = false;
           break;
         }
-        if (hasSupportedFloorPoint(tx, py, tz, colliders, 0.45) === null) {
+        if (supportedFloorHeightAt(tx, py, tz, colliders, 0.45) === null) {
           clear = false;
           break;
         }
@@ -876,7 +849,7 @@ export function createJanitorBehavior(options: BossBehaviorOptions): JanitorBeha
       const tz = startZ + dirZ * cd;
       probeVec.set(tx, floorY, tz);
       if (overlapsSolid(probeVec, zombie.type.radius, zombie.type.height, colliders, feel.movement.stepTolerance, 0.01)) break;
-      if (hasSupportedFloorPoint(tx, floorY, tz, colliders, 0.45) === null) break;
+      if (supportedFloorHeightAt(tx, floorY, tz, colliders, 0.45) === null) break;
       maxClearDist = cd;
     }
 
@@ -1145,6 +1118,32 @@ export function createJanitorBehavior(options: BossBehaviorOptions): JanitorBeha
     syncPoseAndHud();
   }
 
+  function applyDownBodyHitboxes(y: number): boolean {
+    // Murray's authored sideways slip lies across his left hip rather than straight back.
+    const downSide = zombie.janitorDownPose;
+    if (!(downSide > 0)) return false;
+    const p = zombie.position;
+    const hb = zombie.type.hitbox;
+    const sideSign = zombie.janitorFallSide;
+    // Local -X in -Z facing frame is (-cos(yaw), sin(yaw)) in world XZ.
+    const sx = -Math.cos(zombie.yaw) * sideSign;
+    const sz = Math.sin(zombie.yaw) * sideSign;
+    const tilt = downSide * (Math.PI * 0.46);
+    const headMid = (hb.headBottom! + hb.headTop!) / 2;
+    const headOut = headMid * Math.sin(tilt);
+    const headY = headMid * Math.cos(tilt) + downSide * 0.22;
+    zombie.hitboxes[0].box.min.set(p.x + sx * headOut - hb.headHalfSize!, y + Math.max(0.08, headY - hb.headHalfSize!), p.z + sz * headOut - hb.headHalfSize!);
+    zombie.hitboxes[0].box.max.set(p.x + sx * headOut + hb.headHalfSize!, y + headY + hb.headHalfSize!, p.z + sz * headOut + hb.headHalfSize!);
+    const reach = hb.bodyTop! * Math.sin(tilt);
+    const bodyBottom = hb.bodyBottom ?? 0;
+    zombie.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth! + Math.min(0, sx * reach), y + bodyBottom, p.z - hb.bodyHalfWidth! + Math.min(0, sz * reach));
+    zombie.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth! + Math.max(0, sx * reach), y + Math.max(bodyBottom + hb.bodyHalfWidth! * 2.2, hb.bodyTop! * Math.cos(tilt) + downSide * 0.25), p.z + hb.bodyHalfWidth! + Math.max(0, sz * reach));
+    return true;
+  }
+
+  zombie.janitorDownPose = 0;
+  zombie.janitorFallSide = 1;
+  zombie.overrideBodyHitboxes = applyDownBodyHitboxes;
   zombie.updateExtraHitboxes = syncTankHitbox;
   zombie.onBeforeHit = ({ damage, part, source, weaponId, point, direction, mechanic }) => {
     if (disposed || !zombie.isAlive) return null;
@@ -1939,6 +1938,7 @@ export function createJanitorBehavior(options: BossBehaviorOptions): JanitorBeha
       zombie.controlled = false;
       zombie.skipGenericMelee = false;
       zombie.onBeforeHit = null;
+      zombie.overrideBodyHitboxes = null;
       zombie.updateExtraHitboxes = null;
       zombie.bossBarState = null;
       zombie.janitorAttackState = null;

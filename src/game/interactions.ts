@@ -37,6 +37,8 @@ import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
 import { bindings } from '../config/controls.ts';
 import { PRICE_CATEGORIES } from './pricing.ts';
+import { raycastColliders } from '../world/colliderGrid.ts';
+import type { GridColliderList } from '../world/colliderGrid.ts';
 import type { ActionName } from '../core/input.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -204,7 +206,6 @@ export function gunBusyReason(gun: BusyGunState | null | undefined, weaponId: st
 const eye = new THREE.Vector3();
 const toItem = new THREE.Vector3();
 const sightRay = new THREE.Ray();
-const sightHit = new THREE.Vector3();
 
 export function createInteractions({
   input,
@@ -232,14 +233,16 @@ export function createInteractions({
   function hasClearLine(item: InteractionItem): boolean {
     toItem.subVectors(item.position, eye);
     const d = toItem.length();
-    if (d < 1e-6) return true;
+    const maxDist = d - 0.05;
+    if (maxDist <= 0) return true;
     sightRay.set(eye, toItem.divideScalar(d));
-    for (const box of colliders) {
-      if (box.ignoreShots || item.seeThrough?.includes(box)) continue;
-      if (box.containsPoint(eye)) continue; // a box the eye is inside (a floor slab's edge) isn't in the way
-      if (sightRay.intersectBox(box, sightHit) && sightHit.distanceTo(eye) < d - 0.05) return false;
-    }
-    return true;
+    const seeThrough = item.seeThrough;
+    return !raycastColliders(colliders as GridColliderList, sightRay, maxDist, null, {
+      ignoreShots: true,
+      skipContainingOrigin: true,
+      anyHit: true,
+      skipBox: seeThrough?.length ? (box) => seeThrough.includes(box) : null,
+    });
   }
 
   // Is this item within reach, roughly in front of the player, and in plain sight?

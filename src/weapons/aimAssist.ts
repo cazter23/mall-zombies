@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { aimAssist as cfg } from '../config/controls.ts';
 import { castShot } from './hitscan.ts';
 import type { ShootableTarget } from './hitscan.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 import type { PlayerStats } from '../player/stats.ts';
 import type { InputController } from '../core/input.ts';
 

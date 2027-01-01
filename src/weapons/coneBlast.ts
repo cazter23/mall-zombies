@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { castShot } from './hitscan.ts';
 import type { ShootableTarget } from './hitscan.ts';
 import type { WeaponCone } from './gunStats.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 /** The tuning passed to a target's staggerAway. */
 export interface ConeStaggerTuning {

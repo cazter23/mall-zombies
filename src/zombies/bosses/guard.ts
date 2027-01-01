@@ -16,7 +16,8 @@ import { feel } from '../../config/feel.ts';
 import { overlapsSolid } from '../../world/collision.ts';
 import type { GuardBossConfig } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions, BossDirectorMap } from '../../game/bossDirector.ts';
-import type { ColliderList } from '../../player/vault.ts';
+import type { ColliderList } from '../../world/collision.ts';
+import { createBossCuePlayer } from './bossAudio.ts';
 import { createBossEnrage } from './enrage.ts';
 import { createEasPylonTexture, createLungeLaneTexture } from './guardArt.js';
 import { computeGuardUpperPartMatrix, buildGuardHeadgear } from './guardModel.js';
@@ -131,16 +132,7 @@ export function createGuardBehavior(options: BossBehaviorOptions): GuardBehavior
   const hatPopCfg = zombie.type.hatPop ?? { headshots: 2 };
   const enrage = createBossEnrage({ zombie, effects, sound, onPhase, getRules });
 
-  function playCue(name: string, position: THREE.Vector3 | null = null): void {
-    if (!name) return;
-    if (soundStage) {
-      soundStage.play(name, position
-        ? { position, def: { profile: 'boss', maxDistance: 42 } }
-        : { emitter: zombie, def: { profile: 'boss', maxDistance: 42 } });
-    } else {
-      sound?.play?.(name);
-    }
-  }
+  const playCue = createBossCuePlayer({ zombie, sound, soundStage });
 
   let disposed = false;
 

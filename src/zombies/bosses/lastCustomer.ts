@@ -27,6 +27,7 @@ import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.
 import { returnToSender } from '../../weapons/returnToSender.js';
 import type { Zombie } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
+import { createBossCuePlayer } from './bossAudio.ts';
 import { createBossEnrage } from './enrage.ts';
 import {
   createClearanceRingTexture,
@@ -148,16 +149,7 @@ export function createLastCustomerBehavior(options: BossBehaviorOptions): LastCu
   const rushSource = {};
   const enrage = createBossEnrage({ zombie, effects, sound, onPhase, getRules });
 
-  function playCue(name: string, position: THREE.Vector3 | null = null): void {
-    if (!name) return;
-    if (soundStage) {
-      soundStage.play(name, position
-        ? { position, def: { profile: 'boss', maxDistance: 44 } }
-        : { emitter: zombie, def: { profile: 'boss', maxDistance: 44 } });
-    } else {
-      sound?.play?.(name);
-    }
-  }
+  const playCue = createBossCuePlayer({ zombie, sound, soundStage, maxDistance: 44 });
 
   let disposed = false;
 

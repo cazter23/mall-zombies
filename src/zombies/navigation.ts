@@ -27,7 +27,8 @@
 import { zombieNav } from '../config/zombies.ts';
 import { perf } from '../config/performance.ts';
 import { colliderSignature } from '../world/collision.ts';
-import type { ColliderList } from '../player/vault.ts';
+import { segmentBlocked2D } from '../world/colliderGrid.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 /** A body size for the navigation grid. */
 export interface NavigationAgent {
@@ -191,40 +192,8 @@ export function createNavigation(
 
   // Does a solid box stand between (x0,z0) and (x1,z1), anywhere between heights yLow and yHigh?
   // A real physical check against the colliders (the grid alone can't see walls thinner than a cell).
-  // (Written out per axis, with no temporary arrays: the field's seeding and bestCellNear call this for every box.)
   function wallBetween(x0: number, z0: number, x1: number, z1: number, yLow: number, yHigh: number): boolean {
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    for (let n = 0; n < colliders.length; n++) {
-      const box = colliders[n];
-      if (box.max.y <= yLow || box.min.y >= yHigh) continue; // floors, or overhead
-      if (x0 >= box.min.x && x0 <= box.max.x && z0 >= box.min.z && z0 <= box.max.z) continue; // starting inside
-      // Slab test: does the segment's [0,1] range overlap the box on both axes at once?
-      let t0 = 0;
-      let t1 = 1;
-      // x
-      if (Math.abs(dx) < 1e-9) {
-        if (x0 < box.min.x || x0 > box.max.x) continue; // parallel to this slab and outside it: misses the box
-      } else {
-        const a = (box.min.x - x0) / dx;
-        const b = (box.max.x - x0) / dx;
-        t0 = Math.max(t0, a > b ? b : a);
-        t1 = Math.min(t1, a > b ? a : b);
-        if (t0 > t1) continue;
-      }
-      // z
-      if (Math.abs(dz) < 1e-9) {
-        if (z0 < box.min.z || z0 > box.max.z) continue;
-      } else {
-        const a = (box.min.z - z0) / dz;
-        const b = (box.max.z - z0) / dz;
-        t0 = Math.max(t0, a > b ? b : a);
-        t1 = Math.min(t1, a > b ? a : b);
-        if (t0 > t1) continue;
-      }
-      if (t0 <= t1) return true;
-    }
-    return false;
+    return segmentBlocked2D(colliders, x0, z0, x1, z1, yLow, yHigh);
   }
 
   // --- Grid building ---------------------------------------------------------

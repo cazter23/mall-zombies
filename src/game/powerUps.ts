@@ -12,7 +12,7 @@ import type { EventBus, ZombieLike } from './events.ts';
 import type { PlayerStats } from '../player/stats.ts';
 import type { Wallet } from './wallet.ts';
 import type { Pricing } from './pricing.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 /** Every incentive id in config/powerUps.ts. */
 export type PowerUpId = keyof typeof defaults.types;

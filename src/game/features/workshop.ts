@@ -5,7 +5,7 @@ import type { InteractionsController } from '../interactions.ts';
 import type { InputController } from '../../core/input.ts';
 import type { Wallet } from '../wallet.ts';
 import type { PlayerGun } from '../../weapons/playerGun.ts';
-import type { ColliderList } from '../../player/vault.ts';
+import type { ColliderList } from '../../world/collision.ts';
 import type { ZombieManager } from '../../zombies/zombieManager.ts';
 import type { SoundStage } from '../soundStage.ts';
 import { createWorkshopRitual } from './workshopRitual.ts';

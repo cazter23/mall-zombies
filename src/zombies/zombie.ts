@@ -39,7 +39,7 @@ import { applyCartHitboxes } from './cartPose.ts';
 import { updateConfusion } from './confusion.ts';
 import type { HitPart } from '../weapons/gunStats.ts';
 import type { TargetHitInput, TargetHitResult, TargetHitbox } from '../weapons/hitscan.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 /** The zombie states a zombie moves through (bosses add their own, e.g. 'speechless'). */
 export type ZombieState =
@@ -151,6 +151,9 @@ export interface ZombieBeforeHitResult {
 
 /** Boss hook consulted before damage is applied. */
 export type ZombieBeforeHitHook = (input: ZombieBeforeHitInput) => ZombieBeforeHitResult | null;
+
+/** Boss hook that replaces the default head/body hitbox calculation; return true when handled. */
+export type ZombieBodyHitboxesHook = (baseY: number) => boolean;
 
 /** Boss hook that keeps extra (oriented) hitboxes in sync. */
 export type ZombieExtraHitboxesHook = (baseY: number) => void;
@@ -321,6 +324,7 @@ export class Zombie {
   declare detour: { x: number; y: number; z: number } | null;
   declare control: ZombieControlHook | null;
   declare onBeforeHit: ZombieBeforeHitHook | null;
+  declare overrideBodyHitboxes: ZombieBodyHitboxesHook | null;
   declare updateExtraHitboxes: ZombieExtraHitboxesHook | null;
   declare bossBarState: { notice: string; tone?: 'guard' | 'warn' | 'exposed' } | null;
   declare damageTakenMultiplier: number;
@@ -390,8 +394,6 @@ export class Zombie {
   declare controlled?: boolean;
   declare skipGenericMelee?: boolean;
   // Optional boss/status view fields set by other systems.
-  declare janitorDownPose?: number;
-  declare janitorFallSide?: number;
   declare soundRng?: () => number;
   declare soundMuted?: Record<string, boolean>;
   declare soundTimers?: Record<string, number>;
@@ -441,6 +443,7 @@ export class Zombie {
     this.detour = null; // { x, y, z } a point to walk through on the way to the player (Spill Cleanup: game/incentiveEffects.js)
     this.control = null; // behavior-owned function(dt, ctx): true when it handled movement
     this.onBeforeHit = null; // optional boss hook({ damage, part, source, melee, direction, point }) -> { damageMultiplier?, feedback?, onApplied? }
+    this.overrideBodyHitboxes = null; // optional boss hook(baseY): return true when it wrote hitboxes[0]/[1]
     this.updateExtraHitboxes = null; // optional boss hook(baseY) to keep oriented weakpoint boxes synced
     this.bossBarState = null; // optional { notice, tone?: 'guard' | 'warn' | 'exposed' } read by HUD boss bar
     this.damageTakenMultiplier = 1;
@@ -666,6 +669,7 @@ export class Zombie {
     this.hold = null;
     this.buffs.clear();
     this.onBeforeHit = null;
+    this.overrideBodyHitboxes = null;
     this.updateExtraHitboxes = null;
     this.bossBarState = null;
   }
@@ -804,24 +808,8 @@ export class Zombie {
       rise = this.dropHeight > 0 ? this.dropHeight * left : -this.type.height * left;
     }
     const y = p.y + rise;
-    // A zombie down on the butter lies back along its facing; Murray's authored sideways slip lies across his left hip.
-    const downSide = this.janitorDownPose ?? 0;
-    if (downSide > 0) {
-      const sideSign = this.janitorFallSide ?? 1;
-      // Local -X in -Z facing frame is (-cos(yaw), sin(yaw)) in world XZ.
-      const sx = -Math.cos(this.yaw) * sideSign;
-      const sz = Math.sin(this.yaw) * sideSign;
-      const tilt = downSide * (Math.PI * 0.46);
-      const headMid = (hb.headBottom! + hb.headTop!) / 2;
-      const headOut = headMid * Math.sin(tilt);
-      const headY = headMid * Math.cos(tilt) + downSide * 0.22;
-      this.hitboxes[0].box.min.set(p.x + sx * headOut - hb.headHalfSize!, y + Math.max(0.08, headY - hb.headHalfSize!), p.z + sz * headOut - hb.headHalfSize!);
-      this.hitboxes[0].box.max.set(p.x + sx * headOut + hb.headHalfSize!, y + headY + hb.headHalfSize!, p.z + sz * headOut + hb.headHalfSize!);
-      const reach = hb.bodyTop! * Math.sin(tilt);
-      const bodyBottom = hb.bodyBottom ?? 0;
-      this.hitboxes[1].box.min.set(p.x - hb.bodyHalfWidth! + Math.min(0, sx * reach), y + bodyBottom, p.z - hb.bodyHalfWidth! + Math.min(0, sz * reach));
-      this.hitboxes[1].box.max.set(p.x + hb.bodyHalfWidth! + Math.max(0, sx * reach), y + Math.max(bodyBottom + hb.bodyHalfWidth! * 2.2, hb.bodyTop! * Math.cos(tilt) + downSide * 0.25), p.z + hb.bodyHalfWidth! + Math.max(0, sz * reach));
-    } else {
+    if (!this.overrideBodyHitboxes?.(y)) {
+      // A zombie down on the butter lies back along its facing.
       const lean = this.slipPose * SLIP_ANGLE;
       const headMid = (hb.headBottom! + hb.headTop!) / 2, backX = Math.sin(this.yaw), backZ = Math.cos(this.yaw);
       const headY = lean ? headMid * Math.cos(lean) - headMid : 0, headBack = lean ? headMid * Math.sin(lean) : 0;

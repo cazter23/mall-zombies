@@ -357,6 +357,7 @@ src/                    The game. Everything the browser loads starts at boot.js
                         Dead-Channel Bolts, Phase 2+ Broadcast Beam & Spatial Blink + Signal Nova, and 3-phase Mannequin manifestations.
       anchorTenantArt.js Procedural CanvasTexture art kit for THE ANCHOR TENANT (Channel 86 CRT eye, static overlays, and broadcast telegraphs).
       anchorTenantModel.js createAnchorTenantModel(type): standalone procedural 1986 neon-and-CRT cosmic horror model (no zombie skeleton; config/anchorTenantLook.js).
+      bossAudio.ts      createBossCuePlayer({ zombie, sound, soundStage, maxDistance }): shared spatial boss cue helper (profile 'boss' via soundStage, fallback to sound.play).
       employeeModel.js  dressEmployee(type, { upper, neck, arms, mat, block, ownedGeometry }): mounts a boss's configured costume parts on the shared skeleton
                         (the skeleton owns materials, geometry and bones); createWhiteboard(scene, cfg): Dennis's temporary whiteboard.
       encounterCoord.ts createEncounterCoordinator(): transient, owner-scoped spawn-exclusion reservations and FIFO critical-action coordination shared across

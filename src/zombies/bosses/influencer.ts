@@ -22,6 +22,7 @@ import { maxAliveForRound } from '../../config/economy.ts';
 import type { InfluencerBossConfig } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
 import { chooseFilmingSpot } from './filmingSpots.ts';
+import { createBossCuePlayer } from './bossAudio.ts';
 import { createBossEnrage } from './enrage.ts';
 import {
   createDroneRingTexture,
@@ -140,16 +141,7 @@ export function createInfluencerBehavior(options: BossBehaviorOptions): Influenc
   const eye = new THREE.Vector3();
   const aim = new THREE.Vector3();
 
-  function playCue(name: string, position: THREE.Vector3 | null = null): void {
-    if (!name) return;
-    if (soundStage) {
-      soundStage.play(name, position
-        ? { position, def: { profile: 'boss', maxDistance: 46 } }
-        : { emitter: zombie, def: { profile: 'boss', maxDistance: 46 } });
-    } else {
-      sound?.play?.(name);
-    }
-  }
+  const playCue = createBossCuePlayer({ zombie, sound, soundStage, maxDistance: 46 });
 
   let disposed = false;
 

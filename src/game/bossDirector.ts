@@ -43,7 +43,7 @@ import type { SurfaceSlows } from './surfaceSlows.ts';
 import type { RoundsController } from './rounds.ts';
 import type { PowerUpsController } from './powerUps.ts';
 import type { PlayerHealth } from '../player/health.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 import type { Zombie } from '../zombies/zombie.ts';
 import type { ZombieManager, ZombieManagerPlayer, ZombieSpawnPoint } from '../zombies/zombieManager.ts';
 

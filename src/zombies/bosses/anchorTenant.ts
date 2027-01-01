@@ -24,8 +24,9 @@ import { bossRush } from '../../config/bossRush.ts';
 import type { AnchorTenantBossConfig, AnchorTenantRelaysConfig } from '../../config/bosses.ts';
 import { anchorTenantLook } from '../../config/anchorTenantLook.js';
 import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
-import type { ColliderList } from '../../player/vault.ts';
+import type { ColliderList } from '../../world/collision.ts';
 import { overlapsSolid } from '../../world/collision.ts';
+import { boxesAtXZ, raycastColliders } from '../../world/colliderGrid.ts';
 import type { Zombie, ZombieHitbox } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import {
@@ -137,15 +138,10 @@ export interface AnchorTenantBehavior extends BossBehavior {
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ray = new THREE.Ray();
-const rayHit = new THREE.Vector3();
 const tmpDir = new THREE.Vector3();
 const tmpVec = new THREE.Vector3();
 const tmpRight = new THREE.Vector3();
 const tmpClamp = new THREE.Vector3();
-
-// Open Atrium bounds for smooth court hovering (clear of perimeter walls & fountain center).
-const ATRIUM_BOUNDS = { minX: 11.2, maxX: 28.8, minZ: 10.2, maxZ: 27.6 };
-const FOUNTAIN = { x: 20.0, z: 18.6, clearRadius: 3.7 };
 
 function lineBlocked(from: THREE.Vector3, to: THREE.Vector3, colliders: ColliderList): boolean {
   tmpDir.subVectors(to, from);
@@ -154,25 +150,13 @@ function lineBlocked(from: THREE.Vector3, to: THREE.Vector3, colliders: Collider
   tmpDir.divideScalar(dist);
   ray.origin.copy(from);
   ray.direction.copy(tmpDir);
-  for (const box of colliders) {
-    if (box.ignoreShots || box.containsPoint(from)) continue;
-    if (ray.intersectBox(box, rayHit) && rayHit.distanceTo(from) < dist) return true;
-  }
-  return false;
+  return Boolean(raycastColliders(colliders, ray, dist, null, { ignoreShots: true, skipContainingOrigin: true, anyHit: true }));
 }
 
 function raycastDistance(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number, colliders: ColliderList): number {
   ray.origin.copy(origin);
   ray.direction.copy(dir);
-  let best = maxDist;
-  for (const box of colliders) {
-    if (box.ignoreShots || box.containsPoint(origin)) continue;
-    if (ray.intersectBox(box, rayHit)) {
-      const d = rayHit.distanceTo(origin);
-      if (d < best) best = d;
-    }
-  }
-  return best;
+  return raycastColliders(colliders, ray, maxDist, null, { ignoreShots: true, skipContainingOrigin: true })?.distance ?? maxDist;
 }
 
 export function createAnchorTenantBehavior(options: BossBehaviorOptions): AnchorTenantBehavior {
@@ -187,6 +171,8 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
   const beamCfg = cfg.beam;
   const blinkCfg = cfg.blink;
   const hoverCfg = cfg.hover;
+  const atriumBounds = hoverCfg.bounds;
+  const fountain = hoverCfg.fountain;
 
   // Channel Relay & Dead-Air Backlash tuning (reads from zombie.type.relays with clean defaults)
   const rawRelays: Partial<AnchorTenantRelaysConfig & { orbitRadius?: number }> = cfg.relays ?? {};
@@ -223,7 +209,7 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
 
   let disposed = false;
   let phase = 1;
-  let orbitAngle = Math.atan2(zombie.position.z - FOUNTAIN.z, zombie.position.x - FOUNTAIN.x);
+  let orbitAngle = Math.atan2(zombie.position.z - fountain.z, zombie.position.x - fountain.x);
   let orbitDir = 1;
   let riftCooldown = riftCfg.initialCooldownSeconds;
   let boltCooldown = boltCfg.initialCooldownSeconds;
@@ -744,7 +730,7 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
   function floorUnder(cx: number, cy: number, cz: number): { x: number; y: number; z: number } | null {
     const margin = riftCfg.radius * 0.45;
     let bestY = -Infinity;
-    for (const box of colliders) {
+    for (const box of boxesAtXZ(colliders, cx, cz)) {
       if (box.ignoreShots) continue;
       if (box.max.y > cy + 0.5 || box.max.y < -0.2) continue;
       if (cx - margin < box.min.x || cx + margin > box.max.x) continue;
@@ -759,18 +745,18 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
 
   function resolveRiftSpot(x: number, targetY: number, z: number): { x: number; y: number; z: number } | null {
     const inAtrium = map?.arena === bossRush.stage.id;
-    let cx = inAtrium ? Math.max(ATRIUM_BOUNDS.minX, Math.min(ATRIUM_BOUNDS.maxX, x)) : x;
-    let cz = inAtrium ? Math.max(ATRIUM_BOUNDS.minZ, Math.min(ATRIUM_BOUNDS.maxZ, z)) : z;
+    let cx = inAtrium ? Math.max(atriumBounds.minX, Math.min(atriumBounds.maxX, x)) : x;
+    let cz = inAtrium ? Math.max(atriumBounds.minZ, Math.min(atriumBounds.maxZ, z)) : z;
     const direct = floorUnder(cx, targetY, cz);
     if (direct) return direct;
     if (inAtrium) {
-      const fx = cx - FOUNTAIN.x;
-      const fz = cz - FOUNTAIN.z;
+      const fx = cx - fountain.x;
+      const fz = cz - fountain.z;
       const fDist = Math.hypot(fx, fz);
-      if (fDist < FOUNTAIN.clearRadius + 0.4) {
+      if (fDist < fountain.clearRadius + 0.4) {
         const angle = fDist > 1e-4 ? Math.atan2(fz, fx) : orbitAngle;
-        cx = FOUNTAIN.x + Math.cos(angle) * (FOUNTAIN.clearRadius + 0.8);
-        cz = FOUNTAIN.z + Math.sin(angle) * (FOUNTAIN.clearRadius + 0.8);
+        cx = fountain.x + Math.cos(angle) * (fountain.clearRadius + 0.8);
+        cz = fountain.z + Math.sin(angle) * (fountain.clearRadius + 0.8);
         const pushed = floorUnder(cx, 0.2, cz);
         if (pushed) return pushed;
       }
@@ -905,7 +891,7 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
     zombie.prevPosition.copy(dest);
     zombie.velocity.set(0, 0, 0);
     zombie.updateHitboxes();
-    orbitAngle = Math.atan2(dest.z - FOUNTAIN.z, dest.x - FOUNTAIN.x);
+    orbitAngle = Math.atan2(dest.z - fountain.z, dest.x - fountain.x);
     orbitDir = -orbitDir;
 
     effects?.splat(eyeOrigin(), UP, cfg.splatColors, 48);
@@ -1225,15 +1211,15 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
     if (inAtrium) {
       // Smoothly glide along an Atrium court orbit outside the fountain (unless perched over the fountain/balcony).
       const onUpper = zombie.position.y > 4.0;
-      const onFountain = Math.hypot(zombie.position.x - FOUNTAIN.x, zombie.position.z - FOUNTAIN.z) < 2.5 && zombie.position.y >= 1.5;
+      const onFountain = Math.hypot(zombie.position.x - fountain.x, zombie.position.z - fountain.z) < 2.5 && zombie.position.y >= 1.5;
       if (onUpper || onFountain) {
         zombie.velocity.set(0, 0, 0);
         return true;
       }
       orbitAngle += orbitDir * hoverCfg.orbitSpeed * dt * (phase >= 3 ? 1.3 : 1);
       const targetRadius = 6.2;
-      const tx = Math.max(ATRIUM_BOUNDS.minX, Math.min(ATRIUM_BOUNDS.maxX, FOUNTAIN.x + Math.cos(orbitAngle) * targetRadius));
-      const tz = Math.max(ATRIUM_BOUNDS.minZ, Math.min(ATRIUM_BOUNDS.maxZ, FOUNTAIN.z + Math.sin(orbitAngle) * targetRadius));
+      const tx = Math.max(atriumBounds.minX, Math.min(atriumBounds.maxX, fountain.x + Math.cos(orbitAngle) * targetRadius));
+      const tz = Math.max(atriumBounds.minZ, Math.min(atriumBounds.maxZ, fountain.z + Math.sin(orbitAngle) * targetRadius));
       const dx = tx - zombie.position.x;
       const dz = tz - zombie.position.z;
       const dist = Math.hypot(dx, dz);
@@ -1246,12 +1232,12 @@ export function createAnchorTenantBehavior(options: BossBehaviorOptions): Anchor
         zombie.velocity.set(0, 0, 0);
       }
       // Keep clear of the central fountain tiers while orbiting on floor level.
-      const fx = zombie.position.x - FOUNTAIN.x;
-      const fz = zombie.position.z - FOUNTAIN.z;
+      const fx = zombie.position.x - fountain.x;
+      const fz = zombie.position.z - fountain.z;
       const fDist = Math.hypot(fx, fz);
-      if (fDist > 1e-4 && fDist < FOUNTAIN.clearRadius) {
-        zombie.position.x = FOUNTAIN.x + (fx / fDist) * FOUNTAIN.clearRadius;
-        zombie.position.z = FOUNTAIN.z + (fz / fDist) * FOUNTAIN.clearRadius;
+      if (fDist > 1e-4 && fDist < fountain.clearRadius) {
+        zombie.position.x = fountain.x + (fx / fDist) * fountain.clearRadius;
+        zombie.position.z = fountain.z + (fz / fDist) * fountain.clearRadius;
       }
       zombie.position.y += (0 - zombie.position.y) * Math.min(1, dt * 3);
       return true;

@@ -24,7 +24,7 @@ import type { NavigationOptions } from './navigation.ts';
 import { overlapsSolid } from '../world/collision.ts';
 import { castShot } from '../weapons/hitscan.ts';
 import type { ShootableTarget } from '../weapons/hitscan.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 import { Zombie } from './zombie.ts';
 import type {
   MascotHelmet,

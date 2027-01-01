@@ -22,7 +22,7 @@ import { gunPower } from '../../weapons/gunStats.ts';
 import type { GunPowerStats } from '../../weapons/gunStats.ts';
 import type { PlayerGun } from '../../weapons/playerGun.ts';
 import type { Zombie } from '../../zombies/zombie.ts';
-import type { ColliderList } from '../../player/vault.ts';
+import type { ColliderList } from '../../world/collision.ts';
 import type {
   EventBus,
   GunBlastEvent,

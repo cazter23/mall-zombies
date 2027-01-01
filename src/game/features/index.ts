@@ -47,7 +47,7 @@ import type { RoundsController } from '../rounds.ts';
 import type { Zombie } from '../../zombies/zombie.ts';
 import type { WarrantyController } from '../warranty.ts';
 import type { WardrobeController } from '../wardrobe.ts';
-import type { ColliderList } from '../../player/vault.ts';
+import type { ColliderList } from '../../world/collision.ts';
 import type { SoundStage } from '../soundStage.ts';
 import type { InputController } from '../../core/input.ts';
 import type { AimAssistController } from '../../weapons/aimAssist.ts';

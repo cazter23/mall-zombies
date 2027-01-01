@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { castShot } from '../../weapons/hitscan.ts';
 import type { BossFilmingConfig } from '../../config/bosses.ts';
-import type { ColliderList } from '../../player/vault.ts';
+import type { ColliderList } from '../../world/collision.ts';
 import type { NavigationController, NavigationPoint3 } from '../navigation.ts';
 
 /** The player fields filming-spot selection reads. */

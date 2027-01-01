@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { overlapsSolid } from '../../world/collision.ts';
 import type { ManagerBossConfig } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
+import { createBossCuePlayer } from './bossAudio.ts';
 import { createBossEnrage } from './enrage.ts';
 import { createMemoTexture, createEmployeeBadgeTexture } from './managerArt.js';
 import {
@@ -148,16 +149,7 @@ export function createManagerBehavior(options: BossBehaviorOptions): ManagerBeha
   const enrage = createBossEnrage({ zombie, effects, sound, onPhase, getRules });
   const reportSource = {}, meetingSource = {}, internSource = {}; // reports must not shorten a meeting's longer damage buff
 
-  function playCue(name: string, position: THREE.Vector3 | null = null): void {
-    if (!name) return;
-    if (soundStage) {
-      soundStage.play(name, position
-        ? { position, def: { profile: 'boss', maxDistance: 42 } }
-        : { emitter: zombie, def: { profile: 'boss', maxDistance: 42 } });
-    } else {
-      sound?.play?.(name);
-    }
-  }
+  const playCue = createBossCuePlayer({ zombie, sound, soundStage });
 
   let disposed = false;
 

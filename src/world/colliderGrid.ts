@@ -18,7 +18,7 @@
 // =============================================================================
 
 import type * as THREE from 'three';
-import type { ColliderList, VaultCollider } from '../player/vault.ts';
+import type { ColliderList, VaultCollider } from './collision.ts';
 import { perf } from '../config/performance.ts';
 
 export type { ColliderList, VaultCollider };
@@ -80,6 +80,7 @@ export interface GridColliderList extends ColliderList {
 export interface RaycastOptions {
   ignoreShots?: boolean;
   skipContainingOrigin?: boolean;
+  skipBox?: ((box: VaultCollider) => boolean) | null;
   anyHit?: boolean;
 }
 
@@ -297,6 +298,7 @@ export function raycastColliders(
 export function raycastColliders(colliders: GridColliderList, ray: THREE.Ray, maxDist: number, outPoint: THREE.Vector3 | null = null, {
   ignoreShots = false,
   skipContainingOrigin = true,
+  skipBox = null,
   anyHit = false,
 }: RaycastOptions = {}): ColliderRaycastResult | null {
   const ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z;
@@ -308,6 +310,7 @@ export function raycastColliders(colliders: GridColliderList, ray: THREE.Ray, ma
     for (let i = 0; i < colliders.length; i++) {
       const box = colliders[i];
       if (ignoreShots && box.ignoreShots) continue;
+      if (skipBox && skipBox(box)) continue;
       if (skipContainingOrigin && ox >= box.min.x && ox <= box.max.x && oy >= box.min.y && oy <= box.max.y && oz >= box.min.z && oz <= box.max.z) continue;
       const t = intersectRayBox(ox, oy, oz, dx, dy, dz, box, rayScratch);
       if (t >= 0 && t < bestDist) {
@@ -382,6 +385,7 @@ export function raycastColliders(colliders: GridColliderList, ray: THREE.Ray, ma
       stamp[idx] = gen;
       const box = boxes[k];
       if (ignoreShots && box.ignoreShots) continue;
+      if (skipBox && skipBox(box)) continue;
       if (skipContainingOrigin && ox >= box.min.x && ox <= box.max.x && oy >= box.min.y && oy <= box.max.y && oz >= box.min.z && oz <= box.max.z) continue;
       const t = intersectRayBox(ox, oy, oz, dx, dy, dz, box, rayScratch);
       if (t >= 0 && (t < bestDist || (t === bestDist && idx < bestOrder))) {
@@ -412,6 +416,146 @@ export function raycastColliders(colliders: GridColliderList, ray: THREE.Ray, ma
   }
 
   return bestBox ? { box: bestBox, distance: bestDist, point: outPoint } : null;
+}
+
+// Exact 2D XZ slab intersection matching zombies/navigation.ts wallBetween.
+function segmentHitsBox2D(
+  x0: number,
+  z0: number,
+  dx: number,
+  dz: number,
+  yLow: number,
+  yHigh: number,
+  box: VaultCollider,
+): boolean {
+  if (box.max.y <= yLow || box.min.y >= yHigh) return false; // floors, or overhead
+  if (x0 >= box.min.x && x0 <= box.max.x && z0 >= box.min.z && z0 <= box.max.z) return false; // starting inside
+  let t0 = 0;
+  let t1 = 1;
+  // x
+  if (Math.abs(dx) < 1e-9) {
+    if (x0 < box.min.x || x0 > box.max.x) return false;
+  } else {
+    const a = (box.min.x - x0) / dx;
+    const b = (box.max.x - x0) / dx;
+    t0 = Math.max(t0, a > b ? b : a);
+    t1 = Math.min(t1, a > b ? a : b);
+    if (t0 > t1) return false;
+  }
+  // z
+  if (Math.abs(dz) < 1e-9) {
+    if (z0 < box.min.z || z0 > box.max.z) return false;
+  } else {
+    const a = (box.min.z - z0) / dz;
+    const b = (box.max.z - z0) / dz;
+    t0 = Math.max(t0, a > b ? b : a);
+    t1 = Math.min(t1, a > b ? a : b);
+    if (t0 > t1) return false;
+  }
+  return t0 <= t1;
+}
+
+/**
+ * Does any solid collider overlapping vertical band `(yLow, yHigh)` intersect the 2D XZ segment `(x0, z0) -> (x1, z1)`?
+ * Uses the 2D DDA grid with stamp deduplication when active (falling back to a linear loop otherwise),
+ * with semantics identical to `wallBetween` in `zombies/navigation.ts`.
+ */
+export function segmentBlocked2D(
+  colliders: GridColliderList,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  yLow: number,
+  yHigh: number,
+): boolean {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const grid = gridOf(colliders);
+  if (!grid || !Number.isFinite(x0) || !Number.isFinite(z0) || !Number.isFinite(x1) || !Number.isFinite(z1)) {
+    for (let i = 0; i < colliders.length; i++) {
+      if (segmentHitsBox2D(x0, z0, dx, dz, yLow, yHigh, colliders[i])) return true;
+    }
+    return false;
+  }
+
+  const tinyX = Math.abs(dx) < 1e-9;
+  const tinyZ = Math.abs(dz) < 1e-9;
+  if (tinyX && tinyZ) return false;
+
+  // Clip segment parameter t in [0, 1] to the grid's XZ rectangle.
+  let tStart = 0;
+  let tEnd = 1;
+  if (tinyX) {
+    if (x0 < grid.minX || x0 > grid.maxX) return false;
+  } else {
+    const inv = 1 / dx;
+    let a = (grid.minX - x0) * inv;
+    let b = (grid.maxX - x0) * inv;
+    if (a > b) { const tmp = a; a = b; b = tmp; }
+    if (a > tStart) tStart = a;
+    if (b < tEnd) tEnd = b;
+    if (tStart > tEnd) return false;
+  }
+  if (tinyZ) {
+    if (z0 < grid.minZ || z0 > grid.maxZ) return false;
+  } else {
+    const inv = 1 / dz;
+    let a = (grid.minZ - z0) * inv;
+    let b = (grid.maxZ - z0) * inv;
+    if (a > b) { const tmp = a; a = b; b = tmp; }
+    if (a > tStart) tStart = a;
+    if (b < tEnd) tEnd = b;
+    if (tStart > tEnd) return false;
+  }
+
+  const cs = grid.cellSize;
+  const cols = grid.cols;
+  const rows = grid.rows;
+  const cells = grid.cells;
+  const stamp = grid.stamp;
+  let gen = (grid.stampGen + 1) >>> 0;
+  if (gen === 0) { stamp.fill(0); gen = 1; }
+  grid.stampGen = gen;
+
+  let c = Math.floor((x0 + dx * tStart - grid.minX) / cs);
+  let r = Math.floor((z0 + dz * tStart - grid.minZ) / cs);
+  if (c < 0) c = 0; else if (c >= cols) c = cols - 1;
+  if (r < 0) r = 0; else if (r >= rows) r = rows - 1;
+
+  const stepC = tinyX ? 0 : (dx > 0 ? 1 : -1);
+  const stepR = tinyZ ? 0 : (dz > 0 ? 1 : -1);
+  const tDeltaX = stepC !== 0 ? Math.abs(cs / dx) : Infinity;
+  const tDeltaZ = stepR !== 0 ? Math.abs(cs / dz) : Infinity;
+  let tMaxX = stepC !== 0 ? ((grid.minX + (c + (stepC > 0 ? 1 : 0)) * cs) - x0) / dx : Infinity;
+  let tMaxZ = stepR !== 0 ? ((grid.minZ + (r + (stepR > 0 ? 1 : 0)) * cs) - z0) / dz : Infinity;
+
+  for (;;) {
+    const cell = cells[r * cols + c];
+    const boxes = cell.boxes;
+    const order = cell.order;
+    for (let k = 0; k < boxes.length; k++) {
+      const idx = order[k];
+      if (stamp[idx] === gen) continue;
+      stamp[idx] = gen;
+      if (segmentHitsBox2D(x0, z0, dx, dz, yLow, yHigh, boxes[k])) return true;
+    }
+
+    if (stepC === 0 && stepR === 0) break;
+    if (tMaxX < tMaxZ) {
+      if (tMaxX > tEnd + EPS) break;
+      c += stepC;
+      if (c < 0 || c >= cols) break;
+      tMaxX += tDeltaX;
+    } else {
+      if (tMaxZ > tEnd + EPS) break;
+      r += stepR;
+      if (r < 0 || r >= rows) break;
+      tMaxZ += tDeltaZ;
+    }
+  }
+
+  return false;
 }
 
 /**

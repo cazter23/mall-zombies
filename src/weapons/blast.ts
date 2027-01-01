@@ -19,7 +19,7 @@ import { castShot } from './hitscan.ts';
 import type { ShootableTarget } from './hitscan.ts';
 import { isZombieTarget } from '../zombies/targets.ts';
 import type { BlastSpec } from './gunStats.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 /** One live zombie caught in a blast. */
 export interface BlastResult {

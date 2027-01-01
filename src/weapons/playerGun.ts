@@ -44,7 +44,7 @@ import { soundUpgrades } from '../config/gunSounds.js';
 import type { ActionName, InputController } from '../core/input.ts';
 import type { PlayerStats } from '../player/stats.ts';
 import type { PlayerStance } from '../player/controller.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 import type { AimAssistController } from './aimAssist.ts';
 import type { BallisticsController, BallisticsProjectile } from './ballistics.ts';
 

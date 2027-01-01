@@ -56,7 +56,7 @@ function setup() {
     for (let i = 0; i < 40; i++) interactions.update(dt);
     return [...new Set(bought)]; // (the stub never lets go of the button, so a buy can repeat)
   };
-  return { map, openDoor, buy };
+  return { map, colliders, openDoor, buy };
 }
 
 test('every door can be bought from the spot in front of it', () => {
@@ -142,4 +142,74 @@ test('facing still matters: with your back to it you cannot buy', () => {
   const { buy, openDoor } = setup();
   openDoor('startShutter');
   assert.deepEqual(buy(11, 0, -0.1, FACE.toward.posZ), [], 'back to the Nail Gun (not right next to it)');
+});
+
+test('seeThrough, ignoreShots, eye-inside-box, and close-range checks match with and without the collider grid', () => {
+  const makeCase = (noGrid) => {
+    const colliders = [];
+    if (noGrid) colliders.noGrid = true;
+    const map = buildMall(new THREE.Scene(), colliders);
+    // Warm the grid enough queries so it builds when enabled.
+    const player = { position: new THREE.Vector3(), yaw: 0, eyeHeight: feel.player.eyeHeight };
+    const input = { pressed: new Set(), isDown: () => false, actionDown: () => true, consumeAction: () => true };
+    const bought = [];
+    const interactions = createInteractions({ input, player, wallet: { spend: () => true, canAfford: () => true }, colliders });
+
+    const shutter = map.doors.find((d) => d.id === 'startShutter');
+    interactions.add({
+      label: shutter.label, verb: 'open', cost: shutter.price, position: shutter.position,
+      seeThrough: [shutter.barrier.collider], available: () => true, use: () => bought.push('withSeeThrough'),
+    });
+    interactions.add({
+      label: shutter.label, verb: 'open', cost: shutter.price, position: shutter.position,
+      available: () => true, use: () => bought.push('withoutSeeThrough'),
+    });
+
+    // Place a thin ignoreShots blocker and a solid box in open air away from other walls.
+    const ignoreBox = new THREE.Box3(new THREE.Vector3(0 - 0.5, 0, 11.4), new THREE.Vector3(0 + 0.5, 3, 11.6));
+    ignoreBox.ignoreShots = true;
+    const eyeBox = new THREE.Box3(new THREE.Vector3(-0.3, 1.0, 12.7), new THREE.Vector3(0.3, 2.5, 13.3));
+    colliders.push(ignoreBox, eyeBox);
+    interactions.add({
+      label: 'Past ignoreShots', verb: 'use', cost: 0, position: new THREE.Vector3(0, 1.6, 11.0),
+      available: () => player.position.z > 12, use: () => bought.push('pastIgnoreShots'),
+    });
+
+    const probe = (x, y, z, yaw, itemFilter) => {
+      bought.length = 0;
+      interactions.reset();
+      player.position.set(x, y, z);
+      player.yaw = yaw;
+      for (let i = 0; i < 40; i++) interactions.update(dt);
+      const hits = [...new Set(bought)];
+      return itemFilter ? hits.filter(itemFilter) : hits;
+    };
+
+    // Query past the grid build threshold.
+    const shutterResult = probe(0, 0, 8.5, FACE.toward.negZ);
+    const ignoreResult = probe(0, 0, 13.0, FACE.toward.negZ);
+
+    // Close range (d <= 0.05 from the eye to a point right inside a solid box wall).
+    const closeItem = {
+      label: 'Touching eye', verb: 'use', cost: 0, position: new THREE.Vector3(0, feel.player.eyeHeight, 13.02),
+      available: () => true, use: () => bought.push('closeRange'),
+    };
+    interactions.add(closeItem);
+    const closeResult = probe(0, 0, 13.0, FACE.toward.negZ, (id) => id === 'closeRange');
+
+    const gridActive = Boolean(colliders.grid?.usable);
+    map.dispose();
+    return { shutterResult, ignoreResult, closeResult, gridActive };
+  };
+
+  const withGrid = makeCase(false);
+  const withoutGrid = makeCase(true);
+  assert.equal(withGrid.gridActive, true, 'collider grid should be active');
+  assert.equal(withoutGrid.gridActive, false, 'collider grid should be disabled');
+  assert.deepEqual(withGrid.shutterResult, ['withSeeThrough'], 'shutter is reachable only through seeThrough');
+  assert.deepEqual(withGrid.shutterResult, withoutGrid.shutterResult);
+  assert.deepEqual(withGrid.ignoreResult, ['pastIgnoreShots'], 'ignoreShots and eye-inside-box do not occlude');
+  assert.deepEqual(withGrid.ignoreResult, withoutGrid.ignoreResult);
+  assert.deepEqual(withGrid.closeResult, ['closeRange'], 'd <= 0.05 is always clear');
+  assert.deepEqual(withGrid.closeResult, withoutGrid.closeResult);
 });

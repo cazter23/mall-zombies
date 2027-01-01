@@ -5,7 +5,7 @@ import type { ClosingTimeDutyLine, ClosingTimeKeyLine, ClosingTimePaLine } from 
 import { createFloorPickups, pickupDirection } from './floorPickups.ts';
 import type { PickupDirection } from './floorPickups.ts';
 import type { EventBus } from './events.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 /** One line of Closing Time's checklist: a duty line (needs a count) or the leaving key line. */
 export type ClosingLine = ClosingTimeDutyLine | ClosingTimeKeyLine;

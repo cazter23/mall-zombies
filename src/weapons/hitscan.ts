@@ -16,7 +16,7 @@
 
 import * as THREE from 'three';
 import { raycastColliders } from '../world/colliderGrid.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 import type { HitPart } from './gunStats.ts';
 
 /** One world-space hitbox on a shootable. */

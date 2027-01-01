@@ -625,12 +625,27 @@ export interface LastCustomerBossConfig extends Omit<BossBaseConfig, 'cart'> {
   balance: LastCustomerBalanceConfig;
 }
 
+export interface AnchorTenantHoverBoundsConfig {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface AnchorTenantHoverFountainConfig {
+  x: number;
+  z: number;
+  clearRadius: number;
+}
+
 export interface AnchorTenantHoverConfig {
   minRange: number;
   maxRange: number;
   preferredRange: number;
   orbitSpeed: number;
   chaseSpeed: number;
+  bounds: AnchorTenantHoverBoundsConfig;
+  fountain: AnchorTenantHoverFountainConfig;
 }
 
 export interface AnchorTenantThresholdsConfig {
@@ -1260,7 +1275,15 @@ export const bossTypes: BossTypesConfig = {
     sinkSeconds: 0.4,
     splatColors: [0xff2ea6, 0x3ef2ff, 0xb05cff, 0xfff0f8],
     hitbox: { bodyHalfWidth: 0.72, bodyBottom: 0.75, bodyTop: 3.15, headHalfSize: 0.44, headBottom: 1.62, headTop: 2.52 },
-    hover: { minRange: 6.5, maxRange: 13.5, preferredRange: 9.5, orbitSpeed: 0.62, chaseSpeed: 4.4 },
+    hover: {
+      minRange: 6.5,
+      maxRange: 13.5,
+      preferredRange: 9.5,
+      orbitSpeed: 0.62,
+      chaseSpeed: 4.4,
+      bounds: { minX: 11.2, maxX: 28.8, minZ: 10.2, maxZ: 27.6 },
+      fountain: { x: 20.0, z: 18.6, clearRadius: 3.7 },
+    },
     thresholds: { phase2: 0.66, phase3: 0.33 },
     phaseShiftSeconds: 1.8,
     phaseNotices: {

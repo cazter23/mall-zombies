@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
 import type { ZombieObservationConfig } from '../config/zombies.ts';
-import type { ColliderList } from '../player/vault.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 const eye = new THREE.Vector3(), forward = new THREE.Vector3(), right = new THREE.Vector3();
 const up = new THREE.Vector3(), delta = new THREE.Vector3(), point = new THREE.Vector3(), hit = new THREE.Vector3();
