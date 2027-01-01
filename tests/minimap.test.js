@@ -5,7 +5,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { menuDom } from './helpers/menuDom.js';
 import { buildMinimapPlan, minimapState } from '../src/game/minimapPlan.js';
 import { minimap as config } from '../src/config/minimap.js';
-import { bindings, controlsHelp } from '../src/config/controls.js';
+import { bindings, controlsHelp } from '../src/config/controls.ts';
 import { settingDefs } from '../src/config/settings.js';
 
 // The fixed plan from the real mall, built once (the map is the slow part).

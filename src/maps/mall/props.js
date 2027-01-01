@@ -689,7 +689,7 @@ export function createMallProps(kit) {
       }
     }
 
-    // Colliders. The slope is WALKABLE (once the barrier is gone): a ramp surface the feet follow (world/collision.js) with
+    // Colliders. The slope is WALKABLE (once the barrier is gone): a ramp surface the feet follow (world/collision.ts) with
     // boxes round it: two side walls (1.5 m above the surface: no climbing out), and blocks under the lane so nobody walks
     // under the low part (the high part is overhead: walk under it). Blocks under the lane stay below the surface, so they
     // never get in the way of a rider.
@@ -758,7 +758,7 @@ export function createMallProps(kit) {
       points: [[0, plate], [landing, plate], [slopeEnd, upperY], [length, upperY]],
     });
 
-    // For zombie navigation (zombies/navigation.js): the ground floor and this one, joined by this ramp.
+    // For zombie navigation (zombies/navigation.ts): the ground floor and this one, joined by this ramp.
     const link = {
       id: 'escalator',
       lower: { x: xAt(0), z: zMid, floor: 0 }, upper: { x: xAt(length), z: zMid, floor: 1 },
@@ -1636,7 +1636,7 @@ export function createMallProps(kit) {
    *   style 'case':     a glass display case standing in front of a shopfront (gap = how far out from the
    *                     wall, past the facade). ONE solid 1.25m collider (too tall to climb, like the desk).
    *   style 'pegboard': a pegboard on a wall with the parts hung on it (no depth to speak of: an aisle stays clear).
-   * items: [{ id, name }] (config/upgrades.js attachments). Returns [{ id, position, normal }], one buy spot each,
+   * items: [{ id, name }] (config/upgrades.ts attachments). Returns [{ id, position, normal }], one buy spot each,
    * spread along the wall in item order, left to right as a customer sees them.
    */
   function attachmentDisplay({ along, center, wallAt, facing, floorY = 0, style = 'case', items, title, titleColor = '#ffd23f', gap = 0.25, width = 2.4, height = 1.25, capTo = null, bottom = 0.9, top = 2.3 }) {

@@ -62,6 +62,7 @@ function makeMarqueeCanvas(doc) {
   return canvas;
 }
 
+/** @param {{ scene: unknown; map?: unknown; effects?: unknown; events?: unknown; state?: unknown; sound?: unknown; rounds?: unknown; getRules?: (() => unknown) | null; hud?: unknown; doc?: Document | null }} options */
 export function createBossRushShow({ scene, map = null, effects = null, events = null, state = null, sound = null, rounds = null, getRules = null, hud = null, doc = globalThis.document ?? null }) {
   const cfg = bossRush.show;
   const mq = cfg.marquee;

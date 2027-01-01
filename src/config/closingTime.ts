@@ -1,4 +1,323 @@
-export const closingTime = {
+export type ClosingTimeModeId = 'directed' | 'classic';
+
+export interface ClosingTimeModeOption {
+  id: ClosingTimeModeId;
+  label: string;
+  description: string;
+}
+
+export interface ClosingTimeModesConfig {
+  default: string;
+  kicker: string;
+  title: string;
+  back: string;
+  list: ClosingTimeModeOption[];
+}
+
+export interface ClosingTimeClassicConfig {
+  needs: string;
+  unfinished: string;
+}
+
+export interface ClosingTimeVanConfig {
+  name: string;
+  verb: string;
+  priceLabel: string;
+  blockedPrefix: string;
+  promptHeight: number;
+  clearance: number;
+}
+
+export interface ClosingVanTickConfig {
+  sound: string;
+  hearMeters: number;
+}
+
+export interface ClosingVanLampConfig {
+  x: number;
+  y: number;
+  size: number[];
+  color: number;
+}
+
+export interface ClosingVanFlickerConfig {
+  side: number;
+  rate: number;
+  depth: number;
+}
+
+export interface ClosingVanBeamConfig {
+  length: number;
+  radius: number;
+  opacity: number;
+  tilt: number;
+}
+
+export interface ClosingVanPoolConfig {
+  length: number;
+  width: number;
+  y: number;
+  opacity: number;
+}
+
+export interface ClosingVanFadeConfig {
+  color: string;
+  zIndex: number;
+  outSeconds: number;
+}
+
+export interface ClosingVanShowConfig {
+  hazardHz: number;
+  tick: ClosingVanTickConfig;
+  starter: string;
+  engine: string;
+  catchSeconds: number;
+  fadeFrom: number;
+  receiptSeconds: number;
+  proud: number;
+  headlights: ClosingVanLampConfig;
+  tailLights: ClosingVanLampConfig;
+  hazards: ClosingVanLampConfig;
+  flicker: ClosingVanFlickerConfig;
+  beam: ClosingVanBeamConfig;
+  pool: ClosingVanPoolConfig;
+  fade: ClosingVanFadeConfig;
+}
+
+export interface ClosingTimeFinaleConfig {
+  bossId: string;
+  roundOffset: number;
+  banner: string;
+  missing: string;
+}
+
+export interface ClosingPropPart {
+  name: string;
+  min: number[];
+  max: number[];
+  color: number;
+}
+
+export interface ClosingSignConfig {
+  text: string;
+  offset: number;
+  y: number;
+  width: number;
+  height: number;
+  background: string;
+  color: string;
+}
+
+export interface ClosingTimeValidationConfig {
+  name: string;
+  verb: string;
+  missing: string;
+  done: string;
+  complete: string;
+  cleared: string;
+  promptOffset: number;
+  promptHeight: number;
+  parts: ClosingPropPart[];
+  sign: ClosingSignConfig;
+}
+
+export interface ClosingDeskScreenConfig {
+  line: string;
+  note: string;
+  tone: string;
+}
+
+export interface ClosingTimeReturnsDeskConfig {
+  name: string;
+  weaponId: string;
+  ammoName: string;
+  refill: string;
+  equip: string;
+  away: string;
+  busy: string;
+  full: string;
+  redirect: string;
+  screen: ClosingDeskScreenConfig;
+  offsetFromBooth: number;
+  promptOffset: number;
+  promptHeight: number;
+  parts: ClosingPropPart[];
+  sign: ClosingSignConfig;
+}
+
+export interface ClosingTimeNightSafeConfig {
+  name: string;
+  verb: string;
+  done: string;
+  complete: string;
+  requires: string;
+  mountOffset: number;
+  insetFromHallWall: number;
+  promptOffset: number;
+  promptHeight: number;
+  parts: ClosingPropPart[];
+  sign: ClosingSignConfig;
+}
+
+export interface ClosingTimeDutyLine {
+  duty: string;
+  key: string;
+  needed: number;
+  place: string;
+  promptCount?: (progress: string) => string;
+}
+
+export interface ClosingTimeKeyLine {
+  duty: string;
+  key: string;
+}
+
+export interface ClosingTimeLinesConfig {
+  janitor: ClosingTimeDutyLine & { promptCount: (progress: string) => string };
+  guard: ClosingTimeDutyLine;
+  manager: ClosingTimeDutyLine;
+  influencer: ClosingTimeKeyLine;
+}
+
+export interface ClosingTimeObjectiveDutyConfig {
+  janitor: string;
+  guard: string;
+  manager: string;
+}
+
+export interface ClosingTimeObjectiveConfig {
+  waiting: string;
+  collect: (key: string) => string;
+  duty: ClosingTimeObjectiveDutyConfig;
+  keys: string;
+  validate: string;
+  lastCustomer: string;
+  leave: string;
+}
+
+export interface ClosingTimeBriefingConfig {
+  delaySeconds: number;
+}
+
+export interface ClosingTimePaLine {
+  kicker: string;
+  text: string;
+  keep?: boolean;
+}
+
+export interface ClosingTimePaConfig {
+  briefing: ClosingTimePaLine;
+  drop: (key: string) => ClosingTimePaLine;
+  vanKeys: (key: string) => ClosingTimePaLine;
+  openFountain: (key: string, needed: number) => ClosingTimePaLine;
+  openNightSafe: (key: string, needed: number) => ClosingTimePaLine;
+  completeNightSafe: ClosingTimePaLine;
+  completeFountain: ClosingTimePaLine;
+  openLastOrders: (key: string) => ClosingTimePaLine;
+  validated: ClosingTimePaLine;
+  completeLastOrders: ClosingTimePaLine;
+}
+
+export interface ClosingTimeOvertimeConfig {
+  healthPerRound: number;
+  killPay: number;
+}
+
+export interface ClosingReceiptArtConfig {
+  caption: string;
+  returnHead: string;
+  returnItem: string;
+  returnValue: string;
+  returnNote: string;
+  couponHead: string;
+  couponLines: (terms: ClosingTimeOvertimeConfig) => string[];
+  couponFine: string;
+}
+
+export interface ClosingTimeReceiptConfig {
+  shiftComplete: string;
+  cashier: string;
+  stampComplete: string;
+  woreOnShift: string;
+  thanks: string;
+  clockedOut: string;
+  overtimeRounds: string;
+  art: ClosingReceiptArtConfig;
+}
+
+export interface ClosingTimeStatsConfig {
+  wins: string;
+  fastestWin: string;
+  noWin: string;
+  wonMark: string;
+  wonTitle: string;
+}
+
+export interface ClosingTimeMarkerConfig {
+  floorGap: number;
+  up: string;
+  down: string;
+}
+
+export interface ClosingTimeRingConfig {
+  radius: number;
+  tube: number;
+  radialSegments: number;
+  tubularSegments: number;
+}
+
+export interface ClosingTimeShapeConfig {
+  size: number[];
+  at: number[];
+}
+
+export interface ClosingTimeSignaturePartConfig {
+  size: number[];
+  at: number[];
+}
+
+export interface ClosingTimeSignatureConfig {
+  paper: ClosingTimeSignaturePartConfig;
+  ink: ClosingTimeSignaturePartConfig;
+  inkColor: number;
+}
+
+export interface ClosingTimeVisualConfig {
+  hover: number;
+  spinSpeed: number;
+  color: number;
+  emissiveIntensity: number;
+  ring: ClosingTimeRingConfig;
+  shaft: ClosingTimeShapeConfig;
+  teeth: ClosingTimeShapeConfig[];
+  signature: ClosingTimeSignatureConfig;
+}
+
+export interface ClosingTimeConfig {
+  title: string;
+  modes: ClosingTimeModesConfig;
+  classic: ClosingTimeClassicConfig;
+  van: ClosingTimeVanConfig;
+  vanShow: ClosingVanShowConfig;
+  finale: ClosingTimeFinaleConfig;
+  validation: ClosingTimeValidationConfig;
+  returnsDesk: ClosingTimeReturnsDeskConfig;
+  nightSafe: ClosingTimeNightSafeConfig;
+  lines: ClosingTimeLinesConfig;
+  objective: ClosingTimeObjectiveConfig;
+  briefing: ClosingTimeBriefingConfig;
+  pa: ClosingTimePaConfig;
+  receipt: ClosingTimeReceiptConfig;
+  overtimeTag: string;
+  overtime: ClosingTimeOvertimeConfig;
+  stats: ClosingTimeStatsConfig;
+  lineProgress: (count: number, needed: number) => string;
+  receiptProgress: (done: number, total: number) => string;
+  marker: ClosingTimeMarkerConfig;
+  visual: ClosingTimeVisualConfig;
+}
+
+export const closingTime: ClosingTimeConfig = {
   title: 'Closing checklist',
   // RUN MODES, chosen on the title (ui/screens.js): listed in this order. `default` is focused the first time (after
   // that, the mode last chosen: the 'closingMode' setting) and is the engine's own default (game/createGame.js).
@@ -159,7 +478,7 @@ export const closingTime = {
     },
   },
   overtimeTag: 'OVERTIME', // beside the round counter while overtime is played (ui/hud.js)
-  // OVERTIME's two changes (game/closingTime.js; docs/archive/closing-time-plan.md "Overtime"). Nothing changes before the win.
+  // OVERTIME's two changes (game/closingTime.ts; docs/archive/closing-time-plan.md "Overtime"). Nothing changes before the win.
   // healthPerRound: every zombie and boss spawned in overtime has its health x this, compounded once per overtime round
   //   (the first overtime round is x1.03, the fifth x1.03^5), on top of the normal round scaling. Counts, spawn pace and the
   //   alive cap are untouched.

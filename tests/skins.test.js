@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
 import { skins } from '../src/config/skins.js';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { workshopStuffings } from '../src/config/workshop.js';
 import { buildWeaponDisplay, buildWeaponModel } from '../src/weapons/models/index.js';

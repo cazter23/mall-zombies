@@ -6,7 +6,7 @@
 // =============================================================================
 
 export const perf = {
-  // world/colliderGrid.js: the collision boxes sorted into a grid, so a body reads the few boxes near it, not all ~670.
+  // world/colliderGrid.ts: the collision boxes sorted into a grid, so a body reads the few boxes near it, not all ~670.
   collisionGrid: {
     cellSize: 2, // metres per cell (the mall is about 110 x 55 m: about 1,500 cells)
     reach: 1, // metres: a cell also lists every box within this of it, so one cell answers for any body up to this radius
@@ -38,7 +38,7 @@ export const perf = {
     cellSize: 4, // metres per cell
   },
 
-  // zombies/navigation.js: double-buffered time-slicing for flow-field refreshes so 4 Hz floods never spike a single tick.
+  // zombies/navigation.ts: double-buffered time-slicing for flow-field refreshes so 4 Hz floods never spike a single tick.
   nav: {
     cellsPerTick: 3500, // max Dijkstra cell expansions per 60 Hz tick (full open mall ~14k cells -> 4 ticks)
   },

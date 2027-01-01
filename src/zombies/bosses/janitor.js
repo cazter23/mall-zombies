@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { moveAndCollide, overlapsSolid, hasHeadroom, rampHeightAt } from '../../world/collision.js';
-import { cellFor, raycastColliders } from '../../world/colliderGrid.js';
-import { feel } from '../../config/feel.js';
+import { moveAndCollide, overlapsSolid, hasHeadroom, rampHeightAt } from '../../world/collision.ts';
+import { cellFor, raycastColliders } from '../../world/colliderGrid.ts';
+import { feel } from '../../config/feel.ts';
 import { createGroundWaves } from '../../fx/groundWave.js';
 import { computeJanitorTankWorldMatrix } from './janitorModel.js';
 import {

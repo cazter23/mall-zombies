@@ -9,9 +9,9 @@
 // =============================================================================
 import { zombieTypes, mascotTypes, mascotGoldTypes, mascotVariants, mascotGold } from './zombies.ts';
 import { bossTypes, bossVouchers } from './bosses.ts';
-import { powerUps } from './powerUps.js';
+import { powerUps } from './powerUps.ts';
 import { economy } from './economy.ts';
-import { feel } from './feel.js';
+import { feel } from './feel.ts';
 
 export const guideStorage = { key: 'sunsetGalleria.guide', version: 1 };
 
@@ -203,7 +203,7 @@ export const guideEntries = [
 export const guideSections = [
   { id: 'customers', name: 'Customers', blurb: 'Persons on the premises after closing.' },
   { id: 'management', name: 'Management', blurb: 'Colleagues. Approach with a prepared statement.' },
-  // (no guideEntries here: derived directly from config/powerUps.js types)
+  // (no guideEntries here: derived directly from config/powerUps.ts types)
   { id: 'incentives', name: 'Incentives', blurb: 'Perks, vouchers and jackpots dropped onto the floor.' },
   // (no guideEntries here: its pages are the items of config/lostFound.js and the summary they unlock)
   { id: 'lostFound', name: 'Lost & Found', blurb: 'Property handed in. Owners have not come forward.' },

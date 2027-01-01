@@ -8,7 +8,7 @@ export const workshopRitual = {
   secondsPerKill: 1, // each kill in the room takes this much off the clock (it still fills the gauge)
   // The gauge: kills in the room set the quality. Listed lowest first; the last one reached wins.
   qualities: [
-    // power: how hard the stuffing's effect hits. gun: what the BUILD does to the gun itself (config/upgrades.js effects), so a build is the big
+    // power: how hard the stuffing's effect hits. gun: what the BUILD does to the gun itself (config/upgrades.ts effects), so a build is the big
     // power-up (more than an Extended Warranty tier) and the stuffing and Heart are what make it yours.
     { id: 'understuffed', name: 'Understuffed', minKills: 0, power: 1, gun: { damage: 1.5, magazine: 1.2 } },
     { id: 'regular', name: 'Regular', minKills: 4, power: 1.35, gun: { damage: 1.7, magazine: 1.2 } },
@@ -132,7 +132,7 @@ export const workshopStuffings = {
   },
   glitter: {
     name: 'Glitter', stockedBy: 'departmentStore', defaultHeart: 'lastRound', color: 0xe08bff, sound: 'stuffingGlitter', blurb: 'Confused zombies fight each other',
-    // gunSeconds = how hard a confused zombie hits. Its behaviour is zombies/confusion.js (numbers: config/zombies.js zombieConfusion).
+    // gunSeconds = how hard a confused zombie hits. Its behaviour is zombies/confusion.ts (numbers: config/zombies.js zombieConfusion).
     confuse: { seconds: 3, maxSeconds: 6, radius: 2.2, maxTargets: 3, gunSeconds: .06, sparkleSeconds: .3,
       sparkle: { colors: [0xe08bff, 0xfff3d4, 0x8bd8ff], count: 3, speed: .9, size: .03 } },
     pop: { colors: [0xe08bff, 0xff8bd8, 0xfff3d4, 0x8bd8ff], count: 14, speed: 2.2, size: .04 },

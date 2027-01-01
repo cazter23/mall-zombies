@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { weapons } from '../src/config/weapons.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentFits } from '../src/weapons/upgrades.ts';
 import { workshopStuffings } from '../src/config/workshop.js';
 

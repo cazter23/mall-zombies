@@ -7,7 +7,7 @@ export function announcementSeconds(message) {
 
 // One PA message at a time. Important messages preempt routine copy; a short
 // bounded queue keeps same-tick introductions/pickups from overwriting each other.
-// A message flagged `keep` (the closing checklist's line-opening and line-complete lines: config/closingTime.js) is
+// A message flagged `keep` (the closing checklist's line-opening and line-complete lines: config/closingTime.ts) is
 // never lost: it does not count against the queue's size, it is never trimmed from it, and if a more important
 // message cuts it off while it is showing, it goes back to the head of the queue. Messages without the flag queue,
 // trim and preempt exactly as before.

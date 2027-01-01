@@ -7,12 +7,12 @@
 //   3) ADS snap:   pressing aim near a zombie nudges you part of the way to it,
 //                  with a cooldown so tapping aim can't be spammed.
 // Targets must be alive, finished spawning, in range, and visible (no walls).
-// Never active for mouse/keyboard (input.device). Strengths: config/controls.js.
+// Never active for mouse/keyboard (input.device). Strengths: config/controls.ts.
 // Runs on the fixed tick (before the gun fires); the slowdown is read every frame.
 // =============================================================================
 
 import * as THREE from 'three';
-import { aimAssist as cfg } from '../config/controls.js';
+import { aimAssist as cfg } from '../config/controls.ts';
 import { castShot } from './hitscan.ts';
 import type { ShootableTarget } from './hitscan.ts';
 import type { ColliderList } from '../player/vault.ts';

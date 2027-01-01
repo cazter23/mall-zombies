@@ -11,7 +11,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { wardrobeLook, wardrobeItems } from '../config/wardrobe.js';
 import { knitTile } from './wardrobeAppearance.ts';
 

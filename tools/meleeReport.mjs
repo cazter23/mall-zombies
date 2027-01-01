@@ -1,13 +1,13 @@
 // =============================================================================
 // BOX CUTTER REPORT:  npm run melee
 // Swings to kill a Shopper at rounds 1, 5, 10, 15, 20 with the plain box cutter and with each Customer Service tier
-// (config/upgrades.js melee), and what that is worth per second. Damage = def.damage x meleeDamageMultiplier x the tier's
+// (config/upgrades.ts melee), and what that is worth per second. Damage = def.damage x meleeDamageMultiplier x the tier's
 // damage; melee ignores headshots, so every swing is a body hit. The "x1.5" columns add the Loss Prevention power-up / the wardrobe's
 // melee bonus on top (stats.meleeDamageMultiplier). Run it before and after retuning a tier.
 // =============================================================================
 
 import { melee } from '../src/config/weapons.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { economy, zombieHealthFor } from '../src/config/economy.ts';
 
 const def = melee.boxCutter;

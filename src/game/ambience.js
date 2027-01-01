@@ -3,7 +3,7 @@ import { atmosphere } from '../config/environment.js';
 import { perf } from '../config/performance.js';
 import { seededRandom } from '../world/textures.js';
 import { look } from '../config/look.js';
-import { raycastColliders } from '../world/colliderGrid.js';
+import { raycastColliders } from '../world/colliderGrid.ts';
 
 /** Spatial mix only: the browser sound service owns Web Audio nodes. */
 export function createAmbience({ map, player, sound, colliders, random = seededRandom(809) }) {

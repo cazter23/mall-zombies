@@ -1,5 +1,212 @@
 // Employee incentives. Gameplay and presentation tuning live here; no map entries needed.
-export const powerUps = {
+export type PowerUpTier = 'common' | 'jackpot';
+
+export interface PowerUpThresholdConfig {
+  min: number;
+  max: number;
+}
+
+export interface PowerUpCreditConfig {
+  kill: number;
+  headshot: number;
+  melee: number;
+  multiKillBonus: number;
+  multiKillSeconds: number;
+}
+
+export interface PowerUpJackpotConfig {
+  firstRound: number;
+  chance: number;
+}
+
+export interface PowerUpNeedWeightConfig {
+  minFactor: number;
+  maxFactor: number;
+}
+
+export interface PowerUpMeterConfig {
+  heading: string;
+  nearFullFraction: number;
+  sound: string;
+  readyLabel: string;
+  cappedLabel: string;
+  heldLabel: string;
+  newDiscoveryLabel: string;
+  discoveryToastSeconds: number;
+}
+
+export interface PowerUpClearanceFlashConfig {
+  color: string;
+  maxOpacity: number;
+  dimOpacity: number;
+  fadeOutSeconds: number;
+}
+
+export interface PowerUpClearanceFlickerConfig {
+  seconds: number;
+  lampLevel: number;
+  neonLevel: number;
+}
+
+export interface PowerUpJackpotBeaconConfig {
+  widthScale: number;
+  heightScale: number;
+}
+
+export interface PowerUpVisualConfig {
+  hover: number;
+  bob: number;
+  bobSpeed: number;
+  spinSpeed: number;
+  blinkLastSeconds: number;
+  blinkHz: number;
+  floorOffset: number;
+  jackpotHover: number;
+  jackpotBob: number;
+  jackpotBobSpeed: number;
+  jackpotSpinSpeed: number;
+  jackpotTilt: number;
+  jackpotHaloSpinSpeed: number;
+  jackpotGlowScale: number;
+  jackpotBeacon: PowerUpJackpotBeaconConfig;
+  haloTiltX: number;
+  haloTiltZ: number;
+  haloOffsetY: number;
+  ringRadius: number;
+  ringTube: number;
+  ringY: number;
+  jackpotRingRadius: number;
+  jackpotRingTube: number;
+  commonEmissive: number;
+  jackpotEmissive: number;
+  darkColor: number;
+  darkEmissive: number;
+  creamColor: number;
+  creamEmissive: number;
+  cardboardColor: number;
+  cardboardEmissive: number;
+  goldColor: number;
+  goldEmissive: number;
+  goldEmissiveIntensity: number;
+  markerHoverAboveTarget: number;
+  markerRadius: number;
+  clearanceFlash: PowerUpClearanceFlashConfig;
+  clearanceFlicker: PowerUpClearanceFlickerConfig;
+}
+
+export interface PowerUpPaLine {
+  kicker: string;
+  text: string;
+}
+
+export interface PowerUpNeedConfig {
+  startBelowFraction?: number;
+  maxAtFraction?: number;
+  maxMultiplier?: number;
+  minRatio?: number;
+  idealRatio?: number;
+  maxRatio?: number;
+  excludeKinds?: string[];
+}
+
+export interface PowerUpStaggerConfig {
+  seconds: number;
+  knockback: number;
+  drag: number;
+}
+
+export interface PowerUpBonusConfig {
+  perRoundZombie: number;
+  roundTo: number;
+}
+
+export interface PowerUpTypeConfig {
+  tier: PowerUpTier;
+  name: string;
+  color: number;
+  weight: number;
+  hint: string;
+  summary: string;
+  icon: string;
+  sound: string;
+  pa: PowerUpPaLine;
+  magazineFraction?: number;
+  seconds?: number;
+  radius?: number;
+  healing?: number;
+  healPerSecond?: number;
+  maxSeconds?: number;
+  killExtension?: number;
+  reloadMultiplier?: number;
+  switchMultiplier?: number;
+  speedMultiplier?: number;
+  charges?: number;
+  damageMultiplier?: number;
+  stagger?: PowerUpStaggerConfig;
+  shoveRadius?: number;
+  shovePulseSeconds?: number;
+  shoveStagger?: PowerUpStaggerConfig;
+  damage?: number;
+  healthFraction?: number;
+  splatColors?: number[];
+  splatCount?: number;
+  fraction?: number;
+  maxSaving?: number;
+  targetRadius?: number;
+  points?: number;
+  ammoFraction?: number;
+  behindMeters?: number;
+  slowFraction?: number;
+  slowSeconds?: number;
+  attractRadius?: number;
+  crossRadius?: number;
+  giveUpSeconds?: number;
+  bonus?: PowerUpBonusConfig;
+  bossDamageFraction?: number;
+  pointsMultiplier?: number;
+  holdWhileQuiet?: boolean;
+  bossDamageMultiplier?: number;
+  need?: PowerUpNeedConfig;
+  [key: string]: unknown;
+}
+
+export type PowerUpTypesConfig = {
+  stockroomDelivery: PowerUpTypeConfig;
+  paidBreak: PowerUpTypeConfig;
+  shiftBonus: PowerUpTypeConfig;
+  lossPrevention: PowerUpTypeConfig;
+  inventoryLiquidation: PowerUpTypeConfig;
+  employeeDiscount: PowerUpTypeConfig;
+  mysteryShopper: PowerUpTypeConfig;
+  spillCleanup: PowerUpTypeConfig;
+  storeWideClearance: PowerUpTypeConfig;
+  commissionDay: PowerUpTypeConfig;
+  blackFriday: PowerUpTypeConfig;
+};
+
+export interface PowerUpConfig {
+  firstRound: number;
+  threshold: PowerUpThresholdConfig;
+  credit: PowerUpCreditConfig;
+  maxPerRound: number;
+  lifetime: number;
+  pickupRadius: number;
+  floorTolerance: number;
+  clearRadius: number;
+  clearHeight: number;
+  sightHeight: number;
+  sightEpsilon: number;
+  nearFullFraction: number;
+  placementRadii: number[];
+  placementDirections: number;
+  jackpot: PowerUpJackpotConfig;
+  needWeight: PowerUpNeedWeightConfig;
+  meter: PowerUpMeterConfig;
+  visual: PowerUpVisualConfig;
+  types: PowerUpTypesConfig;
+}
+
+export const powerUps: PowerUpConfig = {
   firstRound: 2,
   threshold: { min: 12, max: 16 },
   credit: { kill: 1, headshot: 1.25, melee: 1.5, multiKillBonus: 0.25, multiKillSeconds: 0.6 },

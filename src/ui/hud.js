@@ -6,11 +6,11 @@
 // ui/screens.js, created here and exposed as hud.screens.
 // =============================================================================
 
-import { feel } from '../config/feel.js';
-import { closingTime } from '../config/closingTime.js';
+import { feel } from '../config/feel.ts';
+import { closingTime } from '../config/closingTime.ts';
 import { createScreens } from './screens.js';
 import { createIncentiveHud, incentiveIconSvg } from './incentiveHud.js';
-import { powerUps } from '../config/powerUps.js';
+import { powerUps } from '../config/powerUps.ts';
 import { createRitualHud } from './ritualHud.js';
 import { createOrderFormView } from './orderForm.js';
 import { createFittingRoomView } from './fittingRoomPicker.js';
@@ -22,7 +22,7 @@ import { createAnnouncements } from './announcements.js';
 import { ui } from '../config/ui.js';
 import { gunSkin, skinNotices } from '../config/skins.js';
 import { weapons } from '../config/weapons.ts';
-import { upgrades } from '../config/upgrades.js';
+import { upgrades } from '../config/upgrades.ts';
 import { iconSvg } from './outfitIcons.js';
 import { wardrobeLook } from '../config/wardrobe.js';
 import { createOutfitRail } from './outfitRail.js';
@@ -37,6 +37,7 @@ function el(tag, className) {
   return node;
 }
 
+/** @param {{ locker?: unknown; guide?: unknown; challenges?: unknown; onIncentiveReady?: (() => void) | null }} [options] */
 export function createHud({ locker = null, guide = null, challenges = null, onIncentiveReady = null } = {}) {
   const hud = el('div', 'hud');
   const eyewear = el('div', 'wardrobe-eyewear');
@@ -852,6 +853,10 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     },
 
     // The shopping window's "Clock in" prompt: { progress 0..1 } (game/clockIn.js) or null, and the button's name.
+    /**
+     * @param {unknown} prompt
+     * @param {string | null} [button]
+     */
     setClockIn(prompt, button = 'I') {
       const key = prompt ? button : '';
       if (key !== lastClockInKey) {
@@ -891,6 +896,10 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       secondChance.hidden = !next;
     },
 
+    /**
+     * @param {number} fraction
+     * @param {number | null} [regenWait]
+     */
     setHealth(fraction, regenWait = null) {
       const tick = regenWait == null ? -1 : Math.round(regenWait * 20) / 20;
       if (tick !== lastRegen) {
@@ -939,6 +948,10 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
 
     // 0..1: how far a scoped gun's eyepiece fills the view (weapons/scope.js scopeOverlay); `look` = its scope.look colours.
     // The crosshair fades out as the eyepiece comes in (the reticle replaces it).
+    /**
+     * @param {number} opacity
+     * @param {unknown} [look]
+     */
     setScope(opacity, look = null) {
       const rounded = Math.round(opacity * 50) / 50;
       if (look && look !== lastScopeLook) {
@@ -1004,7 +1017,7 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
       setTimeout(onEnd, 700);
     },
 
-    // The held gun's Extended Warranty tier under its name ({ id, name, color } from config/upgrades.js),
+    // The held gun's Extended Warranty tier under its name ({ id, name, color } from config/upgrades.ts),
     // in the tier's color. Standard shows nothing. Called every frame; only touches the DOM on a change.
     setAmmoTier(tier) {
       const key = tier ? tier.id : '';
@@ -1107,6 +1120,12 @@ export function createHud({ locker = null, guide = null, challenges = null, onIn
     // `reloadLabel`: the reload button for the device in use ("R", "X", "□").
     // `secondary`: carried gun not in hand { def, mods, weapon, index } or null.
     // `switchKey`: button label for switching weapons ("2", "1", "Y", "△").
+    /**
+     * @param {unknown} weapon
+     * @param {string} [reloadLabel]
+     * @param {unknown} [secondary]
+     * @param {string | null} [switchKey]
+     */
     setAmmo(weapon, reloadLabel = 'R', secondary = undefined, switchKey = null) {
       if (secondary !== undefined) {
         this.setSecondaryAmmo(secondary, switchKey);

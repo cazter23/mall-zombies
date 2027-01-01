@@ -1,12 +1,12 @@
-// Buying (game/interactions.js) against the REAL mall: you can buy things from where you'd really
+// Buying (game/interactions.ts) against the REAL mall: you can buy things from where you'd really
 // stand, but not through walls or from another floor. The mall draws textures on <canvas>: a
 // do-nothing one stands in for the browser's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createInteractions } from '../src/game/interactions.js';
+import { createInteractions } from '../src/game/interactions.ts';
 import { featuresOf } from '../src/game/features/index.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 
 const ctx = new Proxy({}, {
   get: (target, key) => (key in target ? target[key] : (target[key] = () => ctx)),

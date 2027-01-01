@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createTitleCamera } from '../src/ui/titleCamera.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 
 const ctx = new Proxy({}, {
   get: (target, key) => (key in target ? target[key] : (target[key] = () => ctx)),

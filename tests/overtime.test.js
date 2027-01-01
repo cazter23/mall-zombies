@@ -1,11 +1,11 @@
-// Closing Time phase 10, HARDER OVERTIME (config/closingTime.js `overtime`, game/closingTime.js, zombies/zombieManager.ts):
+// Closing Time phase 10, HARDER OVERTIME (config/closingTime.ts `overtime`, game/closingTime.ts, zombies/zombieManager.ts):
 // every zombie and boss spawned in overtime has extra health compounding per overtime round, and kills pay more through the
 // stats object's killPayMultiplier. Nothing changes before the win or after a Clock out. (Its own file, so it grows apart
 // from tests/closingTime.test.js.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
-import { closingTime } from '../src/config/closingTime.js';
+import { closingTime } from '../src/config/closingTime.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 import { zombieHealthFor } from '../src/config/economy.ts';
 import { pointsForHit } from '../src/game/wallet.ts';

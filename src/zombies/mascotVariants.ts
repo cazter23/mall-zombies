@@ -1,5 +1,5 @@
 // =============================================================================
-// MASCOT COSTUMES: which costume a Mascot spawn wears (config/zombies.js mascotVariants, resolved types in mascotTypes).
+// MASCOT COSTUMES: which costume a Mascot spawn wears (config/zombies.ts mascotVariants, resolved types in mascotTypes).
 // Rounds still decide "this spawn is a Mascot" exactly as before (economy.zombieMix.mascot); the zombie manager
 // then calls pickMascotVariant once it has chosen the spawn point, and game/rounds.ts asks mascotDebutIn(round) to
 // force a new costume's first appearance in its unlock round.
@@ -11,16 +11,35 @@
 // =============================================================================
 
 import { mascotPicking, mascotVariants } from '../config/zombies.ts';
+import type { MascotVariantId } from '../config/zombies.ts';
 
-export const MASCOT_VARIANT_IDS = Object.keys(mascotVariants);
+/** The costume fields picking reads (a full config entry or a test's wardrobe entry). */
+export interface MascotVariantChoice {
+  unlockRound: number;
+  homeZones: readonly string[];
+}
 
-function weightOf(costume, zone) {
+export const MASCOT_VARIANT_IDS: MascotVariantId[] = Object.keys(mascotVariants) as MascotVariantId[];
+
+function weightOf(costume: MascotVariantChoice, zone: string | null): number {
   return zone !== null && costume.homeZones.includes(zone) ? mascotPicking.homeWeight : 1;
 }
 
 /** The costume for a Mascot spawning in `round` at a point in `zone` (null = no zone bias: a chute or an explicit spot). */
-export function pickMascotVariant(round, zone = null, random = Math.random, table = mascotVariants) {
-  let total = 0, count = 0, only = null, first = null;
+export function pickMascotVariant(round: number, zone?: string | null, random?: () => number): MascotVariantId;
+export function pickMascotVariant<K extends string>(
+  round: number,
+  zone: string | null | undefined,
+  random: (() => number) | undefined,
+  table: Readonly<Record<K, MascotVariantChoice>>,
+): K;
+export function pickMascotVariant(
+  round: number,
+  zone: string | null = null,
+  random: () => number = Math.random,
+  table: Readonly<Record<string, MascotVariantChoice>> = mascotVariants,
+): string {
+  let total = 0, count = 0, only: string | null = null, first: string | null = null;
   for (const id in table) {
     if (first === null || table[id].unlockRound < table[first].unlockRound) first = id;
     if (table[id].unlockRound > round) continue;
@@ -28,7 +47,11 @@ export function pickMascotVariant(round, zone = null, random = Math.random, tabl
     count += 1;
     only = id;
   }
-  if (count === 0) return first; // before any costume is unlocked (a debug spawn in round 1): the earliest one
+  if (count === 0) {
+    if (first === null) throw new Error('pickMascotVariant: costume table is empty');
+    return first; // before any costume is unlocked (a debug spawn in round 1): the earliest one
+  }
+  if (only === null) throw new Error('pickMascotVariant: costume table is empty');
   if (count === 1) return only;
   let roll = random() * total;
   for (const id in table) {
@@ -40,7 +63,12 @@ export function pickMascotVariant(round, zone = null, random = Math.random, tabl
 }
 
 /** The costume that debuts in `round` (its unlockRound), or null. */
-export function mascotDebutIn(round, table = mascotVariants) {
+export function mascotDebutIn(round: number): MascotVariantId | null;
+export function mascotDebutIn<K extends string>(
+  round: number,
+  table: Readonly<Record<K, MascotVariantChoice>>,
+): K | null;
+export function mascotDebutIn(round: number, table: Readonly<Record<string, MascotVariantChoice>> = mascotVariants): string | null {
   for (const id in table) if (table[id].unlockRound === round) return id;
   return null;
 }

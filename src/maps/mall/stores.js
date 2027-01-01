@@ -1,6 +1,6 @@
 // =============================================================================
 // STORES: the four Food Court shops as real walk-in rooms, each selling one gun attachment slot at a counter
-// with a zombie clerk (config/upgrades.js attachments). A store is DATA (LAYOUT.stores in mall.js); this module
+// with a zombie clerk (config/upgrades.ts attachments). A store is DATA (LAYOUT.stores in mall.js); this module
 // turns each entry into geometry, a themed interior, the counter's buy spots and a zombie spawn inside it.
 //
 //   store: { id, name, slot, side 'south'|'north', from, to (x range), depth, doorWidth, theme,
@@ -25,7 +25,7 @@
 import * as THREE from 'three';
 import { makeTileTexture } from '../../world/textures.js';
 import { atmosphere } from '../../config/environment.js';
-import { upgrades } from '../../config/upgrades.js';
+import { upgrades } from '../../config/upgrades.ts';
 import { storeFacades } from './storeFacades.js';
 
 const WALL_H = 4.5; // store walls

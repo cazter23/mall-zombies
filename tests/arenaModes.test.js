@@ -7,9 +7,9 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { arenas, ARENA_IDS } from '../src/config/arenas.js';
 import { featuresOf } from '../src/game/features/index.js';
 import * as THREE from 'three';
-import { createNavigation } from '../src/zombies/navigation.js';
+import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
-import { overlapsSolid } from '../src/world/collision.js';
+import { overlapsSolid } from '../src/world/collision.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { clawMachine as clawCfg } from '../src/config/clawMachine.js';
 
@@ -374,10 +374,10 @@ test('Lot Full: Kiosk Kevin opens at his parking site', (t) => {
   assert.equal(kiosk.site.id, kiosk.sites[0].id, 'a whole-mall run starts him at the first site again');
 });
 
-// --- Best rounds (game/careerStats.js) -------------------------------------------------------------------------------------
+// --- Best rounds (game/careerStats.ts) -------------------------------------------------------------------------------------
 
 test('an arena death files its best round under its arena, counts in the totals, and leaves the whole mall\'s bests alone', async (t) => {
-  const { createCareerStats } = await import('../src/game/careerStats.js');
+  const { createCareerStats } = await import('../src/game/careerStats.ts');
   const storage = memoryStorage();
   const career = createCareerStats({ storage });
   const run = game(t);

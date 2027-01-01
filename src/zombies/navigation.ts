@@ -26,7 +26,103 @@
 
 import { zombieNav } from '../config/zombies.ts';
 import { perf } from '../config/performance.js';
-import { colliderSignature } from '../world/collision.js';
+import { colliderSignature } from '../world/collision.ts';
+import type { ColliderList } from '../player/vault.ts';
+
+/** A body size for the navigation grid. */
+export interface NavigationAgent {
+  radius: number;
+  height: number;
+}
+
+/** A world point with an optional floor height (the ground floor when omitted). */
+export interface NavigationPoint {
+  x: number;
+  y?: number;
+  z: number;
+}
+
+/** A 2D direction/point written or read by the navigation queries. */
+export interface NavigationPoint2 {
+  x: number;
+  z: number;
+}
+
+/** A 3D point on a floor. */
+export interface NavigationPoint3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** A ramp surface profile: [distance along the ramp, surface height] points. */
+export type NavigationProfile = readonly (readonly [number, number])[];
+
+/** One end of a ramp/stair link between floors. */
+export interface NavigationLinkEnd {
+  x: number;
+  z: number;
+  floor: number;
+}
+
+/** A ramp or stair link between two floors (provided by the map). */
+export interface NavigationLink {
+  id?: string;
+  lower: NavigationLinkEnd;
+  upper: NavigationLinkEnd;
+  halfWidth: number;
+  profile?: NavigationProfile;
+}
+
+/** A link with its end-cell indices and height difference resolved by the grid. */
+export interface ResolvedNavigationLink extends NavigationLink {
+  lowerCell: number;
+  upperCell: number;
+  dy: number;
+}
+
+/** One flow-field edge across a ramp/stair link. */
+export interface NavigationLinkEdge {
+  to: number;
+  cost: number;
+  link: ResolvedNavigationLink;
+}
+
+/** Options for createNavigation. */
+export interface NavigationOptions {
+  floors?: readonly number[];
+  links?: readonly NavigationLink[];
+  queue?: 'buckets' | 'heap';
+}
+
+/** Options for directionTo. */
+export interface NavigationDirectionOptions {
+  laneOffset?: number;
+  laneFade?: number;
+  lookAhead?: number;
+}
+
+/** Options for directionAway. */
+export interface NavigationAwayOptions {
+  lookAhead?: number;
+}
+
+/** The flow-field navigation API returned by createNavigation. */
+export interface NavigationController {
+  floors: readonly number[];
+  layerOf(y?: number): number;
+  rampAt(x: number, y: number, z: number): ResolvedNavigationLink | null;
+  update(dt: number, target: NavigationPoint): void;
+  computeNow(target: NavigationPoint): void;
+  markDirty(): void;
+  distanceToTarget(x: number, z: number, y?: number): number;
+  directionTo(from: NavigationPoint, target: NavigationPoint, out: NavigationPoint2, options?: NavigationDirectionOptions): boolean;
+  directionAway(from: NavigationPoint, out: NavigationPoint2, options?: NavigationAwayOptions): boolean;
+  isWalkableAt(x: number, z: number, y?: number): boolean;
+  clearLine(x0: number, z0: number, x1: number, z1: number, y?: number): boolean;
+  reachablePoints(y: number): NavigationPoint3[];
+  pathTo(from: NavigationPoint3, to: NavigationPoint3): NavigationPoint3[] | null;
+}
 
 const SQRT2 = Math.SQRT2;
 // 8 neighbours, as three flat lists read by index (neighbour n = column step, row step, cost). Flat on purpose: the flow
@@ -42,12 +138,16 @@ const LANE_FRACTIONS = [1, 0.5];
 
 /**
  * @param colliders  the shared world collider list (Box3s); rebuilt automatically when it changes
- *                   (any add/remove marked with world/collision.js markCollidersChanged). The grid
+ *                   (any add/remove marked with world/collision.ts markCollidersChanged). The grid
  *                   covers every collider's footprint, so a bigger map needs no settings here.
  * @param agent      { radius, height } of the zombies using this grid
  * @param options    floors, links (the map's navigation), and queue: 'buckets' (default) | 'heap' (the reference, tests only)
  */
-export function createNavigation(colliders, agent, { floors = [0], links = [], queue = 'buckets' } = {}) {
+export function createNavigation(
+  colliders: ColliderList,
+  agent: NavigationAgent,
+  { floors = [0], links = [], queue = 'buckets' }: NavigationOptions = {},
+): NavigationController {
   const useHeap = queue === 'heap'; // (the old queue, for the test that compares the two)
   const cs = zombieNav.cellSize;
   const layers = floors.length;
@@ -62,14 +162,14 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   let dist = new Float32Array(0);
   let workDist = new Float32Array(0); // double-buffered field being flooded incrementally (swapped into dist on completion)
   let spreadFrom = new Float32Array(0); // computeField's own notes: the distance each cell last spread to its neighbours at
-  let linkEdges = new Map(); // global cell index -> [{ to, cost (cells), link }]
+  let linkEdges: Map<number, NavigationLinkEdge[]> = new Map(); // global cell index -> [{ to, cost (cells), link }]
   let hasLink = new Uint8Array(0); // 1 = this cell has an entry in linkEdges (a typed flag is cheaper to ask than the Map)
   // Which of a cell's 8 neighbours the field may step to (bit n = NEIGHBOR n: on the grid, walkable, and not cutting a
   // corner diagonally past a blocked cell). Worked out once per grid, so the field's inner loop asks one number per cell.
   let openTo = new Uint8Array(0);
   const neighborOffset = new Int32Array(NEIGHBOR_COUNT); // neighbour n's index, from a cell's own (same layer)
-  let linkList = []; // links with their end cells resolved (see build)
-  let builtForSignature = null; // colliderSignature() the grid was built for
+  let linkList: ResolvedNavigationLink[] = []; // links with their end cells resolved (see build)
+  let builtForSignature: string | null = null; // colliderSignature() the grid was built for
   let refreshTimer = 0;
   let hasField = false;
   // Where the player stood when the field was last drawn (NaN = never, or the grid was rebuilt since): standing on
@@ -92,7 +192,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   // Does a solid box stand between (x0,z0) and (x1,z1), anywhere between heights yLow and yHigh?
   // A real physical check against the colliders (the grid alone can't see walls thinner than a cell).
   // (Written out per axis, with no temporary arrays: the field's seeding and bestCellNear call this for every box.)
-  function wallBetween(x0, z0, x1, z1, yLow, yHigh) {
+  function wallBetween(x0: number, z0: number, x1: number, z1: number, yLow: number, yHigh: number): boolean {
     const dx = x1 - x0;
     const dz = z1 - z0;
     for (let n = 0; n < colliders.length; n++) {
@@ -129,7 +229,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
 
   // --- Grid building ---------------------------------------------------------
 
-  function build() {
+  function build(): void {
     const n = colliders.length;
     builtForSignature = colliderSignature(colliders);
     if (n === 0) return;
@@ -200,10 +300,12 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
       const dy = floors[link.upper.floor] - floors[link.lower.floor];
       const lengthMeters = Math.hypot(link.upper.x - link.lower.x, link.upper.z - link.lower.z, dy);
       const cost = (lengthMeters / cs) * (1 + (zombieNav.linkPenalty ?? 0));
-      const resolved = { ...link, lowerCell, upperCell, dy };
-      for (const [from, to] of [[lowerCell, upperCell], [upperCell, lowerCell]]) {
-        if (!linkEdges.has(from)) linkEdges.set(from, []);
-        linkEdges.get(from).push({ to, cost, link: resolved });
+      const resolved: ResolvedNavigationLink = { ...link, lowerCell, upperCell, dy };
+      const transitions: [number, number][] = [[lowerCell, upperCell], [upperCell, lowerCell]];
+      for (const [from, to] of transitions) {
+        let edges = linkEdges.get(from);
+        if (!edges) { edges = []; linkEdges.set(from, edges); }
+        edges.push({ to, cost, link: resolved });
         hasLink[from] = 1;
       }
       return resolved;
@@ -234,7 +336,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   }
 
   // Calls fn(index) for every cell whose CENTER lies inside the rectangle.
-  function forCellsIn(x0, z0, x1, z1, fn) {
+  function forCellsIn(x0: number, z0: number, x1: number, z1: number, fn: (index: number) => void): void {
     const c0 = Math.max(0, Math.ceil((x0 - minX) / cs - 0.5));
     const c1 = Math.min(cols - 1, Math.floor((x1 - minX) / cs - 0.5));
     const r0 = Math.max(0, Math.ceil((z0 - minZ) / cs - 0.5));
@@ -243,23 +345,23 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   }
 
   // The global index of the cell at (x, z) on `layer` (no bounds check: link ends are inside the grid).
-  const cellIndex = (layer, x, z) => layer * cells + rowOf(z) * cols + colOf(x);
-  const colOf = (x) => Math.floor((x - minX) / cs);
-  const rowOf = (z) => Math.floor((z - minZ) / cs);
-  const inside = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows;
-  const centerX = (c) => minX + (c + 0.5) * cs;
-  const centerZ = (r) => minZ + (r + 0.5) * cs;
+  const colOf = (x: number): number => Math.floor((x - minX) / cs);
+  const rowOf = (z: number): number => Math.floor((z - minZ) / cs);
+  const cellIndex = (layer: number, x: number, z: number): number => layer * cells + rowOf(z) * cols + colOf(x);
+  const inside = (c: number, r: number): boolean => c >= 0 && r >= 0 && c < cols && r < rows;
+  const centerX = (c: number): number => minX + (c + 0.5) * cs;
+  const centerZ = (r: number): number => minZ + (r + 0.5) * cs;
 
   // Which floor is something at height y standing on? The highest floor level at or below it (a little slack
   // for a jump or a step), else the lowest.
-  function layerOf(y = 0) {
+  function layerOf(y = 0): number {
     let best = 0;
     for (let l = 1; l < layers; l++) if (floors[l] <= y + rampTolerance && floors[l] > floors[best]) best = l;
     return best;
   }
 
   // The link whose ramp this mover is ON (inside its footprint and within rampTolerance of its surface), or null.
-  function rampAt(x, y, z) {
+  function rampAt(x: number, y: number, z: number): ResolvedNavigationLink | null {
     for (const link of linkList) {
       const ax = link.lower.x;
       const az = link.lower.z;
@@ -277,7 +379,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     return null;
   }
 
-  function isWalkableAt(x, z, y = 0) {
+  function isWalkableAt(x: number, z: number, y = 0): boolean {
     const c = colOf(x);
     const r = rowOf(z);
     return inside(c, r) && walkable[layerOf(y) * cells + r * cols + c] === 1;
@@ -298,7 +400,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   let entryNext = new Int32Array(4096);
   let entryCount = 0;
   let topBucket = -1; // the highest bucket used so far
-  function queueCell(i) {
+  function queueCell(i: number): void {
     const b = Math.floor(workDist[i]);
     if (b >= bucketHead.length) {
       const bigger = new Int32Array(Math.max(bucketHead.length * 2, b + 1)).fill(-1);
@@ -323,7 +425,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   // REFERENCE the test compares against (createNavigation(..., { queue: 'heap' })); the game never uses it.
   let heap = new Int32Array(1024);
   let heapSize = 0;
-  function heapPush(i) {
+  function heapPush(i: number): void {
     if (heapSize === heap.length) {
       const bigger = new Int32Array(heap.length * 2);
       bigger.set(heap);
@@ -340,7 +442,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
       k = p;
     }
   }
-  function heapPop() {
+  function heapPop(): number {
     const top = heap[0];
     const last = heap[--heapSize];
     if (heapSize > 0) {
@@ -362,7 +464,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     return top;
   }
 
-  function recordFieldOrigin(tx, ty, tz, onRamp) {
+  function recordFieldOrigin(tx: number, ty: number, tz: number, onRamp: boolean): void {
     fieldX = tx;
     fieldY = ty;
     fieldZ = tz;
@@ -372,7 +474,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     fieldOnRamp = onRamp;
   }
 
-  function seedFlood(target, pocket = false) {
+  function seedFlood(target: NavigationPoint, pocket = false): boolean {
     workDist.fill(Infinity);
     heapSize = 0;
     bucketHead.fill(-1);
@@ -393,7 +495,8 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     floodOnRamp = !!onRamp;
     let seeded = false;
     if (onRamp) {
-      for (const [cell, end] of [[onRamp.lowerCell, onRamp.lower], [onRamp.upperCell, onRamp.upper]]) {
+      const rampEnds: [number, NavigationLinkEnd][] = [[onRamp.lowerCell, onRamp.lower], [onRamp.upperCell, onRamp.upper]];
+      for (const [cell, end] of rampEnds) {
         workDist[cell] = Math.hypot(end.x - target.x, end.z - target.z) / cs;
         push(cell);
         seeded = true;
@@ -409,7 +512,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
       // bench, a table, a kerb). Without a seed there is no field at all: every zombie in the mall stands still and no spawn
       // marker has a route, so the wave stops. Then the nearest cells within playerFallbackRadius count, wall between or not:
       // the horde comes as close as it can and the round goes on. (`pocket`: straight to that pass, see the end.)
-      const passes = pocket ? [[zombieNav.playerFallbackRadius, false]]
+      const passes: (readonly [number, boolean])[] = pocket ? [[zombieNav.playerFallbackRadius, false]]
         : [[zombieNav.playerSearchRadius, true], [zombieNav.playerFallbackRadius, false]];
       for (const [reach, clearOnly] of passes) {
         if (seeded) break;
@@ -442,7 +545,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     return true;
   }
 
-  function stepFlood(maxExpansions) {
+  function stepFlood(maxExpansions: number): boolean {
     if (!floodActive) return true;
     const push = useHeap ? heapPush : queueCell;
     const wallPenalty = zombieNav.wallPenalty;
@@ -450,7 +553,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     for (;;) {
       if (expanded >= maxExpansions) return false;
       // The next cell to spread: the nearest in the heap, or the next entry of the lowest bucket that has any.
-      let i;
+      let i: number;
       if (useHeap) {
         if (heapSize === 0) break;
         i = heapPop();
@@ -482,12 +585,14 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
       }
       if (hasLink[i]) { // a ramp to another floor
         const edges = linkEdges.get(i);
-        for (let e = 0; e < edges.length; e++) {
-          const edge = edges[e];
-          const nd = d + edge.cost;
-          if (nd < workDist[edge.to]) {
-            workDist[edge.to] = nd;
-            push(edge.to);
+        if (edges) {
+          for (let e = 0; e < edges.length; e++) {
+            const edge = edges[e];
+            const nd = d + edge.cost;
+            if (nd < workDist[edge.to]) {
+              workDist[edge.to] = nd;
+              push(edge.to);
+            }
           }
         }
       }
@@ -508,7 +613,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     return true;
   }
 
-  function computeField(target, pocket = false) {
+  function computeField(target: NavigationPoint, pocket = false): void {
     if (seedFlood(target, pocket)) stepFlood(Infinity);
   }
 
@@ -516,7 +621,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
 
   // Is the straight line from (x0,z0) to (x1,z1) walkable (on the floor at height y)? Ignores the first stretch,
   // because a zombie pressed against a wall can stand in a "blocked" (padded) cell.
-  function clearLine(x0, z0, x1, z1, y = 0) {
+  function clearLine(x0: number, z0: number, x1: number, z1: number, y = 0): boolean {
     const dx = x1 - x0;
     const dz = z1 - z0;
     const length = Math.hypot(dx, dz);
@@ -531,7 +636,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   // one is padding next to a wall (or unreachable), the best cell in the nearest ring around it.
   // Rings grow outward one at a time, and a cell only counts if no wall stands between it and
   // (x, z), so we never pick a cell on the far side of a thin wall.
-  function bestCellNear(x, z, layer = 0) {
+  function bestCellNear(x: number, z: number, layer = 0): number {
     const base = layer * cells;
     const c = colOf(x);
     const r = rowOf(z);
@@ -560,8 +665,8 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
   }
 
   // Cell index -> its position on the map.
-  const cellX = (i) => centerX((i % cells) % cols);
-  const cellZ = (i) => centerZ(Math.floor((i % cells) / cols));
+  const cellX = (i: number): number => centerX((i % cells) % cols);
+  const cellZ = (i: number): number => centerZ(Math.floor((i % cells) / cols));
 
   return {
     floors,
@@ -570,7 +675,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
 
     // Fixed-tick update: rebuild the grid if colliders changed (e.g. a shutter opened),
     // and refresh the field toward the player a few times a second (time-sliced across ticks on normal 60 Hz steps).
-    update(dt, target) {
+    update(dt: number, target: NavigationPoint): void {
       let rebuilt = false;
       if (colliderSignature(colliders) !== builtForSignature) {
         build();
@@ -611,7 +716,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     },
 
     // Synchronous refresh for callers/tests that want a completed field immediately.
-    computeNow(target) {
+    computeNow(target: NavigationPoint): void {
       if (colliderSignature(colliders) !== builtForSignature) build();
       floodActive = false;
       computeField(target);
@@ -619,13 +724,13 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
     },
 
     // Force a rebuild next tick (normally not needed: colliderSignature() catches every marked change).
-    markDirty() {
+    markDirty(): void {
       builtForSignature = null;
     },
 
     // Route cost in meter-scaled units (includes wall penalties), or Infinity if unreachable.
     // `y` = the height of the floor the point is on (default: the ground floor).
-    distanceToTarget(x, z, y = 0) {
+    distanceToTarget(x: number, z: number, y = 0): number {
       if (!hasField) return Infinity;
       const ramp = rampAt(x, y, z);
       if (ramp) return Math.min(dist[ramp.lowerCell], dist[ramp.upperCell]) * cs;
@@ -641,7 +746,12 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
      * opts.laneFade:   0..1 how much of that offset to use (fades out near the player);
      * opts.lookAhead:  how many cells down the route to look (each zombie its own).
      */
-    directionTo(from, target, out, { laneOffset = 0, laneFade = 1, lookAhead = 6 } = {}) {
+    directionTo(
+      from: NavigationPoint,
+      target: NavigationPoint,
+      out: NavigationPoint2,
+      { laneOffset = 0, laneFade = 1, lookAhead = 6 }: NavigationDirectionOptions = {},
+    ): boolean {
       if (!hasField) return false;
       const offset = laneOffset * laneFade;
       const fy = from.y ?? 0;
@@ -744,7 +854,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
      * (x, z) into `out` and returns true, or false when there is nowhere further to go (cornered in a dead end) or no field.
      * On a ramp it heads for the ramp's end further from the player. Used by the Shoplifter's getaway (game/shoplifting.js).
      */
-    directionAway(from, out, { lookAhead = 4 } = {}) {
+    directionAway(from: NavigationPoint, out: NavigationPoint2, { lookAhead = 4 }: NavigationAwayOptions = {}): boolean {
       if (!hasField) return false;
       const fy = from.y ?? 0;
       const ramp = rampAt(from.x, fy, from.z);
@@ -792,25 +902,26 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
 
     // Independent spot-to-spot routes for filming bosses. Never replaces the
     // shared player flow field used by the horde.
-    reachablePoints(y) {
-      const result=[];
+    reachablePoints(y: number): NavigationPoint3[] {
+      const result: NavigationPoint3[]=[];
       const layer=layerOf(y), base=layer*cells;
       for (let i=base;i<base+cells;i++) if (hasField && walkable[i] && dist[i]<Infinity) {
         result.push({x:cellX(i),y:floors[layer],z:cellZ(i)});
       }
       return result;
     },
-    pathTo(from,to) {
+    pathTo(from: NavigationPoint3, to: NavigationPoint3): NavigationPoint3[] | null {
       if (!hasField) return null;
       const start=bestCellNear(from.x,from.z,layerOf(from.y));
+      if (!inside(colOf(to.x), rowOf(to.z))) return null;
       const goal=cellIndex(layerOf(to.y),to.x,to.z);
       if (start<0 || goal<0 || !walkable[goal] || dist[goal]===Infinity) return null;
       const previous=new Int32Array(walkable.length).fill(-1);
-      const queue=[start]; previous[start]=start;
+      const queue: number[]=[start]; previous[start]=start;
       for (let cursor=0;cursor<queue.length && previous[goal]===-1;cursor++) {
         const i=queue[cursor], base=Math.floor(i/cells)*cells, local=i-base;
         const c=local%cols,r=Math.floor(local/cols);
-        const visit=ni=>{ if (previous[ni]===-1 && walkable[ni]) { previous[ni]=i; queue.push(ni); } };
+        const visit=(ni: number): void =>{ if (previous[ni]===-1 && walkable[ni]) { previous[ni]=i; queue.push(ni); } };
         for (let n=0;n<NEIGHBOR_COUNT;n++) {
           const dc=NEIGHBOR_DC[n],dr=NEIGHBOR_DR[n],nc=c+dc,nr=r+dr;
           if (!inside(nc,nr)) continue;
@@ -820,17 +931,19 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
         for (const edge of linkEdges.get(i)??[]) visit(edge.to);
       }
       if (previous[goal]===-1) return null;
-      const indices=[];
+      const indices: number[]=[];
       for (let i=goal;;i=previous[i]) { indices.push(i); if (i===start) break; }
       indices.reverse();
-      const path=[];
+      const path: NavigationPoint3[]=[];
       for (let k=0;k<indices.length;k++) {
         const i=indices[k],last=indices[k-1];
         if (last!==undefined && Math.floor(last/cells)!==Math.floor(i/cells)) {
-          const edge=linkEdges.get(last).find(e=>e.to===i);
-          const lower=edge.link.lowerCell===last;
-          const a=lower?edge.link.lower:edge.link.upper,b=lower?edge.link.upper:edge.link.lower;
-          path.push({x:a.x,y:floors[a.floor],z:a.z},{x:b.x,y:floors[b.floor],z:b.z});
+          const edge=linkEdges.get(last)?.find(e=>e.to===i);
+          if (edge) {
+            const lower=edge.link.lowerCell===last;
+            const a=lower?edge.link.lower:edge.link.upper,b=lower?edge.link.upper:edge.link.lower;
+            path.push({x:a.x,y:floors[a.floor],z:a.z},{x:b.x,y:floors[b.floor],z:b.z});
+          }
         }
         path.push({x:cellX(i),y:floors[Math.floor(i/cells)],z:cellZ(i)});
       }
@@ -840,7 +953,7 @@ export function createNavigation(colliders, agent, { floors = [0], links = [], q
 }
 
 // Height along a surface profile [[s, y], ...] (linear between points; clamped at the ends).
-function profileHeight(points, s) {
+function profileHeight(points: NavigationProfile, s: number): number {
   if (s <= points[0][0]) return points[0][1];
   for (let i = 1; i < points.length; i++) {
     if (s <= points[i][0]) {
@@ -852,7 +965,7 @@ function profileHeight(points, s) {
   return points[points.length - 1][1];
 }
 
-function setDir(out, dx, dz) {
+function setDir(out: NavigationPoint2, dx: number, dz: number): boolean {
   const length = Math.hypot(dx, dz);
   if (length < 1e-6) return false;
   out.x = dx / length;

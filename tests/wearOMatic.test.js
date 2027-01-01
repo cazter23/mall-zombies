@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { economy } from '../src/config/economy.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { arenas } from '../src/config/arenas.js';
 import { wardrobeItems, wardrobeSlots } from '../src/config/wardrobe.js';
 import { featuresOf } from '../src/game/features/index.js';

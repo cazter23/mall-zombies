@@ -28,11 +28,11 @@ test('a stuck network or a failed font never stops the game starting', async () 
 test('the page boots through the wait, and the fonts come from the local bundle, not a font host', () => {
   const html = readFileSync('index.html', 'utf8');
   const splash = html.indexOf('src="/src/boot.js"');
-  assert.ok(splash >= 0 && splash < html.indexOf('src="/src/main.js"'));
+  assert.ok(splash >= 0 && splash < html.indexOf('src="/src/main.ts"'));
   assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(html), 'index.html must not load fonts from the network');
   const boot = readFileSync('src/boot.js', 'utf8');
   assert.ok(boot.includes("./fonts/fonts.css"));
-  const main = readFileSync('src/main.js', 'utf8');
+  const main = readFileSync('src/main.ts', 'utf8');
   const wait = main.indexOf('await waitForFonts(document, fonts)');
   assert.ok(wait >= 0 && wait < main.indexOf('new THREE.WebGLRenderer'), 'pause before startup even when main is inlined');
   assert.ok(fonts.canvas.length > 0);

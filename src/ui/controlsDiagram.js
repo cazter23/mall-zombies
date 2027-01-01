@@ -4,7 +4,7 @@
 // placed AROUND the drawing and an elbow line (drawn on top) to its key/button.
 // No image files: it is all shapes.
 //
-// What gets labelled comes from `controlsHelp` (config/controls.js): each entry's
+// What gets labelled comes from `controlsHelp` (config/controls.ts): each entry's
 // `anchors` are ids of parts drawn here (key names like 'W', 'Space', or 'mouse',
 // 'lmb', 'ls', 'rt'...). The FIRST anchor is the one the label's line goes to; all
 // of them are tinted in the label's color.

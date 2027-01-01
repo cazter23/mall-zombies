@@ -22,7 +22,7 @@
 import { kiosk } from '../src/config/kiosk.js';
 import { economy, zombieHealthFor, zombieHealthForRound } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { equipmentPower, blastFalloff } from '../src/game/equipment/equipmentDamage.js';
 import { sustainedDps } from './balance.js';
 

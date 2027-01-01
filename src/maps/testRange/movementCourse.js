@@ -1,9 +1,9 @@
 // =============================================================================
 // THE MOVEMENT COURSE'S NEW STATIONS (debug mode: built into the test range by testRange.js). Today's moves at today's numbers
-// (config/feel.js vault, fall, movement; the "anything standable" rule in CLAUDE.md), each with a sign:
+// (config/feel.ts vault, fall, movement; the "anything standable" rule in CLAUDE.md), each with a sign:
 //   VAULT ROW    counters 0.9, 1.0 and 1.1 m high that vault (feel.vault.maxHeight), then 1.2 m (too high) and a 1.6 m deep one
 //                (too deep: feel.vault.maxDepth) that don't, in a row you run straight through
-//   RAMP         a slope (a ramp surface, world/collision.js) up to a flat LANDING at 3 m, then on to a BALCONY at 6.3 m, the mall's
+//   RAMP         a slope (a ramp surface, world/collision.ts) up to a flat LANDING at 3 m, then on to a BALCONY at 6.3 m, the mall's
 //                upper floor. Both have balcony rails (`ledge`: a jump at one climbs over and drops you): off the landing is the
 //                free drop (feel.fall.safeDrop), off the balcony the real upper-floor drop (~40 damage)
 //   REACH RULE   a 0.95 m counter between a 2.0 m block (a jump from the counter reaches its top: never allowed in the mall) and a
@@ -14,8 +14,8 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { addRamp } from '../../world/collision.js';
-import { feel } from '../../config/feel.js';
+import { addRamp } from '../../world/collision.ts';
+import { feel } from '../../config/feel.ts';
 
 export const COURSE = {
   vaultRow: { x0: -3, x1: 3, depth: 0.6, rows: [

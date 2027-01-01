@@ -10,7 +10,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import type { InputController } from '../core/input.ts';
 import type { PlayerStats } from '../player/stats.ts';
 import type { WeaponAds, WeaponDefinition, WeaponSpread } from './gunStats.ts';

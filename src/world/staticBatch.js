@@ -338,6 +338,10 @@ function atlasStaticPrints(root) {
   }
 }
 
+/**
+ * @param {unknown} root
+ * @param {{ cellSize?: number; upperY?: number; shade?: { strength: number; fade: number; minHeight?: number; floors: readonly number[] } | null }} [options]
+ */
 export function batchStatic(root, { cellSize = 12, upperY = 6, shade = null } = {}) {
   atlasStaticPrints(root);
   root.updateWorldMatrix(true, true);

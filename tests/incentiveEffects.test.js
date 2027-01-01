@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { powerUps } from '../src/config/powerUps.js';
+import { powerUps } from '../src/config/powerUps.ts';
 import { weapons, melee as meleeWeapons } from '../src/config/weapons.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { createIncentiveHud } from '../src/ui/incentiveHud.js';

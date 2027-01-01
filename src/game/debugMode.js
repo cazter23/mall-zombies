@@ -5,7 +5,7 @@
 //   debugModeOn({ dev, search, saved }) -> true | false
 //     dev     true on the dev server (import.meta.env.DEV)
 //     search  the address's query string ('?debug')
-//     saved   the saved 'debugMode' setting (game/settings.js readSavedSetting)
+//     saved   the saved 'debugMode' setting (game/settings.ts readSavedSetting)
 // =============================================================================
 import { debug } from '../config/debug.js';
 

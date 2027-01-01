@@ -1,6 +1,6 @@
 // =============================================================================
 // ATTACHMENT COUNTER (map feature kind 'attachmentCounter'): one attachment on a store's counter
-// (config/upgrades.js). Hold the interact button in front of it to fit it to the gun in your hand, price from
+// (config/upgrades.ts). Hold the interact button in front of it to fit it to the gun in your hand, price from
 // g.pricing ('attachment'). First purchase unlocks free refits across compatible guns for the run.
 // Replaces the gun's current slot. No prompt while its area is
 // closed, while switching/reloading/bursting/charging, if already fitted, or if ineffective (the Extended
@@ -9,9 +9,9 @@
 // feature: { kind: 'attachmentCounter', name, zone, attachment (id), position (the buy spot), normal }
 // =============================================================================
 
-import { upgrades } from '../../config/upgrades.js';
+import { upgrades } from '../../config/upgrades.ts';
 import { attachmentById, attachmentFits, attachmentLines, attachmentsOf, withAttachment } from '../../weapons/upgrades.ts';
-import { gunBusyReason } from '../interactions.js';
+import { gunBusyReason } from '../interactions.ts';
 
 const inventories = new WeakMap();
 function inventoryFor(gun) {
@@ -21,7 +21,7 @@ function inventoryFor(gun) {
 export const ownsAttachment = (gun, id) => inventoryFor(gun).has(id);
 /** Count an attachment as owned for the run (free refits), as if bought here: GRAB-A-GUN's Refurbished prizes. */
 export const unlockAttachment = (gun, id) => { inventoryFor(gun).add(id); };
-/** Save & Quit (game/saveGame.js): the attachments owned this run, as a list. */
+/** Save & Quit (game/saveGame.ts): the attachments owned this run, as a list. */
 export const ownedAttachments = (gun) => [...inventoryFor(gun)];
 
 export function buildAttachmentCounter(spot, { map, gun, pricing, interactions }) {

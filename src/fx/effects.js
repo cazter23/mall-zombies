@@ -11,12 +11,12 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { mascotFoamColors } from '../config/zombies.ts';
 import { makePoolTexture } from '../world/textures.js';
 import { makeSoftFootprint } from '../world/atmosphereTextures.js';
-import { rampHeightAt } from '../world/collision.js';
-import { boxesAtXZ } from '../world/colliderGrid.js';
+import { rampHeightAt } from '../world/collision.ts';
+import { boxesAtXZ } from '../world/colliderGrid.ts';
 import { createImpactMarks } from './impactMarks.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -44,6 +44,10 @@ const FLASH_FRAG = /* glsl */ `
   }
 `;
 
+/**
+ * @param {unknown} scene
+ * @param {{ surfaces?: unknown[]; colliders?: unknown[] }} [options]
+ */
 export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   const fx = feel.effects;
 
@@ -348,6 +352,13 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
 
     // Colored splatter when a shot hits something squishy. `flesh: true` = a zombie's body: it follows the Splatter
     // setting (see the header). Without it (dust, spawn puffs) the colors are used as given.
+    /**
+     * @param {unknown} point
+     * @param {unknown} normal
+     * @param {readonly number[] | undefined} colors
+     * @param {number} [count]
+     * @param {{ flesh?: boolean; speedScale?: number; direction?: { x: number; y: number; z: number } | null }} [options]
+     */
     splat(point, normal, colors, count, { flesh = false, speedScale = 1, direction = null } = {}) {
       const speed = fx.splatSpeed * speedScale;
       // Gun and melee impacts carry the shootable's palette. Foam keeps its

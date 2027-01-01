@@ -22,7 +22,76 @@
 //   recoil        camera kick + gun-model kick
 // =============================================================================
 
-export const upgrades = {
+/** One player-facing line of an upgrade (config/effectWords.js). */
+export interface UpgradeLine {
+  effect?: string;
+  text: string;
+  good?: boolean;
+}
+
+/** Effect multipliers by effect name (effects blocks). */
+export type UpgradeEffects = Record<string, number>;
+
+/** One Extended Warranty tier. */
+export interface UpgradeTier {
+  id: string;
+  name: string;
+  color: number;
+  job?: string;
+  effects: UpgradeEffects;
+  lines: UpgradeLine[];
+  holdsUntilRound?: number;
+  claim?: boolean;
+}
+
+/** The Warranty Renewal block. */
+export interface UpgradeRenewals {
+  max: number;
+  effects: UpgradeEffects;
+  color: number;
+  lines: UpgradeLine[];
+}
+
+/** Falloff added by an attachment to a gun that has none. */
+export interface UpgradeFalloffIfNone {
+  start: number;
+  end: number;
+  minMultiplier: number;
+}
+
+/** One store attachment. */
+export interface UpgradeAttachment {
+  slot: string;
+  name: string;
+  effects: UpgradeEffects;
+  lines: UpgradeLine[];
+  disallowBlast?: boolean;
+  falloffIfNone?: UpgradeFalloffIfNone;
+}
+
+/** One attachment slot. */
+export interface UpgradeAttachmentSlot {
+  name: string;
+  store: string;
+}
+
+/** Extended Warranty claim PA lines. */
+export interface UpgradeClaimPaConfig {
+  kicker: string;
+  lines: string[];
+}
+
+/** The upgrade config shape. */
+export interface UpgradeConfig {
+  tiers: UpgradeTier[];
+  renewals: UpgradeRenewals;
+  transfer: { feeFraction: number };
+  claimPa: UpgradeClaimPaConfig;
+  attachmentSlots: Record<string, UpgradeAttachmentSlot>;
+  attachments: Record<string, UpgradeAttachment>;
+}
+
+export const upgrades: UpgradeConfig = {
   // EXTENDED WARRANTY: bought one tier at a time at the Customer Service desk, for the gun in your hand. The SUPPORT upgrade: a Build-A-Blaster build
   // (config/workshop.js qualities) is the big one, so a warranty keeps any gun relevant and stacks with a build.
   // Each tier lets a gun kill in the same number of shots as a plain gun does at round 8, up to

@@ -1160,7 +1160,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   }
 }
 
-/* Save & Quit (game/saveGame.js): Continue on the title, Save & quit on the pause card. */
+/* Save & Quit (game/saveGame.ts): Continue on the title, Save & quit on the pause card. */
 .menu-btn[hidden],
 .paper-note[hidden] {
   display: none;

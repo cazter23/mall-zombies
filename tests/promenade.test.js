@@ -6,8 +6,8 @@ import { LAYOUT } from '../src/maps/mall/mall.js';
 import { createMapKit } from '../src/world/mapKit.js';
 import { createMallProps } from '../src/maps/mall/props.js';
 import { buildLevelTwo } from '../src/maps/mall/levelTwo.js';
-import { markCollidersChanged, overlapsSolid } from '../src/world/collision.js';
-import { feel } from '../src/config/feel.js';
+import { markCollidersChanged, overlapsSolid } from '../src/world/collision.ts';
+import { feel } from '../src/config/feel.ts';
 import { seededRandom } from '../src/world/textures.js';
 
 const Y = LAYOUT.hallway.height + .3;

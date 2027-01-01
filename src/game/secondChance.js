@@ -12,7 +12,7 @@
 // Announces 'secondChance' { status } (game/events.js) on every change; the HUD tag and the PA line are listeners in createGame.
 // =============================================================================
 
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 
 export function createSecondChance({ health, zombies, player, events }) {
   let status = 'available';
@@ -41,7 +41,7 @@ export function createSecondChance({ health, zombies, player, events }) {
       return true;
     },
 
-    // Save & Quit (game/saveGame.js): held / used carry over (the 'secondChance' event redraws the HUD tag).
+    // Save & Quit (game/saveGame.ts): held / used carry over (the 'secondChance' event redraws the HUD tag).
     serialize() {
       return { status };
     },

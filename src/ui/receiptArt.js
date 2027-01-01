@@ -1,13 +1,13 @@
 // =============================================================================
 // RECEIPT ART: what the SHIFT COMPLETE receipt gains over the death receipt (ui/screens.js fills it; styles in
-// ui/receiptArt.css; words in config/closingTime.js receipt.art).
+// ui/receiptArt.css; words in config/closingTime.ts receipt.art).
 //   receiptArtHtml()           the printed picture: Skylar's van leaving the lot into a striped sunset, drawn in one ink
 //                              colour (currentColor) and the paper's colour, as a thermal printer would
 //   returnSlipHtml()           the return slip for the Last Customer
-//   overtimeCouponHtml(terms)  the coupon stating overtime's terms (config/closingTime.js overtime), while the choice is open
+//   overtimeCouponHtml(terms)  the coupon stating overtime's terms (config/closingTime.ts overtime), while the choice is open
 // =============================================================================
 
-import { closingTime } from '../config/closingTime.js';
+import { closingTime } from '../config/closingTime.ts';
 import { bossRush } from '../config/bossRush.ts';
 
 const words = closingTime.receipt.art;

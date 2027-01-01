@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 
 const H = LAYOUT.hallway;
 const L2 = LAYOUT.level2;
@@ -275,7 +275,7 @@ test('contact shadows sit on the escalator surface under a zombie riding it, and
     return at.setFromMatrixPosition(matrix).y;
   };
   const ramp = g.map.escalator.ramp;
-  const { rampHeightAt } = await import('../src/world/collision.js');
+  const { rampHeightAt } = await import('../src/world/collision.ts');
   const surface = rampHeightAt(ramp, -10, zMid);
   assert.ok(Math.abs(shadowY(-10, surface, zMid) - surface) < 0.05, 'on the moving stairs, not the blocks under them');
   assert.ok(Math.abs(shadowY(0, UPPER_Y, 1) - UPPER_Y) < 0.05, 'on the level 2 floor');

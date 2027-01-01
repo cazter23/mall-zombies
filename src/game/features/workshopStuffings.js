@@ -180,7 +180,7 @@ export function createBuildEffects({ events, gun, player, zombies, colliders, ef
     return hit;
   };
 
-  // The zombies round the hit forget you and turn on each other (zombies/confusion.js).
+  // The zombies round the hit forget you and turn on each other (zombies/confusion.ts).
   STUFFINGS.glitter = ({ spot, target, power, gunSecond, weaponId }) => {
     const { confuse } = workshopStuffings.glitter;
     const hit = new Set(target && canBeHit(target) ? [target] : []);

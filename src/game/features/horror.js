@@ -22,7 +22,7 @@
 
 import { bossComfort } from '../../config/bosses.ts';
 import { look } from '../../config/look.js';
-import { powerUps } from '../../config/powerUps.js';
+import { powerUps } from '../../config/powerUps.ts';
 import { gradeZoneAt } from '../../fx/zoneGrading.js';
 import { seededRandom } from '../../world/textures.js';
 import { buildRetailUnease } from './retailUnease.js';
@@ -179,7 +179,7 @@ export function buildHorror(feature, { map, events, rounds, player }) {
     pendingCut = enabled && n >= cfg.powerCuts.fromRound && rand() < cfg.powerCuts.chance ? between(rand, cfg.powerCuts.delay) : null;
   });
 
-  // A loaded save (game/saveGame.js) starts mid-run without a 'roundStart': darken to the saved round (no power cut pending).
+  // A loaded save (game/saveGame.ts) starts mid-run without a 'roundStart': darken to the saved round (no power cut pending).
   events.on('runLoaded', ({ round: n }) => {
     round = n;
     apply();

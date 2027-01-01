@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { parkingLot as config } from '../../config/parkingLot.js';
-import { closingTime } from '../../config/closingTime.js';
+import { closingTime } from '../../config/closingTime.ts';
 import { economy } from '../../config/economy.ts';
 import { seededRandom } from '../../world/textures.js';
 import { buildParkingSurroundings } from './parkingSurroundings.js';

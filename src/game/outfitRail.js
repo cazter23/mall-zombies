@@ -14,7 +14,7 @@
 // It announces each pulse on the bus: 'outfitPulse' { id, slot } (the HUD swings the tag).
 // =============================================================================
 import { wardrobeItems, wardrobeSlots } from '../config/wardrobe.js';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 
 /** Every trigger name an item's `pulse` may use, and when it fires. */
 export const triggers = {
@@ -90,7 +90,7 @@ export function createOutfitRail({ events, wardrobe, stats, player, gun, state }
       reserve = weapon.reserve;
     },
 
-    // Save & Quit (game/saveGame.js): how often each worn item has pulsed this run.
+    // Save & Quit (game/saveGame.ts): how often each worn item has pulsed this run.
     serialize() {
       return { counts: { ...counts } };
     },

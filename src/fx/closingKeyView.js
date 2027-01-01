@@ -1,5 +1,5 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, TorusGeometry } from 'three';
-import { closingTime } from '../config/closingTime.js';
+import { closingTime } from '../config/closingTime.ts';
 import { createBeacon } from './beacon.js';
 
 export function createClosingKeyView(scene) {

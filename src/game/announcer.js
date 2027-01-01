@@ -14,9 +14,9 @@
 import { economy } from '../config/economy.ts';
 import { bossTiming } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { mascotGold, mascotTypes, zombieTypes } from '../config/zombies.ts';
-import { save as saveConfig } from '../config/save.js';
+import { save as saveConfig } from '../config/save.ts';
 import { shutters } from '../config/shutters.js';
 import { audio } from '../config/audio.js';
 

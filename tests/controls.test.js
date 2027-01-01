@@ -6,7 +6,7 @@ import { PlayerController } from '../src/player/controller.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { createAim } from '../src/weapons/aim.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { settingDefs, settingPresets } from '../src/config/settings.js';
 
 const dt = 1 / feel.simulation.tickRate;

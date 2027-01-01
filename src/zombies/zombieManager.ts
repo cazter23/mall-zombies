@@ -8,19 +8,20 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { createTankDeaths } from './tankDeath.js';
+import { createTankDeaths } from './tankDeath.ts';
 import { setBakedGeometryCacheLimit, flushBakedGeometryCache } from './shopperBake.js';
 import { perf } from '../config/performance.js';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { mascotGold, mascotGoldTypes, mascotTypes, zombieTypes, zombieCrowd, zombieFailsafe, zombieSpawn } from '../config/zombies.ts';
 import type { MascotVariantId, ZombieSoundConfig } from '../config/zombies.ts';
-import { pickMascotVariant as pickMascotVariantImpl } from './mascotVariants.js';
+import { pickMascotVariant } from './mascotVariants.ts';
 import { bossTypes, bossSpectacle } from '../config/bosses.ts';
 import type { BossId } from '../config/bosses.ts';
 import { economy, zombieHealthFor, maxAliveForRound } from '../config/economy.ts';
 import type { ZombieMixTypeId } from '../config/economy.ts';
-import { createNavigation } from './navigation.js';
-import { overlapsSolid } from '../world/collision.js';
+import { createNavigation } from './navigation.ts';
+import type { NavigationOptions } from './navigation.ts';
+import { overlapsSolid } from '../world/collision.ts';
 import { castShot } from '../weapons/hitscan.ts';
 import type { ShootableTarget } from '../weapons/hitscan.ts';
 import type { ColliderList } from '../player/vault.ts';
@@ -38,7 +39,6 @@ import type {
 } from './zombie.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const pickMascotVariant = pickMascotVariantImpl as (round: number, zone?: string | null) => MascotVariantId;
 
 /** A spawn marker from the map: its zone decides when it is open. */
 export interface ZombieSpawnPoint {
@@ -69,11 +69,7 @@ export interface ZombieManagerEffects {
 }
 
 /** Multi-floor navigation settings from the map. */
-export interface ZombieManagerNavigationOptions {
-  floors?: readonly number[];
-  links?: readonly unknown[];
-  queue?: string;
-}
+export type ZombieManagerNavigationOptions = NavigationOptions;
 
 /** Options for one spawn. */
 export interface ZombieSpawnOptions {
@@ -133,15 +129,6 @@ export interface ZombieManager {
   render(frameTime: number, alpha: number): void;
 }
 
-interface TankDeathsController {
-  start(zombie: Zombie, mouth: THREE.Vector3): void;
-  has(zombie: Zombie): boolean;
-  remove(zombie: Zombie): void;
-  update(dt: number): void;
-  render(alpha: number): void;
-  clear(): void;
-}
-
 interface HelmetEntry {
   helmet: MascotHelmet;
   round: number;
@@ -177,8 +164,8 @@ interface SurroundCandidate {
  * @param onReclaim    optional (zombie) => Captain Coupon put his helmet back on
  * @param onGold       optional (zombie) => an Employee of the Month (a gold Mascot) just spawned
  * @param onSound      optional (name, volume, emitter, def) => play a zombie sound FROM `emitter` (the zombie, or { position });
- *                     def = its config/zombies.js sounds entry (profile, maxDistance). game/soundStage.js places it.
- * @param navigation   optional { floors, links } for maps with more than one floor (zombies/navigation.js)
+ *                     def = its config/zombies.js sounds entry (profile, maxDistance). game/soundStage.ts places it.
+ * @param navigation   optional { floors, links } for maps with more than one floor (zombies/navigation.ts)
  */
 export function createZombieManager({
   scene,
@@ -203,7 +190,7 @@ export function createZombieManager({
 }: ZombieManagerOptions): ZombieManager {
   // Every zombie type shares one grid for now; sized for the shopper.
   const base = zombieTypes.shopper;
-  const nav = createNavigation(colliders, { radius: base.radius, height: base.height }, navigation as Parameters<typeof createNavigation>[2]) as ZombieNavigation;
+  const nav = createNavigation(colliders, { radius: base.radius, height: base.height }, navigation);
   const zombies: Zombie[] = [];
   let spawnClock = 0;
   const lastSpawnAt = new Map<ZombieSpawnPoint, number>();
@@ -277,7 +264,7 @@ export function createZombieManager({
     return type.speed;
   }
 
-  const tankDeaths = createTankDeaths() as TankDeathsController;
+  const tankDeaths = createTankDeaths();
   function onZombieDeath(zombie: Zombie): void {
     if (zombie.returned) {
       if (onKill) onKill(zombie);
@@ -646,7 +633,7 @@ export function createZombieManager({
         type = golden ? mascotGoldTypes[costume] : mascotTypes[costume];
       }
       const speed = pickGaitSpeed(type, round);
-      // Overtime (game/closingTime.js) and per-mode boss curves (game/runRules.ts) scale zombie and boss HP at spawn time.
+      // Overtime (game/closingTime.ts) and per-mode boss curves (game/runRules.ts) scale zombie and boss HP at spawn time.
       const extra = getHealthMultiplier(typeId);
       const healthRound = getHealthRound(typeId, round);
       const health = extra === 1 ? zombieHealthFor(typeId, healthRound) * healthMultiplier : Math.round(zombieHealthFor(typeId, healthRound) * healthMultiplier * extra);

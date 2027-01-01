@@ -17,25 +17,93 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { overlapsSolid } from '../../world/collision.js';
-import { createBossEnrage } from './enrage.js';
+import { overlapsSolid } from '../../world/collision.ts';
+import type { ManagerBossConfig } from '../../config/bosses.ts';
+import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
+import { createBossEnrage } from './enrage.ts';
 import { createMemoTexture, createEmployeeBadgeTexture } from './managerArt.js';
 import {
   createRollingWhiteboard,
   computeManagerUpperPartMatrix,
   WHITEBOARD_HINGE_OFFSETS,
 } from './managerModel.js';
+import type { Zombie, ZombieHitbox } from '../zombie.ts';
+
+interface ManagerZombie extends Zombie {
+  type: ManagerBossConfig;
+  enraged: boolean;
+  bossFlinchScale: number | null;
+  managerPoseState: string | null;
+  managerTetherCount: number;
+  managerExposed: boolean;
+}
+
+interface KpiHingeHitbox extends ZombieHitbox {
+  kind: 'kpiHinge';
+  index: number;
+  box: THREE.Box3;
+  localBox: THREE.Box3;
+  toLocal: THREE.Matrix4;
+  toWorld: THREE.Matrix4;
+}
+
+interface RollingWhiteboard {
+  readonly root: THREE.Group;
+  readonly visible: boolean;
+  show(position: THREE.Vector3, yaw: number, activeMask?: boolean[]): void;
+  sync(position: THREE.Vector3, yaw: number, dt: number, clock?: number, activeMask?: boolean[] | null): void;
+  setHingeAlive(index: number, alive: boolean): void;
+  getHingeWorldMatrix(index: number, outMat: THREE.Matrix4): THREE.Matrix4;
+  shatter(): void;
+  hide(): void;
+  dispose(): void;
+}
+
+interface ManagerModelApi {
+  createRollingWhiteboard(scene: THREE.Scene, cfg?: { frontDistance?: number }): RollingWhiteboard;
+  computeManagerUpperPartMatrix(zombie: ManagerZombie, baseY: number, offset: readonly number[], outWorld: THREE.Matrix4): THREE.Matrix4;
+}
+
+const managerModel: ManagerModelApi = {
+  createRollingWhiteboard,
+  computeManagerUpperPartMatrix,
+};
+
+interface TetherEntry {
+  remaining: number;
+  badgeGroup: THREE.Group;
+  beamMesh: THREE.Mesh;
+}
+
+interface MemoProjectile {
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  remaining: number;
+  spin: number;
+  mesh: THREE.Mesh;
+}
+
+type ManagerPhase = 'chasing' | 'meeting' | 'stunned';
+
+/** The behaviour handle returned by createManagerBehavior. */
+export interface ManagerBehavior extends BossBehavior {
+  readonly phase: ManagerPhase;
+  readonly hingeHitboxes: KpiHingeHitbox[];
+  readonly hingesRemaining: number;
+  readonly tetheredEmployees: Zombie[];
+  readonly memos: MemoProjectile[];
+  readonly memoWindup: number;
+  readonly whiteboard: RollingWhiteboard;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _vecA = new THREE.Vector3();
 const _vecB = new THREE.Vector3();
 const _clipMat = new THREE.Matrix4();
 
-export function createManagerBehavior({
-  zombie, scene, zombies, rounds, colliders, player,
-  events = null, effects = null, sound = null, soundStage = null,
-  state = null, onPhase, getRules = null, coord = null,
-}) {
+export function createManagerBehavior(options: BossBehaviorOptions): ManagerBehavior {
+  const { scene, zombies, rounds, colliders, player, events, effects, sound, soundStage = null, state, onPhase, getRules = null, coord } = options;
+  const zombie = options.zombie as ManagerZombie;
   const cfg = zombie.type.meeting;
   const report = zombie.type.report;
   const coverRaw = cfg.whiteboardCover ?? {};
@@ -76,11 +144,11 @@ export function createManagerBehavior({
     maxRange: memoRaw.maxRange ?? 18.0,
   };
 
-  const board = createRollingWhiteboard(scene, { frontDistance: coverCfg.frontDistance });
+  const board: RollingWhiteboard = managerModel.createRollingWhiteboard(scene, { frontDistance: coverCfg.frontDistance });
   const enrage = createBossEnrage({ zombie, effects, sound, onPhase, getRules });
   const reportSource = {}, meetingSource = {}, internSource = {}; // reports must not shorten a meeting's longer damage buff
 
-  function playCue(name, position = null) {
+  function playCue(name: string, position: THREE.Vector3 | null = null): void {
     if (!name) return;
     if (soundStage) {
       soundStage.play(name, position
@@ -105,7 +173,7 @@ export function createManagerBehavior({
   scene?.add(memoGroup);
 
   // Employee of the Quarter overhead badge & green tether beam shared assets
-  const badgeTex = createEmployeeBadgeTexture();
+  const badgeTex: THREE.Texture | null = createEmployeeBadgeTexture();
   const badgeGeo = new THREE.PlaneGeometry(0.46, 0.46);
   const badgeMat = new THREE.MeshBasicMaterial({
     color: badgeTex ? 0xffffff : 0x52ff9a,
@@ -133,7 +201,7 @@ export function createManagerBehavior({
   });
 
   // Spinning Memo Volley projectile & floor fan telegraph shared assets
-  const memoTex = createMemoTexture();
+  const memoTex: THREE.Texture | null = createMemoTexture();
   const memoGeo = new THREE.PlaneGeometry(0.38, 0.46);
   const memoMat = new THREE.MeshBasicMaterial({
     color: memoTex ? 0xffffff : 0xff4d5a,
@@ -170,7 +238,7 @@ export function createManagerBehavior({
     new THREE.Vector3(-hx * 0.5, -hy * 0.5, -hz * 0.5),
     new THREE.Vector3(hx * 0.5, hy * 0.5, hz * 0.5),
   );
-  const hingeHitboxes = WHITEBOARD_HINGE_OFFSETS.map((_, idx) => ({
+  const hingeHitboxes: KpiHingeHitbox[] = WHITEBOARD_HINGE_OFFSETS.map((_, idx): KpiHingeHitbox => ({
     part: 'weakpoint',
     kind: 'kpiHinge',
     index: idx,
@@ -182,7 +250,7 @@ export function createManagerBehavior({
 
   // Encounter state
   let threshold = 0;
-  let phase = 'chasing'; // 'chasing' | 'meeting' | 'stunned'
+  let phase: ManagerPhase = 'chasing'; // 'chasing' | 'meeting' | 'stunned'
   let left = 0;
   let healthAtStart = 0;
   let reportIn = report.interval;
@@ -192,19 +260,19 @@ export function createManagerBehavior({
   let memoIn = memoCfg.initialCooldownSeconds;
   let memoWindup = 0;
   const memoAim = new THREE.Vector3();
-  const memos = [];
+  const memos: MemoProjectile[] = [];
 
   let moraleShockTimer = 0;
   let fxClock = 0;
-  const tethered = new Map(); // empZombie -> { remaining, badgeGroup, beamMesh }
+  const tethered = new Map<Zombie, TetherEntry>(); // empZombie -> { remaining, badgeGroup, beamMesh }
 
-  function setExtraHitboxActive(hb, active) {
+  function setExtraHitboxActive(hb: ZombieHitbox, active: boolean): void {
     const idx = zombie.hitboxes.indexOf(hb);
     if (active && idx < 0) zombie.hitboxes.push(hb);
     else if (!active && idx >= 0) zombie.hitboxes.splice(idx, 1);
   }
 
-  function syncExtraHitboxes() {
+  function syncExtraHitboxes(): void {
     if (disposed || !zombie.isAlive || phase !== 'meeting' || boardShattered) {
       for (const hb of hingeHitboxes) setExtraHitboxActive(hb, false);
       return;
@@ -221,8 +289,8 @@ export function createManagerBehavior({
     }
   }
 
-  function syncVisualState() {
-    let poseState = zombie.state;
+  function syncVisualState(): void {
+    let poseState: string | null = zombie.state;
     if (phase === 'stunned') poseState = 'stunned';
     else if (phase === 'meeting') poseState = 'meeting';
     else if (memoWindup > 0) poseState = 'memoWindup';
@@ -234,7 +302,7 @@ export function createManagerBehavior({
     zombie.bossFlinchScale = (phase === 'meeting' || phase === 'stunned' || memoWindup > 0) ? 0.18 : 0.55;
 
     // Tone-only boss bar state (zero instructional text above Dennis's health bar).
-    const tone = phase === 'stunned'
+    const tone: 'guard' | 'warn' | 'exposed' = phase === 'stunned'
       ? 'exposed'
       : (phase === 'meeting' || memoWindup > 0)
         ? 'warn'
@@ -242,14 +310,14 @@ export function createManagerBehavior({
     zombie.bossBarState = { notice: '', tone };
   }
 
-  const visible = (radius, includeBosses = false) => zombies.zombies.filter(z => z !== zombie && z.isAlive
+  const visible = (radius: number, includeBosses = false): Zombie[] => zombies.zombies.filter(z => z !== zombie && z.isAlive
     && (includeBosses || !z.type.boss)
     && z.position.distanceTo(zombie.position) <= radius
     && !zombie.wallBetween({ position: z.position, height: z.type.height }, colliders));
 
-  function summonFallbackAdds(count) {
+  function summonFallbackAdds(count: number): Zombie[] {
     if (getRules?.().bossFallbackAdds !== true || !rounds?.spawnBackup) return [];
-    const added = [];
+    const added: Zombie[] = [];
     for (let i = 0; i < count; i++) {
       const z = rounds.spawnBackup('mallWalker', { ignoreQuota: true, noRewards: true });
       if (!z) break;
@@ -260,7 +328,7 @@ export function createManagerBehavior({
 
   // --- Employee of the Quarter Tethers ---------------------------------------
 
-  function tetherEmployee(emp) {
+  function tetherEmployee(emp: Zombie): boolean {
     if (!emp || emp === zombie || emp.type.boss || !emp.isAlive) return false;
     const existing = tethered.get(emp);
     if (existing) {
@@ -286,7 +354,7 @@ export function createManagerBehavior({
     return true;
   }
 
-  function untetherEmployee(emp, { killed = false, source = null, weaponId = null } = {}) {
+  function untetherEmployee(emp: Zombie, { killed = false, source = null, weaponId = null }: { killed?: boolean; source?: string | null; weaponId?: string | null } = {}): void {
     const entry = tethered.get(emp);
     if (!entry) return;
     entry.badgeGroup.removeFromParent();
@@ -316,20 +384,21 @@ export function createManagerBehavior({
     }
   }
 
-  function clearAllTethers() {
+  function clearAllTethers(): void {
     for (const emp of [...tethered.keys()]) untetherEmployee(emp, { killed: false });
   }
 
   const offKill = events?.on?.('kill', ({ zombie: killedZ, source, weaponId }) => {
     if (disposed || !killedZ) return;
-    if (tethered.has(killedZ)) {
-      untetherEmployee(killedZ, { killed: true, source, weaponId });
+    const killed = killedZ as Zombie;
+    if (tethered.has(killed)) {
+      untetherEmployee(killed, { killed: true, source, weaponId });
     }
   }) ?? null;
 
-  function updateTethers(dt) {
+  function updateTethers(dt: number): void {
     if (tethered.size === 0) return;
-    computeManagerUpperPartMatrix(zombie, zombie.position.y, tetherCfg.clipboardOffset, _clipMat);
+    managerModel.computeManagerUpperPartMatrix(zombie, zombie.position.y, tetherCfg.clipboardOffset, _clipMat);
     _vecA.setFromMatrixPosition(_clipMat);
 
     for (const [emp, entry] of [...tethered.entries()]) {
@@ -364,7 +433,7 @@ export function createManagerBehavior({
 
   // --- Mandatory Meeting & Breakable Whiteboard Cover ------------------------
 
-  function release({ shatterBoard = false } = {}) {
+  function release({ shatterBoard = false }: { shatterBoard?: boolean } = {}): void {
     for (const z of zombies.zombies) if (z.hold?.source === zombie) z.hold = null;
     if (shatterBoard) board.shatter();
     else board.hide();
@@ -374,7 +443,7 @@ export function createManagerBehavior({
     syncExtraHitboxes();
   }
 
-  function endMeeting(cancelled, { viaBoard = false, source = null, weaponId = null } = {}) {
+  function endMeeting(cancelled: boolean, { viaBoard = false, source = null, weaponId = null }: { viaBoard?: boolean; source?: string | null; weaponId?: string | null } = {}): void {
     if (phase !== 'meeting') return;
     const held = zombies.zombies.filter(z => z.hold?.source === zombie);
     release({ shatterBoard: cancelled });
@@ -422,7 +491,7 @@ export function createManagerBehavior({
     syncVisualState();
   }
 
-  function classifyHinge(point) {
+  function classifyHinge(point: THREE.Vector3 | null): number {
     if (!point) return hinges.findIndex(hp => hp > 0);
     let bestIdx = -1;
     let bestDist = Infinity;
@@ -440,7 +509,7 @@ export function createManagerBehavior({
 
   // --- Spinning Memo Volley --------------------------------------------------
 
-  function fireMemoVolley() {
+  function fireMemoVolley(): void {
     const origin = zombie.position.clone();
     origin.y += 1.32;
     const baseDx = memoAim.x - origin.x;
@@ -472,7 +541,7 @@ export function createManagerBehavior({
     effects?.splat(origin, UP, [0xff4d5a, 0xfff3d6, 0xffe14d], 14);
   }
 
-  function updateMemos(dt) {
+  function updateMemos(dt: number): void {
     for (let i = memos.length - 1; i >= 0; i--) {
       const memo = memos[i];
       memo.remaining -= dt;
@@ -507,7 +576,7 @@ export function createManagerBehavior({
     }
   }
 
-  function updateMemoVolley(dt) {
+  function updateMemoVolley(dt: number): void {
     if (phase !== 'chasing' || zombie.speed <= 0) {
       if (memoWindup > 0) {
         memoWindup = 0;
@@ -646,7 +715,7 @@ export function createManagerBehavior({
   syncVisualState();
   syncExtraHitboxes();
 
-  return {
+  const behavior: ManagerBehavior = {
     get phase() { return phase; },
     get hingeHitboxes() { return hingeHitboxes; },
     get hingesRemaining() { return hinges.filter(hp => hp > 0).length; },
@@ -793,4 +862,5 @@ export function createManagerBehavior({
       zombie.managerTetherCount = 0;
     },
   };
+  return behavior;
 }

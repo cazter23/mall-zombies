@@ -31,11 +31,11 @@ import * as THREE from 'three';
 import { createMapKit } from '../../world/mapKit.js';
 import { createDoor } from '../../world/door.js';
 import { createAreaUnlocks } from '../../world/areaUnlocks.js';
-import { markCollidersChanged } from '../../world/collision.js';
+import { markCollidersChanged } from '../../world/collision.ts';
 import { createMallProps } from './props.js';
 import { COLORS } from './palette.js';
 import { debug } from '../../config/debug.js';
-import { feel } from '../../config/feel.js';
+import { feel } from '../../config/feel.ts';
 import { economy } from '../../config/economy.ts';
 import { lostFound } from '../../config/lostFound.js';
 import { returnQuest } from '../../config/returnQuest.js';
@@ -44,7 +44,7 @@ import { buildWardrobeDisplay } from './wardrobeDisplays.js';
 import { foodCourtShowpieces } from './wardrobeShowpieces/foodCourt.js';
 import { groundFloorShowpieces } from './wardrobeShowpieces/groundFloor.js';
 import { upperFloorShowpieces } from './wardrobeShowpieces/upperFloor.js';
-import { upgrades } from '../../config/upgrades.js';
+import { upgrades } from '../../config/upgrades.ts';
 import { shutters } from '../../config/shutters.js';
 import { hazards } from '../../config/hazards.js';
 import { buildStores, storeOpenings } from './stores.js';
@@ -81,7 +81,7 @@ import { buildCinemaDetails } from './cinemaDetails.js';
 import { cinemaStairs } from '../../config/cinemaStairs.js';
 import { buildCinemaStairs, dressCinemaStairs } from './cinemaStairs.js';
 import { buildCinemaServiceDetails } from './cinemaServiceDetails.js';
-import { closingTime } from '../../config/closingTime.js';
+import { closingTime } from '../../config/closingTime.ts';
 import { parkingLot } from '../../config/parkingLot.js';
 import { buildParkingLot } from './parkingLot.js';
 import { buildMallExterior } from './mallExterior.js';
@@ -1370,7 +1370,7 @@ export function buildMall(scene, colliders) {
     ambience: [...dressing.emitters, ...atrium.emitters, ...cinemaWing.emitters, ...LAYOUT.cinemaStairs.ambience, ...departmentStoreRoom.emitters, ...parkingLot.ambience, ...parkingDetails.ambience],
     ambientEvents: [...parkingDetails.ambientEvents, ...atrium.ambientEvents],
     cinema: { layout: LAYOUT.cinema, floorY: upperY, presentation: cinemaDetails, stairs: cinemaConnection },
-    // Zombie navigation across floors (zombies/navigation.js): the ground floor and level 2, joined by the escalator.
+    // Zombie navigation across floors (zombies/navigation.ts): the ground floor and level 2, joined by the escalator.
     navigation: { floors: [0, upperY], links: [escalator.link, atrium.link, cinemaConnection.link] },
     // The escalator's barrier (a collider across its foot, removed by the escalatorRepair door) and its walkable surface.
     escalator: { barrier: escalator.barrier, ramp: escalator.ramp },

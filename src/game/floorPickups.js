@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { powerUps as defaults } from '../config/powerUps.js';
-import { overlapsSolid, rampHeightAt } from '../world/collision.js';
+import { powerUps as defaults } from '../config/powerUps.ts';
+import { overlapsSolid, rampHeightAt } from '../world/collision.ts';
 
 // Shared clear-floor placement and swept collection for incentives and closing keys.
 export function createFloorPickups(colliders, config = defaults) {

@@ -9,7 +9,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../../config/feel.js';
+import { feel } from '../../config/feel.ts';
 import {
   placeLimb,
   makeBoxMesh,

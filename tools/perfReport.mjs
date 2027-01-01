@@ -147,7 +147,7 @@ t.tick(2);
 g.map.areaUnlocks?.unlockAll?.();
 for (const id of Object.keys(g.map.zones)) if (!g.map.zones[id].open) g.map.areaUnlocks?.unlock(id, { instant: true });
 for (const door of g.map.doors) if (!door.isOpen) door.open({ instant: true });
-if (flag("no-grid")) g.colliders.noGrid = true; // (the plain loop over every box, to compare: world/colliderGrid.js)
+if (flag("no-grid")) g.colliders.noGrid = true; // (the plain loop over every box, to compare: world/colliderGrid.ts)
 g.rounds.jumpTo(round);
 g.gun.give(weapons.nailGun);
 const heapBefore = process.memoryUsage().heapUsed;

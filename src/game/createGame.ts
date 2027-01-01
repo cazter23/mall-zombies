@@ -25,45 +25,76 @@
 //                  gun, interactions, melee, health, zombies, mascotCostumes, rounds, death
 // =============================================================================
 
-import { feel } from '../config/feel.js';
-import { audio } from '../config/audio.js';
-import { checkColliderGrid } from '../world/colliderGrid.js';
+import type * as THREE from 'three';
 import { Vector3 } from 'three';
-import { powerUps as incentiveConfig } from '../config/powerUps.js';
+import { feel } from '../config/feel.ts';
+import { audio } from '../config/audio.js';
+import { checkColliderGrid } from '../world/colliderGrid.ts';
+import type { ColliderList } from '../world/collision.ts';
+import { powerUps as incentiveConfig } from '../config/powerUps.ts';
 import { economy, maxAliveForRound } from '../config/economy.ts';
-import { upgrades } from '../config/upgrades.js';
+import { upgrades } from '../config/upgrades.ts';
 import { bossTiming, bossTypes } from '../config/bosses.ts';
+import type { BossId } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
 import { createBossDirector } from './bossDirector.ts';
+import type { BossDirector, BossDirectorMap } from './bossDirector.ts';
 import { configureBossVouchers } from './bossVouchers.js';
 import { createShutterSounds } from './shutterSounds.js';
 import { createDoorOpenings } from './doorOpenings.js';
 import { mascotGold, zombieSoundCues } from '../config/zombies.ts';
 import { weapons, melee as meleeWeapons } from '../config/weapons.ts';
+import type { WeaponId } from '../config/weapons.ts';
 import { loadMap } from '../maps/index.js';
 import { createPlayerStats, resetPlayerStats } from '../player/stats.ts';
+import type { PlayerStats } from '../player/stats.ts';
 import { PlayerController } from '../player/controller.ts';
+import type { PlayerTeleportTarget } from '../player/controller.ts';
 import { createPlayerHealth } from '../player/health.ts';
+import type { PlayerDeathSource, PlayerHealth } from '../player/health.ts';
 import { createEffects } from '../fx/effects.js';
 import { createContactShadows } from '../fx/contactShadows.js';
 import { createAmbience } from './ambience.js';
-import { createSoundStage } from './soundStage.js';
+import { createSoundStage } from './soundStage.ts';
+import type { SoundStage, SoundStageMap, SoundStageSound } from './soundStage.ts';
 import { createPowerUps } from './powerUps.ts';
-import { closingTime } from '../config/closingTime.js';
-import { createClosingTime } from './closingTime.js';
+import type { PowerUpsController, PowerUpsSnapshot } from './powerUps.ts';
+import { closingTime } from '../config/closingTime.ts';
+import { createClosingTime } from './closingTime.ts';
+import type { ClosingTimeController, ClosingTimeSnapshot } from './closingTime.ts';
 import { createClosingKeyView } from '../fx/closingKeyView.js';
 import { createPowerUpView } from '../fx/powerUpView.js';
 import { createPlayerGun } from '../weapons/playerGun.ts';
+import type {
+  PlayerGun,
+  PlayerGunHitEvent,
+  PlayerGunHud,
+  PlayerGunSnapshot,
+  PlayerGunSound,
+  PlayerGunSoundHandle,
+  PlayerGunSoundOptions,
+  PlayerGunTarget,
+  PlayerGunViewmodel,
+} from '../weapons/playerGun.ts';
 import { createMelee } from '../weapons/melee.ts';
+import type { MeleeController, MeleeHitEvent, MeleeSound } from '../weapons/melee.ts';
+import type { ShootableTarget } from '../weapons/hitscan.ts';
 import { createAimAssist } from '../weapons/aimAssist.ts';
+import type { AimAssistController } from '../weapons/aimAssist.ts';
 import { createBalls } from '../weapons/ballistics.ts';
+import type { BallisticsController } from '../weapons/ballistics.ts';
 import { createEquipment } from './equipment.js';
 import { createBagDrops } from './bagDrops.js';
 import { createZombieManager } from '../zombies/zombieManager.ts';
+import type { ZombieManager, ZombieManagerNavigationOptions, ZombieSpawnPoint } from '../zombies/zombieManager.ts';
+import type { Zombie } from '../zombies/zombie.ts';
 import { createMascotCostumes } from './mascotCostumes.js';
 import { createSurfaceSlows } from './surfaceSlows.ts';
+import type { SurfaceSlows } from './surfaceSlows.ts';
 import { createEvents } from './events.ts';
+import type { EventBus, GameEventMap, HitEvent } from './events.ts';
 import { createPricing } from './pricing.ts';
+import type { PriceVoucher, Pricing, PricingSnapshot } from './pricing.ts';
 import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnPoints, reachableInTime } from './flashSales.js';
 import { createAnnouncer } from './announcer.js';
 import { createDebugCommands } from './debugCommands.js';
@@ -72,6 +103,7 @@ import { createSecondChance } from './secondChance.js';
 import { createWardrobe } from './wardrobe.js';
 import { createOutfitRail } from './outfitRail.js';
 import { createRunStats } from './runStats.ts';
+import type { RunStats, RunStatsSnapshot } from './runStats.ts';
 import { createSkinSave } from './skinSave.js';
 import { createSkins } from './skins.js';
 import { createChallenges } from './challenges.js';
@@ -80,33 +112,373 @@ import { createGuide } from './guide.js';
 import { createLostFound } from './lostFound.js';
 import { createReturnQuest } from './returnQuest.js';
 import { createWallet, pointsForHit } from './wallet.ts';
+import type { Wallet, WalletSnapshot } from './wallet.ts';
 import { createRounds } from './rounds.ts';
+import type { RoundsController, RoundsSnapshot } from './rounds.ts';
 import { createClockIn } from './clockIn.js';
 import { createStragglers } from './stragglers.js';
 import { createRungUp } from './rungUp.js';
 import { createShoplifting } from './shoplifting.js';
-import { createInteractions } from './interactions.js';
+import { createInteractions } from './interactions.ts';
+import type { InteractionsController } from './interactions.ts';
 import { buildFeatures, featuresOf } from './features/index.js';
 import { ownedAttachments, unlockAttachment } from './features/attachmentCounter.js';
-import { createSaveGame } from './saveGame.js';
+import { createSaveGame } from './saveGame.ts';
+import type { SaveGame, SaveStep, SaveStorage } from './saveGame.ts';
 import { DEFAULT_RUN_RULES, bossHealthRoundFor, resolveRunRules, runRulesEqual } from './runRules.ts';
+import type { RunRules, RunRuleOverrides } from './runRules.ts';
 import { comboName } from '../config/workshop.js';
+import type { InputController } from '../core/input.ts';
+import type { CareerRunSummary } from './careerStats.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 
-/**
- * @param scene, camera   three.js scene (the map, zombies and effects go in it) and the world camera
- * @param input           core/input.js Input (or a test double with the same calls)
- * @param hud, sound, viewmodel  browser parts (see the header)
- * @param skinSave        optional permanent skin record (memory by default; main.js supplies browser storage)
- * @param guideSave       optional permanent Survival Guide record (memory by default; main.js supplies browser storage)
- * @param mapId           which map (maps/index.js)
- * @param buildTestRange  optional (scene, colliders) => arena: the debug movement/shooting range
- * @param debugTick       optional () => void, run each live tick just before the player moves
- *                        (main.js handles its debug keys there)
- * @param onPlayerDeath   optional () => void, after the game has registered the death (main.js
- *                        frees the mouse there)
- */
+export type GameMode = 'standard' | 'arena' | 'bossRush';
+export type ClosingMode = 'directed' | 'classic';
+
+export interface GameBoutCard {
+  kicker: string;
+  title: string;
+  subtitle: string;
+  tagline: string;
+  accent?: string;
+  code: string;
+  theme: string;
+  badge: string;
+  stamp: string;
+  overtime: boolean;
+  glitch?: boolean;
+  seconds: number;
+}
+
+export interface GameRunSummary extends CareerRunSummary {
+  timeAlive: number;
+  round: number;
+  pointsEarned: number;
+  pointsSpent: number;
+  pointsRemaining: number;
+  shotsFired: number;
+  shotsHit: number;
+  kills: number;
+  headshotKills: number;
+  meleeKills: number;
+  bossesDefeated: number;
+  accuracy: number;
+  assisted: boolean;
+  killedBy: PlayerDeathSource | null;
+  secondChanceUsed: boolean;
+  wearing: Readonly<Record<string, string | null>>;
+  survivedBy: Array<{ name: string | undefined; combo: string; confirmed: number }>;
+  skinsUnlocked: readonly unknown[];
+  closingDone: number | null;
+  closingMode: ClosingMode;
+  mode: GameMode;
+  arena: string | null;
+  won: boolean;
+  winTime: number | null;
+  winRound: number | null;
+  overtimeRounds: number | null;
+}
+
+export interface GameDeathState {
+  timer: number;
+  resultsShown: boolean;
+  summary: Readonly<GameRunSummary> | null;
+}
+
+export interface GameState {
+  mode: GameMode;
+  closingMode: ClosingMode;
+  arena: string | null;
+  readonly closingQuest: boolean;
+  readonly showClosingGuidance: boolean;
+  forceRun: boolean;
+  over: boolean;
+  won: boolean;
+  winPending: boolean;
+  winCelebrating: boolean;
+  machineLockdown: boolean;
+  padPlaying: boolean;
+  menu: string | null;
+  assisted: boolean;
+  readonly running: boolean;
+}
+
+/** Browser-supplied HUD seam consumed by createGame (tests pass a stand-in). */
+export interface GameHud extends PlayerGunHud {
+  pointsPopup(amount: number, style?: string): void;
+  setDead(dead: boolean): void;
+  showResults(summary: Readonly<GameRunSummary>): void;
+  hideResults(): void;
+  setRound(round: number): void;
+  setRoundFlashing(flashing: boolean): void;
+  showRoundBanner(round: number, banner?: string | null): void;
+  showCertificate(certificate: unknown): void;
+  setBoss(boss: Zombie | null): void;
+  setBosses?(bosses: readonly Zombie[]): void;
+  showBoutCard?(card: GameBoutCard): void;
+  setVoucher?(voucher: PriceVoucher | null): void;
+  setSecondChance?(held: boolean): void;
+  setOccupancy?(remaining: number, inBreak: boolean): void;
+}
+
+/** Browser-supplied sound seam consumed by createGame (tests pass a stand-in). */
+export interface GameSound extends PlayerGunSound, MeleeSound, SoundStageSound {
+  play(name: string | undefined, options?: PlayerGunSoundOptions): PlayerGunSoundHandle | null;
+  playDeathMusic?(options?: { receiptAt?: number }): void;
+  stopDeathMusic?(): void;
+  stopPA?(): void;
+}
+
+/** Browser-supplied viewmodel seam consumed by createGame (tests pass a stand-in). */
+export interface GameViewmodel extends PlayerGunViewmodel {
+  reset(): void;
+}
+
+export interface GameMapDoor {
+  id: string;
+  label: string;
+  verb?: string;
+  position: THREE.Vector3;
+  isOpen: boolean;
+  opensZones?: readonly string[];
+  barrier: {
+    collider: THREE.Box3;
+    isOpen?: boolean;
+    state?: string;
+    finish?: { profile?: string };
+    [key: string]: unknown;
+  };
+  open(options?: { instant?: boolean }): unknown;
+  reset(): void;
+}
+
+export interface GameMapZone {
+  label: string;
+  open: boolean;
+  [key: string]: unknown;
+}
+
+export interface GameMapAreaUnlocks {
+  readonly sealed?: boolean;
+  destination(door: GameMapDoor): string | null;
+  unlock(areaId: string | null, options?: { bought?: string; instant?: boolean }): string[];
+  openAll(options?: { instant?: boolean }): void;
+}
+
+export interface GameMapArenaDef {
+  playerSpawn?: PlayerTeleportTarget;
+  [key: string]: unknown;
+}
+
+export interface GameMap extends SoundStageMap, BossDirectorMap {
+  group: THREE.Group;
+  playerSpawn: PlayerTeleportTarget;
+  doors: GameMapDoor[];
+  zones: Record<string, GameMapZone>;
+  spawnPoints: ZombieSpawnPoint[];
+  areaUnlocks?: GameMapAreaUnlocks | null;
+  arenas?: Record<string, GameMapArenaDef | undefined>;
+  arena?: string | null;
+  navigation?: ZombieManagerNavigationOptions;
+  features?: readonly Record<string, unknown>[];
+  titleShots: readonly { name?: string; [key: string]: unknown }[];
+  benchmarkShots: readonly { name?: string; [key: string]: unknown }[];
+  horror?: { state?: Record<string, unknown> };
+  cinema?: { presentation?: { screen: { userData: { overdrive?: boolean } } } };
+  areaAt?(point: THREE.Vector3): string | null;
+  setArena?(id: string | null): void;
+  update(dt: number): void;
+  reset(): void;
+}
+
+export interface GameArenaConnectContext {
+  events: EventBus<GameEventMap>;
+  player: PlayerController;
+  gun: PlayerGun;
+  interactions: InteractionsController;
+  input: InputController;
+  state: GameState;
+  sound: GameSound;
+  wardrobe: GameWardrobe;
+  equipment: GameEquipment;
+  health: PlayerHealth;
+  zombies: ZombieManager;
+  bosses: BossDirector;
+  rounds: RoundsController<Zombie>;
+}
+
+export interface GameArena {
+  group: THREE.Group;
+  playerSpawn: PlayerTeleportTarget;
+  shootables: readonly ShootableTarget[];
+  gallery?: { view: unknown };
+  armory?: { view: unknown };
+  pen?: { form: { view: unknown } };
+  movement?: { view: unknown };
+  contains(pos: THREE.Vector3): boolean;
+  inGallery?(pos: THREE.Vector3): boolean;
+  inHall?(pos: THREE.Vector3): boolean;
+  connect?(ctx: GameArenaConnectContext): void;
+  update(dt: number): void;
+}
+
+export interface GameSetModeOptions {
+  arena?: string | null;
+  rules?: RunRuleOverrides | null;
+}
+
+export type GameSkinSave = ReturnType<typeof createSkinSave>;
+export type GameGuideSave = ReturnType<typeof createGuideSave>;
+export type GameEffects = ReturnType<typeof createEffects>;
+export type GameContactShadows = ReturnType<typeof createContactShadows>;
+export type GameAmbience = ReturnType<typeof createAmbience>;
+export type GameEquipment = ReturnType<typeof createEquipment>;
+export type GameBagDrops = ReturnType<typeof createBagDrops>;
+export type GameMascotCostumes = ReturnType<typeof createMascotCostumes>;
+export type GameDoorOpenings = ReturnType<typeof createDoorOpenings>;
+export type GameShutterSounds = ReturnType<typeof createShutterSounds>;
+export type GameSecondChance = ReturnType<typeof createSecondChance>;
+export type GameClockIn = ReturnType<typeof createClockIn>;
+export type GameStragglers = ReturnType<typeof createStragglers>;
+export type GameRungUp = ReturnType<typeof createRungUp>;
+export type GameShoplifting = ReturnType<typeof createShoplifting>;
+export type GameWarranty = ReturnType<typeof createWarranty>;
+export type GameWardrobe = ReturnType<typeof createWardrobe>;
+export type GameOutfitRail = ReturnType<typeof createOutfitRail>;
+export type GameFeatures = ReturnType<typeof buildFeatures>;
+export type GameFlashSales = ReturnType<typeof createFlashSales>;
+export type GameDebugCommands = ReturnType<typeof createDebugCommands>;
+export type GameSkins = ReturnType<typeof createSkins>;
+export type GameChallenges = ReturnType<typeof createChallenges>;
+export type GameGuide = ReturnType<typeof createGuide>;
+export type GameLostFound = ReturnType<typeof createLostFound>;
+export type GameReturnQuest = ReturnType<typeof createReturnQuest>;
+
+export interface CreateGameOptions {
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  input: InputController;
+  hud: GameHud;
+  sound: GameSound;
+  viewmodel: GameViewmodel;
+  skinSave?: GameSkinSave;
+  guideSave?: GameGuideSave;
+  mapId?: string;
+  buildTestRange?: ((scene: THREE.Scene, colliders: ColliderList) => GameArena) | null;
+  debugTick?: (() => void) | null;
+  onPlayerDeath?: (() => void) | null;
+  saveStorage?: SaveStorage | null;
+}
+
+export interface GameInstance {
+  state: GameState;
+  events: EventBus<GameEventMap>;
+  pricing: Pricing;
+  death: GameDeathState;
+  readonly winSummary: Readonly<GameRunSummary> | null;
+  receiptFor(summary: Readonly<GameRunSummary>): Readonly<GameRunSummary>;
+  readonly overtimeFrom: number | null;
+  clockOut(): boolean;
+  stayForOvertime(): boolean;
+  leaveRun(): boolean;
+  map: GameMap;
+  features: GameFeatures;
+  wardrobe: GameWardrobe;
+  secondChance: GameSecondChance;
+  outfitRail: GameOutfitRail;
+  flashSales: GameFlashSales;
+  warranty: GameWarranty;
+  powerUps: PowerUpsController;
+  closing: ClosingTimeController;
+  bosses: BossDirector;
+  debug: GameDebugCommands;
+  challenges: GameChallenges;
+  skins: GameSkins;
+  guide: GameGuide;
+  lostFound: GameLostFound;
+  returnQuest: GameReturnQuest;
+  colliders: ColliderList;
+  arena: GameArena | null;
+  shootables: PlayerGunTarget[];
+  stats: PlayerStats;
+  player: PlayerController;
+  wallet: Wallet;
+  runStats: RunStats;
+  effects: GameEffects;
+  ambience: GameAmbience;
+  soundStage: SoundStage;
+  contactShadows: GameContactShadows;
+  aimAssist: AimAssistController;
+  gun: PlayerGun;
+  balls: BallisticsController;
+  rockets: BallisticsController;
+  throwables: BallisticsController;
+  equipment: GameEquipment;
+  bagDrops: GameBagDrops;
+  interactions: InteractionsController;
+  doorOpenings: GameDoorOpenings;
+  melee: MeleeController;
+  health: PlayerHealth;
+  zombies: ZombieManager;
+  mascotCostumes: GameMascotCostumes;
+  surfaces: SurfaceSlows;
+  rounds: RoundsController<Zombie>;
+  clockIn: GameClockIn;
+  stragglers: GameStragglers;
+  rungUp: GameRungUp;
+  shoplifting: GameShoplifting;
+  readonly vaultPromptVisible: boolean;
+  update(dt: number): void;
+  resetRun(): void;
+  setMode(mode?: GameMode, options?: GameSetModeOptions): boolean;
+  setArena(id?: string | null): boolean;
+  readonly stage: string | null;
+  readonly rules: Readonly<RunRules>;
+  setRunRules(overrides?: RunRuleOverrides | null): boolean;
+  resetSteps: string[];
+  saveGame: SaveGame;
+  saveSteps: string[];
+  transientSteps: string[];
+}
+
+interface DisplayedBossEntry {
+  zombie: Zombie;
+  health: number;
+  followers: number | undefined;
+  state: string;
+  introBucket: number;
+  shiftActive: boolean;
+  enraged: boolean;
+  eldritchPhase: number;
+}
+
+interface SavedMapData {
+  zones: string[];
+  doors: string[];
+}
+
+interface SavedPlayerData {
+  position: number[];
+  yaw: number;
+}
+
+interface SavedGunData extends PlayerGunSnapshot {
+  attachments: string[];
+}
+
+interface SavedRunOutcomeData {
+  assisted: boolean;
+  closingMode?: ClosingMode;
+  won?: boolean;
+  winSummary?: Readonly<GameRunSummary> | null;
+  overtimeFrom?: number | null;
+}
+
+const isBossId = (id: string): id is BossId => Object.hasOwn(bossTypes, id);
+const isWeaponId = (id: string): id is WeaponId => Object.hasOwn(weapons, id);
+const isBoutCardKey = (id: string): id is keyof typeof bossRush.show.boutCards => Object.hasOwn(bossRush.show.boutCards, id);
+
 export function createGame({
   scene,
   camera,
@@ -120,20 +492,23 @@ export function createGame({
   buildTestRange = null,
   debugTick = null,
   onPlayerDeath: afterDeath = null,
-  saveStorage = undefined, // Save & Quit's slot (game/saveGame.js): localStorage in the browser; tests pass their own
-}) {
+  saveStorage = undefined, // Save & Quit's slot (game/saveGame.ts): localStorage in the browser; tests pass their own
+}: CreateGameOptions): GameInstance {
   // One shared list of solid boxes: the map, debug add-ons and doors all write into it;
   // the player, zombies and bullets all read it.
-  const colliders = [];
-  const map = loadMap(mapId, scene, colliders);
+  const colliders: ColliderList = [];
+  const map: GameMap = loadMap(mapId, scene, colliders);
   // Debug-only open area for testing movement and shooting (press T).
-  const arena = buildTestRange ? buildTestRange(scene, colliders) : null;
+  const arena: GameArena | null = buildTestRange ? buildTestRange(scene, colliders) : null;
   // Live combat bodies also block a vault's path and landing, even without a world collider.
-  const shootables = [...(arena ? arena.shootables : [])];
+  const shootables: PlayerGunTarget[] = [...((arena ? arena.shootables : []) as readonly PlayerGunTarget[])];
   const stats = createPlayerStats();
   // Where a run starts: the map's spawn, or the active stage's (Boss Rush / Arena Survival; read at reset time).
-  const activeStageId = () => (state.mode === 'bossRush' ? bossRush.stage.id : state.arena);
-  const playerSpawn = () => map.arenas?.[activeStageId()]?.playerSpawn ?? map.playerSpawn;
+  const activeStageId = (): string | null => (state.mode === 'bossRush' ? bossRush.stage.id : state.arena);
+  const playerSpawn = (): PlayerTeleportTarget => {
+    const stageId = activeStageId();
+    return (stageId ? map.arenas?.[stageId]?.playerSpawn : undefined) ?? map.playerSpawn;
+  };
   // Player slows (a boss's: the Janitor's wet floor, the Guard's taser; Scoops' melt): each reports its factor here, the
   // lowest becomes stats.surfaceSpeed.
   const surfaces = createSurfaceSlows(stats);
@@ -147,11 +522,11 @@ export function createGame({
   });
   // Systems announce what happened here; payouts, stats, HUD and sound listen (see the wiring below).
   const events = createEvents();
-  // Where every world-space and zombie sound comes from: placed in 3D, muffled by walls and floors, the horde as a crowd bed (game/soundStage.js).
-  let zombies;
+  // Where every world-space and zombie sound comes from: placed in 3D, muffled by walls and floors, the horde as a crowd bed (game/soundStage.ts).
+  let zombies!: ZombieManager;
   const soundStage = createSoundStage({ map, player, sound, zombies: () => zombies?.zombies ?? [] });
   // Per-run rule overrides (Boss Rush, Custom Mutations): plain JSON-serializable data, vanilla by default (game/runRules.ts).
-  let runRules = DEFAULT_RUN_RULES;
+  let runRules: Readonly<RunRules> = DEFAULT_RUN_RULES;
   const getRules = () => runRules;
   // Every price the player pays goes through here (base price from config/economy.ts + any discount).
   const pricing = createPricing({ getPriceMultiplier: () => runRules.priceMultiplier });
@@ -168,10 +543,10 @@ export function createGame({
     for (const zombie of zombies.zombies) zombie.clearBossEffects();
   });
   // A player attack (gun or box cutter) hit something: announce it.
-  const announceHit = (hit) => events.emit('hit', hit);
+  const announceHit = (hit: PlayerGunHitEvent | MeleeHitEvent) => events.emit('hit', hit as HitEvent);
   const effects = createEffects(scene, { surfaces: [map.group, ...(arena ? [arena.group] : [])], colliders });
   // Impact marks keep a list of the map's surfaces (fx/impactMarks.js): a barrier rolling up or open is when the map changes.
-  for (const name of ['barrierOpening', 'barrierOpened']) events.on(name, () => effects.refreshSurfaces());
+  for (const name of ['barrierOpening', 'barrierOpened'] as const) events.on(name, () => effects.refreshSurfaces());
   const aimAssist = createAimAssist({ player, input, shootables, colliders });
   const balls = createBalls({ colliders, shootables }); // the Tennis Ball Launcher's balls in the air (weapons/ballistics.ts); the gun throws them, main.js draws them
   const rockets = createBalls({ colliders, shootables, zombies: 'bounce' }); // the Bottle Rocket Bazooka's rockets: the burst does the damage (weapons/blast.ts)
@@ -253,7 +628,7 @@ export function createGame({
 
   // The game runs while the mouse is locked (Esc pauses) or while playing on a controller
   // (Start pauses). A controller doesn't need the mouse locked.
-  const state = {
+  const state: GameState = {
     mode: 'standard', // 'standard' | 'arena' | 'bossRush' (g.setMode / g.setArena). Fresh-run resets keep it.
     closingMode: 'directed', // Title confirmation selects the mode; fresh-run resets keep it.
     // ARENA SURVIVAL (config/arenas.js): null = the whole mall, or the arena id the run is locked in (g.setArena). Fresh-run resets keep it.
@@ -283,14 +658,14 @@ export function createGame({
   events.on('playerDeath', () => ambience.silence());
   events.on('playerDeath', () => sound.playDeathMusic?.({ receiptAt: feel.death.resultsDelay }));
   events.on('runReset', () => sound.stopDeathMusic?.());
-  let rounds = null; // created below, once the zombie manager exists
+  let rounds!: RoundsController<Zombie>; // created below, once the zombie manager exists
   const getRound = () => Math.max(1, rounds ? rounds.round : 1);
-  const death = { timer: 0, resultsShown: false, summary: null };
-  let secondChance = null; // the one self-revive per run (game/secondChance.js): created below, once the zombie manager exists
-  let winSummary = null;
-  let overtimeFrom = null; // the first overtime round (set by Stay for overtime), or null
+  const death: GameDeathState = { timer: 0, resultsShown: false, summary: null };
+  let secondChance!: GameSecondChance; // the one self-revive per run (game/secondChance.js): created below, once the zombie manager exists
+  let winSummary: Readonly<GameRunSummary> | null = null;
+  let overtimeFrom: number | null = null; // the first overtime round (set by Stay for overtime), or null
 
-  function buildRunSummary() {
+  function buildRunSummary(): Readonly<GameRunSummary> {
     return Object.freeze({
       timeAlive: runStats.timeAlive,
       round: rounds.round,
@@ -308,9 +683,9 @@ export function createGame({
       killedBy: health.killedBy,
       secondChanceUsed: secondChance.status === 'used', // the receipt's "Second Chance · Used" line
       // What you were wearing (slot -> item id or null): the receipt's DIED WEARING line.
-      wearing: Object.freeze(Object.fromEntries(outfitRail.snapshot().map(({ slot, id }) => [slot, id]))),
+      wearing: Object.freeze(Object.fromEntries(outfitRail.snapshot().map(({ slot, id }: { slot: string; id: string | null }) => [slot, id]))),
       // The guns you named at Build-A-Blaster (the receipt reads them out).
-      survivedBy: gun.namedBuilds.map((build) => ({ name: build.name, combo: comboName(build), confirmed: build.confirmed ?? 0 })),
+      survivedBy: gun.namedBuilds.map((build) => ({ name: build.name, combo: comboName({ heart: build.heart, stuffing: build.stuffing }), confirmed: build.confirmed ?? 0 })),
       skinsUnlocked: challenges.earned,
       closingDone: closing.done,
       closingMode: state.closingMode, // 'directed' | 'classic': the Closing Time rewards read it (game/challenges.js closingWin)
@@ -366,7 +741,7 @@ export function createGame({
   }
 
   function clockOut() {
-    if (!state.winPending) return false;
+    if (!state.winPending || !winSummary) return false;
     state.over = true;
     state.winPending = false;
     state.winCelebrating = false;
@@ -389,7 +764,7 @@ export function createGame({
       state.padPlaying = false;
       return true;
     }
-    const summary = state.winPending ? winSummary : buildRunSummary();
+    const summary = state.winPending && winSummary ? winSummary : buildRunSummary();
     const previousSummary = state.mode === 'bossRush' ? winSummary : null;
     state.over = true;
     state.winPending = false;
@@ -414,7 +789,7 @@ export function createGame({
   // A summary as its receipt shows it. Classic has no checklist line on a receipt, and closingDone: null is the ONE
   // value that says so (ui/screens.js receiptLinesFor). The death receipt below and main.js's win receipt both use this.
   // (A win's summary is taken the moment the van leaves, before the Closing Time rewards are paid: its receipt lists what the shift has earned now.)
-  const receiptFor = (summary) => {
+  const receiptFor = (summary: Readonly<GameRunSummary>): Readonly<GameRunSummary> => {
     const earned = challenges.earned; // (the same summary object comes back when it is already current: a death's was taken after)
     const shown = summary.won && earned.length !== summary.skinsUnlocked?.length ? { ...summary, skinsUnlocked: earned } : summary;
     return state.showClosingGuidance ? shown : { ...shown, closingDone: null };
@@ -422,7 +797,7 @@ export function createGame({
 
   function showResults() {
     death.resultsShown = true;
-    hud.showResults(receiptFor(death.summary));
+    if (death.summary) hud.showResults(receiptFor(death.summary));
   }
 
   const health = createPlayerHealth({ stats, onDeath: onPlayerDeath, onRegenStart: () => events.emit('regenStart') });
@@ -446,10 +821,10 @@ export function createGame({
     isZoneOpen: (zone) => map.zones[zone].open,
     getRound,
     getRounds: () => rounds,
-    getHealthRound: (typeId, round) => (Object.hasOwn(bossTypes, typeId) ? bossHealthRoundFor(runRules, round) : round),
+    getHealthRound: (typeId, round) => (isBossId(typeId) ? bossHealthRoundFor(runRules, round) : round),
     getHealthMultiplier: (typeId) => {
       const base = closing.healthMultiplier * runRules.zombieHealthMultiplier;
-      if (!Object.hasOwn(bossTypes, typeId)) return base;
+      if (!isBossId(typeId)) return base;
       const modeScale = runRules.bossHealthMultiplier > 1 ? (bossTypes[typeId].bossRushHealthScale ?? 1) : 1;
       return base * runRules.bossHealthMultiplier * modeScale;
     }, // (overtime + runRules health scaling; read at spawn time)
@@ -520,7 +895,7 @@ export function createGame({
   const rungUp = createRungUp({ events, wallet, runFrozen });
   // The Shoplifter: a hit steals points and it runs; kill it before it gets away to get them back (game/shoplifting.js, on the bus).
   const shoplifting = createShoplifting({ events, wallet, effects, runFrozen });
-  let powerUps = null;
+  let powerUps!: PowerUpsController;
 
   // --- Who reacts to what (the event bus; game/events.js lists the events) ---
   // Points, COD style: +10 for each non-lethal hit by the player; a kill pays the zombie's kill
@@ -563,7 +938,10 @@ export function createGame({
   events.on('gunBlast', ({ selfDamage, weaponId }) => {
     if (runFrozen() || !(selfDamage > 0) || health.isReviveProtected) return;
     health.takeDamage(selfDamage, { type: 'ownBlast', weaponId });
-    const jolt = weapons[weaponId]?.blast?.self?.joltDegrees ?? 0;
+    const weaponDef = isWeaponId(weaponId) ? weapons[weaponId] : null;
+    const jolt = weaponDef && 'blast' in weaponDef && weaponDef.blast && 'self' in weaponDef.blast
+      ? (weaponDef.blast.self?.joltDegrees ?? 0)
+      : 0;
     if (jolt && !health.isReviveProtected) player.addViewKick(-jolt * DEG_TO_RAD);
   });
   // The costume twists that reach past the zombie (Poppy Corn's blast...): game/mascotCostumes.js.
@@ -571,11 +949,12 @@ export function createGame({
   events.on('playerHit', ({ damage, zombie, knockback }) => {
     if (runFrozen() || health.isReviveProtected) return;
     const isBoss = Boolean(zombie?.type?.boss);
-    const source = zombie ? {
+    const bossId = zombie?.type?.id;
+    const source: PlayerDeathSource = zombie ? {
       type: 'zombie',
-      id: zombie.type?.id ?? 'shopper',
+      id: bossId ?? 'shopper',
       ...(zombie.type?.variant ? { variant: zombie.type.variant } : {}),
-      ...(isBoss ? { boss: zombie.type.id } : {}),
+      ...(isBoss && bossId ? { boss: bossId } : {}),
     } : { type: 'zombie', id: 'shopper' };
     // Clothes scale zombie hits only (a fall goes straight to health); Bubble Wrap (Kiosk Kevin) soaks what is left first.
     const scaled = damage * stats.damageTakenMultiplier;
@@ -614,8 +993,8 @@ export function createGame({
   });
   configureBossVouchers({ pricing, wallet, map, gun, state });
   const bosses = createBossDirector({ events, rounds, zombies, scene, colliders, player, health, surfaces, powerUps, state, map, interactions, effects, sound, soundStage, getRules });
-  let displayedBosses = [];
-  function updateBossBars(list) {
+  let displayedBosses: DisplayedBossEntry[] = [];
+  function updateBossBars(list: readonly Zombie[]) {
     const same = list.length === displayedBosses.length && list.every((z, i) => {
       const prev = displayedBosses[i];
       const followers = z.followers === undefined ? undefined : Math.floor(z.followers);
@@ -639,13 +1018,13 @@ export function createGame({
     if (list.length > 1 && hud.setBosses) hud.setBosses(list);
     else hud.setBoss(list[0] ?? null);
   }
-  events.on('bossSpawn', ({ zombie, boutIndex, boutTotal, displayBoutTotal, secretAmbush, overtime, duoIds, spawnedIndex }) => {
+  events.on('bossSpawn', ({ zombie, boutIndex = 1, boutTotal = 1, displayBoutTotal, secretAmbush, overtime, duoIds, spawnedIndex }) => {
     updateBossBars(bosses.actives);
     if (state.mode !== 'bossRush' || !hud.showBoutCard) return;
     const showCfg = bossRush.show;
-    if (overtime && duoIds?.length > 1) {
+    if (overtime && duoIds && duoIds.length > 1) {
       if (spawnedIndex !== 0) return; // show one combined duo Bout Card as the Overtime pair begins
-      const duoNames = duoIds.map((id) => bossTypes[id]?.name?.split(' ').at(-1) ?? id).join(' & ');
+      const duoNames = duoIds.map((id) => (isBossId(id) ? bossTypes[id].name.split(' ').at(-1) : undefined) ?? id).join(' & ');
       const ot = showCfg.boutCards.overtime;
       hud.showBoutCard({
         kicker: ot.kicker,
@@ -662,7 +1041,8 @@ export function createGame({
       });
       return;
     }
-    const card = showCfg.boutCards[zombie.type.id];
+    const bossId = zombie.type?.id ?? '';
+    const card = isBoutCardKey(bossId) ? showCfg.boutCards[bossId] : undefined;
     const shownTotal = displayBoutTotal ?? boutTotal;
     const kicker = secretAmbush
       ? `SIGNAL OVERRIDE · BOUT ${boutIndex} OF ???`
@@ -671,16 +1051,16 @@ export function createGame({
         : `BOUT ${Math.min(boutIndex, shownTotal)} OF ${shownTotal}`;
     hud.showBoutCard({
       kicker,
-      title: zombie.type.name,
-      subtitle: zombie.type.title,
+      title: zombie.type?.name ?? bossId,
+      subtitle: zombie.type?.title ?? '',
       tagline: card?.tagline ?? '',
       accent: card?.accent,
       code: card?.code ?? String(boutIndex).padStart(2, '0'),
-      theme: card?.theme ?? zombie.type.id,
+      theme: card?.theme ?? bossId,
       badge: card?.badge ?? '',
-      stamp: card?.stamp ?? '',
+      stamp: card && 'stamp' in card && typeof card.stamp === 'string' ? card.stamp : '',
       overtime: Boolean(overtime),
-      glitch: Boolean(secretAmbush || zombie.type.eldritch),
+      glitch: Boolean(secretAmbush || zombie.type?.eldritch),
       seconds: secretAmbush ? showCfg.boutCardSeconds + 0.8 : showCfg.boutCardSeconds,
     });
   });
@@ -756,19 +1136,19 @@ export function createGame({
     }),
     // Only an item you can get to in time: its route cost to you (the zombies' nav field, which leads to the player)
     // within reachShareOfWindow of the Doorbuster's window at your sprint speed.
-    reachable: (target) => reachableInTime(target, (p) => zombies.nav.distanceToTarget(p.x, p.z, p.y),
+    reachable: (target: unknown) => reachableInTime(target, (p: { x: number; y: number; z: number }) => zombies.nav.distanceToTarget(p.x, p.z, p.y),
       stats.sprintSpeed * economy.flashSales.doorbuster.durationSeconds * economy.flashSales.doorbuster.reachShareOfWindow),
     getRound: () => rounds.round,
     canSpawnRush: () => zombies.aliveCount < maxAliveForRound(Math.max(1, rounds.round)),
-    nearSpawnPoints: (target) => nearOpenSpawnPoints(map, target.position, economy.flashSales.doorbuster.rush.nearestMarkers),
-    onRushSpawn: (points) => zombies.spawn('shopper', null, { spawnPoints: points }),
+    nearSpawnPoints: (target: unknown) => nearOpenSpawnPoints(map, (target as { position: THREE.Vector3 }).position, economy.flashSales.doorbuster.rush.nearestMarkers),
+    onRushSpawn: (points: unknown) => zombies.spawn('shopper', null, { spawnPoints: points as ZombieSpawnPoint[] }),
   });
   events.on('roundDiscard', () => flashSales.clearRush());
   // Developer shortcuts (config/debug.js lists the keys; main.js turns key presses into debug.run(id)).
   const debugCommands = createDebugCommands({
     map, zombies, rounds, wallet, gun, health, player, arena, flashSales, bosses, wardrobe, features, equipment, challenges, closing, state,
-    setMode: (...args) => setMode(...args),
-    onUse: (id) => {
+    setMode: (mode?: GameMode, options?: GameSetModeOptions) => setMode(mode, options),
+    onUse: (id: string) => {
       // Merely showing the panel or choosing the next spawn type changes no run outcome.
       if (id !== 'panel' && id !== 'cycleZombie' && id !== 'cycleBoss' && id !== 'benchmark') state.assisted = true;
     },
@@ -781,7 +1161,7 @@ export function createGame({
   // PLAY AGAIN: every system that holds per-run state, put back in this order. A new system with
   // run state = one line here. (tests/fullRun.test.js plays a messy run, resets, and checks the game
   // equals a freshly built one, so anything forgotten here shows up as a failing test.)
-  const resetSteps = [
+  const resetSteps: ReadonlyArray<readonly [string, () => void]> = [
     ['bosses', () => bosses.reset()],
     ['powerUps', () => powerUps.reset()],
     ['closing', () => closing.reset()],
@@ -857,11 +1237,11 @@ export function createGame({
     events.emit('runReset');
   }
 
-  const isArenaStage = (id) => id !== bossRush.stage.id && Boolean(map.arenas?.[id]);
+  const isArenaStage = (id: string | null): id is string => id !== null && id !== '' && id !== bossRush.stage.id && Boolean(map.arenas?.[id]);
 
   // MODE SELECTION: switch between 'standard' (whole mall), 'arena' (Arena Survival), and 'bossRush' (Grand Atrium gauntlet).
   // A change resets the run. Returns true if the mode, arena, or rules changed.
-  function setMode(mode = 'standard', { arena: arenaId = null, rules = null } = {}) {
+  function setMode(mode: GameMode = 'standard', { arena: arenaId = null, rules = null }: GameSetModeOptions = {}): boolean {
     if (mode !== 'standard' && mode !== 'arena' && mode !== 'bossRush') throw new Error(`Unknown mode "${mode}"`);
     if (mode === 'arena' && !isArenaStage(arenaId)) throw new Error(`Unknown arena "${arenaId}"`);
     const nextArena = mode === 'arena' ? arenaId : null;
@@ -876,14 +1256,14 @@ export function createGame({
 
   // ARENA SURVIVAL: lock the next run in one arena (an id from map.arenas, excluding Boss Rush's own stage), or null for the whole mall.
   // Leaving Boss Rush resets rules back to vanilla instead of leaking Boss Rush's rules preset into Arena Survival or Standard.
-  function setArena(id = null) {
+  function setArena(id: string | null = null): boolean {
     if (id !== null && !isArenaStage(id)) throw new Error(`Unknown arena "${id}"`);
     const carryRules = state.mode === 'bossRush' ? null : runRules;
     return setMode(id ? 'arena' : 'standard', { arena: id, rules: carryRules });
   }
 
   // RUN RULES (game/runRules.ts): apply per-run rule overrides (null = vanilla). A change resets the run. Returns true if it changed.
-  function setRunRules(overrides = null) {
+  function setRunRules(overrides: RunRuleOverrides | null = null): boolean {
     const next = resolveRunRules(overrides);
     if (runRulesEqual(runRules, next)) return false;
     runRules = next;
@@ -891,13 +1271,13 @@ export function createGame({
     return true;
   }
 
-  // SAVE & QUIT (game/saveGame.js): what a save keeps, as [name, serialize, restore], in RESTORE order (a load runs
+  // SAVE & QUIT (game/saveGame.ts): what a save keeps, as [name, serialize, restore], in RESTORE order (a load runs
   // resetRun first). Every reset step above is either here or in transientSteps; tests/saveGame.test.js fails otherwise,
   // so a new system with run state decides whether a save keeps it.
-  const saveSteps = [
+  const saveSteps: SaveStep[] = [
     // The top-level mode ('standard' | 'arena' | 'bossRush'). Restored first so Boss Rush activates its Grand Atrium stage.
     ['mode', () => state.mode, (mode) => {
-      if (mode !== 'standard' && mode !== 'arena' && mode !== 'bossRush') throw new Error(`Saved mode "${mode}" is unknown`);
+      if (mode !== 'standard' && mode !== 'arena' && mode !== 'bossRush') throw new Error(`Saved mode "${String(mode)}" is unknown`);
       if (mode === 'bossRush') {
         state.mode = 'bossRush';
         state.arena = null;
@@ -910,6 +1290,7 @@ export function createGame({
     // The arena the run is locked in (null: the whole mall or Boss Rush). A different arena resets the run into it before anything else
     // is restored. (A load starts from a whole-mall reset, so a save written before arenas existed is a whole-mall run.)
     ['arena', () => state.arena, (id) => {
+      if (id !== null && typeof id !== 'string') throw new Error(`Saved arena "${String(id)}" is not on this map`);
       if (id !== null && !isArenaStage(id)) throw new Error(`Saved arena "${id}" is not on this map`);
       if (id !== null) {
         if (state.mode === 'bossRush') throw new Error('Saved Boss Rush run cannot also set an arena');
@@ -920,65 +1301,70 @@ export function createGame({
     }],
     // Per-run rule overrides (vanilla defaults when absent from an older save). Restored before wallet, rounds, bosses and map.
     ['runRules', () => ({ ...runRules }), (data) => {
-      runRules = resolveRunRules(data);
+      runRules = resolveRunRules(data as RunRuleOverrides | null);
     }],
     // The stats as they are (clothes, box cutter tiers and health included), stripped of any active
     // temporary incentive modifiers or transient surface slows so a round-start snapshot never leaks them into a loaded run.
     ['stats', () => ({ ...powerUps.stripEffectModifiers({ ...stats }), surfaceSpeed: 1 }), (data) => {
-      Object.assign(stats, data);
+      Object.assign(stats, data as Partial<PlayerStats>);
       stats.instantKill = false;
       stats.surfaceSpeed = 1;
     }],
     ['wardrobe', () => wardrobe.serialize(), (data) => wardrobe.restore(data)],
     ['secondChance', () => secondChance.serialize(), (data) => secondChance.restore(data)],
-    ['armour', () => health.armour, (layers) => health.restoreArmour(layers)], // Bubble Wrap (health itself is transient: stats.health is saved)
-    ['runStats', () => runStats.serialize(), (data) => runStats.restore(data)],
+    ['armour', () => health.armour, (layers) => health.restoreArmour(layers as readonly number[])], // Bubble Wrap (health itself is transient: stats.health is saved)
+    ['runStats', () => runStats.serialize(), (data) => runStats.restore(data as RunStatsSnapshot)],
     ['challenges', () => challenges.serialize(), (data) => challenges.restore(data)],
-    ['skins', () => skins.serialize(), (data) => skins.restore(data)],
-    ['equipment', () => equipment.serialize(), (data) => equipment.restore(data)],
+    ['skins', () => skins.serialize(), (data) => skins.restore(data as Record<string, unknown>)],
+    ['equipment', () => equipment.serialize(), (data) => equipment.restore(data as Record<string, unknown>)],
     ['gun', () => ({ ...gun.serialize(), attachments: ownedAttachments(gun) }), (data) => {
-      gun.restore(data, weapons);
-      for (const id of data.attachments) unlockAttachment(gun, id);
+      const saved = data as SavedGunData;
+      gun.restore(saved, weapons);
+      for (const id of saved.attachments) unlockAttachment(gun, id);
     }],
-    ['wallet', () => wallet.serialize(), (data) => wallet.restore(data)],
-    ['pricing', () => pricing.serialize(), (data) => pricing.restore(data)],
+    ['wallet', () => wallet.serialize(), (data) => wallet.restore(data as WalletSnapshot)],
+    ['pricing', () => pricing.serialize(), (data) => pricing.restore(data as PricingSnapshot)],
     ['flashSales', () => flashSales.serialize(), (data) => flashSales.restore(data)],
     ['rounds', () => rounds.serialize(), (data) => {
-      rounds.restore(data);
-      hud.setRound(data.round);
+      const saved = data as RoundsSnapshot;
+      rounds.restore(saved);
+      hud.setRound(saved.round);
       // The banner is shown on runLoaded, after the closing step has restored its round.
     }],
-    ['bosses', () => bosses.serialize(), (data) => bosses.restore(data)],
-    ['powerUps', () => powerUps.serialize(), (data) => powerUps.restore(data)],
+    ['bosses', () => bosses.serialize(), (data) => bosses.restore(data as Parameters<BossDirector['restore']>[0])],
+    ['powerUps', () => powerUps.serialize(), (data) => powerUps.restore(data as PowerUpsSnapshot)],
     ['player', () => ({ position: player.position.toArray(), yaw: player.yaw }), (data) => {
-      player.teleport({ position: new Vector3().fromArray(data.position), yaw: data.yaw });
+      const saved = data as SavedPlayerData;
+      player.teleport({ position: new Vector3().fromArray(saved.position), yaw: saved.yaw });
     }],
     // Owned areas (an area unlock reopens the free connections) and any door opened outside the area system.
     ['map', () => ({
       zones: Object.keys(map.zones).filter((id) => map.zones[id].open),
       doors: map.doors.filter((d) => d.isOpen).map((d) => d.id),
     }), (data) => {
+      const saved = data as SavedMapData;
       // (instant: a loaded shift finds its doorways already open: no roll, no dust, no sound, no PA)
-      for (const id of data.zones) {
+      for (const id of saved.zones) {
         if (!Object.hasOwn(map.zones, id) || map.zones[id].open) continue;
         if (map.areaUnlocks) map.areaUnlocks.unlock(id, { instant: true });
         else map.zones[id].open = true;
       }
-      for (const door of map.doors) if (data.doors.includes(door.id) && !door.isOpen) door.open({ instant: true });
+      for (const door of map.doors) if (saved.doors.includes(door.id) && !door.isOpen) door.open({ instant: true });
     }],
-    ['features', () => features.serialize(), (data) => features.restore(data)], // (after the gun and map: an order needs its gun away)
+    ['features', () => features.serialize(), (data) => features.restore(data as Record<string, unknown>)], // (after the gun and map: an order needs its gun away)
     ['outfitRail', () => outfitRail.serialize(), (data) => outfitRail.restore(data)],
     ['warranty', () => warranty.serialize(), (data) => warranty.restore(data)], // (after the gun)
-    ['closing', () => closing.serialize(), (data) => closing.restore(data)], // the checklist and any key still on the floor
+    ['closing', () => closing.serialize(), (data) => closing.restore(data as ClosingTimeSnapshot)], // the checklist and any key still on the floor
     ['returnQuest', () => returnQuest.serialize(), (data) => returnQuest.restore(data)], // signs down, the ticket, labels held and fitted
     // The run's mode (Classic / Directed) and its outcome so far: a debug run stays one, and a run saved in overtime is still
     // a won run (its win and overtime start are kept, so the receipt after Continue is right).
     ['runOutcome', () => ({ assisted: state.assisted, closingMode: state.closingMode, won: state.won, winSummary, overtimeFrom }), (data) => {
-      state.assisted = data.assisted;
-      state.closingMode = data.closingMode ?? state.closingMode;
-      state.won = data.won ?? false;
-      winSummary = data.winSummary ?? null;
-      overtimeFrom = data.overtimeFrom ?? null;
+      const saved = data as SavedRunOutcomeData;
+      state.assisted = saved.assisted;
+      state.closingMode = saved.closingMode ?? state.closingMode;
+      state.won = saved.won ?? false;
+      winSummary = saved.winSummary ?? null;
+      overtimeFrom = saved.overtimeFrom ?? null;
     }],
   ];
   // Reset steps a save does not keep: nothing in them outlasts a round's start that matters (zombies, effects, timers).
@@ -997,11 +1383,11 @@ export function createGame({
   announcer.welcomeBack(); // the PA welcomes you back after a load
 
   let vaultPromptVisible = false;
-  let shownVoucher; // the boss voucher the HUD was last told about (undefined: not told yet)
+  let shownVoucher: PriceVoucher | null | undefined; // the boss voucher the HUD was last told about (undefined: not told yet)
 
   // One fixed tick. (main.js polls the controller and runs its menus just before this.)
-  function update(dt) {
-    checkColliderGrid(colliders); // (a box moved in place without a mark: the collision grid is built again, world/colliderGrid.js)
+  function update(dt: number) {
+    checkColliderGrid(colliders); // (a box moved in place without a mark: the collision grid is built again, world/colliderGrid.ts)
     ambience.update(dt, state.running && !state.over);
     soundStage.update(dt, state.running && !state.over);
     // Dead: the world keeps going (zombies wander to the body), the player doesn't.
@@ -1046,7 +1432,7 @@ export function createGame({
     }
     powerUps.update(dt); // collect escape rewards before this tick's zombie attacks; paused/dead timers freeze
     closing.update(dt);
-    returnQuest.update(dt);
+    returnQuest.update();
     // "[Space] Vault" prompt: would a jump press now end in a vault? (checked per tick, shown in render)
     vaultPromptVisible = !inMenu && player.grounded && !player.vault.active && player.vault.preview();
     const alreadyWon = state.won;
@@ -1063,7 +1449,7 @@ export function createGame({
     // Hands busy with a slash, a throw or a vault: no shooting. A vault only pauses a reload (it carries on after).
     if (!inMenu) gun.update(dt, melee.isBusy || equipment.isBusy || player.vault.active, player.vault.active);
     else gun.aim.update(dt, false); // ease ADS down while an in-game menu is open without consuming scroll/fire
-    warranty.update(dt); // (a replaced gun's warranty goes on file; a dry Platinum gun makes its claim)
+    warranty.update(); // (a replaced gun's warranty goes on file; a dry Platinum gun makes its claim)
     zombies.update(dt);
     balls.update(dt); // after the zombies moved: a ball hits them where they are now
     rockets.update(dt); // (and a rocket bursts against them where they are now)
@@ -1086,11 +1472,11 @@ export function createGame({
     }
     health.update(dt);
     map.update(dt);
-    doorOpenings.update(dt); // (after the map: a barrier that rolled fully up this tick clunks home now)
+    doorOpenings.update(); // (after the map: a barrier that rolled fully up this tick clunks home now)
     shutterSounds.update(dt);
     features.update(dt);
     bagDrops.update(dt); // (a bag on the floor: walked over, it goes in your pocket)
-    outfitRail.update(dt);
+    outfitRail.update();
     challenges.update(dt);
     flashSales.update(dt);
     if (arena) arena.update(dt);
@@ -1167,7 +1553,7 @@ export function createGame({
     get rules() { return runRules; },
     setRunRules, // RUN RULES: setRunRules(overrides | null) sets per-run simulation overrides (game/runRules.ts)
     resetSteps: resetSteps.map(([name]) => name), // (read-only list, for tests / debugging)
-    saveGame, // Save & Quit's one slot (game/saveGame.js)
+    saveGame, // Save & Quit's one slot (game/saveGame.ts)
     saveSteps: saveSteps.map(([name]) => name), // (read-only lists, for tests: every reset step is saved or transient)
     transientSteps: [...transientSteps],
   };

@@ -1,13 +1,13 @@
-// Save & Quit (game/saveGame.js): one slot, the run as it stood at the START of the current round, used up when loaded.
+// Save & Quit (game/saveGame.ts): one slot, the run as it stood at the START of the current round, used up when loaded.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dt, headlessGame } from './helpers/headlessGame.js';
-import { feel } from '../src/config/feel.js';
-import { closingTime } from '../src/config/closingTime.js';
+import { feel } from '../src/config/feel.ts';
+import { closingTime } from '../src/config/closingTime.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { TIER_IDS, withTier } from '../src/weapons/upgrades.ts';
-import { save as saveConfig } from '../src/config/save.js';
-import { createCareerStats } from '../src/game/careerStats.js';
+import { save as saveConfig } from '../src/config/save.ts';
+import { createCareerStats } from '../src/game/careerStats.ts';
 import { featuresOf } from '../src/game/features/index.js';
 import { ownsAttachment } from '../src/game/features/attachmentCounter.js';
 import { attachmentsOf } from '../src/weapons/upgrades.ts';

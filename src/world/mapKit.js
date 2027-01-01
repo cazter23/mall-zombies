@@ -30,7 +30,7 @@ import { createShutter } from './shutter.js';
 import { shutters, shutterFinish } from '../config/shutters.js';
 import { createDoor } from './door.js';
 import { corridorLayout } from './corridor.js';
-import { markCollidersChanged, addRamp, removeRamp } from './collision.js';
+import { markCollidersChanged, addRamp, removeRamp } from './collision.ts';
 
 /**
  * The boxes making up one straight wall with openings (pure math, no three.js).
@@ -103,7 +103,7 @@ export function slabPiecesWithHoles(rect, holes = []) {
 export function createMapKit(group, colliders) {
   const materials = new Map();
   const ownColliders = []; // every Box3 this map put in `colliders` (shutters' too), for dispose()
-  const ownRamps = []; // every walkable ramp this map registered (world/collision.js addRamp), for dispose()
+  const ownRamps = []; // every walkable ramp this map registered (world/collision.ts addRamp), for dispose()
 
   function mat(color, options = {}) {
     const key = `${color}-${JSON.stringify(options)}`;
@@ -123,7 +123,7 @@ export function createMapKit(group, colliders) {
     return b;
   }
 
-  /** A walkable ramp / stairs surface (see world/collision.js: it only holds feet up; add boxes for walls and undersides). */
+  /** A walkable ramp / stairs surface (see world/collision.ts: it only holds feet up; add boxes for walls and undersides). */
   function ramp(spec) {
     const r = addRamp(colliders, spec);
     ownRamps.push(r);

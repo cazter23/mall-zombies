@@ -23,7 +23,7 @@ export default {
   server: {
     // Compile the game while the server starts, not while the browser waits. boot.js imports main.js dynamically and the music is a
     // worker, so neither is reached by following boot.js's own imports: each is listed. Vite follows the rest from these.
-    warmup: { clientFiles: ['./src/boot.js', './src/main.js', './src/audio/musicWorker.js'] },
+    warmup: { clientFiles: ['./src/boot.js', './src/main.ts', './src/audio/musicWorker.js'] },
     watch: { ignored: isNotSource },
   },
 };

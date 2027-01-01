@@ -1,10 +1,43 @@
 import * as THREE from 'three';
 import { castShot } from '../../weapons/hitscan.ts';
+import type { BossFilmingConfig } from '../../config/bosses.ts';
+import type { ColliderList } from '../../player/vault.ts';
+import type { NavigationController, NavigationPoint3 } from '../navigation.ts';
+
+/** The player fields filming-spot selection reads. */
+export interface FilmingSpotPlayer {
+  position: THREE.Vector3;
+  eyeHeight: number;
+}
+
+/** The zombie fields filming-spot pathing reads. */
+export interface FilmingSpotTarget {
+  position: THREE.Vector3;
+}
+
+/** The navigation queries filming-spot selection uses. */
+export type FilmingSpotNavigation = Pick<NavigationController, 'reachablePoints' | 'pathTo'>;
+
+/** Options for chooseFilmingSpot. */
+export interface FilmingSpotOptions {
+  nav: FilmingSpotNavigation;
+  player: FilmingSpotPlayer;
+  zombie: FilmingSpotTarget;
+  colliders: ColliderList;
+  config: BossFilmingConfig;
+  preferUpper?: boolean;
+}
+
+/** A chosen filming position and the walkable path to it. */
+export interface FilmingSpot {
+  position: THREE.Vector3;
+  path: NavigationPoint3[];
+}
 
 // Search actual reachable cell centres, never arbitrary world points or props.
 // Small rooms can be narrower than the preferred 10–16 m band: use the safest
 // visible cell available, keeping shootability and navigation as hard rules.
-export function chooseFilmingSpot({ nav, player, zombie, colliders, config, preferUpper = false }) {
+export function chooseFilmingSpot({ nav, player, zombie, colliders, config, preferUpper = false }: FilmingSpotOptions): FilmingSpot | null {
   const origin = player.position.clone(); origin.y += player.eyeHeight;
   const upperMinY = config.upperMinY ?? 5.5;
   const upperBonus = config.upperBonus ?? 5.5;

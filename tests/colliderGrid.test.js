@@ -1,12 +1,12 @@
-// The collision grid (world/colliderGrid.js) is a speed-up only: every collision function must give exactly what reading the
+// The collision grid (world/colliderGrid.ts) is a speed-up only: every collision function must give exactly what reading the
 // whole collider list gives, on the real mall, for every kind of body and move. `noGrid` on a copy of the list is the
 // reference (the plain loop). Also: the grid really is in use, it follows doors, and nothing moves a box without a mark.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { moveAndCollide, overlapsSolid, hasHeadroom, markCollidersChanged } from '../src/world/collision.js';
-import { cellFor, checkColliderGrid, boxesAtXZ, raycastColliders } from '../src/world/colliderGrid.js';
+import { moveAndCollide, overlapsSolid, hasHeadroom, markCollidersChanged } from '../src/world/collision.ts';
+import { cellFor, checkColliderGrid, boxesAtXZ, raycastColliders } from '../src/world/colliderGrid.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
 import { perf } from '../src/config/performance.js';
 import { weapons } from '../src/config/weapons.ts';

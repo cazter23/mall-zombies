@@ -8,9 +8,10 @@
 //     arenaLine  backward-compatible alias for modeLine
 // =============================================================================
 
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { emitPaAnnouncement } from './announcer.js';
 
+/** @param {{ events: unknown; hud: unknown; sound: unknown; random?: () => number; config?: typeof feel.runIntro; modeLine?: (() => { kicker: string; text: string } | null) | null; arenaLine?: () => { kicker: string; text: string } | null }} options */
 export function wireRunIntro({ events, hud, sound, random = Math.random, config = feel.runIntro, modeLine = null, arenaLine = () => null }) {
   const pickLine = modeLine ?? arenaLine;
   let pendingIntro = null;

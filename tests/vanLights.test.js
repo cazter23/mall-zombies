@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createVanLights } from '../src/fx/vanLights.js';
-import { closingTime } from '../src/config/closingTime.js';
+import { closingTime } from '../src/config/closingTime.ts';
 import { parkingLot } from '../src/config/parkingLot.js';
 import { audio } from '../src/config/audio.js';
 

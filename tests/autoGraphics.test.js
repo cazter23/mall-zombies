@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import './helpers/headlessGame.js'; // (stubs the browser globals settings.js reads)
 import { createAutoGraphics, pickGraphicsPreset } from '../src/game/autoGraphics.js';
 import { autoGraphics, settingPresets } from '../src/config/settings.js';
-import { hasSavedSettings } from '../src/game/settings.js';
+import { hasSavedSettings } from '../src/game/settings.ts';
 
 const feed = (auto, fps, seconds, extra = {}) => {
   for (let t = 0; t < seconds && !auto.done; t += 1 / fps) auto.frame(extra.frame ?? 1 / fps);

@@ -19,6 +19,7 @@ import { createSaltTrail } from './saltTrail.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** @param {{ events: unknown; scene: unknown; zombies: unknown; player: unknown; colliders: unknown; effects: unknown; surfaces: unknown; state: unknown; sound: unknown; soundStage?: unknown }} options */
 export function createMascotCostumes({ events, scene, zombies, player, colliders, effects, surfaces, state, sound, soundStage = null }) {
   const head = new THREE.Vector3();
   const target = new THREE.Vector3();

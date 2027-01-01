@@ -9,7 +9,7 @@ import { atmosphere } from '../src/config/environment.js';
 import { createMapKit } from '../src/world/mapKit.js';
 import { buildMallAtmosphere } from '../src/maps/mall/atmosphere.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { rampHeightAt, markCollidersChanged } from '../src/world/collision.js';
+import { rampHeightAt, markCollidersChanged } from '../src/world/collision.ts';
 
 const bounds = (a, b) => new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b));
 

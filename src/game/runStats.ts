@@ -60,7 +60,7 @@ export function createRunStats(): RunStats {
       if (zombie.killedByMelee) this.meleeKills += 1;
     },
 
-    // Save & Quit (game/saveGame.js): the counters as plain data, and back.
+    // Save & Quit (game/saveGame.ts): the counters as plain data, and back.
     serialize() {
       const { timeAlive, kills, headshotKills, meleeKills, bossesDefeated, shotsFired, shotsHit } = this;
       return { timeAlive, kills, headshotKills, meleeKills, bossesDefeated, shotsFired, shotsHit };

@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { economy } from '../src/config/economy.ts';
-import { overlapsSolid } from '../src/world/collision.js';
-import { feel } from '../src/config/feel.js';
-import { markCollidersChanged } from '../src/world/collision.js';
+import { overlapsSolid } from '../src/world/collision.ts';
+import { feel } from '../src/config/feel.ts';
+import { markCollidersChanged } from '../src/world/collision.ts';
 import { atmosphere } from '../src/config/environment.js';
 
 const Y = LAYOUT.hallway.height + .3, C = LAYOUT.cinema;

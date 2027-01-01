@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createShutter } from '../src/world/shutter.js';
 import { shutters, shutterFinish } from '../src/config/shutters.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { createAnnouncements } from '../src/ui/announcements.js';
 import { createAnnouncer } from '../src/game/announcer.js';
 import { createEvents } from '../src/game/events.ts';

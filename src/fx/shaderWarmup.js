@@ -121,6 +121,7 @@ export function drawOnce(renderer, view, objects, target) {
  *   const gate = createFirstFrameGate({ renderer, scene, camera, target, timeoutMs, now })
  *   gate.ready   (checked each frame; `now` is read then, so a timeout needs no timer)
  */
+/** @param {{ renderer: unknown; scene: unknown; camera: unknown; target?: () => unknown; timeoutMs?: number; now?: () => number }} options */
 export function createFirstFrameGate({ renderer, scene, camera, target = () => null, timeoutMs = perf.firstFrame.timeoutMs, now = () => performance.now() }) {
   let done = false;
   const started = now();
@@ -159,6 +160,7 @@ function releaseScenePrograms(views) {
   }
 }
 
+/** @param {{ renderer: unknown; views: unknown[]; target?: () => unknown; signature?: () => string; extras?: (() => unknown) | null; viewExtras?: (((() => unknown) | null)[]) | null; holdOff?: () => boolean; budgetMs?: number; firstBatch?: number; now?: () => number }} options */
 export function createShaderWarmup({
   renderer, views, target = () => null, signature = () => '', extras = null, viewExtras = null, holdOff = () => false,
   budgetMs = perf.warmup.budgetMs, firstBatch = perf.warmup.firstBatch, now = () => performance.now(),

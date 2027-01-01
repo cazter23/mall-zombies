@@ -20,48 +20,166 @@
 //   saves.discard()          delete the slot (Play from the title with a save present)
 //   saves.reset()            Play again: no snapshot yet
 // =============================================================================
-import { save as cfg } from '../config/save.js';
+import { save as cfg } from '../config/save.ts';
+import type { SaveConfig } from '../config/save.ts';
+import type { EventBus } from './events.ts';
 
-function memoryStorage() {
-  const items = new Map();
+/** One save step: its name, serialize() and restore(data). */
+export type SaveStep = readonly [
+  name: string,
+  serialize: () => unknown,
+  restore: (data: unknown) => void,
+];
+
+/** The key/value store Save & Quit reads and writes (localStorage in the browser, a map in tests). */
+export interface SaveStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+/** The stats fields Save & Quit reads to decide whether a save is allowed. */
+export interface SaveGameStats {
+  health: number;
+  maxHealth: number;
+}
+
+/** The game state fields Save & Quit reads. */
+export interface SaveGameState {
+  over: boolean;
+  winPending?: boolean;
+}
+
+/** The rounds fields Save & Quit reads. */
+export interface SaveGameRounds {
+  readonly round: number;
+}
+
+/** Options supplied to createSaveGame. */
+export interface SaveGameOptions {
+  steps: readonly SaveStep[];
+  events: EventBus;
+  stats: SaveGameStats;
+  state: SaveGameState;
+  rounds: SaveGameRounds;
+  resetRun: () => void;
+  storage?: SaveStorage | null;
+  config?: SaveConfig;
+}
+
+/** A run snapshot (the start of the current round). */
+export interface SaveGameSnapshot {
+  round: number;
+  data: Record<string, unknown>;
+}
+
+/** What canSave() reports. */
+export interface SaveGameCanSave {
+  ok: boolean;
+  reason: string | null;
+}
+
+/** What peek() reports for the title's Continue button. */
+export interface SaveGamePeek {
+  round: number;
+  savedAt?: string;
+  arena: string | null;
+  mode: string;
+}
+
+/** The save-slot controller returned by createSaveGame. */
+export interface SaveGame {
+  readonly snapshot: SaveGameSnapshot | null;
+  readonly dropped: boolean;
+  takeNotice(): string | null;
+  readonly stepNames: string[];
+  serializeNow(): Record<string, unknown>;
+  markRoundStart(): void;
+  update(): void;
+  canSave(): SaveGameCanSave;
+  saveAndQuit(): boolean;
+  peek(): SaveGamePeek | null;
+  load(): boolean;
+  discard(): void;
+  reset(): void;
+}
+
+interface ValidSavedSave {
+  version: number;
+  round: number;
+  savedAt?: unknown;
+  data: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function memoryStorage(): SaveStorage {
+  const items = new Map<string, string>();
   return {
-    getItem: (key) => (items.has(key) ? items.get(key) : null),
+    getItem: (key) => items.get(key) ?? null,
     setItem: (key, value) => { items.set(key, String(value)); },
     removeItem: (key) => { items.delete(key); },
   };
 }
 
-export function createSaveGame({ steps, events, stats, state, rounds, resetRun, storage, config = cfg }) {
-  let target = storage;
+export function createSaveGame({
+  steps,
+  events,
+  stats,
+  state,
+  rounds,
+  resetRun,
+  storage,
+  config = cfg,
+}: SaveGameOptions): SaveGame {
+  let target: SaveStorage;
   let persistent = true; // false: the browser refuses storage, so a "save" would only live until the tab closes
-  try {
-    target ??= globalThis.localStorage ?? memoryStorage();
-  } catch {
-    target = memoryStorage(); // (blocked storage must never stop the game)
-    persistent = false;
+  if (storage) {
+    target = storage;
+  } else {
+    try {
+      target = globalThis.localStorage ?? memoryStorage();
+    } catch {
+      target = memoryStorage(); // (blocked storage must never stop the game)
+      persistent = false;
+    }
   }
   let pending = false;
-  let snapshot = null; // { round, data } at the start of the current round
+  let snapshot: SaveGameSnapshot | null = null; // { round, data } at the start of the current round
   let dropped = false;
   let failed = false; // the last write was refused (storage full): the button says so until the next round's snapshot
-  let notice = null; // one line for the title screen: a save was dropped, or a newer build's save was left alone
+  let notice: string | null = null; // one line for the title screen: a save was dropped, or a newer build's save was left alone
 
-  const read = () => {
+  const read = (): unknown => {
     try {
       return JSON.parse(target.getItem(config.storageKey) ?? 'null');
     } catch {
       return null;
     }
   };
-  const remove = () => {
+  const remove = (): void => {
     try { target.removeItem(config.storageKey); } catch { /* (nothing to do) */ }
   };
-  const valid = (saved) => saved && saved.version === config.version && Number.isInteger(saved.round) && saved.data;
+  const valid = (saved: unknown): saved is ValidSavedSave => {
+    if (!isRecord(saved)) return false;
+    return saved.version === config.version
+      && typeof saved.round === 'number' && Number.isInteger(saved.round)
+      && Boolean(saved.data);
+  };
   // A save from a NEWER build: this one can't read it, and must not delete it either (as the career record, guide and skins do).
-  const newer = (saved) => Number.isInteger(saved?.version) && saved.version > config.version;
-  const drop = () => { dropped = true; notice = config.droppedNotice; };
+  const newer = (saved: unknown): boolean => {
+    if (!isRecord(saved)) return false;
+    return typeof saved.version === 'number' && Number.isInteger(saved.version) && saved.version > config.version;
+  };
+  const drop = (): void => { dropped = true; notice = config.droppedNotice; };
 
-  const serializeAll = () => JSON.parse(JSON.stringify(Object.fromEntries(steps.map(([name, serialize]) => [name, serialize()]))));
+  const serializeAll = (): Record<string, unknown> => {
+    const text = JSON.stringify(Object.fromEntries(steps.map(([name, serialize]) => [name, serialize()])));
+    const parsed: unknown = JSON.parse(text ?? 'null');
+    return isRecord(parsed) ? parsed : {};
+  };
 
   return {
     get snapshot() { return snapshot; },
@@ -104,15 +222,17 @@ export function createSaveGame({ steps, events, stats, state, rounds, resetRun, 
       // A snapshot that is due (a round or overtime began and no tick has run since: the pause screen comes up right after
       // Stay for overtime) is taken now, or the save would be the round before it.
       if (snapshot) this.update();
+      const current = snapshot;
+      if (!current) return false;
       try {
         target.setItem(config.storageKey, JSON.stringify({
-          version: config.version, round: snapshot.round, savedAt: new Date().toISOString(), data: snapshot.data,
+          version: config.version, round: current.round, savedAt: new Date().toISOString(), data: current.data,
         }));
       } catch {
         failed = true; // (canSave now gives the reason: main.js redraws the pause card)
         return false; // (storage full or blocked: the run goes on)
       }
-      events.emit('runSaved', { round: snapshot.round });
+      events.emit('runSaved', { round: current.round });
       return true;
     },
 
@@ -128,11 +248,12 @@ export function createSaveGame({ steps, events, stats, state, rounds, resetRun, 
         drop();
         return null;
       }
+      const data = isRecord(saved.data) ? saved.data : {};
       return {
         round: saved.round,
-        savedAt: saved.savedAt,
-        arena: saved.data.arena ?? null,
-        mode: saved.data.mode ?? (saved.data.arena ? 'arena' : 'standard'),
+        savedAt: typeof saved.savedAt === 'string' ? saved.savedAt : undefined,
+        arena: typeof data.arena === 'string' ? data.arena : null,
+        mode: typeof data.mode === 'string' ? data.mode : (data.arena ? 'arena' : 'standard'),
       }; // (arena/mode: for the title Continue button)
     },
 
@@ -148,7 +269,8 @@ export function createSaveGame({ steps, events, stats, state, rounds, resetRun, 
         return false;
       }
       resetRun();
-      const restored = structuredClone(saved.data);
+      const data = isRecord(saved.data) ? saved.data : {};
+      const restored = structuredClone(data);
       try {
         for (const [name, , restore] of steps) if (restored[name] !== undefined) restore(restored[name]);
       } catch (error) {
@@ -157,7 +279,7 @@ export function createSaveGame({ steps, events, stats, state, rounds, resetRun, 
         drop();
         return false;
       }
-      snapshot = { round: saved.round, data: structuredClone(saved.data) }; // (save again straight away = the same save)
+      snapshot = { round: saved.round, data: structuredClone(data) }; // (save again straight away = the same save)
       pending = false;
       events.emit('runLoaded', { round: saved.round });
       return true;

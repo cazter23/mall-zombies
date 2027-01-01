@@ -1,5 +1,5 @@
 // =============================================================================
-// SPATIAL MATHS (pure: no Web Audio, no DOM; game/soundStage.js, audio/sound.js and the audition page share it).
+// SPATIAL MATHS (pure: no Web Audio, no DOM; game/soundStage.ts, audio/sound.js and the audition page share it).
 //   toListener(listener, point, out)   a world point in the listener's space: +x right, +y up (x elevationScale), -z ahead
 //   distanceGain(d, profile)           how loud a profile is at d metres (config/spatialAudio.js profiles)
 //   occlusionOf(level)                 { gain, cutoffHz } of 'clear' | 'neighbour' | 'far' | 'closed'

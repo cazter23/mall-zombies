@@ -15,7 +15,7 @@
 //   (game/equipment/sentry.js; one out at a time: a second can't be thrown while one is out). The Air Horn isn't thrown: it
 //   sounds at once. Nothing thrown is ever saved (Save & Quit keeps only the pockets, as of the round's start).
 //   Equipment damage goes through zombie.takeHit({ source: 'equipment' }), so a kill pays through 'kill' like any other. It
-//   never emits 'hit' (no +10, no boss onHit reactions) and skips anything that isn't a real zombie (zombies/targets.js:
+//   never emits 'hit' (no +10, no boss onHit reactions) and skips anything that isn't a real zombie (zombies/targets.ts:
 //   never Sunny, signs or dummies; fans are zombies and take damage, they just pay nothing).
 //
 //   const equipment = createEquipment({ input, player, gun, melee, health, state, shootables, colliders, effects, sound, events,
@@ -44,12 +44,13 @@ import { blastDamage } from './equipment/equipmentDamage.js';
 import { openGlitterBomb } from './equipment/glitterBomb.js';
 import { pulseSparklerCake } from './equipment/sparklerCake.js';
 import { sentryTarget, fireSentry } from './equipment/sentry.js';
-import { isZombieTarget } from '../zombies/targets.js';
+import { isZombieTarget } from '../zombies/targets.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
 const emptyPocket = () => ({ id: null, count: 0 });
 
+/** @param {{ input: unknown; player: unknown; gun: unknown; melee: unknown; health: unknown; state: unknown; shootables: unknown; colliders: unknown; effects: unknown; sound: unknown; soundStage?: unknown; events: unknown; throwables: unknown; getRound: () => number }} options */
 export function createEquipment({
   input, player, gun, melee, health, state, shootables, colliders, effects, sound, soundStage = null, events, throwables, getRound,
 }) {
@@ -399,7 +400,7 @@ export function createEquipment({
       throwables.clear();
     },
 
-    // Save & Quit (game/saveGame.js): what is in each pocket.
+    // Save & Quit (game/saveGame.ts): what is in each pocket.
     serialize() {
       return { pockets: Object.fromEntries(kiosk.pockets.map((p) => [p, { ...pockets[p] }])) };
     },

@@ -777,7 +777,7 @@ const shopper: ZombieTypeConfig = {
   splatColors: [0x6bdc3c, 0xc4f542, 0x9b4dff],
   deathSplatCount: 30, // extra burst when a zombie dies
 
-  // Sounds (config/audio.js), placed at the zombie (game/soundStage.js). Each entry: name, maxDistance (m: silent past it),
+  // Sounds (config/audio.js), placed at the zombie (game/soundStage.ts). Each entry: name, maxDistance (m: silent past it),
   // profile (config/spatialAudio.js profiles: how it falls off and how much it matters when voices run out), and for the
   // periodic ones (shuffle, groan, approach: zombies/zombie.ts periodicSounds) interval (s), jitter (+/- fraction), chance,
   // optional vocalChance (fraction of zombies that ever emit it, rolled once per zombie), and minGap (seconds between plays
@@ -987,7 +987,7 @@ const cartPusher: ZombieTypeConfig = {
     crashSlump: 0.7, // the body slumps over the handle
   },
 
-  // Hitboxes that follow the pose (zombies/cartPose.js): the head box moves with the lean (headReach = pivot at the hips
+  // Hitboxes that follow the pose (zombies/cartPose.ts): the head box moves with the lean (headReach = pivot at the hips
   // to the head centre, torsoShare = how far the torso box follows it), and while it is crashed the tipped cart is a
   // target too (a box from cartFrom to cartTo metres ahead, cartHalfWidth either side, cartBottom..cartTop high).
   cartHitbox: { headReach: 0.79, torsoShare: 0.5, cartFrom: 0.2, cartTo: 1.25, cartHalfWidth: 0.34, cartBottom: 0.05, cartTop: 1.05 },
@@ -1092,7 +1092,7 @@ const mascotBase: Omit<ZombieTypeConfig, 'mascot'> & { mascot: MascotSharedConfi
 };
 
 // THE COSTUMES. Each Mascot that spawns wears one the player has unlocked (unlockRound <= the round), picked by
-// zombies/mascotVariants.js once the spawn point is known: weight 1 each, x mascotPicking.homeWeight when the point's
+// zombies/mascotVariants.ts once the spawn point is known: weight 1 each, x mascotPicking.homeWeight when the point's
 // zone is one of its homeZones. A costume's first appearance gets its own PA banner ('mascotVariantIntro'); in its
 // unlock round the first Mascot is forced to wear it (game/rounds.ts). Entry fields:
 //   name, unlockRound, homeZones, introBanner, helmetPopLine (the PA line when the helmet comes off)
@@ -1554,7 +1554,7 @@ export const zombieSpawn: ZombieSpawnConfig = {
   reuseCooldownSeconds: 3, // prefer other local markers; relax only if all safe local ones are cooling
 };
 
-// Build-A-Blaster's Glitter (zombies/confusion.js). How long and how hard come from the stuffing (config/workshop.js).
+// Build-A-Blaster's Glitter (zombies/confusion.ts). How long and how hard come from the stuffing (config/workshop.js).
 export const zombieConfusion: ZombieConfusionConfig = {
   rangeMeters: 6, // how far it looks for another zombie to fight
   retargetSeconds: .4,
@@ -1582,7 +1582,7 @@ export const zombieNav: ZombieNavConfig = {
   playerFallbackRadius: 4, // ...and if none of those is in the clear (a pocket behind a bench or a table), to the nearest cells this close, walls or not
   pocketCells: 40, // routes that reach fewer cells than this (10 m2) are a sealed pocket around the player, not the mall: same fallback
   floorTolerance: 0.05, // a box whose top is within this of y=0 counts as floor
-  // Several floors (navigation.js `floors` + `links`): a mover within rampTolerance of a ramp's surface is ON the ramp;
+  // Several floors (navigation.ts `floors` + `links`): a mover within rampTolerance of a ramp's surface is ON the ramp;
   // linkPenalty makes a ramp cost this much extra of its length (1 = twice as far), so routes avoid needless stairs.
   rampTolerance: 0.6,
   linkPenalty: 0.25,

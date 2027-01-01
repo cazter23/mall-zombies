@@ -8,6 +8,14 @@
 // flagged so a type-like shape on them can't slip through either.
 // =============================================================================
 
-export function isZombieTarget(target) {
-  return Boolean(target?.type) && !target.isSunny && !target.isRefundSign;
+/** The fields that mark something as a real zombie target (rather than Sunny, a sign or a dummy). */
+export interface ZombieTargetLike {
+  type?: unknown;
+  isSunny?: unknown;
+  isRefundSign?: unknown;
+}
+
+export function isZombieTarget(target: unknown): target is ZombieTargetLike {
+  const candidate = (target ?? null) as ZombieTargetLike | null;
+  return Boolean(candidate?.type) && !candidate?.isSunny && !candidate?.isRefundSign;
 }

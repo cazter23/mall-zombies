@@ -1,6 +1,6 @@
 // =============================================================================
 // UPGRADE PARTS: what store attachments and Extended Warranty tiers LOOK like on a gun.
-// Small faceted parts (config/upgrades.js ids), sized for a pistol and scaled by each gun's mount.
+// Small faceted parts (config/upgrades.ts ids), sized for a pistol and scaled by each gun's mount.
 //
 // Every gun model lists `mounts` (gun-local spots; see models/index.js):
 //   barrel    the muzzle: Extended Nozzle (a tube that moves the muzzle/flash forward), Sawn-Off (taped band)
@@ -24,7 +24,7 @@ import { createBuildVisual } from './buildVisual.js';
 import { createWarrantyTrim } from './warrantyTrim.js';
 import { gunStyle } from '../../config/gunStyle.js';
 import { createLoanerTag } from './loanerTag.js';
-import { upgrades } from '../../config/upgrades.js';
+import { upgrades } from '../../config/upgrades.ts';
 import { attachmentVisuals } from '../../config/attachmentVisuals.js';
 import { prepareShortBarrel } from './shortBarrel.js';
 import { drawType } from '../../world/typeKit.js';

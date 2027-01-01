@@ -21,7 +21,7 @@ import { gunSkin, skins, skinDebug, challengeDebug } from '../config/skins.js';
 import { weapons } from '../config/weapons.ts';
 import { mascotTypes, zombieTypes } from '../config/zombies.ts';
 import { bossTypes } from '../config/bosses.ts';
-import { MASCOT_VARIANT_IDS } from '../zombies/mascotVariants.js';
+import { MASCOT_VARIANT_IDS } from '../zombies/mascotVariants.ts';
 import { armourDefaults } from '../player/stats.ts';
 import { toggleDoors } from '../world/door.js';
 import { nextTier, withTier, tierById } from '../weapons/upgrades.ts';
@@ -51,6 +51,7 @@ function formatBossStatus(list) {
   }).join(' + ');
 }
 
+/** @param {{ map: unknown; zombies: unknown; rounds: unknown; wallet: unknown; gun: unknown; health: unknown; player: unknown; arena: unknown; flashSales: unknown; bosses: unknown; wardrobe: unknown; features?: unknown; equipment?: unknown; challenges?: unknown; closing?: unknown; state?: unknown; setMode?: ((...args: never[]) => unknown) | null; commands?: typeof debug.commands; onUse?: ((id: string) => void) | null }} options */
 export function createDebugCommands({ map, zombies, rounds, wallet, gun, health, player, arena, flashSales, bosses, wardrobe, features = null, equipment = null, challenges = null, closing = null, state: gameState = null, setMode = null, commands = debug.commands, onUse = null }) {
   const clawMachine = () => features?.instanceOf('clawMachine') ?? null; // GRAB-A-GUN
   const state = { panelOpen: debug.panel.startOpen, zombieIndex: 0, bossIndex: 0, gunIndex: 0, mascotIndex: 0, goldIndex: 0, last: '' };

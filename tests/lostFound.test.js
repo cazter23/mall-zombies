@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { lostFound, lostItem } from '../src/config/lostFound.js';
 import { guideStorage } from '../src/config/guide.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { audio } from '../src/config/audio.js';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { createEvents } from '../src/game/events.ts';
@@ -13,7 +13,7 @@ import { createGuideSave } from '../src/game/guideSave.js';
 import { createLostFound, lostFoundProgress } from '../src/game/lostFound.js';
 import { buildLostPropertyModel } from '../src/game/features/lostProperty.js';
 import { featuresOf } from '../src/game/features/index.js';
-import { createNavigation } from '../src/zombies/navigation.js';
+import { createNavigation } from '../src/zombies/navigation.ts';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 
 function memoryStorage(record = null) {

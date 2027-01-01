@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } from '../src/config/economy.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { mascotFoamColors, zombieTypes } from '../src/config/zombies.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
 import { Zombie } from '../src/zombies/zombie.ts';

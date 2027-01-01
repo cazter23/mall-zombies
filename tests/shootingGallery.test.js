@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
 import { debug } from '../src/config/debug.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieHealthForRound } from '../src/config/economy.ts';
 import { damageFalloff, hitDamage } from '../src/weapons/gunStats.ts';

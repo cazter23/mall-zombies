@@ -102,9 +102,9 @@ export function buildFeatures(map, ctx, kinds = builders) {
     reset() {
       for (const { instance } of list) instance.reset?.();
     },
-    // Save & Quit (game/saveGame.js): each feature with run state worth keeping has serialize() / restore(data); the data
+    // Save & Quit (game/saveGame.ts): each feature with run state worth keeping has serialize() / restore(data); the data
     // is keyed by the feature's NAME, so adding, removing or reordering other features does not disturb a save (renaming
-    // a saving feature does: bump config/save.js). A feature missing from the save keeps its fresh state.
+    // a saving feature does: bump config/save.ts). A feature missing from the save keeps its fresh state.
     // (Saves written before November 2026 were keyed by place in map.features: restore still reads a numeric key as
     // that place. That fallback can go with the next save version bump.)
     serialize() {

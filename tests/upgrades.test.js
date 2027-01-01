@@ -1,11 +1,11 @@
-// Gun upgrades (weapons/upgrades.ts + config/upgrades.js): Extended Warranty tiers and store attachments,
+// Gun upgrades (weapons/upgrades.ts + config/upgrades.ts): Extended Warranty tiers and store attachments,
 // as mods on a carried gun. What each does to every gun, how they stack, that guns keep their ROLES
 // (tests/balance.test.js) at every tier and with any one attachment, and that upgrades live and die
 // with the carried gun in the real game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weapons } from '../src/config/weapons.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { resolveGun, damageFalloff } from '../src/weapons/gunStats.ts';
 import {
@@ -15,7 +15,7 @@ import { createPricing } from '../src/game/pricing.ts';
 import { sustainedDps } from '../tools/balance.js';
 import { headlessGame } from './helpers/headlessGame.js';
 
-const fx = (id) => upgrades.tiers.find((t) => t.id === id).effects; // (the numbers live in config/upgrades.js: tests read them, never copy them)
+const fx = (id) => upgrades.tiers.find((t) => t.id === id).effects; // (the numbers live in config/upgrades.ts: tests read them, never copy them)
 
 const guns = Object.values(weapons).filter((d) => d.fireMode); // (the box cutter isn't a gun)
 const wallGuns = guns.filter((d) => !d.clawOnly); // the role comparisons are between the guns of the wall; a claw-only gun has its own job (tests/balance.test.js)

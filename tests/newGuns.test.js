@@ -8,13 +8,13 @@ import { damageFalloff as pelletDamageFalloff } from '../src/weapons/gunStats.ts
 import { pelletSpreadDegrees } from '../src/weapons/aim.ts';
 import { weapons, gunWeights } from '../src/config/weapons.ts';
 import { audio } from '../src/config/audio.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { createRunStats } from '../src/game/runStats.ts';
 import { pointsForHit, createWallet } from '../src/game/wallet.ts';
-import { createInteractions } from '../src/game/interactions.js';
+import { createInteractions } from '../src/game/interactions.ts';
 import { featuresOf } from '../src/game/features/index.js';
 import { createEffects } from '../src/fx/effects.js';
 

@@ -15,13 +15,14 @@
 
 import * as THREE from 'three';
 import { kiosk, productOf } from '../config/kiosk.js';
-import { powerUps as pickupDefaults } from '../config/powerUps.js';
+import { powerUps as pickupDefaults } from '../config/powerUps.ts';
 import { createFloorPickups, pickupDirection } from './floorPickups.js';
 
 const cfg = kiosk.bagDrops;
 const nameOf = (id) => productOf(id)?.name ?? kiosk.bubbleWrap.name;
 const fill = (line, values) => ({ ...line, text: line.text.replace(/\{(\w+)\}/g, (_, key) => values[key]) });
 
+/** @param {{ events: unknown; equipment: unknown; health: unknown; player: unknown; colliders?: unknown[]; scene: unknown; getRound: () => number; state: unknown; sound: unknown }} options */
 export function createBagDrops({ events, equipment, health, player, colliders = [], scene, getRound, state, sound }) {
   const pickups = createFloorPickups(colliders, {
     ...pickupDefaults,

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { economy } from '../src/config/economy.ts';
 import { createPricing } from '../src/game/pricing.ts';
 import { renewalsOf, tierOf, withRenewals, withTier } from '../src/weapons/upgrades.ts';

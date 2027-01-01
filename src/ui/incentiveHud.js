@@ -1,5 +1,5 @@
 // A small employee punch card ("Employee of the hour"), plus the incentive currently on the floor / active benefits.
-import { powerUps } from '../config/powerUps.js';
+import { powerUps } from '../config/powerUps.ts';
 import { bossVouchers } from '../config/bosses.ts';
 
 // What is lying on the floor: an incentive, or a boss's voucher (Master Key, Signed Approval, Discount Code), which

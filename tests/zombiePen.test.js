@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { zombieTypes, mascotVariants } from '../src/config/zombies.ts';
 import { zombieFailsafe } from '../src/config/zombies.ts';
 

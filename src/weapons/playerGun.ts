@@ -21,7 +21,7 @@
 
 import { returnToSender } from './returnToSender.js';
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { gunWeights } from '../config/weapons.ts';
 import { Weapon } from './weapon.ts';
 import type { WeaponSnapshot } from './weapon.ts';
@@ -276,6 +276,9 @@ export interface PlayerGunSnapshot {
 export interface NamedBuild {
   name?: string;
   combo?: string;
+  stuffing?: string;
+  heart?: string;
+  quality?: string;
   confirmed?: number;
   [key: string]: unknown;
 }
@@ -427,7 +430,7 @@ export function createPlayerGun({
   viewmodel,
   hud,
   sound = null, // optional (audio/sound.js)
-  soundStage = null, // optional (game/soundStage.js): 3D spatialization for world bounces & blasts
+  soundStage = null, // optional (game/soundStage.ts): 3D spatialization for world bounces & blasts
   onShot = null,
   onHit = null, // ({ target, killed, headshot, melee }) after any hit on a shootable (points)
   onReload = null, // ({ weaponId }) a reload just began
@@ -1203,7 +1206,7 @@ export function createPlayerGun({
       reloadRequested = true;
     },
 
-    // Save & Quit (game/saveGame.js): each carried gun (and one away at Build-A-Blaster) as its config id, its mods (plain
+    // Save & Quit (game/saveGame.ts): each carried gun (and one away at Build-A-Blaster) as its config id, its mods (plain
     // data) and its ammo. restore(data, defs) rebuilds them from `defs` (config/weapons.ts), in hand, with no switch.
     serialize() {
       const slotData = (s: PlayerGunSlot): PlayerGunSlotSnapshot => ({

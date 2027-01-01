@@ -13,8 +13,8 @@
 //   - preview(): would pressing jump right now end in a vault? (drives the HUD "Vault" prompt)
 //   - lastResult: why the last attempt failed or "vaulted" (handy when testing in the console).
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
-import { colliderSignature, overlapsSolid, rampHeightAt } from '../world/collision.js';
+import { feel } from '../config/feel.ts';
+import { colliderSignature, overlapsSolid, rampHeightAt } from '../world/collision.ts';
 import type { PlayerStats } from './stats.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -27,7 +27,7 @@ export interface VaultCollider extends THREE.Box3 {
   ignoreShots?: boolean;
 }
 
-/** A walkable ramp stored on the collider list (world/collision.js). */
+/** A walkable ramp stored on the collider list (world/collision.ts). */
 export interface VaultRamp {
   axis: 'x' | 'z';
   origin: number;

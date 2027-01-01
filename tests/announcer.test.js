@@ -8,10 +8,10 @@ import { createEvents } from '../src/game/events.ts';
 import { createWarranty } from '../src/game/warranty.js';
 import { economy } from '../src/config/economy.ts';
 import { bossTiming, bossTypes } from '../src/config/bosses.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { hasStatNumber } from '../src/config/effectWords.js';
-import { save as saveConfig } from '../src/config/save.js';
+import { save as saveConfig } from '../src/config/save.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
 
 const pa = (text) => ({ kicker: 'Attention shoppers', text });

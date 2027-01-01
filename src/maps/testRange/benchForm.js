@@ -13,7 +13,7 @@
 //   form.open() / close() / update(dt) / isOpen / view / columns / choose(columnId, optionId) (tests: as the keys would)
 // =============================================================================
 
-import { feel } from '../../config/feel.js';
+import { feel } from '../../config/feel.ts';
 import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.ts';
 
 const TICK = 1 / feel.simulation.tickRate;

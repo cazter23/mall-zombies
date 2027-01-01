@@ -10,7 +10,7 @@
 // (createGame skips movement, the gun and buying while state.menu is set) and the zombies keep coming.
 // It closes on: back, a zombie's hit, being moved away from the mirror, death, Play again.
 //
-// DOM-free. ui/fittingRoomPicker.js draws `view`; input arrives as ACTIONS (config/controls.js menuLeft/menuRight pick the slot,
+// DOM-free. ui/fittingRoomPicker.js draws `view`; input arrives as ACTIONS (config/controls.ts menuLeft/menuRight pick the slot,
 // menuUp/menuDown the item, menuConfirm wears or buys, menuBack closes) plus the left stick, read through core/menuNav.js (the one
 // menu model: a held direction repeats).
 //
@@ -20,7 +20,7 @@
 // =============================================================================
 
 import { wardrobeItems, wardrobeSlots, fittingRoomPicker as cfg } from '../../config/wardrobe.js';
-import { feel } from '../../config/feel.js';
+import { feel } from '../../config/feel.ts';
 import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.ts';
 
 const SLOTS = Object.keys(wardrobeSlots);

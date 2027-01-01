@@ -46,6 +46,7 @@ export function createChallengeTracker({ setTimer = setTimeout, clearTimer = cle
   };
 }
 
+/** @param {{ events: unknown; tracker: unknown; pins: unknown; save: unknown; challenges: unknown; sound?: unknown; guideSave?: unknown }} options */
 export function connectChallengeTracker({ events, tracker, pins, save, challenges, sound = null, guideSave = null }) {
   const dropped = new Set(); // pinned feats whose attempt was lost: off the tracker until the next attempt starts
   const lines = (failed = null) => pins.ids.map(catalogEntry).filter(Boolean)

@@ -1,19 +1,19 @@
 // Earned dynamic drops. No DOM/WebGL: the optional view only receives state.
 import * as THREE from 'three';
-import { powerUps as defaults } from '../config/powerUps.js';
+import { powerUps as defaults } from '../config/powerUps.ts';
 import { bossVouchers } from '../config/bosses.ts';
 import type { BossRewardId, BossVoucherConfig, BossVoucherId } from '../config/bosses.ts';
 import { createFloorPickups } from './floorPickups.js';
 import { createIncentiveEffects } from './incentiveEffects.js';
 import { DEFAULT_RUN_RULES } from './runRules.ts';
 import type { RunRules } from './runRules.ts';
-import type { EventBus, PaAnnouncement, ZombieLike } from './events.ts';
+import type { EventBus, ZombieLike } from './events.ts';
 import type { PlayerStats } from '../player/stats.ts';
 import type { Wallet } from './wallet.ts';
 import type { Pricing } from './pricing.ts';
 import type { ColliderList } from '../player/vault.ts';
 
-/** Every incentive id in config/powerUps.js. */
+/** Every incentive id in config/powerUps.ts. */
 export type PowerUpId = keyof typeof defaults.types;
 
 /** A pickup's id: an incentive or a boss's reward (voucher / spill cleanup). */
@@ -51,7 +51,7 @@ export interface PowerUpTypeDef {
   [key: string]: unknown;
 }
 
-/** The incentive config (config/powerUps.js). */
+/** The incentive config (config/powerUps.ts). */
 export type PowerUpConfig = typeof defaults;
 
 /** A dropped incentive/voucher waiting on clear floor. */
@@ -157,7 +157,7 @@ export interface PowerUpWeapon {
 export interface PowerUpGun {
   readonly slots: readonly string[];
   readonly weapon: PowerUpWeapon;
-  weaponFor(slotId: string): PowerUpWeapon;
+  weaponFor(slotId: string): PowerUpWeapon | null;
   restock(magazineFraction: number): void;
 }
 
@@ -169,7 +169,6 @@ export interface PowerUpRunState {
   over: boolean;
   mode?: string | null;
   assisted?: boolean;
-  [key: string]: unknown;
 }
 
 export interface PowerUpBuyable {
@@ -268,6 +267,7 @@ export function createPowerUps({
     let held = 0, cap = 0;
     for (const slotId of gun.slots) {
       const w = gun.weaponFor(slotId);
+      if (!w) continue;
       const max = w.def.magazineSize + w.reserveCap;
       held += Math.min(max, w.magazine + w.reserve);
       cap += max;
@@ -334,6 +334,7 @@ export function createPowerUps({
     if (id !== 'stockroomDelivery') return true;
     return gun.slots.some((slotId) => {
       const w = gun.weaponFor(slotId);
+      if (!w) return false;
       const max = w.def.magazineSize + w.reserveCap;
       const canAdd = w.reserve < w.reserveCap || (w === gun.weapon && !w.isReloading && !w.isShellReload
         && w.magazine < Math.ceil(w.def.magazineSize * types.stockroomDelivery.magazineFraction!));
@@ -407,7 +408,7 @@ export function createPowerUps({
       events.emit('powerUpExpire', { id: item.id });
       return;
     }
-    events.emit('powerUpCollect', { id: item.id, name: def.name, pa: def.pa as PaAnnouncement, sound: def.sound });
+    events.emit('powerUpCollect', { id: item.id, name: def.name, pa: def.pa, sound: def.sound });
   }
 
   function meterSnapshot({ silent = false }: PowerUpMeterOptions = {}): PowerUpMeterState {
@@ -574,7 +575,7 @@ export function createPowerUps({
       view?.update(pickup, dt, benefits.active);
     },
 
-    // Save & Quit (game/saveGame.js): the drop meter and its rotation. Anything on the floor or running at the round's start is
+    // Save & Quit (game/saveGame.ts): the drop meter and its rotation. Anything on the floor or running at the round's start is
     // not kept (a save restarts the round's break with no power-up out).
     // The exception is `owed`: a boss's reward (or an Employee of the Month's drop) on the floor or still waiting for clear
     // floor. The boss is often the wave's last kill, so the round flips, and the save is taken, before you can pick it up;

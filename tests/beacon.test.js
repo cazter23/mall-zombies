@@ -8,7 +8,7 @@ import { createBeacon } from '../src/fx/beacon.js';
 import { createPowerUpView } from '../src/fx/powerUpView.js';
 import { createClosingKeyView } from '../src/fx/closingKeyView.js';
 import { look } from '../src/config/look.js';
-import { closingTime } from '../src/config/closingTime.js';
+import { closingTime } from '../src/config/closingTime.ts';
 
 const beaconsIn = (root) => { const out = []; root.traverse((o) => { if (o.name === 'beacon') out.push(o); }); return out; };
 

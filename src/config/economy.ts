@@ -449,12 +449,12 @@ export const economy: EconomyConfig = {
   // Discounted prices (Flash Sales, game/pricing.ts) are rounded to the nearest multiple of this.
   discountRoundTo: 10,
 
-  // Gun upgrades (what they do: config/upgrades.js). Tiers are bought one at a time for the gun in your hand;
+  // Gun upgrades (what they do: config/upgrades.ts). Tiers are bought one at a time for the gun in your hand;
   // each tier costs about one round's earnings at the round it's meant for (round 12 pays ~3,400).
   upgrades: {
     workshop: { ritual: 4000, restuff: 750 },
     tiers: { deluxe: 1000, premium: 3000, platinum: 6000 },
-    renewals: [4000, 5000, 6500, 8000, 10000, 12500, 15000, 18000, 21000, 25000], // Warranty Renewals past Platinum (config/upgrades.js renewals), each dearer than the last
+    renewals: [4000, 5000, 6500, 8000, 10000, 12500, 15000, 18000, 21000, 25000], // Warranty Renewals past Platinum (config/upgrades.ts renewals), each dearer than the last
     attachments: {
       extendedNozzle: 1000, sawnOff: 1000, // barrel (Mega Mart hardware)
       laserPointer: 750, zoomLens: 750, // sight (Byte Me Electronics)
@@ -477,7 +477,7 @@ export const economy: EconomyConfig = {
   // Ammo cache (RESTOCK-O-MATIC): refills the gun in your hand for 1.25x its wall-buy ammo price (or `price` for non-wall guns).
   ammoCache: { price: 500, markup: 1.25 },
   // Second Chance (Customer Service's third window; game/secondChance.js): one automatic self-revive per run. What the revive
-  // gives is in config/feel.js (health.secondChance). In no Flash Sale group; the Discount Code and Employee Discount apply.
+  // gives is in config/feel.ts (health.secondChance). In no Flash Sale group; the Discount Code and Employee Discount apply.
   secondChance: { price: 2000 },
   // Kiosk Kevin (phase 7, from `npm run kiosk`: each at least 40% of what round 2 pays; the Soda Bomb was 300).
   kiosk: { sodaBomb: 500, bubbleWrap: 500, airHorn: 500, sparklerCake: 400, glitterBomb: 750, sentry: 1500 },
@@ -656,7 +656,7 @@ export const economy: EconomyConfig = {
     // "Clock in": hold this action during the break to call the next round now (game/clockIn.js). Not interact:
     // that one is busy buying things, and a missed Hold F at a shop must never end the break by accident.
     clockIn: {
-      action: 'inspect', // an existing action (config/controls.js): I / D-pad down. A tap still inspects the gun
+      action: 'inspect', // an existing action (config/controls.ts): I / D-pad down. A tap still inspects the gun
       holdSeconds: 0.8, // how long it must be held
       leadSeconds: 1.5, // the zombies come this long after clocking in (never later than the break would have ended)
       pa: {

@@ -8,9 +8,9 @@ menuDom(); // config/settings reads the display density once when imported
 const { createScreens } = await import('../src/ui/screens.js');
 const { createSettingsMenu } = await import('../src/ui/settingsMenu.js');
 const { settingDefs, settingPresets, settingsTabs } = await import('../src/config/settings.js');
-const { createSettings } = await import('../src/game/settings.js');
+const { createSettings } = await import('../src/game/settings.ts');
 const { createRunStart } = await import('../src/ui/runStart.js');
-const { closingTime } = await import('../src/config/closingTime.js');
+const { closingTime } = await import('../src/config/closingTime.ts');
 const { headlessGame } = await import('./helpers/headlessGame.js');
 
 function settingsMenu() {
@@ -228,7 +228,7 @@ test('Play opens the mode chooser: Directed is listed and focused first, then th
   assert.deepEqual(choices.at(-1), { mode: 'directed', arena: null, pad: false });
 });
 
-// A browser's localStorage for game/settings.js, and a settings context whose every part accepts anything.
+// A browser's localStorage for game/settings.ts, and a settings context whose every part accepts anything.
 function withStorage(t) {
   const stored = new Map();
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

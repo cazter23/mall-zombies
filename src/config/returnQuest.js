@@ -61,7 +61,7 @@ export const returnQuest = {
     collect: { kicker: 'Returns Desk', text: 'Return accepted. One returns scanner has been issued in exchange. All returns are final.' },
   },
 
-  // RETURN LABELS: one per working duty of the closing checklist (`duty` = its line id in config/closingTime.js).
+  // RETURN LABELS: one per working duty of the closing checklist (`duty` = its line id in config/closingTime.ts).
   // A fitted label acts on every zombie the gun RETURNS (never a boss or a Mascot, which cannot be returned).
   //   chain   also returns the nearest `count` returnable zombies within `radius`, whatever they are
   //   refund  pays `points` per return, and `ammoChance` of the time hands a round back to the reserve

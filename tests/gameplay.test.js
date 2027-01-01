@@ -6,8 +6,8 @@ import { createPlayerStats } from '../src/player/stats.ts';
 import { createMelee } from '../src/weapons/melee.ts';
 import { createPlayerGun } from '../src/weapons/playerGun.ts';
 import { weapons, melee as meleeDefs } from '../src/config/weapons.ts';
-import { feel } from '../src/config/feel.js';
-import { overlapsSolid } from '../src/world/collision.js';
+import { feel } from '../src/config/feel.ts';
+import { overlapsSolid } from '../src/world/collision.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 const box = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(

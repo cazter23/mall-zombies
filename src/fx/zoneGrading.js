@@ -30,6 +30,7 @@ export function gradeZoneAt(zones, p) {
   return null;
 }
 
+/** @param {{ zones?: readonly unknown[]; grades: Record<string, unknown>; fallback: string; blendSeconds?: number }} options */
 export function createZoneGrading({ zones = [], grades, fallback, blendSeconds = 0.8 }) {
   const full = (g) => ({ ...NEUTRAL_GRADE, ...g, tint: [...(g?.tint ?? NEUTRAL_GRADE.tint)], fogColor: rgbOf(g?.fogColor ?? NEUTRAL_GRADE.fogColor) });
   const gradeFor = (id) => {
@@ -109,6 +110,13 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
     get current() {
       return current;
     },
+    /**
+     * @param {number} dt
+     * @param {unknown} position
+     * @param {boolean} [enabled]
+     * @param {unknown} [mood]
+     * @param {boolean} [overdrive]
+     */
     update(dt, position, enabled = true, mood = null, overdrive = false) {
       const target = enabled ? targetAt(position, mood, overdrive) : NEUTRAL_GRADE;
       const blend = mood?.cut?.level > 0 ? Math.min(blendSeconds, 0.08) : blendSeconds; // (a power cut is instant)

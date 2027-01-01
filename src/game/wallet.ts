@@ -98,7 +98,7 @@ export function createWallet({ onChange = null, getMultiplier = null, getStartin
       if (onChange) onChange(amount, this.points);
     },
 
-    // Save & Quit (game/saveGame.js): the wallet as plain data, and back.
+    // Save & Quit (game/saveGame.ts): the wallet as plain data, and back.
     serialize() {
       return { points: this.points, totalEarned: this.totalEarned, totalSpent: this.totalSpent };
     },

@@ -9,7 +9,7 @@ import { LAYOUT } from '../src/maps/mall/mall.js';
 import { economy } from '../src/config/economy.ts';
 import { createRoomCulling } from '../src/fx/roomCulling.js';
 import { gradeZoneAt } from '../src/fx/zoneGrading.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 
 const DS = LAYOUT.departmentStore;
 const r = DS.rect;

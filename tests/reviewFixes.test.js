@@ -9,9 +9,9 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { featuresOf } from '../src/game/features/index.js';
 import { bossVouchers } from '../src/config/bosses.ts';
-import { powerUps as incentiveConfig } from '../src/config/powerUps.js';
+import { powerUps as incentiveConfig } from '../src/config/powerUps.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
 import { createPricing } from '../src/game/pricing.ts';
 

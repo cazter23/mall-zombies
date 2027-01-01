@@ -98,7 +98,7 @@ export function createWardrobe({ stats, player, events }) {
       return [wardrobeItems[id].ticket, ...statLines(id).map((l) => l.text), this.replaces(id)].join(' · ');
     },
 
-    // Save & Quit (game/saveGame.js). The clothes' factors are already in the saved stats, so restore() puts them on WITHOUT
+    // Save & Quit (game/saveGame.ts). The clothes' factors are already in the saved stats, so restore() puts them on WITHOUT
     // multiplying again; 'wardrobeChange' redraws the HUD rail and the body.
     serialize() {
       return { owned: [...owned], worn: { ...worn } };

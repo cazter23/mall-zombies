@@ -1,10 +1,10 @@
 // =============================================================================
 // SPATIAL AUDIO CONFIG: where zombie sounds come from (docs/spatial-audio.md).
 // A zombie's sound is placed at the zombie (audio/sound.js: a PannerNode per voice, HRTF on headphones), follows it while
-// it plays, falls off with distance by its PROFILE, and is muffled by walls and floors (game/soundStage.js: by the
+// it plays, falls off with distance by its PROFILE, and is muffled by walls and floors (game/soundStage.ts: by the
 // room-culling areas and the openings between them). Only the nearest / most important `voices` are full voices; the rest
 // of the horde is one cheap crowd bed. The player's own sounds (guns, hits, UI) are never positional.
-// Read at runtime by audio/sound.js, audio/spatial.js and game/soundStage.js; Settings > Audio "3D sound" and
+// Read at runtime by audio/sound.js, audio/spatial.js and game/soundStage.ts; Settings > Audio "3D sound" and
 // Settings > Graphics "Zombie sound voices" write `mode` and `quality`.
 // =============================================================================
 
@@ -43,7 +43,7 @@ export const spatialAudio = {
   sendDistanceExponent: 0.4, // the room send falls with distance^this (slower than the direct sound: far = more room)
   defaultSend: 0.14, // a positional recipe with no `send` of its own sends this much into the room it is in
 
-  // Walls and floors (game/soundStage.js). Same area = clear; an open opening in a straight line = clear; the next area
+  // Walls and floors (game/soundStage.ts). Same area = clear; an open opening in a straight line = clear; the next area
   // through an open opening = neighbour; further = far; only through a closed shutter (or no way at all) = closed.
   // A source on the other floor (more than floorGapMeters up or down) in another area is at least `far`.
   occlusion: {

@@ -1,4 +1,4 @@
-import { closingTime } from '../../config/closingTime.js';
+import { closingTime } from '../../config/closingTime.ts';
 
 export function buildNightSafe(feature, { map, closing, interactions, pricing, state }) {
   const { name, verb, done, complete, requires } = closingTime.nightSafe;

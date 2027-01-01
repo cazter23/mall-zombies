@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createPowerUps } from '../src/game/powerUps.ts';
 import { createEvents } from '../src/game/events.ts';
-import { powerUps } from '../src/config/powerUps.js';
+import { powerUps } from '../src/config/powerUps.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { createPlayerStats } from '../src/player/stats.ts';

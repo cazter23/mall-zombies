@@ -13,7 +13,7 @@ import './ui/receiptArt.css';
 import './ui/menus.css';
 import { createNoticesMenu } from './ui/noticesMenu.js';
 import * as THREE from 'three';
-import { feel } from './config/feel.js';
+import { feel } from './config/feel.ts';
 import { debug } from './config/debug.js';
 import { ui } from './config/ui.js';
 import { startLoop } from './core/loop.ts';
@@ -36,9 +36,10 @@ import { createPlayerBody } from './player/body.ts';
 import { connectWardrobeAppearance } from './player/wardrobeAppearance.ts';
 import { createSound } from './audio/sound.js';
 import { studioTracks, isCombatScore, selectScoreTrack } from './audio/studioTracks.js';
+import type { FinaleStage } from './audio/scoreSelect.ts';
 import { paClips } from './audio/paClips.js';
 import { sfxClips } from './audio/sfxClips.js';
-import { createSettings, hasSavedSettings, readSavedSetting } from './game/settings.js';
+import { createSettings, hasSavedSettings, readSavedSetting } from './game/settings.ts';
 import { debugModeOn } from './game/debugMode.js';
 import { createRangeReadout } from './ui/rangeReadout.js';
 import { createBenchFormView } from './ui/benchForm.js';
@@ -46,12 +47,16 @@ import { createMovementReadout } from './ui/movementReadout.js';
 import { settingPresets } from './config/settings.js';
 import { createSettingsMenu } from './ui/settingsMenu.js';
 import { createControlsMenu } from './ui/controlsMenu.js';
-import { createGame } from './game/createGame.js';
+import { createGame } from './game/createGame.ts';
+import type { GameMap, GameRunSummary } from './game/createGame.ts';
+import type { ZombieLike } from './game/events.ts';
+import type { PowerUpEffect, PowerUpPickup } from './game/powerUps.ts';
 import { tierById, tierOf, renewalsOf, attachmentsOf } from './weapons/upgrades.ts';
-import { upgrades } from './config/upgrades.js';
+import { upgrades } from './config/upgrades.ts';
 import { gunStyle } from './config/gunStyle.js';
 import { buildOf, qualityById, workshopStuffings } from './config/workshop.js';
 import { PRICE_CATEGORIES } from './game/pricing.ts';
+import type { PriceCategory } from './game/pricing.ts';
 import { createSaleTagView } from './fx/saleTagView.js';
 import { createDoorOpenView } from './fx/doorOpenView.js';
 import { createDebugPanel } from './ui/debugPanel.js';
@@ -68,7 +73,7 @@ import { createThrowableView } from './fx/throwableView.js';
 import { createKioskSpectacle } from './fx/kioskSpectacle.js';
 import { createVanLights } from './fx/vanLights.js';
 import { createBossRushShow } from './fx/bossRushShow.js';
-import { closingTime } from './config/closingTime.js';
+import { closingTime } from './config/closingTime.ts';
 import { arenas as arenaConfig, arenaById } from './config/arenas.js';
 import { bossRush } from './config/bossRush.ts';
 import { createLightPool, collectPointLights } from './fx/lightPool.js';
@@ -85,8 +90,8 @@ import { createRoomCulling } from './fx/roomCulling.js';
 import { createShaderWarmup, createFirstFrameGate } from './fx/shaderWarmup.js';
 import { createIncrementalWarmupZombies } from './zombies/warmupModels.js';
 import { look } from './config/look.js';
-import { powerUps } from './config/powerUps.js';
-import { createCareerStats } from './game/careerStats.js';
+import { powerUps } from './config/powerUps.ts';
+import { createCareerStats } from './game/careerStats.ts';
 import { createSkinSave } from './game/skinSave.js';
 import { createLocker } from './ui/locker.js';
 import { createChallengePins } from './game/challengePins.js';
@@ -145,9 +150,9 @@ const guideScreen = createGuideScreen({
 const challengePins = createChallengePins();
 const challengeBoard = createChallengeBoard({
   save: skinSave, pins: challengePins, onBack: () => hud.screens.show('employeeFile'),
-  trackerEnabled: () => settings.get('challengeTracker'), getChallenges: () => g.challenges, guideSave,
+  trackerEnabled: () => Boolean(settings.get('challengeTracker')), getChallenges: () => g.challenges, guideSave,
 });
-const hud = createHud({
+const hud: ReturnType<typeof createHud> & { minimap?: ReturnType<typeof createMinimap> } = createHud({
   locker,
   guide: guideScreen,
   challenges: challengeBoard,
@@ -155,11 +160,12 @@ const hud = createHud({
 });
 hud.setDimmed(true); // keep combat HUD hidden from the first paint until a run actually starts
 // The mall directory (ui/minimap.js): a tap of the minimap button shows or hides the corner map (remembered), a hold shows it all.
-hud.minimap = createMinimap({ onCornerChange: (on) => settings.set('minimap', on) });
-hud.element.append(hud.minimap.element);
-let minimapPlan;
-let minimapMap = null;
-let minimapArena = undefined;
+const minimap = createMinimap({ onCornerChange: (on: boolean) => settings.set('minimap', on) });
+hud.minimap = minimap;
+hud.element.append(minimap.element);
+let minimapPlan: ReturnType<typeof buildMinimapPlan> | undefined;
+let minimapMap: GameMap | null = null;
+let minimapArena: string | null | undefined = undefined;
 const noticesMenu = createNoticesMenu(hud.history);
 // Galleria FM's "Now playing" card, shown when a song starts where you can hear it (ui/radioTicker.js).
 const radioTicker = createRadioTicker();
@@ -172,7 +178,8 @@ const postProcessing = createPostProcessing({ renderer, scene, camera, viewmodel
 
 // DEBUG MODE (config/debug.js): off for players; on for the dev server, an address ending in ?debug, or the saved Settings switch.
 // Decided once, here: the test range is built with the map.
-const debugOn = debugModeOn({ dev: import.meta.env.DEV, search: location.search, saved: readSavedSetting('debugMode') });
+const savedDebugMode = readSavedSetting('debugMode');
+const debugOn = debugModeOn({ dev: import.meta.env.DEV, search: location.search, saved: typeof savedDebugMode === 'boolean' ? savedDebugMode : undefined });
 const debugKeys = debugOn && debug.keys; // (the debug keys and window)
 if (debugOn) console.log('Debug mode is on: the ` key lists the debug keys.');
 
@@ -216,11 +223,11 @@ const saleTags = createSaleTagView(scene, g);
 
 // Last-zombie ("straggler") browser view: listens on the event bus so headless logic stays DOM/Three-free.
 // (Its PA announcement is routed through game/announcer.js so the bundled pa_af3723a9.mp3 clip plays.)
-let activeStragglerZombies = [];
+let activeStragglerZombies: ZombieLike[] = [];
 let stragglerPulseTime = 0;
 g.events.on('stragglers', ({ zombies: targets }) => {
   activeStragglerZombies = targets;
-  syncStragglerHighlights(targets.map((z) => z.model.root));
+  syncStragglerHighlights(targets.map((z) => z.model?.root).filter((root): root is THREE.Object3D => Boolean(root)));
 });
 g.events.on('stragglersCleared', () => {
   activeStragglerZombies = [];
@@ -238,7 +245,7 @@ g.events.on('runReset', () => {
 function promptDevice() {
   return devicePrompted(input, gamepad);
 }
-function buttonLabel(action) {
+function buttonLabel(action: string): string {
   return labelOf(action, promptDevice());
 }
 
@@ -267,14 +274,15 @@ const lightPool = createLightPool({ scene, sources: collectPointLights(map.group
 const zoneGrading = createZoneGrading({ zones: map.gradeZones, ...look.grading });
 // (map.horror.state: the horror layer's round darkness and power cuts, game/features/horror.js)
 // The haze (config/look.js grading fog): built once (so no shader recompiles later), its colour and density follow the grade.
-scene.fog = new THREE.FogExp2(0xffffff, 0);
-let bossRushShow = null;
-const gradeAt = (frameTime) => {
+const fog = new THREE.FogExp2(0xffffff, 0);
+scene.fog = fog;
+let bossRushShow: ReturnType<typeof createBossRushShow> | null = null;
+const gradeAt = (frameTime: number) => {
   const stage = bossRushShow?.getStageMood?.() ?? null;
   const mood = stage ? { ...(map.horror?.state ?? {}), stage } : map.horror?.state;
   const grade = zoneGrading.update(frameTime, camera.position, look.runtime.zoneGrading, mood, map.cinema?.presentation?.screen.userData.overdrive);
-  scene.fog.density = grade.fog;
-  scene.fog.color.setRGB(grade.fogColor[0], grade.fogColor[1], grade.fogColor[2], THREE.SRGBColorSpace);
+  fog.density = grade.fog;
+  fog.color.setRGB(grade.fogColor[0], grade.fogColor[1], grade.fogColor[2], THREE.SRGBColorSpace);
   setRimDaylight(grade.exposure); // (zombie edges: dark in bright areas, a light rim in dim ones: zombies/zombieRim.js)
   setRimBoost(bossRushShow?.getRimBoost?.() ?? 1);
   viewmodel.setLighting(grade);
@@ -289,8 +297,9 @@ const settings = createSettings({ renderer, sound, hud, postProcessing, lightPoo
 const autoGraphics = createAutoGraphics({
   firstLaunch,
   visible: () => document.visibilityState === 'visible' && document.hasFocus(),
-  choose: (label) => {
+  choose: (label: string) => {
     const preset = settingPresets.Graphics.find((p) => p.label === label);
+    if (!preset) return;
     for (const [id, value] of Object.entries(preset.values)) settings.set(id, value);
     console.log(`Graphics: picked ${label} for this computer (Settings > Graphics to change)`);
   },
@@ -363,7 +372,7 @@ const roomCulling = createRoomCulling({
   windowCulling: !new URLSearchParams(location.search).has('nowindowcull'),
   // Graphics > Far objects (Potato, Low): small things in a room are not drawn beyond a distance (config/look.js propDistance).
   farProps: () => {
-    farLimit.metres = look.propDistance.metres[look.runtime.propDistance] ?? Infinity;
+    farLimit.metres = (look.propDistance.metres as Record<string, number>)[look.runtime.propDistance] ?? Infinity;
     farLimit.maxRadius = look.propDistance.maxRadius;
     farLimit.hysteresis = look.propDistance.hysteresis;
     return farLimit;
@@ -387,7 +396,7 @@ await yieldBoot(); // yield before sheen & impact shader prep
 const detailCulling = createDetailCulling(map.group);
 // Metal sheen (fx/metalSheen.js): a tiny baked gradient for metal materials only, after batching so the merged ones get it.
 const metalSheen = sheenEnvironment(renderer, look.metalSheen);
-const worldMetals = [];
+const worldMetals: ReturnType<typeof applyMetalSheenTracked> = [];
 const sheenRoots = [
   map.group,
   g.arena?.group,
@@ -395,7 +404,7 @@ const sheenRoots = [
 ].filter(Boolean);
 for (const root of sheenRoots) worldMetals.push(...applyMetalSheenTracked(root, metalSheen, look.metalSheen));
 // Transient runtime displays (Build-A-Blaster conveyor gun, GRAB-A-GUN chute prize) receive sheen without pinning disposed materials.
-scene.userData.applyMetalSheen = (root) => applyMetalSheen(root, metalSheen, look.metalSheen);
+scene.userData.applyMetalSheen = (root: THREE.Object3D) => applyMetalSheen(root, metalSheen, look.metalSheen);
 viewmodel.setEnvironment(metalSheen, look.metalSheen);
 effects.prepare(renderer, camera, { lazyGrids: true }); // compile impact materials now; build triangle grids incrementally behind the title
 const ballView = createBallView(scene, g.balls); // the Tennis Ball Launcher's balls in the air
@@ -448,55 +457,59 @@ const firstFrameGate = shaderWarmup ? createFirstFrameGate({
 // when the browser grants it). With a controller, the game runs without the lock (game.padPlaying).
 const screens = hud.screens;
 let lastMenuCue = -Infinity;
-function menuCue(name) {
+function menuCue(name: string) {
   const now = performance.now();
   if (name === 'menuTick' && now - lastMenuCue < 85) return;
   lastMenuCue = now;
   sound.play(name);
 }
 screens.on('cue', menuCue);
-function tickMenu(event) {
+function tickMenu(event: MouseEvent | FocusEvent) {
   if (!screens.current) return;
-  const button = event.target.closest?.('.screen button, .settings button, .settings-row');
-  if (button && !button.disabled && !button.contains(event.relatedTarget)) menuCue('menuTick');
+  const target = event.target instanceof Element ? event.target : null;
+  const button = target?.closest('.screen button, .settings button, .settings-row');
+  const related = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+  if (button && !(button instanceof HTMLButtonElement && button.disabled) && !button.contains(related)) menuCue('menuTick');
 }
 document.addEventListener('pointerover', tickMenu);
 document.addEventListener('focusin', tickMenu);
-document.addEventListener('click', event => {
-  const button = event.target.closest?.('.settings button, .screen button:not([data-action])');
+document.addEventListener('click', (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const button = target?.closest('.settings button, .screen button:not([data-action])');
   if (button?.matches('.settings-card:not(.controls-card) .settings-tab, .guide-entry')) return;
   if (button?.matches('.settings-tab, [data-group]')) menuCue('pageTurn');
   else if (button) menuCue(button.matches('.play, .locker-back, .guide-back') ? 'menuBack' : 'menuScan');
 }, true);
-document.addEventListener('keydown', event => {
+document.addEventListener('keydown', (event) => {
   if (event.code === 'Escape' && !event.repeat && screens.current && screens.current !== 'title') menuCue('menuBack');
 }, true);
-const arenaPreviews = {
-  startRoom: map.benchmarkShots.find(shot => shot.name === 'start room'),
-  cinema: map.benchmarkShots.find(shot => shot.name === 'cinema screen'),
-  parkingLot: map.benchmarkShots.find(shot => shot.name === 'parking lot'),
-  bossRush: map.benchmarkShots.find(shot => shot.name === 'atrium court'),
+const arenaPreviews: Record<string, unknown> = {
+  startRoom: map.benchmarkShots.find((shot) => shot.name === 'start room'),
+  cinema: map.benchmarkShots.find((shot) => shot.name === 'cinema screen'),
+  parkingLot: map.benchmarkShots.find((shot) => shot.name === 'parking lot'),
+  bossRush: map.benchmarkShots.find((shot) => shot.name === 'atrium court'),
 };
 const titleCamera = createTitleCamera(map.titleShots, feel.titleScreen);
 const careerStats = createCareerStats();
 g.events.on('runEnd', ({ summary, previousSummary = null }) => screens.setCareerResult(careerStats.recordRun(summary, { previousSummary })));
-function showWin(summary, clockedOut = false) {
+function showWin(summary: Readonly<GameRunSummary>, clockedOut = false) {
   hud.setDimmed(true);
   screens.show('results', { ...g.receiptFor(summary), shiftComplete: true, clockedOut }); // (Classic: no checklist line)
 }
 g.events.on('runWon', ({ summary, reason }) => {
+  const runSummary = summary as Readonly<GameRunSummary>;
   sound.stopPA?.();
   if (reason === 'bossRush') {
     // Record the Boss Rush clear immediately so the victory receipt shows NEW RECORD / career stats and
     // closing the tab during the finale or receipt never drops the win (Overtime updates deltas on runEnd).
-    screens.setCareerResult(careerStats.recordRun(summary));
+    screens.setCareerResult(careerStats.recordRun(runSummary));
     // Keep the player free to move, look around, and watch Anchor Tenant's 3D ring-shatter & breaking dawn!
-    bossRushShow.startVictory(() => {
+    bossRushShow?.startVictory(() => {
       game.winCelebrating = false;
       haptics.stop();
       game.padPlaying = false;
       if (document.pointerLockElement) document.exitPointerLock();
-      showWin(summary);
+      showWin(runSummary);
     });
     return;
   }
@@ -504,8 +517,12 @@ g.events.on('runWon', ({ summary, reason }) => {
   game.padPlaying = false;
   hud.setDimmed(true);
   if (document.pointerLockElement) document.exitPointerLock();
-  vanLights.start(() => showWin(summary)); // the van starts, its lights come on, the screen fades to the receipt (the run is frozen)
+  vanLights.start(() => showWin(runSummary)); // the van starts, its lights come on, the screen fades to the receipt (the run is frozen)
 });
+
+interface PlayHow {
+  pad?: boolean;
+}
 
 function enterPlaying() {
   // A delayed pointer-lock grant can arrive after another menu was opened.
@@ -516,7 +533,7 @@ function enterPlaying() {
   screens.show(null);
   hud.setDimmed(false);
 }
-function play({ pad }) {
+function play({ pad }: PlayHow) {
   sound.unlock(); // browsers only allow audio after a click / button press
   if (pad) {
     game.padPlaying = true;
@@ -546,7 +563,7 @@ function pauseRun() {
   hud.setDimmed(true);
 }
 // A fresh run: everything reset, then straight into play (if the mouse lock is refused, "Back to work" waits).
-function freshRun(how) {
+function freshRun(how: PlayHow) {
   runStart.clearPending();
   g.leaveRun(); // (a won run left by Restart run is recorded first)
   screens.setCareerResult(null);
@@ -581,13 +598,13 @@ function goToTitle({ saved = false } = {}) {
   screens.show('title');
   hud.setDimmed(true);
 }
-// SAVE & QUIT (game/saveGame.js): the run ends at the title with its round-start snapshot in the one slot.
+// SAVE & QUIT (game/saveGame.ts): the run ends at the title with its round-start snapshot in the one slot.
 function saveAndQuit() {
   if (g.saveGame.saveAndQuit()) goToTitle({ saved: true });
   else screens.show('pause', runSoFar()); // (the write was refused: the button now says why)
 }
 // Continue: the save is used up, and the run resumes at the start of its round's break.
-function continueRun(how) {
+function continueRun(how: PlayHow) {
   runStart.clearPending();
   screens.setCareerResult(null);
   if (!g.saveGame.load()) return goToTitle(); // (an unreadable save is dropped: back to a title without Continue)
@@ -613,9 +630,9 @@ screens.on('resume', play);
 screens.on('restart', freshRun);
 screens.on('playAgain', freshRun);
 screens.on('clockOut', () => {
-  if (g.clockOut()) showWin(g.winSummary, true);
+  if (g.clockOut() && g.winSummary) showWin(g.winSummary, true);
 });
-screens.on('overtime', (how) => {
+screens.on('overtime', (how: PlayHow) => {
   if (!g.stayForOvertime()) return;
   // A browser can refuse a quick re-lock. Leave Resume available until it grants the lock.
   screens.show('pause', runSoFar());
@@ -691,7 +708,7 @@ function handleControllerMenus() {
   }
 }
 
-function update(dt) {
+function update(dt: number) {
   gamepad.poll();
   setPromptDevice(promptDevice()); // (on a change: every menu's hint line and <body data-input> follow the device used last)
   haptics.update();
@@ -704,7 +721,7 @@ const stickRate = { yaw: 0, pitch: 0 };
 // Start of every frame, before the ticks: turn the view by this frame's mouse and stick input,
 // so shots and movement in this frame's ticks use where you're looking NOW (a flick-and-click
 // fires where the crosshair ended up, not one frame behind).
-function applyLookInput(frameTime) {
+function applyLookInput(frameTime: number) {
   const { dx, dy } = input.consumeMouse();
   if (!game.running) return;
   player.applyLook(dx, dy);
@@ -717,21 +734,26 @@ function applyLookInput(frameTime) {
 
 // FPS counter: average over a quarter of a second so the number is readable.
 const fpsMeter = { frames: 0, time: 0 };
-let activeScoreId = null; // current boss / Last Call track id while the run is on
+let activeScoreId: string | null = null; // current boss / Last Call track id while the run is on
 let titleMusicOn = false; // Title theme playing during the main menu flyover
 
 // Scratch containers reused every render frame to avoid per-frame object/array churn in HUD updates.
 const attachmentSlotEntries = Object.entries(upgrades.attachmentSlots);
 const upgradeSlotsScratch = attachmentSlotEntries.map(([, def]) => ({ name: def.name, fitted: false }));
-const upgradeBuildScratch = { color: 0xffffff, accent: null, label: '' };
-const upgradeRowScratch = { renewals: 0, build: null, slots: upgradeSlotsScratch };
-const powerUpsScratch = { pickup: null, effects: null };
+const upgradeBuildScratch: { color: number; accent: number | null; label: string } = { color: 0xffffff, accent: null, label: '' };
+const upgradeRowScratch: { renewals: number; build: typeof upgradeBuildScratch | null; slots: typeof upgradeSlotsScratch } = {
+  renewals: 0, build: null, slots: upgradeSlotsScratch,
+};
+const powerUpsScratch: { pickup: PowerUpPickup | null; effects: PowerUpEffect[] | null } = { pickup: null, effects: null };
 const menuLabelsScratch = { confirm: '', back: '', move: '', switch: '' };
 const pocketsKeysScratch = { lethal: '', tactical: '' };
 const emptyClosingMarkers = {};
-const stragglersScratch = [];
+const stragglersScratch: Array<{ x: number; z: number; floor: number }> = [];
+const stuffingsById = workshopStuffings as Record<string, { color?: number; name?: string } | undefined>;
+const heartColorsById = gunStyle.heart.colors as Record<string, number | undefined>;
+const isPriceCategory = (kind: string): kind is PriceCategory => (PRICE_CATEGORIES as readonly string[]).includes(kind);
 
-function render(alpha, frameTime) {
+function render(alpha: number, frameTime: number) {
   if (debugPanel) debugPanel.update(frameTime);
   fpsMeter.frames++;
   fpsMeter.time += frameTime;
@@ -741,11 +763,11 @@ function render(alpha, frameTime) {
     fpsMeter.time = 0;
   }
 
-  // Zombie sounds follow their zombies, and turn as you turn (audio/sound.js, placed by game/soundStage.js).
+  // Zombie sounds follow their zombies, and turn as you turn (audio/sound.js, placed by game/soundStage.ts).
   sound.updateSpatial();
   // (Before the title's early return, so both go quiet and dark when a run is left for the title.)
   vanLights.update(frameTime, { ready: g.closing.readyToLeave && !game.won && !game.over, won: game.won && !game.over, listener: camera.position });
-  bossRushShow.update(frameTime);
+  bossRushShow?.update(frameTime);
   // Boss, Last Call & Boss Rush scores: per-boss themes (R1-R6), Overtime anthem (R7+), Breaking-Dawn Victory,
   // and Intermission prep groove. Fade out under a pause menu, and stay alive on the Boss Rush Victory receipt.
   const wantedScore = selectScoreTrack({
@@ -759,9 +781,9 @@ function render(alpha, frameTime) {
     victoryRound: g.rules.victoryRound ?? bossRush.rules.victoryRound,
     activeBossId: g.bosses.active?.type.id ?? null,
     inBreak: g.rounds.inBreak,
-    inOpening: bossRushShow.inOpening,
+    inOpening: bossRushShow?.inOpening,
     inEntranceLead: g.bosses.inEntranceLead,
-    finaleStage: bossRushShow.finaleStage,
+    finaleStage: bossRushShow?.finaleStage as FinaleStage | undefined,
   });
   const wantedScoreId = wantedScore?.trackId ?? null;
   if (wantedScoreId !== activeScoreId) {
@@ -808,7 +830,7 @@ function render(alpha, frameTime) {
 
   // ADS zoom + sprint FOV kick: narrow the world camera's FOV on ADS, widen slightly when sprinting.
   const aimAmount = gun.aim.renderAmount(alpha);
-  const baseFov = feel.camera.fov * (1 + (gun.weapon.def.ads.fovMultiplier - 1) * aimAmount);
+  const baseFov = feel.camera.fov * (1 + ((gun.weapon.def.ads?.fovMultiplier ?? 1) - 1) * aimAmount);
   // A scoped gun's eyepiece (weapons/scope.js): fills the view as it aims in; once it covers everything the gun model is not drawn.
   const scoped = (game.over || game.menu) ? 0 : scopeOverlay(gun.weapon.def.scope, aimAmount);
   hud.setScope(scoped, gun.weapon.def.scope?.look);
@@ -877,9 +899,9 @@ function render(alpha, frameTime) {
     const build = buildOf(mods), fitted = attachmentsOf(mods);
     upgradeRowScratch.renewals = renewalsOf(mods);
     if (build) {
-      upgradeBuildScratch.color = workshopStuffings[build.stuffing]?.color ?? 0xffffff;
-      upgradeBuildScratch.accent = gunStyle.heart.colors[build.heart] ?? null;
-      upgradeBuildScratch.label = `${qualityById(build.quality)?.name ?? ''} ${workshopStuffings[build.stuffing]?.name ?? ''}`.trim();
+      upgradeBuildScratch.color = stuffingsById[build.stuffing]?.color ?? 0xffffff;
+      upgradeBuildScratch.accent = heartColorsById[build.heart] ?? null;
+      upgradeBuildScratch.label = `${qualityById(build.quality)?.name ?? ''} ${stuffingsById[build.stuffing]?.name ?? ''}`.trim();
       upgradeRowScratch.build = upgradeBuildScratch;
     } else {
       upgradeRowScratch.build = null;
@@ -892,10 +914,14 @@ function render(alpha, frameTime) {
   const prompt = game.over || game.menu ? null : interactions.prompt; // (no shelf ticket behind an open menu)
   // A Flash Sale (or Doorbuster) shows as a SALE mark on the price of whatever it discounted.
   if (prompt) {
-    const priced = PRICE_CATEGORIES.includes(prompt.kind);
     const pid = prompt.pricingId ?? prompt.id;
-    prompt.sale = !prompt.owned && priced && pricing.discountOf(prompt.kind, pid) > 0;
-    prompt.originalCost = priced ? pricing.basePriceOf(prompt.kind, pid) : prompt.cost;
+    if (isPriceCategory(prompt.kind)) {
+      prompt.sale = !prompt.owned && pricing.discountOf(prompt.kind, pid) > 0;
+      prompt.originalCost = pricing.basePriceOf(prompt.kind, pid);
+    } else {
+      prompt.sale = false;
+      prompt.originalCost = prompt.cost;
+    }
   }
   hud.setInteract(prompt, buttonLabel('interact'));
   hud.setFlashSale(game.over ? null : flashSales.active, game.over ? null : flashSales.pending);
@@ -915,16 +941,17 @@ function render(alpha, frameTime) {
   menuLabelsScratch.switch = buttonLabel('menuSwitch');
   hud.setOrderForm(game.over ? null : ritual?.form ?? null, menuLabelsScratch);
   hud.setFittingRoom(game.over ? null : fittingRooms.find((room) => room.view)?.view ?? null, menuLabelsScratch);
-  rangeReadout?.update(game.running && !game.over && g.arena?.inGallery?.(player.position) ? g.arena.gallery.view : null); // (debug mode: the test range's gallery)
-  benchForm?.update(game.over ? null : g.arena.armory.view ?? g.arena.pen.form.view, menuLabelsScratch);
-  movementReadout?.update(game.running && !game.over && !game.menu && g.arena.inHall(player.position) ? g.arena.movement.view : null);
+  rangeReadout?.update(game.running && !game.over && g.arena?.inGallery?.(player.position) ? g.arena.gallery?.view ?? null : null); // (debug mode: the test range's gallery)
+  benchForm?.update(game.over ? null : g.arena?.armory?.view ?? g.arena?.pen?.form.view ?? null, menuLabelsScratch);
+  movementReadout?.update(game.running && !game.over && !game.menu && g.arena?.inHall?.(player.position) ? g.arena.movement?.view ?? null : null);
   hud.setBagDrop(game.over ? null : g.bagDrops.status);
   const objectiveArea = ui.startObjective.until;
   // The line under the round box: the shutter until the Hallway is owned, then (Directed only) Closing Time's next step.
   const shutterShut = g.map.zones[objectiveArea]?.open === false;
+  const activeArena = game.arena ? arenaById(game.arena) : null;
   hud.setObjective(game.over ? null
     : game.mode === 'bossRush' ? bossRush.hud.subtitle(rounds.round, g.rules.victoryRound ?? bossRush.rules.victoryRound, g.rules.displayVictoryRound ?? bossRush.rules.displayVictoryRound)
-    : game.arena ? `${arenaById(game.arena).name} · ${arenaConfig.sealed}` // (arena survival: the exits stay shut all run)
+    : activeArena ? `${activeArena.name} · ${arenaConfig.sealed}` // (arena survival: the exits stay shut all run)
     : shutterShut ? ui.startObjective.text.replace('{price}', g.pricing.priceOf('door', objectiveArea).toLocaleString('en-US'))
       : game.showClosingGuidance ? g.closing.nextStep : null);
   hud.setClosing(
@@ -957,7 +984,7 @@ function render(alpha, frameTime) {
         if (z.isAlive) stragglersScratch.push({ x: z.position.x, z: z.position.z, floor: minimapPlan.floorAt(z.position.y + 0.1) });
       }
     }
-    hud.minimap.update({
+    minimap.update({
       plan: minimapPlan, active, held: input.actionDown('minimap'), dt: frameTime, guidance: game.showClosingGuidance,
       state: active && minimapPlan ? minimapState(minimapPlan, g, { guidance: game.showClosingGuidance }) : null,
       stragglers: stragglersScratch,
@@ -973,7 +1000,7 @@ function render(alpha, frameTime) {
 
 // The main menu's backdrop: the camera glides through the mall (map.titleShots), fading through black at each cut.
 // The game itself is frozen (nothing ticks without the mouse lock or a controller), and no gun or body is drawn.
-function renderTitle(frameTime) {
+function renderTitle(frameTime: number) {
   effects.stepPrepare(4); // build still-mesh impact triangle grids incrementally behind the title screen
   if (firstFrameGate && !firstFrameGate.ready) { // (shaders still compiling: the black fade, the menu, no 3D yet)
     screens.setFade(1);
@@ -996,7 +1023,7 @@ function renderTitle(frameTime) {
 }
 
 // Dying: the view drops to the floor and rolls onto its side.
-function applyDeathCamera(alpha) {
+function applyDeathCamera(alpha: number) {
   const d = feel.death;
   const raw = Math.min(1, (death.timer + alpha / feel.simulation.tickRate) / d.cameraSeconds);
   const t = raw * raw * (3 - 2 * raw);

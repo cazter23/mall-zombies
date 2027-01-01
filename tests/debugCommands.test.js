@@ -7,11 +7,11 @@ import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { menuDom } from './helpers/menuDom.js';
 import { debug, keyLabel } from '../src/config/debug.js';
-import { bindings } from '../src/config/controls.js';
+import { bindings } from '../src/config/controls.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentsOf, withAttachment } from '../src/weapons/upgrades.ts';
 import { createDebugCommands } from '../src/game/debugCommands.js';
 import { createDebugPanel } from '../src/ui/debugPanel.js';

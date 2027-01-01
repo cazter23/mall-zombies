@@ -15,7 +15,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { raycastColliders } from '../world/colliderGrid.js';
+import { raycastColliders } from '../world/colliderGrid.ts';
 import type { ColliderList } from '../player/vault.ts';
 import type { HitPart } from './gunStats.ts';
 
@@ -121,14 +121,7 @@ export function castShot(
   let wallBox: THREE.Box3 | null = null;
 
   // World geometry. Boxes flagged `ignoreShots` (e.g. a dummy's walk-blocker) don't stop bullets.
-  const raycast = raycastColliders as (
-    colliders: ColliderList,
-    ray: THREE.Ray,
-    maxDist: number,
-    outPoint: THREE.Vector3 | null,
-    options?: { ignoreShots?: boolean; skipContainingOrigin?: boolean; anyHit?: boolean },
-  ) => { box: THREE.Box3; distance: number } | null;
-  const wallHit = raycast(colliders, ray, range, scratch, { ignoreShots: true, skipContainingOrigin: true });
+  const wallHit = raycastColliders(colliders, ray, range, scratch, { ignoreShots: true, skipContainingOrigin: true });
   if (wallHit) {
     wallBox = wallHit.box;
     bestDistance = wallHit.distance;

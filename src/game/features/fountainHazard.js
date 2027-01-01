@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { spillMap } from './hazardArt.js';
 import { hazards } from '../../config/hazards.js';
-import { closingTime } from '../../config/closingTime.js';
+import { closingTime } from '../../config/closingTime.ts';
 import { createHazard, dealHazardDamage } from './hazards.js';
 
 const UP = new THREE.Vector3(0, 1, 0);

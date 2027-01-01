@@ -23,6 +23,7 @@ export function theftAmount(points, theft) {
   return Math.min(points, Math.max(theft.roundTo, rounded));
 }
 
+/** @param {{ events: unknown; wallet: unknown; effects?: unknown; runFrozen?: () => boolean }} options */
 export function createShoplifting({ events, wallet, effects = null, runFrozen = () => false }) {
   const away = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);

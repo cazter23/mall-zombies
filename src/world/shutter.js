@@ -5,8 +5,8 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
-import { markCollidersChanged } from './collision.js';
+import { feel } from '../config/feel.ts';
+import { markCollidersChanged } from './collision.ts';
 import { shutters } from '../config/shutters.js';
 
 export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, material, finish = shutters.finishes.public, colliders }) {

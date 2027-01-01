@@ -16,7 +16,7 @@ test('the launcher rebuilds only when something is newer than the build', () => 
 
 test('the launcher watches everything that goes into the single file', () => {
   const files = sourceFiles();
-  for (const file of ['src/main.js', 'src/ui/retail.css', 'index.html', 'package.json', 'vite.config.js', 'tools/buildSingle.mjs']) {
+  for (const file of ['src/main.ts', 'src/ui/retail.css', 'index.html', 'package.json', 'vite.config.js', 'tools/buildSingle.mjs']) {
     assert.ok(files.includes(join(root, file)), file);
   }
   assert.ok(files.every((file) => existsSync(file)), 'and every one exists, or the launcher would crash reading its date');
@@ -38,7 +38,7 @@ test('play.cmd runs the launcher from its own folder', () => {
 });
 
 test('the dev server skips folders the game never loads from', () => {
-  for (const folder of ['.claude/worktrees/other/src/main.js', 'dist/index.html', 'dist-single/sunset-galleria.html', 'references/a.png', 'scratch/a.js']) {
+  for (const folder of ['.claude/worktrees/other/src/main.ts', 'dist/index.html', 'dist-single/sunset-galleria.html', 'references/a.png', 'scratch/a.js']) {
     assert.equal(isNotSource(join(root, folder)), true, folder);
   }
   assert.equal(isNotSource(join(root, '.claude')), true, 'the folder itself');
@@ -46,8 +46,8 @@ test('the dev server skips folders the game never loads from', () => {
 });
 
 test("the dev server still watches this checkout's code, even inside .claude/worktrees", () => {
-  for (const file of ['src/main.js', 'index.html', 'dist-singles.js']) assert.equal(isNotSource(join(root, file)), false, file);
-  assert.equal(isNotSource(join(root, 'src/main.js').replaceAll('\\', '/')), false, 'in either kind of slash');
+  for (const file of ['src/main.ts', 'index.html', 'dist-singles.js']) assert.equal(isNotSource(join(root, file)), false, file);
+  assert.equal(isNotSource(join(root, 'src/main.ts').replaceAll('\\', '/')), false, 'in either kind of slash');
 });
 
 test('every file the dev server warms up exists', () => {

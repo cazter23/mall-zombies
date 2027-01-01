@@ -6,8 +6,8 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
-import { moveAndCollide, hasHeadroom } from '../world/collision.js';
+import { feel } from '../config/feel.ts';
+import { moveAndCollide, hasHeadroom } from '../world/collision.ts';
 import { createSpring } from '../core/spring.ts';
 import type { Spring } from '../core/spring.ts';
 import type { InputController } from '../core/input.ts';

@@ -5,21 +5,36 @@
 // No physics engine: we move, then push the player out of anything they overlap.
 // Pushing out along the contact normal is what makes you slide along walls.
 //
-// SPEED: each function here reads only the boxes near the body (world/colliderGrid.js: the list sorted into a grid, each
+// SPEED: each function here reads only the boxes near the body (world/colliderGrid.ts: the list sorted into a grid, each
 // cell's boxes in the list's own order), never all ~670. The result is the same as reading them all, box for box.
 // =============================================================================
 
-import { cellFor, covers, indexAfter } from './colliderGrid.js';
+import type * as THREE from 'three';
+import { cellFor, covers, indexAfter } from './colliderGrid.ts';
+import type { ColliderList, VaultCollider, VaultRamp } from '../player/vault.ts';
+
+export type { ColliderList, VaultCollider, VaultRamp };
+
+/** The ramp step tolerances: how far below/above the surface still counts as standing on it. */
+export interface RampTuning {
+  rampStep: number;
+  rampSnap: number;
+}
+
+/** Result of one moveAndCollide step. */
+export interface MovementResult {
+  grounded: boolean;
+}
 
 // The shared collider list can change while the game runs (a door's shutter adds or removes its box).
 // Whatever changes it calls markCollidersChanged(); anything that caches work built from the list
 // (the zombie navigation grid) compares colliderSignature() to know when to rebuild. The length alone
 // isn't enough: one door opening and another closing in the same tick keeps the same length.
-export function markCollidersChanged(colliders) {
+export function markCollidersChanged(colliders: ColliderList): void {
   colliders.version = (colliders.version ?? 0) + 1;
 }
 
-export function colliderSignature(colliders) {
+export function colliderSignature(colliders: ColliderList): string {
   return `${colliders.length}:${colliders.version ?? 0}`;
 }
 
@@ -32,24 +47,25 @@ export function colliderSignature(colliders) {
 //            enabled (optional, default true) }
 // A body is held up when its feet are within `rampStep` below the surface (it walks up on it) or `rampSnap` above it
 // (it walks down on it instead of dropping), and only while not rising (jumps leave the surface).
-export const ramps = { rampStep: 0.5, rampSnap: 0.4 };
+export const ramps: RampTuning = { rampStep: 0.5, rampSnap: 0.4 };
 
-export function addRamp(colliders, ramp) {
+export function addRamp(colliders: ColliderList, ramp: VaultRamp): VaultRamp {
   (colliders.ramps ??= []).push(ramp);
   markCollidersChanged(colliders);
   return ramp;
 }
 
-export function removeRamp(colliders, ramp) {
-  const i = colliders.ramps?.indexOf(ramp) ?? -1;
-  if (i !== -1) {
-    colliders.ramps.splice(i, 1);
+export function removeRamp(colliders: ColliderList, ramp: VaultRamp): void {
+  const rampsList = colliders.ramps;
+  const i = rampsList?.indexOf(ramp) ?? -1;
+  if (rampsList && i !== -1) {
+    rampsList.splice(i, 1);
     markCollidersChanged(colliders);
   }
 }
 
 /** The ramp's surface height at (x, z), or null if that point is off the ramp. */
-export function rampHeightAt(ramp, x, z) {
+export function rampHeightAt(ramp: VaultRamp, x: number, z: number): number | null {
   if (ramp.enabled === false || x < ramp.minX || x > ramp.maxX || z < ramp.minZ || z > ramp.maxZ) return null;
   const along = ramp.axis === 'x' ? x : z;
   const s = (along - ramp.origin) * ramp.dir;
@@ -66,7 +82,7 @@ export function rampHeightAt(ramp, x, z) {
 }
 
 // Distance-squared from point (x, z) to a box's footprint on the ground plane.
-function distSqToBoxXZ(x, z, box) {
+function distSqToBoxXZ(x: number, z: number, box: THREE.Box3): number {
   const cx = Math.max(box.min.x, Math.min(x, box.max.x));
   const cz = Math.max(box.min.z, Math.min(z, box.max.z));
   const dx = x - cx;
@@ -76,7 +92,7 @@ function distSqToBoxXZ(x, z, box) {
 
 // A wall with outward normal (nx, nz) was hit: drop the part of the velocity going into it, so the
 // mover slides along the wall and its velocity says how fast it's REALLY moving (pinned = 0).
-function blockVelocity(vel, nx, nz) {
+function blockVelocity(vel: THREE.Vector3, nx: number, nz: number): void {
   const into = vel.x * nx + vel.z * nz;
   if (into >= 0) return;
   vel.x -= into * nx;
@@ -84,13 +100,20 @@ function blockVelocity(vel, nx, nz) {
 }
 
 // Push the player sideways out of any box their body overlaps (and stop velocity into it).
-function pushOutHorizontal(pos, vel, radius, height, colliders, stepTolerance) {
+function pushOutHorizontal(
+  pos: THREE.Vector3,
+  vel: THREE.Vector3,
+  radius: number,
+  height: number,
+  colliders: ColliderList,
+  stepTolerance: number,
+): void {
   // A few passes handle corners where two boxes push at once.
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
     // The boxes near the body, in list order (null: no grid for this list, read it all).
     let cell = cellFor(colliders, pos.x, pos.z, radius);
-    let boxes = cell ? cell.boxes : colliders;
+    let boxes: VaultCollider[] = cell ? cell.boxes : colliders;
 
     for (let i = 0; i < boxes.length; i++) {
       const box = boxes[i];
@@ -158,7 +181,14 @@ function pushOutHorizontal(pos, vel, radius, height, colliders, stepTolerance) {
  * within stepTolerance of the feet) don't count. Used to make sure crowd shoves never push the
  * player or a zombie into a wall. `margin` shrinks the radius a little so touching isn't overlap.
  */
-export function overlapsSolid(pos, radius, height, colliders, stepTolerance, margin = 0.02) {
+export function overlapsSolid(
+  pos: THREE.Vector3,
+  radius: number,
+  height: number,
+  colliders: ColliderList,
+  stepTolerance: number,
+  margin = 0.02,
+): boolean {
   const r = radius - margin;
   for (const box of cellFor(colliders, pos.x, pos.z, Math.abs(r))?.boxes ?? colliders) {
     if (box.max.y <= pos.y + stepTolerance || box.min.y >= pos.y + height) continue;
@@ -172,7 +202,14 @@ export function overlapsSolid(pos, radius, height, colliders, stepTolerance, mar
  * the crouched height and the standing height above the player's feet.
  * `margin` shrinks the radius so a wall merely touching the player doesn't count.
  */
-export function hasHeadroom(pos, radius, crouchHeight, standHeight, colliders, margin) {
+export function hasHeadroom(
+  pos: THREE.Vector3,
+  radius: number,
+  crouchHeight: number,
+  standHeight: number,
+  colliders: ColliderList,
+  margin: number,
+): boolean {
   const r = radius - margin;
   for (const box of cellFor(colliders, pos.x, pos.z, Math.abs(r))?.boxes ?? colliders) {
     if (box.max.y <= pos.y + crouchHeight || box.min.y >= pos.y + standHeight) continue;
@@ -185,7 +222,15 @@ export function hasHeadroom(pos, radius, crouchHeight, standHeight, colliders, m
  * Moves the player by velocity * dt and resolves collisions.
  * Mutates `pos` and `vel`. Returns { grounded }.
  */
-export function moveAndCollide(pos, vel, dt, radius, height, colliders, stepTolerance) {
+export function moveAndCollide(
+  pos: THREE.Vector3,
+  vel: THREE.Vector3,
+  dt: number,
+  radius: number,
+  height: number,
+  colliders: ColliderList,
+  stepTolerance: number,
+): MovementResult {
   const prevY = pos.y;
 
   // 1) Horizontal movement, then slide out of walls/obstacles.

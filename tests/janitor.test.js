@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { bossTypes } from '../src/config/bosses.ts';
-import { powerUps } from '../src/config/powerUps.js';
+import { powerUps } from '../src/config/powerUps.ts';
 import { workshopHearts, workshopStuffings } from '../src/config/workshop.js';
-import { feel } from '../src/config/feel.js';
-import { save as saveConfig } from '../src/config/save.js';
+import { feel } from '../src/config/feel.ts';
+import { save as saveConfig } from '../src/config/save.ts';
 import { seededRandom } from '../src/world/textures.js';
 import { castShot } from '../src/weapons/hitscan.ts';
 import { computeClippedWaveSectors } from '../src/fx/groundWave.js';
-import { createEncounterCoordinator } from '../src/zombies/bosses/encounterCoord.js';
+import { createEncounterCoordinator } from '../src/zombies/bosses/encounterCoord.ts';
 
 const cfg = bossTypes.janitor;
 const vector = (x, y, z) => new THREE.Vector3(x, y, z);

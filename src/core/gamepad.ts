@@ -2,14 +2,14 @@
 // GAMEPAD
 // Reads the first connected controller (browser Gamepad API, standard layout)
 // once per game tick and feeds it into Input:
-//   - buttons become held/pressed codes like 'PadA' (see config/controls.js),
+//   - buttons become held/pressed codes like 'PadA' (see config/controls.ts),
 //     so gameplay code treats them exactly like keys
 //   - sticks become input.padMove / input.padLook (deadzones + response curve)
 //   - left stick click latches sprint until you stop pushing forward (COD-style)
 // Also tracks the controller type (Xbox / PlayStation) for button prompts.
 // =============================================================================
 
-import { gamepad as cfg } from '../config/controls.js';
+import { gamepad as cfg } from '../config/controls.ts';
 import type { InputController, StickVector } from './input.ts';
 
 export type ControllerType = 'xbox' | 'playstation';

@@ -13,7 +13,7 @@
 
 import { economy, zombieHealthFor, zombieCountForRound } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { workshopRitual, workshopStuffings, qualityById } from '../src/config/workshop.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withTier, withRenewals, buildModifiers, TIER_IDS } from '../src/weapons/upgrades.ts';

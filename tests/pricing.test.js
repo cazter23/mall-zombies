@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPricing, PRICE_CATEGORIES } from '../src/game/pricing.ts';
 import { economy } from '../src/config/economy.ts';
-import { powerUps as incentives } from '../src/config/powerUps.js';
+import { powerUps as incentives } from '../src/config/powerUps.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 
 test('no discount: every price is exactly the config price', () => {

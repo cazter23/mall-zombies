@@ -57,6 +57,9 @@ function renderMusicInWorker(id) {
  * @param recipes       the recipe table (default audio.sounds; the audition page passes the old one for its Old/New toggle)
  * @param reverb        false = no room reverb at all (the audition's "old" engine)
  */
+/**
+ * @param {{ renderMusic?: typeof renderMusicInWorker; random?: () => number; onTrackChange?: ((track: unknown) => void) | null; context?: AudioContext | OfflineAudioContext | null; recipes?: typeof audio.sounds; reverb?: boolean; studioTracks?: Record<string, string> | null; paClips?: Record<string, string> | null; sfxClips?: Record<string, unknown> | null }} [options]
+ */
 export function createSound({ renderMusic = renderMusicInWorker, random = Math.random, onTrackChange = null,
   context = null, recipes = audio.sounds, reverb: reverbAllowed = true, studioTracks = null, paClips = null, sfxClips = null } = {}) {
   let ctx = null;
@@ -1344,9 +1347,13 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
      * @param variant { tier, renewals, stuffing, lowAmmo } (config/gunSounds.js soundUpgrades), for a gun's shot
      * @param at      context time to start (offline renders); default now
      * @param spatial { place(out) -> { x, y, z, gain, cutoffHz, sendScale, room } | null, priority }: a positional play (a
-     *                zombie's sound, game/soundStage.js). x/y/z are in the listener's space (audio/spatial.js toListener);
+     *                zombie's sound, game/soundStage.ts). x/y/z are in the listener's space (audio/spatial.js toListener);
      *                place is asked again every frame (updateSpatial). null = not positional (the player's own sounds).
      * @returns { stop() } so a sound can be cut short (the scanner's whine on a released scan), or null
+     */
+    /**
+     * @param {string | undefined} name
+     * @param {Record<string, unknown>} [options]
      */
     play(name, { volume = 1, pan = 0, side = null, pitch = 1, step = 0, variant = null, at = null, spatial = null } = {}) {
       // (flavourEvery: an automatic gun's build flavour rides on every Nth shot, not all of them: clearer, and cheaper)

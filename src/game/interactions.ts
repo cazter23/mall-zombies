@@ -33,15 +33,166 @@
 // a quick tap still reloads. Any button bound to both is handled that way.
 // =============================================================================
 
-import { feel } from '../config/feel.js';
-import { bindings } from '../config/controls.js';
-import { PRICE_CATEGORIES } from './pricing.ts';
 import * as THREE from 'three';
+import { feel } from '../config/feel.ts';
+import { bindings } from '../config/controls.ts';
+import { PRICE_CATEGORIES } from './pricing.ts';
+import type { ActionName } from '../core/input.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 
+/** One line of ticket detail; `good` says whether the HUD colours it as an upside. */
+export interface InteractionDetailLine {
+  text: string;
+  good: boolean;
+  [key: string]: unknown;
+}
+
+/** The fields of a carried gun that decide whether a mod can run right now. */
+export interface BusyGunState {
+  isSwitching?: boolean;
+  def?: { id?: string } | null;
+  weapon?: {
+    isReloading?: boolean;
+    isBursting?: boolean;
+    isCharging?: boolean;
+  } | null;
+}
+
+/** What the player pays and what use() is told about it. */
+export interface InteractionPurchase {
+  label: string;
+  cost: number;
+  kind: string;
+  id: string | null;
+  areaId?: string;
+  openedDoorIds?: string[];
+}
+
+/** A door-like use() result that announces the opened area and barriers. */
+export interface InteractionAreaResult {
+  areaId: string;
+  openedDoorIds?: string[];
+}
+
+/** An interactable buy spot / prompt item. */
+export interface InteractionItem {
+  label: string;
+  verb: string;
+  cost: number;
+  title?: string;
+  detail?: string;
+  detailLines?: readonly InteractionDetailLine[] | null;
+  priceLabel?: string | null;
+  quiet?: boolean | null;
+  blocked?: string | null;
+  owned?: boolean;
+  free?: boolean | null;
+  position: THREE.Vector3;
+  seeThrough?: readonly THREE.Box3[];
+  available(): boolean;
+  use(purchase: InteractionPurchase): unknown;
+  instant?: boolean;
+  priority?: number;
+  holdSeconds?: number | null;
+  kind?: string;
+  id?: string | null;
+  pricingId?: string | null;
+}
+
+/** A live unbought price-priced item (for incentive need weighting). */
+export interface InteractionBuyable {
+  kind: string;
+  cost: number;
+}
+
+/** The HUD's shelf-ticket view of the focused item. */
+export interface InteractionPrompt {
+  label: string;
+  title: string;
+  verb: string;
+  kind: string;
+  id: string | null;
+  pricingId: string | null;
+  detail: string;
+  detailLines: readonly InteractionDetailLine[] | null;
+  owned: boolean;
+  free: boolean | null;
+  priceLabel: string | null;
+  instant: boolean;
+  blocked: string | null;
+  shortfall: number;
+  cost: number;
+  canAfford: boolean;
+  progress: number;
+  denied: boolean;
+  sale?: boolean;
+  originalCost?: number;
+}
+
+/** A solid box the interaction sight ray tests. */
+export interface InteractionCollider extends THREE.Box3 {
+  ignoreShots?: boolean;
+}
+
+/** The input fields the interaction system reads. */
+export interface InteractionInput {
+  pressed: Set<string>;
+  isDown(code: string): boolean;
+  actionDown(action: ActionName): boolean;
+  consumeAction(action: ActionName): boolean;
+}
+
+/** The player fields the interaction system reads. */
+export interface InteractionPlayer {
+  position: THREE.Vector3;
+  yaw: number;
+  eyeHeight?: number;
+}
+
+/** The wallet fields the interaction system reads. */
+export interface InteractionWallet {
+  points: number;
+  spend(cost: number): boolean;
+  canAfford(cost: number): boolean;
+}
+
+/** The sound system the interaction system calls. */
+export interface InteractionSound {
+  play(name: string): unknown;
+}
+
+/** Options supplied to createInteractions. */
+export interface InteractionsOptions {
+  input: InteractionInput;
+  player: InteractionPlayer;
+  wallet: InteractionWallet;
+  sound?: InteractionSound | null;
+  onReloadTap?: (() => void) | null;
+  onPurchase?: ((purchase: InteractionPurchase) => void) | null;
+  colliders?: readonly InteractionCollider[];
+}
+
+/** The buying controller returned by createInteractions. */
+export interface InteractionsController {
+  add(item: InteractionItem): InteractionItem;
+  remove(item: InteractionItem): void;
+  buyables(): InteractionBuyable[];
+  readonly prompt: InteractionPrompt | null;
+  update(dt: number): void;
+  reset(): void;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isAreaResult(value: unknown): value is InteractionAreaResult {
+  return isRecord(value) && typeof value.areaId === 'string' && value.areaId.length > 0;
+}
+
 /** Why a gun-modifying interaction can't run right now (null = ready). Pass `weaponId` when only that gun matters (GRAB-A-GUN refurbish). */
-export function gunBusyReason(gun, weaponId = null) {
+export function gunBusyReason(gun: BusyGunState | null | undefined, weaponId: string | null = null): string | null {
   if (!gun) return null;
   if (gun.isSwitching) return 'Busy · Finish switching weapons first';
   if (weaponId !== null && gun.def?.id !== weaponId) return null;
@@ -55,13 +206,21 @@ const toItem = new THREE.Vector3();
 const sightRay = new THREE.Ray();
 const sightHit = new THREE.Vector3();
 
-export function createInteractions({ input, player, wallet, sound = null, onReloadTap = null, onPurchase = null, colliders = [] }) {
+export function createInteractions({
+  input,
+  player,
+  wallet,
+  sound = null,
+  onReloadTap = null,
+  onPurchase = null,
+  colliders = [],
+}: InteractionsOptions): InteractionsController {
   const cfg = feel.interact;
-  const items = [];
+  const items: InteractionItem[] = [];
   // Buttons bound to both interact and reload (controller X): tap = reload, hold = buy.
   const sharedCodes = bindings.interact.filter((code) => bindings.reload.includes(code));
 
-  let focused = null; // the interactable the prompt is about, or null
+  let focused: InteractionItem | null = null; // the interactable the prompt is about, or null
   let holdTime = 0; // seconds the button has been held for the focused item
   let armed = false; // the hold started while looking at it (walking up while holding doesn't buy)
   let sharedHeld = false; // a shared (interact + reload) button press is being watched
@@ -70,7 +229,7 @@ export function createInteractions({ input, player, wallet, sound = null, onRelo
 
   // Is there nothing solid between the player's eye and the item? (Low counters etc. count: only
   // boxes the ray really crosses. Invisible walk-blockers that bullets ignore don't.)
-  function hasClearLine(item) {
+  function hasClearLine(item: InteractionItem): boolean {
     toItem.subVectors(item.position, eye);
     const d = toItem.length();
     if (d < 1e-6) return true;
@@ -84,7 +243,7 @@ export function createInteractions({ input, player, wallet, sound = null, onRelo
   }
 
   // Is this item within reach, roughly in front of the player, and in plain sight?
-  function canReach(item) {
+  function canReach(item: InteractionItem): boolean {
     eye.set(player.position.x, player.position.y + (player.eyeHeight ?? feel.player.eyeHeight), player.position.z);
     if (eye.distanceTo(item.position) > cfg.range) return false;
     const dx = item.position.x - player.position.x;
@@ -99,8 +258,8 @@ export function createInteractions({ input, player, wallet, sound = null, onRelo
   }
 
   // Nearest reachable, still-available item.
-  function findFocus() {
-    let best = null;
+  function findFocus(): InteractionItem | null {
+    let best: InteractionItem | null = null;
     let bestD = Infinity;
     for (const item of items) {
       if (!item.available() || !canReach(item)) continue;
@@ -113,17 +272,17 @@ export function createInteractions({ input, player, wallet, sound = null, onRelo
     return best;
   }
 
-  function tryBuy(item) {
+  function tryBuy(item: InteractionItem): void {
     if (item.blocked) {
       deniedTimer = cfg.deniedSeconds;
       if (sound) sound.play('denied');
       return;
     }
     // What is being bought, as it is NOW (use() can change it: a bought gun's prompt becomes its ammo, an owned rack becomes free/quiet).
-    const purchase = { label: item.label, cost: item.cost, kind: item.kind ?? 'other', id: item.id ?? null };
+    const purchase: InteractionPurchase = { label: item.label, cost: item.cost, kind: item.kind ?? 'other', id: item.id ?? null };
     if (wallet.spend(purchase.cost)) {
       const result = item.use(purchase);
-      if (result?.areaId) {
+      if (isAreaResult(result)) {
         purchase.areaId = result.areaId;
         purchase.openedDoorIds = result.openedDoorIds;
       }
@@ -150,12 +309,13 @@ export function createInteractions({ input, player, wallet, sound = null, onRelo
 
     // Live unbought point-priced items (read-only snapshot for incentive need weighting).
     buyables() {
-      const list = [];
+      const list: InteractionBuyable[] = [];
       for (const item of items) {
         if (!item.available() || item.quiet || item.blocked || item.owned) continue;
-        if (!PRICE_CATEGORIES.includes(item.kind)) continue;
+        const kind = item.kind;
+        if (!kind || !PRICE_CATEGORIES.some((category) => category === kind)) continue;
         const cost = item.cost;
-        if (typeof cost === 'number' && Number.isFinite(cost) && cost > 0) list.push({ kind: item.kind, cost });
+        if (typeof cost === 'number' && Number.isFinite(cost) && cost > 0) list.push({ kind, cost });
       }
       return list;
     },

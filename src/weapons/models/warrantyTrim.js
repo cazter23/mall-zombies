@@ -5,7 +5,7 @@
 // it works for every gun that has them (weapons/models/*.js mounts), and it sits BEHIND the muzzle so the Extended Nozzle and Sawn-Off still show.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { upgrades } from '../../config/upgrades.js';
+import { upgrades } from '../../config/upgrades.ts';
 import { gunStyle } from '../../config/gunStyle.js';
 
 const materials = new Map();

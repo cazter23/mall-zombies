@@ -4,10 +4,10 @@
 //   the label slot    with the gun in hand and a return label held: fits the next label, free.
 // The gun is no longer sold here and the closing checklist no longer gates it: the quest issues it, free.
 import * as THREE from 'three';
-import { closingTime } from '../../config/closingTime.js';
+import { closingTime } from '../../config/closingTime.ts';
 import { returnQuest as questCfg } from '../../config/returnQuest.js';
 import { weapons } from '../../config/weapons.ts';
-import { gunBusyReason } from '../interactions.js';
+import { gunBusyReason } from '../interactions.ts';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 

@@ -3,11 +3,11 @@
 // Tracks held keys, one-shot key presses, mouse movement, and pointer lock.
 // Uses KeyboardEvent.code (physical key position), so WASD works on any layout.
 // Controller buttons arrive here too (as 'PadA' etc., from core/gamepad.js), and
-// gameplay asks for ACTIONS ("jump", "fire") mapped in config/controls.js, so
+// gameplay asks for ACTIONS ("jump", "fire") mapped in config/controls.ts, so
 // keyboard/mouse and controller work through the same calls.
 // =============================================================================
 
-import { bindings } from '../config/controls.js';
+import { bindings } from '../config/controls.ts';
 
 export type ActionName =
   | 'forward' | 'back' | 'left' | 'right'
@@ -176,7 +176,7 @@ export class Input implements InputController {
     return this.pressed.has(code);
   }
 
-  // --- Actions (see config/controls.js) ---
+  // --- Actions (see config/controls.ts) ---
 
   // Is any key/button bound to this action held?
   actionDown(action: ActionName): boolean {

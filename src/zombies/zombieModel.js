@@ -33,7 +33,7 @@ import { dressEmployee } from './bosses/employeeModel.js';
 import { dressInfluencer, poseInfluencer } from './bosses/influencerModel.js';
 import { dressLastCustomer, poseLastCustomer } from './bosses/lastCustomerModel.js';
 import { bossSpectacle } from '../config/bosses.ts';
-import { cartLean } from './cartPose.js';
+import { cartLean } from './cartPose.ts';
 import { statusGlow } from './statusTint.js';
 import { workshopStuffings } from '../config/workshop.js';
 
@@ -429,7 +429,7 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
     const t = zombie.stateTime;
     cart.rotation.set(0, 0, 0);
     cart.position.y = 0;
-    const lean = cartLean(zombie, type); // (shared with the hitboxes: zombies/cartPose.js)
+    const lean = cartLean(zombie, type); // (shared with the hitboxes: zombies/cartPose.ts)
     if (zombie.state === 'chargeTelegraph') {
       const r = clamp01(t / type.charge.telegraphSeconds);
       cart.rotation.y = Math.sin(t * 45) * ca.telegraphShake * (0.5 + r);

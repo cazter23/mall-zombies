@@ -24,7 +24,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { economy, zombieHealthForRound, zombieCountForRound } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { PLANS, PROPOSALS, applyOverrides, withProposal } from './economyPlans.js';
 import { loadoutGun, gunDps, roundIncome, pointsPerZombie, upgradeLadder, healthGrowth } from './economyModel.js';
 import { sustainedDps, shotsToKill } from './balance.js';

@@ -1,7 +1,7 @@
 // =============================================================================
 // THE SPIN-O-MATIC SENTRY (Kiosk Kevin, Lethal; numbers: config/kiosk.js products.sentry.turret).
 // Once deployed (game/equipment.js settles it where it lands) it fires at the nearest zombie it can see, every fireSeconds, for
-// lifeSeconds. Targets: alive, a real zombie type (zombies/targets.js: never Sunny, signs or dummies; fans are hit, they pay
+// lifeSeconds. Targets: alive, a real zombie type (zombies/targets.ts: never Sunny, signs or dummies; fans are hit, they pay
 // nothing), up out of the floor, within range,
 // with nothing solid between its muzzle and the zombie's body. The shot is the hitscan (weapons/hitscan.ts castShot) from its own
 // muzzle, against zombies only, so nothing else can soak it up. Damage: turret.damage x equipmentPower(round), always a body hit
@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { castShot } from '../../weapons/hitscan.ts';
 import { equipmentPower } from './equipmentDamage.js';
-import { isZombieTarget } from '../../zombies/targets.js';
+import { isZombieTarget } from '../../zombies/targets.ts';
 
 const centre = new THREE.Vector3();
 const toTarget = new THREE.Vector3();

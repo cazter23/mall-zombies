@@ -7,6 +7,7 @@ import type {
   ZombieChargeConfig,
   ZombieSoundsConfig,
   ZombieTypeConfig,
+  ZombieTypeId,
 } from './zombies.ts';
 import { influencerLook } from './influencerLook.js';
 import { lastCustomerLook } from './lastCustomerLook.js';
@@ -257,7 +258,7 @@ export interface GuardLockdownConfig {
   headshots: number;
   backup: number;
   arenaBackup: number;
-  backupType: string;
+  backupType: ZombieTypeId;
   chargeCooldownScale: number;
   bodyDamageMultiplier: number;
   sabotageChunkFraction: number;

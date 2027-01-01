@@ -8,10 +8,10 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { featuresOf } from '../src/game/features/index.js';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { tierOf, renewalsOf } from '../src/weapons/upgrades.ts';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { overlapsSolid } from '../src/world/collision.js';
+import { overlapsSolid } from '../src/world/collision.ts';
 
 const FACING_NORTH = Math.PI; // yaw 0 faces -Z; the desk is on the hallway's north wall, facing -Z
 

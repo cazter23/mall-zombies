@@ -5,7 +5,7 @@ import { menuDom } from './helpers/menuDom.js';
 menuDom(); // window mock for module imports
 const { createScreens } = await import('../src/ui/screens.js');
 const { receiptArtHtml, overtimeCouponHtml } = await import('../src/ui/receiptArt.js');
-const { closingTime } = await import('../src/config/closingTime.js');
+const { closingTime } = await import('../src/config/closingTime.ts');
 
 const summary = { timeAlive: 1500, round: 17, kills: 400, headshotKills: 90, meleeKills: 20, accuracy: 0.4, pointsEarned: 80000,
   pointsRemaining: 3000, shotsFired: 3000, won: true };

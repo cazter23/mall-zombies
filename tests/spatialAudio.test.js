@@ -1,4 +1,4 @@
-// 3D zombie sound (config/spatialAudio.js, audio/spatial.js, audio/sound.js positional voices, game/soundStage.js): a zombie's
+// 3D zombie sound (config/spatialAudio.js, audio/spatial.js, audio/sound.js positional voices, game/soundStage.ts): a zombie's
 // sound reaches its panner where the zombie is (left is left, behind is behind, upstairs is up) and follows it; walls and floors
 // muffle it by the room-culling areas and portals; the voice cap holds in a crowd (a cue still gets through), the rest is the
 // crowd bed; steps change with the floor; a sound rings in the room it is in; the 3D sound settings save. (How it SOUNDS is for
@@ -13,7 +13,7 @@ import { audio } from '../src/config/audio.js';
 import { toListener, distanceGain, segmentHitsBox } from '../src/audio/spatial.js';
 import { crowdBedPcm } from '../src/audio/crowdBed.js';
 import { createSound } from '../src/audio/sound.js';
-import { createSoundStage } from '../src/game/soundStage.js';
+import { createSoundStage } from '../src/game/soundStage.ts';
 
 const DEG = Math.PI / 180;
 
@@ -64,7 +64,7 @@ function withEngine(fn) {
   }
 }
 
-/** A positional play at a fixed listener-space spot (what game/soundStage.js hands the engine). */
+/** A positional play at a fixed listener-space spot (what game/soundStage.ts hands the engine). */
 const at = (x, y, z, { gain = 1, priority = 1, room = null } = {}) => ({
   priority, place: (out) => Object.assign(out, { x, y, z, gain, cutoffHz: 20000, sendScale: 1, room }),
 });
@@ -273,7 +273,7 @@ test('zombies sound from themselves: a swing winding up within reach plays the l
 });
 
 test('the 3D sound settings save and apply: Headphones / Speakers on the Audio tab, Zombie sound voices on Graphics (Potato: Fewer)', async () => {
-  const { createSettings } = await import('../src/game/settings.js');
+  const { createSettings } = await import('../src/game/settings.ts');
   const { settingPresets, settingDefs } = await import('../src/config/settings.js');
   const store = new Map();
   const previous = globalThis.localStorage;

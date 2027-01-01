@@ -1,8 +1,8 @@
 // Browser peripheral: listens to gameplay events, never changes gameplay.
 // Unsupported/blocked actuators are silent no-ops. No delayed rumble queue.
-// Shots, hits and kills, getting hurt, pickups, blasts, bosses, jackpots, Doorbusters and bought doors come from the event bus (config/haptics.js);
+// Shots, hits and kills, getting hurt, pickups, blasts, bosses, jackpots, Doorbusters and bought doors come from the event bus (config/haptics.ts);
 // `charge` (optional, () => 0..1) is read each tick: a charge gun winding up hums, growing as it fills.
-import { haptics as defaults } from '../config/haptics.js';
+import { haptics as defaults } from '../config/haptics.ts';
 import type { InputDevice } from './input.ts';
 
 export interface HapticEffect {
@@ -75,7 +75,7 @@ export interface HapticsHealth {
 }
 
 export interface HapticsEventMap {
-  shot: { weaponId: string };
+  shot: { weaponId?: string };
   hit: { killed?: boolean; headshot?: boolean; weaponId?: string | null };
   playerHit: { damage: number };
   playerFall: unknown;
@@ -168,7 +168,7 @@ export function createHaptics({ gamepad, input, state, health, events, config = 
     if (!eligible()) { stop(); return; }
     if (!effect) return;
     const busy = now() < until;
-    // An accent (a hit, a kill) blends with what is playing, both ways (config/haptics.js hit); anything else replaces it.
+    // An accent (a hit, a kill) blends with what is playing, both ways (config/haptics.ts hit); anything else replaces it.
     const blend = busy && (effect.accent || playing.accent);
     if (busy && !blend && effect.priority < priority) return;
     const pad = gamepad.pad!;
@@ -198,7 +198,7 @@ export function createHaptics({ gamepad, input, state, health, events, config = 
   }
 
   const off = [
-    events.on('shot', ({ weaponId }) => pulse(config.shots[weaponId])),
+    events.on('shot', ({ weaponId }) => { if (weaponId) pulse(config.shots[weaponId]); }),
     // Your gun or box cutter landed a hit (not hazards, equipment or burns: they don't announce 'hit').
     events.on('hit', ({ killed, headshot }) => {
       if (killed) pulse(config.kill);

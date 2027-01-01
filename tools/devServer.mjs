@@ -91,7 +91,7 @@ const commonBuild = {
 const t0 = Date.now();
 const [bootCtx, mainCtx, workerCtx] = await Promise.all([
   esbuild.context({ ...commonBuild, plugins: [externalFontsCssPlugin, urlAssetPlugin], entryPoints: { boot: join(root, 'src', 'boot.js') } }),
-  esbuild.context({ ...commonBuild, entryPoints: { main: join(root, 'src', 'main.js') } }),
+  esbuild.context({ ...commonBuild, entryPoints: { main: join(root, 'src', 'main.ts') } }),
   esbuild.context({ ...commonBuild, entryPoints: { musicWorker: join(root, 'src', 'audio', 'musicWorker.js') } }),
 ]);
 
@@ -130,7 +130,7 @@ function renderIndex() {
       `<script type="module" src="/__dev/boot.js"></script>`,
     )
     .replace(
-      /<script[^>]*src="\/src\/main\.js"[^>]*><\/script>/i,
+      /<script[^>]*src="\/src\/main\.ts"[^>]*><\/script>/i,
       `<script type="module" src="/__dev/main.js"></script>${LIVE_RELOAD_SNIPPET}`,
     );
 }

@@ -1,11 +1,11 @@
 // =============================================================================
 // CONTROLS MENU
 // Lists every control for the keyboard + mouse and for a controller (tabs).
-// The text comes from `controlsHelp` in config/controls.js. Debug-key hints
+// The text comes from `controlsHelp` in config/controls.ts. Debug-key hints
 // show at the bottom only while the matching debug flags are on.
 // =============================================================================
 
-import { controlsHelp } from '../config/controls.js';
+import { controlsHelp } from '../config/controls.ts';
 import { keyLabel } from '../config/debug.js';
 import { buildControlsDiagram } from './controlsDiagram.js';
 import { createModal } from './modal.js';
@@ -79,7 +79,7 @@ export function createControlsMenu({ debugKeys = false } = {}) {
     view.append(list);
     menuStrip();
   }
-  // Under the Controller tab, both views: how every menu works on a pad (config/controls.js controlsHelp.gamepadMenus).
+  // Under the Controller tab, both views: how every menu works on a pad (config/controls.ts controlsHelp.gamepadMenus).
   function menuStrip() {
     const strip = el('div', 'controls-menus');
     strip.append(el('h3', 'controls-menus-title', 'In menus'));

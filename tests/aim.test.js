@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { createAim } from '../src/weapons/aim.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withAttachment } from '../src/weapons/upgrades.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 
 function fixture(def = weapons.priceGun) {
   const input = {

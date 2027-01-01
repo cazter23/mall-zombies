@@ -18,7 +18,7 @@
 //                      may be standing right behind this one, and must not hit this one again on its way out
 //       seekRange      after a zombie, the ball is sent on at the nearest OTHER zombie this close and in view (0 = it only reflects)
 //       homing         optional { range, coneDegrees, turnDegreesPerSecond, retargetSeconds }: it STEERS in flight (the Balloon Launcher). Every
-//                      retargetSeconds (or when its target dies) it picks the nearest live zombie (zombies/targets.js: a real zombie,
+//                      retargetSeconds (or when its target dies) it picks the nearest live zombie (zombies/targets.ts: a real zombie,
 //                      never Sunny, a sign or a dummy; noRewards fans are zombies and can be sought) within
 //                      `range`, inside `coneDegrees` of where it is flying and in view, and turns toward its chest, never faster than
 //                      turnDegreesPerSecond; the speed is kept. No target: it flies on as it is.
@@ -40,7 +40,7 @@
 import * as THREE from 'three';
 import { castShot } from './hitscan.ts';
 import type { ShootableTarget, TargetHitInput, TargetHitResult } from './hitscan.ts';
-import { isZombieTarget } from '../zombies/targets.js';
+import { isZombieTarget } from '../zombies/targets.ts';
 import type { WeaponProjectile } from './gunStats.ts';
 import type { HitPart } from './gunStats.ts';
 import type { ColliderList } from '../player/vault.ts';

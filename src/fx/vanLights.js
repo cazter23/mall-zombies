@@ -1,6 +1,6 @@
 // =============================================================================
 // VAN LIGHTS: Skylar's van in Customer Parking comes alive at the end of a won run. Browser side, visual and audio only:
-// it reads the game's state and changes nothing in it (config/closingTime.js vanShow has every number).
+// it reads the game's state and changes nothing in it (config/closingTime.ts vanShow has every number).
 //
 //   dark      until the Last Customer is returned (the van's own painted lamps show)
 //   waiting   the run can be won: the amber hazards blink, with the relay's click when you are near
@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { parkingLot } from '../config/parkingLot.js';
-import { closingTime } from '../config/closingTime.js';
+import { closingTime } from '../config/closingTime.ts';
 
 // A 1 x n (or n x n) alpha ramp: bright where v = 1 (at the lamp), clear where v = 0; `across` adds a soft edge on u.
 function ramp(n, across = false) {
@@ -37,6 +37,7 @@ function ramp(n, across = false) {
   return texture;
 }
 
+/** @param {{ scene: unknown; sound?: unknown; doc?: Document | null }} options */
 export function createVanLights({ scene, sound = null, doc = globalThis.document ?? null }) {
   const cfg = closingTime.vanShow;
   const van = parkingLot.vehicles.find(({ id }) => id === 'abandoned');
@@ -112,6 +113,10 @@ export function createVanLights({ scene, sound = null, doc = globalThis.document
     if (color !== null) mesh.material.color.copy(colour.setHex(color).multiplyScalar(brightness));
   });
 
+  /**
+   * @param {number} dt
+   * @param {{ ready?: boolean; won?: boolean; listener?: { x: number; y: number; z: number } | null }} [options]
+   */
   function update(dt, { ready = false, won = false, listener = null } = {}) {
     clock += dt;
     if (starting >= 0) {

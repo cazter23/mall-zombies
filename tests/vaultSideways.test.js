@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 
 const DEG = Math.PI / 180;
 const R = feel.player.radius;

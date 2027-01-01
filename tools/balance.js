@@ -28,7 +28,7 @@ import * as THREE from 'three';
 import { applyConeSpread, pelletSpreadDegrees } from '../src/weapons/aim.ts';
 import { hitDamage, cycleSeconds } from '../src/weapons/gunStats.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { seededRandom } from '../src/world/textures.js';
 
 const hb = zombieTypes.shopper.hitbox;

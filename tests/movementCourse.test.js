@@ -1,5 +1,5 @@
 // The test range's MOVEMENT COURSE (debug mode: maps/testRange/movementCourse.js, the readout's numbers moveTracker.js): each station
-// follows today's rules (config/feel.js vault, fall; CLAUDE.md's standable rule), and the real player does what its sign says: the ramp
+// follows today's rules (config/feel.ts vault, fall; CLAUDE.md's standable rule), and the real player does what its sign says: the ramp
 // climbs to the 6.3 m balcony, the counters up to 1.1 m vault and the others refuse, the balcony rails drop you (the 3 m drop is free,
 // the 6.3 m one costs ~40), and the readout measures it all.
 import test from 'node:test';
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 
 const R = feel.player.radius;
 const CZ = -100; // (the range's centre: local z + CZ = world z)

@@ -1,4 +1,4 @@
-// Glitter's confused zombies (zombies/confusion.js): they forget the player and fight each other.
+// Glitter's confused zombies (zombies/confusion.ts): they forget the player and fight each other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';

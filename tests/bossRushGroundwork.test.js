@@ -8,7 +8,7 @@ import { menuDom } from './helpers/menuDom.js';
 import { DEFAULT_RUN_RULES, resolveRunRules, isDefaultRunRules, runRulesEqual } from '../src/game/runRules.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 import { economy, zombieHealthFor } from '../src/config/economy.ts';
-import { save as saveConfig } from '../src/config/save.js';
+import { save as saveConfig } from '../src/config/save.ts';
 
 function memoryStorage() {
   const items = new Map();

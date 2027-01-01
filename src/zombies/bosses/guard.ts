@@ -12,28 +12,126 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../../config/feel.js';
-import { overlapsSolid } from '../../world/collision.js';
-import { createBossEnrage } from './enrage.js';
+import { feel } from '../../config/feel.ts';
+import { overlapsSolid } from '../../world/collision.ts';
+import type { GuardBossConfig } from '../../config/bosses.ts';
+import type { BossBehavior, BossBehaviorOptions, BossDirectorMap } from '../../game/bossDirector.ts';
+import type { ColliderList } from '../../player/vault.ts';
+import { createBossEnrage } from './enrage.ts';
 import { createEasPylonTexture, createLungeLaneTexture } from './guardArt.js';
 import { computeGuardUpperPartMatrix, buildGuardHeadgear } from './guardModel.js';
+import type { Zombie, ZombieHitbox } from '../zombie.ts';
+import type { ZombieManagerPlayer } from '../zombieManager.ts';
+
+interface GuardBarrier {
+  readonly collider: THREE.Box3;
+  open(): void;
+  close(): void;
+}
+
+interface GuardBarrierDoor {
+  readonly isOpen: boolean;
+  readonly barrier: GuardBarrier;
+}
+
+interface GuardMap extends BossDirectorMap {
+  barriersAround(point: { x: number; y: number; z: number }): GuardBarrierDoor[];
+}
+
+interface GuardPlayer extends ZombieManagerPlayer {
+  type?: { radius?: number; height?: number };
+}
+
+interface GuardOccupant {
+  position: THREE.Vector3;
+  height?: number;
+  type?: { radius?: number; height?: number };
+}
+
+interface GuardZombie extends Zombie {
+  type: GuardBossConfig;
+  enraged: boolean;
+  bossFlinchScale: number | null;
+  guardPoseState: string | null;
+  guardLockdownActive: boolean;
+  guardRadioBroken: boolean;
+  guardExposed: boolean;
+  guardHatPopped: boolean;
+  guardTaserProgress: number;
+}
+
+interface GuardHitbox extends ZombieHitbox {
+  kind: 'capacitor' | 'radio' | 'pylon';
+}
+
+type GuardPhase = 'chasing' | 'alarm' | 'lockdown';
+type GuardStunState = 'shortCircuit' | 'sabotageStun' | null;
+
+interface ActivePylon {
+  group: THREE.Group;
+  ring: THREE.Mesh;
+  beacon: THREE.Mesh;
+  rotor: THREE.Group;
+  position: THREE.Vector3;
+  hp: number;
+  maxHp: number;
+}
+
+interface FlyingHat {
+  group: THREE.Group;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+  maxAge: number;
+  materials: THREE.Material[];
+}
+
+interface GuardBolt {
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  remaining: number;
+  mesh: THREE.Group;
+}
+
+interface GuardModelApi {
+  computeGuardUpperPartMatrix(zombie: GuardZombie, baseY: number, offset: readonly number[], outWorld: THREE.Matrix4): THREE.Matrix4;
+  buildGuardHeadgear(options?: { materials?: THREE.Material[] | null }): THREE.Group;
+}
+
+const guardModel: GuardModelApi = {
+  computeGuardUpperPartMatrix,
+  buildGuardHeadgear,
+};
+
+/** The behaviour handle returned by createGuardBehavior. */
+export interface GuardBehavior extends BossBehavior {
+  readonly surfaceSpeed: number;
+  readonly bolts: GuardBolt[];
+  readonly pylon: ActivePylon | null;
+  readonly stunState: GuardStunState;
+  readonly taserWindup: number;
+  readonly capacitorHitbox: GuardHitbox;
+  readonly radioHitbox: GuardHitbox;
+  readonly pylonHitbox: GuardHitbox;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _vecA = new THREE.Vector3();
 const _vecB = new THREE.Vector3();
 
-export function createGuardBehavior({
-  zombie, scene, colliders, zombies, rounds, map, player,
-  health = null, events = null, effects = null, sound = null, soundStage = null,
-  state = null, onPhase, getRules = null, coord = null,
-}) {
+export function createGuardBehavior(options: BossBehaviorOptions): GuardBehavior {
+  const { scene, colliders, zombies, rounds, events, effects, sound, soundStage = null, state, onPhase, getRules = null, coord } = options;
+  const zombie = options.zombie as GuardZombie;
+  const map = options.map as GuardMap;
+  const player = options.player as GuardPlayer;
   const cfg = zombie.type.lockdown;
   const shot = zombie.type.taserShot;
   const interruptCfg = shot?.interrupt ?? null;
   const hatPopCfg = zombie.type.hatPop ?? { headshots: 2 };
   const enrage = createBossEnrage({ zombie, effects, sound, onPhase, getRules });
 
-  function playCue(name, position = null) {
+  function playCue(name: string, position: THREE.Vector3 | null = null): void {
     if (!name) return;
     if (soundStage) {
       soundStage.play(name, position
@@ -63,7 +161,7 @@ export function createGuardBehavior({
   const boltCoreGeo = new THREE.CylinderGeometry(0.024, 0.024, 1.12, 6);
   boltCoreGeo.rotateX(Math.PI / 2);
   const boltCoreMat = new THREE.MeshBasicMaterial({ color: shot?.coreColor ?? 0xffffff, toneMapped: false });
-  const bolts = [];
+  const bolts: GuardBolt[] = [];
 
   // Overcharged Taser laser sightline + target lock ring
   const laserGeo = new THREE.CylinderGeometry(0.022, 0.022, 1, 6);
@@ -77,7 +175,7 @@ export function createGuardBehavior({
   fxGroup.add(laserBeam);
 
   // Security-stripe Baton Lunge corridor telegraph
-  const lungeLaneTex = createLungeLaneTexture();
+  const lungeLaneTex: THREE.Texture | null = createLungeLaneTexture();
   const laneGeo = new THREE.PlaneGeometry(1, 1);
   const laneMat = new THREE.MeshBasicMaterial({
     color: lungeLaneTex ? 0xffffff : 0x3ea8ff,
@@ -97,7 +195,7 @@ export function createGuardBehavior({
   fxGroup.add(laneMesh);
 
   // Boss Rush EAS Theft-Detector Security Pylon visuals
-  const pylonTex = createEasPylonTexture();
+  const pylonTex: THREE.Texture | null = createEasPylonTexture();
   const pylonCfg = cfg.pylon ?? { healthFraction: 0.05, height: 1.55, width: 0.42, depth: 0.22, pulseRadius: 4.5 };
   const pylonBodyGeo = new THREE.BoxGeometry(pylonCfg.width, pylonCfg.height, pylonCfg.depth);
   const pylonSideMat = new THREE.MeshStandardMaterial({ color: 0xd0d6e0, roughness: 0.45 });
@@ -141,7 +239,7 @@ export function createGuardBehavior({
   );
   const capToWorld = new THREE.Matrix4();
   const capToLocal = new THREE.Matrix4();
-  const capacitorHitbox = {
+  const capacitorHitbox: GuardHitbox = {
     part: 'weakpoint', kind: 'capacitor',
     box: new THREE.Box3(), localBox: capLocalBox, toLocal: capToLocal, toWorld: capToWorld,
   };
@@ -153,36 +251,36 @@ export function createGuardBehavior({
   );
   const radToWorld = new THREE.Matrix4();
   const radToLocal = new THREE.Matrix4();
-  const radioHitbox = {
+  const radioHitbox: GuardHitbox = {
     part: 'weakpoint', kind: 'radio',
     box: new THREE.Box3(), localBox: radLocalBox, toLocal: radToLocal, toWorld: radToWorld,
   };
 
-  const pylonHitbox = { part: 'weakpoint', kind: 'pylon', box: new THREE.Box3() };
+  const pylonHitbox: GuardHitbox = { part: 'weakpoint', kind: 'pylon', box: new THREE.Box3() };
 
   // Encounter state
-  let threshold = 0, phase = 'chasing', left = 0, headshots = 0, totalHeadshots = 0, broken = false, backup = 0, slow = 0;
+  let threshold = 0, phase: GuardPhase = 'chasing', left = 0, headshots = 0, totalHeadshots = 0, broken = false, backup = 0, slow = 0;
   let lockdownAnnounced = false, arenaLockdown = false;
   let taserIn = shot?.initialCooldownSeconds ?? Infinity;
   let taserWindup = 0;
   let capacitorHp = 0;
   let radioHp = Math.max(1, zombie.maxHealth * 0.03);
-  let stunState = null; // null | 'shortCircuit' | 'sabotageStun'
+  let stunState: GuardStunState = null; // null | 'shortCircuit' | 'sabotageStun'
   let stunLeft = 0;
   let fxClock = 0;
-  let activePylon = null; // { group, ring, beacon, position, hp, maxHp }
-  let flyingHat = null; // { group, vx, vy, vz, age, maxAge, materials }
+  let activePylon: ActivePylon | null = null; // { group, ring, beacon, position, hp, maxHp }
+  let flyingHat: FlyingHat | null = null; // { group, vx, vy, vz, age, maxAge, materials }
   const taserAim = new THREE.Vector3();
-  let shutters = [];
-  const closed = new Set();
+  let shutters: GuardBarrier[] = [];
+  const closed = new Set<GuardBarrier>();
 
-  function setExtraHitboxActive(hb, active) {
+  function setExtraHitboxActive(hb: ZombieHitbox, active: boolean): void {
     const idx = zombie.hitboxes.indexOf(hb);
     if (active && idx < 0) zombie.hitboxes.push(hb);
     else if (!active && idx >= 0) zombie.hitboxes.splice(idx, 1);
   }
 
-  function clearPylon(burst = false) {
+  function clearPylon(burst = false): void {
     pylonTether.visible = false;
     if (!activePylon) return;
     if (burst && effects) {
@@ -193,7 +291,7 @@ export function createGuardBehavior({
     setExtraHitboxActive(pylonHitbox, false);
   }
 
-  function spawnEasPylon() {
+  function spawnEasPylon(): void {
     clearPylon(false);
     // Pick a clean spot ~2.0 m beside Kettle (or at Kettle's feet if cramped).
     const angles = [Math.PI * 0.5, -Math.PI * 0.5, 0, Math.PI];
@@ -243,7 +341,7 @@ export function createGuardBehavior({
     setExtraHitboxActive(pylonHitbox, true);
   }
 
-  function release(announce = false) {
+  function release(announce = false): void {
     const wasAnnounced = lockdownAnnounced;
     for (const barrier of closed) barrier.open();
     closed.clear(); shutters = []; backup = 0; phase = 'chasing'; lockdownAnnounced = false;
@@ -255,17 +353,18 @@ export function createGuardBehavior({
     if (announce && wasAnnounced) onPhase('released');
   }
 
-  function occupied(box) {
-    return [player, ...zombies.zombies.filter(z => z.isAlive)].some(body => {
+  function occupied(box: THREE.Box3): boolean {
+    const bodies: GuardOccupant[] = [player, ...zombies.zombies.filter(z => z.isAlive)];
+    return bodies.some(body => {
       const r = body.type?.radius ?? feel.player.radius;
-      const h = body.type?.height ?? body.height;
+      const h = body.type?.height ?? body.height ?? 0;
       const p = body.position;
       return p.x + r > box.min.x && p.x - r < box.max.x && p.z + r > box.min.z && p.z - r < box.max.z
         && p.y < box.max.y && p.y + h > box.min.y;
     });
   }
 
-  function syncExtraHitboxes(baseY = zombie.position.y) {
+  function syncExtraHitboxes(baseY = zombie.position.y): void {
     if (disposed || !zombie.isAlive) {
       setExtraHitboxActive(capacitorHitbox, false);
       setExtraHitboxActive(radioHitbox, false);
@@ -274,7 +373,7 @@ export function createGuardBehavior({
     }
     const capActive = Boolean(interruptCfg && taserWindup > 0 && !stunState);
     if (capActive) {
-      computeGuardUpperPartMatrix(zombie, baseY, interruptCfg.hitboxOffset, capToWorld);
+      guardModel.computeGuardUpperPartMatrix(zombie, baseY, interruptCfg.hitboxOffset, capToWorld);
       capToLocal.copy(capToWorld).invert();
       capacitorHitbox.box.copy(capLocalBox).applyMatrix4(capToWorld);
     }
@@ -282,7 +381,7 @@ export function createGuardBehavior({
 
     const radActive = !broken && (phase === 'alarm' || phase === 'lockdown');
     if (radActive) {
-      computeGuardUpperPartMatrix(zombie, baseY, cfg.radioHitboxOffset ?? [0.20, 0.42, -0.18], radToWorld);
+      guardModel.computeGuardUpperPartMatrix(zombie, baseY, cfg.radioHitboxOffset ?? [0.20, 0.42, -0.18], radToWorld);
       radToLocal.copy(radToWorld).invert();
       radioHitbox.box.copy(radLocalBox).applyMatrix4(radToWorld);
     }
@@ -291,8 +390,8 @@ export function createGuardBehavior({
     setExtraHitboxActive(pylonHitbox, Boolean(activePylon));
   }
 
-  function syncVisualState() {
-    let poseState = zombie.state;
+  function syncVisualState(): void {
+    let poseState: string | null = zombie.state;
     if (stunState) poseState = stunState;
     else if (taserWindup > 0) poseState = 'taserWindup';
     else if (phase === 'alarm') poseState = 'lockdownCall';
@@ -306,7 +405,7 @@ export function createGuardBehavior({
     zombie.bossFlinchScale = (stunState || taserWindup > 0 || zombie.state === 'chargeTelegraph' || zombie.state === 'charging') ? 0.14 : 0.55;
 
     // Boss bar tone only (zero instructional text above Kettle's health bar).
-    const tone = zombie.guardExposed
+    const tone: 'guard' | 'warn' | 'exposed' = zombie.guardExposed
       ? 'exposed'
       : (taserWindup > 0 || zombie.state === 'chargeTelegraph' || zombie.state === 'charging' || zombie.guardLockdownActive)
         ? 'warn'
@@ -314,7 +413,7 @@ export function createGuardBehavior({
     zombie.bossBarState = { notice: '', tone };
   }
 
-  function triggerShortCircuit(triggerSource, triggerWeaponId) {
+  function triggerShortCircuit(triggerSource: string | null | undefined, triggerWeaponId: string | null | undefined): void {
     if (disposed || !zombie.isAlive || !interruptCfg) return;
     taserWindup = 0;
     taserIn = shot.cooldownSeconds;
@@ -344,7 +443,7 @@ export function createGuardBehavior({
     syncVisualState();
   }
 
-  function sabotageLockdown(triggerSource, triggerWeaponId, { dealChunk = true } = {}) {
+  function sabotageLockdown(triggerSource: string | null | undefined, triggerWeaponId: string | null | undefined, { dealChunk = true }: { dealChunk?: boolean } = {}): void {
     if (broken || disposed) return;
     broken = true;
     clearPylon(true);
@@ -377,11 +476,11 @@ export function createGuardBehavior({
     syncVisualState();
   }
 
-  function popHeadgear() {
+  function popHeadgear(): void {
     if (zombie.guardHatPopped) return;
     zombie.guardHatPopped = true;
-    const hatMaterials = [];
-    const hat = buildGuardHeadgear({ materials: hatMaterials });
+    const hatMaterials: THREE.Material[] = [];
+    const hat: THREE.Group = guardModel.buildGuardHeadgear({ materials: hatMaterials });
     hat.position.set(zombie.position.x, zombie.position.y + 1.68, zombie.position.z);
     hat.rotation.y = zombie.yaw;
     fxGroup.add(hat);
@@ -398,7 +497,7 @@ export function createGuardBehavior({
     };
   }
 
-  function clearFlyingHat() {
+  function clearFlyingHat(): void {
     if (!flyingHat) return;
     flyingHat.group.removeFromParent();
     for (const m of flyingHat.materials) m.dispose();
@@ -406,11 +505,11 @@ export function createGuardBehavior({
   }
 
   // Classify which active weakpoint hitbox a world-space hit point belongs to.
-  function classifyWeakpoint(point) {
+  function classifyWeakpoint(point: THREE.Vector3 | null): GuardHitbox['kind'] | null {
     if (!point) return taserWindup > 0 ? 'capacitor' : (activePylon ? 'pylon' : 'radio');
-    let bestKind = null;
+    let bestKind: GuardHitbox['kind'] | null = null;
     let bestDist = Infinity;
-    const candidates = [
+    const candidates: (GuardHitbox | null)[] = [
       taserWindup > 0 && !stunState ? capacitorHitbox : null,
       !broken && (phase === 'alarm' || phase === 'lockdown') ? radioHitbox : null,
       activePylon ? pylonHitbox : null,
@@ -513,7 +612,7 @@ export function createGuardBehavior({
     return false;
   };
 
-  function fireTaserBolt() {
+  function fireTaserBolt(): void {
     if (!shot) return;
     const origin = zombie.position.clone();
     origin.y += 1.35;
@@ -531,7 +630,7 @@ export function createGuardBehavior({
     effects?.splat(origin, UP, [shot.color, shot.coreColor], 12);
   }
 
-  function updateBolts(dt) {
+  function updateBolts(dt: number): void {
     for (let i = bolts.length - 1; i >= 0; i--) {
       const bolt = bolts[i];
       bolt.remaining -= dt;
@@ -563,7 +662,7 @@ export function createGuardBehavior({
     }
   }
 
-  function updateTaserShot(dt) {
+  function updateTaserShot(dt: number): void {
     if (!shot || zombie.speed <= 0 || stunState) {
       laserBeam.visible = false;
       return;
@@ -577,7 +676,7 @@ export function createGuardBehavior({
       taserWindup -= dt;
       zombie.faceToward(taserAim, dt * 3);
       // Draw 3D cyan laser sightline from Kettle's raised baton capacitor to locked target
-      computeGuardUpperPartMatrix(zombie, zombie.position.y, interruptCfg?.hitboxOffset ?? [0.28, 0.42, -0.58], capToWorld);
+      guardModel.computeGuardUpperPartMatrix(zombie, zombie.position.y, interruptCfg?.hitboxOffset ?? [0.28, 0.42, -0.58], capToWorld);
       _vecA.setFromMatrixPosition(capToWorld);
       const dist = _vecA.distanceTo(taserAim);
       if (dist > 0.1) {
@@ -620,7 +719,7 @@ export function createGuardBehavior({
     playCue('guardTaserCharge');
   }
 
-  function updateLungeLane(dt) {
+  function updateLungeLane(dt: number): void {
     const showLane = !stunState && (zombie.state === 'chargeTelegraph' || zombie.state === 'charging');
     laneMesh.visible = showLane;
     if (!showLane) return;
@@ -643,7 +742,7 @@ export function createGuardBehavior({
     }
   }
 
-  function updateWorldFx(dt) {
+  function updateWorldFx(dt: number): void {
     fxClock += dt;
     if (activePylon) {
       const pulse = (fxClock * 1.1) % 1;
@@ -653,7 +752,7 @@ export function createGuardBehavior({
       pylonBeaconMat.emissiveIntensity = 0.8 + 1.4 * Math.abs(Math.sin(fxClock * 10));
       if (activePylon.rotor) activePylon.rotor.rotation.y = fxClock * 11;
       // Draw crackling red/blue tether beam linking Kettle's shoulder strobe to the EAS Pylon top beacon
-      computeGuardUpperPartMatrix(zombie, zombie.position.y, cfg.radioHitboxOffset ?? [0.20, 0.42, -0.18], radToWorld);
+      guardModel.computeGuardUpperPartMatrix(zombie, zombie.position.y, cfg.radioHitboxOffset ?? [0.20, 0.42, -0.18], radToWorld);
       _vecA.setFromMatrixPosition(radToWorld);
       _vecB.copy(activePylon.position).setY(activePylon.position.y + pylonCfg.height + 0.10);
       const tDist = _vecA.distanceTo(_vecB);
@@ -685,7 +784,7 @@ export function createGuardBehavior({
   syncVisualState();
   syncExtraHitboxes();
 
-  return {
+  const behavior: GuardBehavior = {
     get surfaceSpeed() { return slow > 0 ? zombie.type.taserSlow.speed : 1; },
     get bolts() { return bolts; },
     get pylon() { return activePylon; },
@@ -694,7 +793,7 @@ export function createGuardBehavior({
     get capacitorHitbox() { return capacitorHitbox; },
     get radioHitbox() { return radioHitbox; },
     get pylonHitbox() { return pylonHitbox; },
-    onPlayerHit({ source } = {}) {
+    onPlayerHit({ source }: { source?: string } = {}) {
       if (zombie.state === 'charging' || source === 'taserShot') slow = zombie.type.taserSlow.seconds;
     },
     onHit({ headshot, melee }) {
@@ -842,4 +941,5 @@ export function createGuardBehavior({
       pylonTex?.dispose();
     },
   };
+  return behavior;
 }

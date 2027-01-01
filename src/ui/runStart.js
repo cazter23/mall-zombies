@@ -9,7 +9,7 @@
 //   - It stores the mode and asks to play, nothing else. With a controller play starts at once. With the mouse it
 //     starts when the browser grants the pointer lock; until then the chooser stays up (never a "Fresh shift" pause
 //     screen), and the player can click a mode again or go Back.
-//   - The mode is remembered between sessions (the 'closingMode' setting, game/settings.js) and focused next time; so is the
+//   - The mode is remembered between sessions (the 'closingMode' setting, game/settings.ts) and focused next time; so is the
 //     arena (the 'arenaChoice' setting: 'none' after a Directed / Classic run).
 //
 //   const runStart = createRunStart({ game, screens, settings, play, setArena, onStart })
@@ -20,6 +20,7 @@
 //   runStart.clearPending()       discards any unconfirmed selection (e.g. returning to Title or Continue)
 // =============================================================================
 
+/** @param {{ game: unknown; screens: unknown; settings: unknown; play: (how: { pad: boolean }) => void; setArena: (id?: string | null) => boolean; setMode?: ((mode?: 'standard' | 'arena' | 'bossRush') => boolean) | null; onStart?: (() => void) | null }} options */
 export function createRunStart({
   game,
   screens,

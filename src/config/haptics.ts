@@ -1,5 +1,59 @@
 // Controller feedback only. Durations in milliseconds; motor strengths 0..1.
-export const haptics = {
+export interface HapticEffectConfig {
+  duration: number;
+  strongMagnitude: number;
+  weakMagnitude: number;
+  priority: number;
+  accent?: boolean;
+}
+
+export interface HapticChargeConfig {
+  duration: number;
+  everyMs: number;
+  strongMagnitude: number[];
+  weakMagnitude: number[];
+  priority: number;
+}
+
+export type HapticShotId =
+  | 'rivetRifle'
+  | 'coilNailer'
+  | 'barcodeScanner'
+  | 'stapleGun'
+  | 'priceGun'
+  | 'nailGun'
+  | 'foamDartBlaster'
+  | 'returnToSender'
+  | 'tennisBallLauncher'
+  | 'stargazer'
+  | 'bottleRocket'
+  | 'balloonLauncher'
+  | 'bogo'
+  | 'leafBlower'
+  | 'confettiCannon';
+
+export type HapticShotsConfig = Record<HapticShotId, HapticEffectConfig>;
+
+export interface HapticsConfig {
+  strength: number;
+  shots: HapticShotsConfig;
+  damage: HapticEffectConfig;
+  hit: HapticEffectConfig;
+  headshot: HapticEffectConfig;
+  kill: HapticEffectConfig;
+  pickup: HapticEffectConfig;
+  blast: HapticEffectConfig;
+  airHorn: HapticEffectConfig;
+  bossSpawn: HapticEffectConfig;
+  bossDefeated: HapticEffectConfig;
+  jackpot: HapticEffectConfig;
+  doorbuster: HapticEffectConfig;
+  charge: HapticChargeConfig;
+  doorUnlock: HapticEffectConfig;
+  doorClunk: HapticEffectConfig;
+}
+
+export const haptics: HapticsConfig = {
   strength: 1,
   shots: {
     rivetRifle: { duration: 65, strongMagnitude: 0.38, weakMagnitude: 0.45, priority: 1 },

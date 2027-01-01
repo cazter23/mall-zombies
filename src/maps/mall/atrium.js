@@ -9,7 +9,7 @@
 // buildAtrium({ kit, props, layout, upperY }) -> { spawns, lamps, link, ramp, emitters, update, reset }
 //   layout  LAYOUT.atrium (mall.js): rect, ring depth, gate / link openings, fountain, kiosks, planters, vents
 //   upperY  the level 2 floor height (the ring's floor)
-//   link    the escalator, for zombie navigation (zombies/navigation.js links)
+//   link    the escalator, for zombie navigation (zombies/navigation.ts links)
 // Doors (the hallway gate, the Promenade link shutter) are built by mall.js, which owns the zones. Decoration adds no collision
 // except what is named: the walls, sealed shop glazing, roof, ring slab, railings, fountain, kiosk counters, planters, benches and the escalator.
 // =============================================================================

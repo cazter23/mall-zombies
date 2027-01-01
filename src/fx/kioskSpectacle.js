@@ -27,6 +27,7 @@ const between = ([a, b]) => a + Math.random() * (b - a);
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** @param {{ scene: unknown; events: unknown; camera: unknown; kiosk?: unknown; equipment?: unknown; effects?: unknown; sound?: unknown; soundStage?: unknown }} options */
 export function createKioskSpectacle({ scene, events, camera, kiosk = null, equipment = null, effects = null, sound = null, soundStage = null }) {
   const group = new THREE.Group();
   group.name = 'kiosk_spectacle';

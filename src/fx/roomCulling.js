@@ -141,6 +141,7 @@ function measure(entry) {
 
 const NO_LIMIT = Object.freeze({ metres: Infinity, maxRadius: 0, hysteresis: 0 });
 
+/** @param {{ areas?: readonly unknown[]; portals?: readonly unknown[]; camera: unknown; isOpen?: (id: string) => boolean; windowCulling?: boolean; farProps?: () => { metres: number; maxRadius: number; hysteresis: number } }} options */
 export function createRoomCulling({ areas = [], portals = [], camera, isOpen = () => true, windowCulling = true, farProps = () => NO_LIMIT }) {
   const layerOf = new Map(areas.map((a, i) => [a.id, i + 1])); // layer 0 = always drawn
   if (layerOf.size > MAX_ROOMS) throw new Error(`roomCulling: at most ${MAX_ROOMS} rooms (camera layers)`);

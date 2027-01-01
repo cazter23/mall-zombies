@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
 import { look } from '../src/config/look.js';
-import { powerUps } from '../src/config/powerUps.js';
+import { powerUps } from '../src/config/powerUps.ts';
 import { bossComfort } from '../src/config/bosses.ts';
 
 const neonsOf = (g) => Object.values(g.map.horror.neons);

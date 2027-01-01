@@ -11,21 +11,87 @@
 //    telegraph + camera-shutter whine. Countered strictly by looking away or
 //    ducking behind cover (not bullet-interrupted) — dodging denies her a
 //    mini fan burst; getting caught looking triggers the flash + mini fan burst.
-//  - Vertical Upper Ring <-> Court repositioning (filmingSpots.js) with bright
+//  - Vertical Upper Ring <-> Court repositioning (filmingSpots.ts) with bright
 //    vaporwave movement trail; tone-only bossBarState (notice: '').
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../../config/feel.js';
-import { moveAndCollide } from '../../world/collision.js';
+import { feel } from '../../config/feel.ts';
+import { moveAndCollide } from '../../world/collision.ts';
 import { maxAliveForRound } from '../../config/economy.ts';
-import { chooseFilmingSpot } from './filmingSpots.js';
-import { createBossEnrage } from './enrage.js';
+import type { InfluencerBossConfig } from '../../config/bosses.ts';
+import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
+import { chooseFilmingSpot } from './filmingSpots.ts';
+import { createBossEnrage } from './enrage.ts';
 import {
   createDroneRingTexture,
   createShutterIrisTexture,
   createVaporTrailTexture,
 } from './influencerArt.js';
+import type { Zombie, ZombieHitbox } from '../zombie.ts';
+import type { NavigationPoint3 } from '../navigation.ts';
+import type { ZombieManagerPlayer } from '../zombieManager.ts';
+
+interface InfluencerNavigation {
+  rampAt(x: number, y: number, z: number): unknown;
+  reachablePoints(y: number): NavigationPoint3[];
+  pathTo(from: NavigationPoint3, to: NavigationPoint3): NavigationPoint3[] | null;
+  clearLine(x0: number, z0: number, x1: number, z1: number, y?: number): boolean;
+  isWalkableAt(x: number, z: number, y?: number): boolean;
+  distanceToTarget(x: number, z: number, y?: number): number;
+}
+
+interface InfluencerPlayer extends ZombieManagerPlayer {
+  eyeHeight: number;
+  getAim(origin: THREE.Vector3, direction: THREE.Vector3): void;
+}
+
+interface InfluencerZombie extends Zombie {
+  type: InfluencerBossConfig;
+  enraged: boolean;
+  bossFlinchScale: number | null;
+  followers: number;
+  phoneFlashWindup: number | null;
+  influencerSignalLost: boolean;
+  influencerExposed: boolean;
+  influencerPoseState: string | null;
+  activeDroneCount: number;
+  lastFlashDodged: boolean | null;
+  filmingSpot: THREE.Vector3 | null;
+}
+
+interface DroneHitbox extends ZombieHitbox {
+  kind: 'drone';
+  droneId: number;
+}
+
+interface Drone {
+  id: number;
+  angle: number;
+  phase: number;
+  hp: number;
+  maxHp: number;
+  position: THREE.Vector3;
+  group: THREE.Group;
+  rotors: THREE.Mesh[];
+  cone: THREE.Mesh;
+  hitbox: DroneHitbox;
+}
+
+interface TrailSegment {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  age: number;
+  maxAge: number;
+}
+
+/** The behaviour handle returned by createInfluencerBehavior. */
+export interface InfluencerBehavior extends BossBehavior {
+  readonly spot: THREE.Vector3 | null;
+  readonly drones: Drone[];
+  readonly signalLostLeft: number;
+  readonly trailCount: number;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -62,19 +128,19 @@ const DEFAULT_TRAIL = {
   minSpeed: 0.6,
 };
 
-export function createInfluencerBehavior({
-  zombie, scene = null, zombies, rounds, player, colliders, events,
-  effects = null, sound = null, soundStage = null, onPhase, getRules = null, coord = null,
-}) {
+export function createInfluencerBehavior(options: BossBehaviorOptions): InfluencerBehavior {
+  const { scene, zombies, rounds, colliders, events, effects, sound, soundStage = null, onPhase, getRules = null, coord } = options;
+  const zombie = options.zombie as InfluencerZombie;
+  const player = options.player as InfluencerPlayer;
   const { filming: cfg, followers, fans, flash } = zombie.type;
   const droneCfg = { ...DEFAULT_DRONES, ...(zombie.type.drones ?? {}) };
   const trailCfg = { ...DEFAULT_TRAIL, ...(zombie.type.trail ?? {}) };
   const enrage = createBossEnrage({ zombie, effects, sound, onPhase, getRules });
-  const nav = zombies.nav;
+  const nav = zombies.nav as InfluencerNavigation;
   const eye = new THREE.Vector3();
   const aim = new THREE.Vector3();
 
-  function playCue(name, position = null) {
+  function playCue(name: string, position: THREE.Vector3 | null = null): void {
     if (!name) return;
     if (soundStage) {
       soundStage.play(name, position
@@ -102,7 +168,7 @@ export function createInfluencerBehavior({
   fxGroup.add(trailRoot);
 
   // Shared drone geometries & materials
-  const droneRingTex = createDroneRingTexture();
+  const droneRingTex: THREE.Texture | null = createDroneRingTexture();
   const droneBodyGeo = new THREE.BoxGeometry(0.42, 0.22, 0.34);
   const droneRotorGeo = new THREE.BoxGeometry(0.36, 0.025, 0.055);
   const droneRingGeo = new THREE.TorusGeometry(0.24, 0.04, 8, 20);
@@ -135,7 +201,7 @@ export function createInfluencerBehavior({
   });
 
   // Big world-space expanding white-pink Shutter-Iris 3D Telegraph during camera flash windup
-  const shutterTex = createShutterIrisTexture();
+  const shutterTex: THREE.Texture | null = createShutterIrisTexture();
   const worldShutterGroup = new THREE.Group();
   worldShutterGroup.name = 'influencerFlashShutter';
   worldShutterGroup.visible = false;
@@ -163,26 +229,26 @@ export function createInfluencerBehavior({
   fxGroup.add(worldShutterGroup);
 
   // Vaporwave relocation trail geometry & texture
-  const trailTex = createVaporTrailTexture();
+  const trailTex: THREE.Texture | null = createVaporTrailTexture();
   const trailGeo = new THREE.PlaneGeometry(0.68, 1.15);
 
   // Encounter state
   let moveIn = 0;
-  let spot = null;
-  let path = [];
+  let spot: THREE.Vector3 | null = null;
+  let path: NavigationPoint3[] = [];
   let waypoint = 0;
   let pending = 0;
   let flashIn = 0;
-  let windup = null;
+  let windup: number | null = null;
   let gainPause = 0;
   let signalLostLeft = 0;
   let droneSpawnIn = droneCfg.initialDelaySeconds;
   let nextDroneId = 1;
   let fxClock = 0;
   let trailTimer = 0;
-  let triggered = new Set();
-  const drones = []; // [{ id, angle, phase, hp, maxHp, position, group, rotors, cone, hitbox }]
-  const trailSegments = []; // [{ mesh, mat, age, maxAge }]
+  let triggered = new Set<number>();
+  const drones: Drone[] = []; // [{ id, angle, phase, hp, maxHp, position, group, rotors, cone, hitbox }]
+  const trailSegments: TrailSegment[] = []; // [{ mesh, mat, age, maxAge }]
 
   zombie.followers = 0;
   zombie.phoneFlashWindup = null;
@@ -192,18 +258,18 @@ export function createInfluencerBehavior({
   zombie.activeDroneCount = 0;
   zombie.lastFlashDodged = null;
 
-  function request(count, phase) {
+  function request(count: number, phase?: string): void {
     pending = Math.min(fans.maxPending, pending + count);
     if (phase) onPhase(phase);
   }
 
-  function setExtraHitboxActive(hb, active) {
+  function setExtraHitboxActive(hb: ZombieHitbox, active: boolean): void {
     const idx = zombie.hitboxes.indexOf(hb);
     if (active && idx < 0) zombie.hitboxes.push(hb);
     else if (!active && idx >= 0) zombie.hitboxes.splice(idx, 1);
   }
 
-  function syncDroneTransform(drone) {
+  function syncDroneTransform(drone: Drone): void {
     const bob = Math.sin(fxClock * droneCfg.bobSpeed + drone.phase) * droneCfg.bobAmplitude;
     const x = zombie.position.x + Math.cos(drone.angle) * droneCfg.orbitRadius;
     const y = zombie.position.y + droneCfg.orbitHeight + bob;
@@ -227,7 +293,7 @@ export function createInfluencerBehavior({
     drone.hitbox.box.max.set(x + ext, y + ext, z + ext);
   }
 
-  function spawnDrone(angleOffset = null) {
+  function spawnDrone(angleOffset: number | null = null): Drone {
     const id = nextDroneId++;
     const angle = angleOffset ?? (fxClock * 0.7 + (drones.length * Math.PI));
     const group = new THREE.Group();
@@ -240,7 +306,7 @@ export function createInfluencerBehavior({
     face.position.set(0, 0, 0.21);
     group.add(body, ring, face);
 
-    const rotors = [];
+    const rotors: THREE.Mesh[] = [];
     for (const [rx, rz] of [[-0.24, -0.18], [0.24, -0.18], [-0.24, 0.18], [0.24, 0.18]]) {
       const rotor = new THREE.Mesh(droneRotorGeo, droneRotorMat);
       rotor.position.set(rx, 0.14, rz);
@@ -253,13 +319,13 @@ export function createInfluencerBehavior({
     droneRoot.add(group, cone);
 
     const maxHp = Math.max(1, zombie.maxHealth * droneCfg.healthFraction);
-    const hitbox = {
+    const hitbox: DroneHitbox = {
       part: 'weakpoint',
       kind: 'drone',
       droneId: id,
       box: new THREE.Box3(),
     };
-    const drone = {
+    const drone: Drone = {
       id,
       angle,
       phase: id * 1.9,
@@ -279,7 +345,7 @@ export function createInfluencerBehavior({
     return drone;
   }
 
-  function removeDroneAt(index) {
+  function removeDroneAt(index: number): Drone | null {
     const [drone] = drones.splice(index, 1);
     if (!drone) return null;
     drone.group.removeFromParent();
@@ -288,7 +354,7 @@ export function createInfluencerBehavior({
     return drone;
   }
 
-  function destroyDrone(drone, triggerSource, triggerWeaponId) {
+  function destroyDrone(drone: Drone, triggerSource: string | null | undefined, triggerWeaponId: string | null | undefined): void {
     if (disposed) return;
     const idx = drones.indexOf(drone);
     if (idx < 0) return;
@@ -322,7 +388,7 @@ export function createInfluencerBehavior({
     syncVisualState();
   }
 
-  function classifyDroneHit(point) {
+  function classifyDroneHit(point: THREE.Vector3 | null): Drone | null {
     if (drones.length === 0) return null;
     if (!point) return drones[0];
     let best = drones[0];
@@ -338,7 +404,7 @@ export function createInfluencerBehavior({
     return best;
   }
 
-  function syncExtraHitboxes() {
+  function syncExtraHitboxes(): void {
     if (disposed || !zombie.isAlive) {
       for (const d of drones) setExtraHitboxActive(d.hitbox, false);
       return;
@@ -349,7 +415,7 @@ export function createInfluencerBehavior({
     }
   }
 
-  function syncVisualState() {
+  function syncVisualState(): void {
     const staggered = signalLostLeft > 0;
     const chargingFlash = windup !== null;
     zombie.influencerSignalLost = staggered;
@@ -364,10 +430,11 @@ export function createInfluencerBehavior({
     zombie.bossBarState = { notice: '', tone };
   }
 
-  function spawnTrailSegment() {
+  function spawnTrailSegment(): void {
     if (!scene) return;
     while (trailSegments.length >= trailCfg.maxSegments) {
       const oldest = trailSegments.shift();
+      if (!oldest) break;
       oldest.mesh.removeFromParent();
       oldest.mat.dispose();
     }
@@ -387,7 +454,7 @@ export function createInfluencerBehavior({
     trailSegments.push({ mesh, mat, age: 0, maxAge: trailCfg.lifeSeconds });
   }
 
-  function updateVisualFx(dt) {
+  function updateVisualFx(dt: number): void {
     fxClock += dt;
 
     // Orbit active aerial Ring-Light Camera Drones
@@ -490,7 +557,7 @@ export function createInfluencerBehavior({
       && Math.abs(path[waypoint].y - zombie.position.y) <= cfg.floorTolerance) {
       waypoint++;
     }
-    let target = path[waypoint];
+    let target: NavigationPoint3 | undefined = path[waypoint];
     if (target && !nav.rampAt(zombie.position.x, zombie.position.y, zombie.position.z)) {
       for (let i = waypoint + 1; i < Math.min(path.length, waypoint + cfg.lookAhead); i++) {
         if (Math.abs(path[i].y - zombie.position.y) > cfg.floorTolerance
@@ -518,7 +585,7 @@ export function createInfluencerBehavior({
 
   syncVisualState();
 
-  return {
+  const behavior: InfluencerBehavior = {
     get spot() { return spot; },
     get drones() { return drones; },
     get signalLostLeft() { return signalLostLeft; },
@@ -649,6 +716,7 @@ export function createInfluencerBehavior({
       while (drones.length > 0) removeDroneAt(drones.length - 1);
       while (trailSegments.length > 0) {
         const seg = trailSegments.pop();
+        if (!seg) break;
         seg.mesh.removeFromParent();
         seg.mat.dispose();
       }
@@ -693,4 +761,5 @@ export function createInfluencerBehavior({
       zombies.dismissFans(zombie, reason === 'defeated' ? fans.leaveSeconds : 0);
     },
   };
+  return behavior;
 }

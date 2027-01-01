@@ -1,12 +1,35 @@
 // =============================================================================
-// SAVE & QUIT (game/saveGame.js): one save slot, Black Ops 6 style.
+// SAVE & QUIT (game/saveGame.ts): one save slot, Black Ops 6 style.
 //   version     bump it whenever what a system saves changes shape (or a feature that saves is renamed): an older save
 //               is then dropped with a notice instead of being half-loaded. Map features are saved by name, so adding,
 //               removing or reordering map.features needs no bump.
 //   storageKey  the localStorage key of the one slot.
 //   reasons     why the pause menu's Save & Quit is greyed out (the button shows the text).
 // =============================================================================
-export const save = {
+export interface SaveReasonsConfig {
+  noRound: string;
+  dead: string;
+  hurt: string;
+  shiftComplete: string;
+  blocked: string;
+  full: string;
+}
+
+export interface SaveLoadedPaConfig {
+  kicker: string;
+  text: string;
+}
+
+export interface SaveConfig {
+  version: number;
+  storageKey: string;
+  reasons: SaveReasonsConfig;
+  loadedPa: SaveLoadedPaConfig;
+  droppedNotice: string;
+  newerNotice: string;
+}
+
+export const save: SaveConfig = {
   version: 11, // 11: Boss Rush & per-run rules (saveSteps gained 'mode' and 'runRules', so older builds must not load Boss Rush saves into the whole mall);
   //             10: the integration of three branches that each bumped to 9 on their own (one number above all of them):
   //             trimmed 10-type incentives + jackpot tier (powerUps saves lastWasJackpot and jackpotRotation); Flash Sales

@@ -26,7 +26,7 @@ export const debug = {
 
   // THE DEBUG KEYS: one entry per command. { id, key (KeyboardEvent.code), shift (needs Shift held; default false),
   // group, label }. A new command = an entry here + a function with the same id in game/debugCommands.js.
-  // Keys must not clash with a gameplay binding (config/controls.js) or each other: tests/debugCommands.test.js checks.
+  // Keys must not clash with a gameplay binding (config/controls.ts) or each other: tests/debugCommands.test.js checks.
   // Some commands have no key (game/debugCommands.js `keyless`): g.debug.run('pockets') fills the equipment pockets.
   commands: [
     { id: 'spawn', key: 'KeyZ', group: 'Enemies', label: 'Spawn selected enemy' },

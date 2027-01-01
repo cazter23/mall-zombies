@@ -5,7 +5,7 @@
 //   Build-A-Blaster     the BODY: stuffed pillows on both sides of the gun, a glowing seam on top               (weapons/models/buildVisual.js)
 //   Attachments         the muzzle, top, grip and magazine: the same parts, drawn bigger (attachmentScale)       (weapons/models/upgradeParts.js)
 // COLOUR LANGUAGES, kept apart so a gun carrying all three still reads: the WARRANTY is METAL (steel, gold, pearl-platinum: tier colours in
-// config/upgrades.js, a metallic finish and a sheen below), the BUILD is CANDY (the stuffing's saturated colour in config/workshop.js; the quality sets how vivid
+// config/upgrades.ts, a metallic finish and a sheen below), the BUILD is CANDY (the stuffing's saturated colour in config/workshop.js; the quality sets how vivid
 // and glowing it is, and the Heart is an accent badge on the patch), and ATTACHMENTS keep their store brand colours. tests/upgradeColors.test.js keeps the
 // warranty metals away from every stuffing colour.
 // All sizes are in metres in gun-local space (a pistol is about 0.3 m long). Looks only: nothing here changes play.

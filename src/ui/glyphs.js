@@ -1,8 +1,8 @@
 // =============================================================================
 // GLYPHS: which buttons the prompts name, for the device used last (keyboard + mouse, an Xbox-style pad, a PlayStation pad).
 //   promptDevice(input, gamepad)   'keyboard' | 'xbox' | 'playstation' (input.device, and the pad's type from core/gamepad.js)
-//   buttonLabel(action, device)    the button's name in prompts (config/controls.js buttonLabels), or undefined
-//   hintHtml(id, device)           a menu's hint line (config/controls.js menuHints) as HTML, button names in <kbd>
+//   buttonLabel(action, device)    the button's name in prompts (config/controls.ts buttonLabels), or undefined
+//   hintHtml(id, device)           a menu's hint line (config/controls.ts menuHints) as HTML, button names in <kbd>
 //   glyphHtml(action, device)      one keycap in running text (How to play): <kbd data-glyph="action">F</kbd>
 //   setPromptDevice(device, doc)   main.js calls it every frame: when the device changes, <body data-input="...">, every
 //                                  [data-hint] line and every [data-glyph] keycap on the page are rewritten (menus built
@@ -10,7 +10,7 @@
 // DOM-free apart from setPromptDevice (tests/controllerMenus.test.js).
 // =============================================================================
 
-import { buttonLabels, menuHints } from '../config/controls.js';
+import { buttonLabels, menuHints } from '../config/controls.ts';
 
 let current = 'keyboard';
 

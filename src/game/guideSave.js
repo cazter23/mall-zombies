@@ -25,6 +25,7 @@ function normalize(raw) {
   return data;
 }
 
+/** @param {{ storage?: Storage | { getItem(key: string): string | null; setItem(key: string, value: string): void } | null; key?: string }} [options] */
 export function createGuideSave({ storage, key = guideStorage.key } = {}) {
   let data = blank();
   let newer = false; // a later build's record is in storage: read nothing from it and never overwrite it

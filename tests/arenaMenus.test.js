@@ -9,7 +9,7 @@ import { padInput } from './helpers/padInput.js';
 menuDom(); // config/settings reads the display density once when imported
 const { createScreens, receiptLinesFor } = await import('../src/ui/screens.js');
 const { settingDefs } = await import('../src/config/settings.js');
-const { createSettings } = await import('../src/game/settings.js');
+const { createSettings } = await import('../src/game/settings.ts');
 const { createRunStart } = await import('../src/ui/runStart.js');
 const { arenas } = await import('../src/config/arenas.js');
 const { headlessGame } = await import('./helpers/headlessGame.js');

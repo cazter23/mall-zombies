@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { createAim } from '../src/weapons/aim.ts';

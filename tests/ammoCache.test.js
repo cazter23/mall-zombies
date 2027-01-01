@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ammoCacheItem, ammoScreenText, buildAmmoCache } from '../src/game/features/ammoCache.js';
 import { featuresOf } from '../src/game/features/index.js';
-import { createInteractions } from '../src/game/interactions.js';
+import { createInteractions } from '../src/game/interactions.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
-import { feel } from '../src/config/feel.js';
-import { overlapsSolid } from '../src/world/collision.js';
-import { createNavigation } from '../src/zombies/navigation.js';
+import { feel } from '../src/config/feel.ts';
+import { overlapsSolid } from '../src/world/collision.ts';
+import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 
 const ctx = new Proxy({}, {

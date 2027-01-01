@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { wardrobeLook } from '../src/config/wardrobe.js';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { workshopStuffings, workshopHearts } from '../src/config/workshop.js';

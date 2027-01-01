@@ -136,6 +136,7 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
       setBar(1);
     },
 
+    /** @param {{ damage: number; part?: string; distance?: number | null; weaponId?: string | null }} hit */
     takeHit({ damage, part = 'body', distance = null, weaponId = null }) {
       if (state !== 'up') return { killed: false };
       hp = Math.max(0, hp - damage);

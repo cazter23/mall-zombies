@@ -359,7 +359,7 @@ export const kiosk = {
     },
     // The Glitter Bomb Greeting Card. Lobbed; it opens where it first touches anything (floor, wall or zombie): up to
     // maxTargets zombies within radius of it (in sight, nearest first) are confused for `seconds` and fight each other
-    // (zombie.applyConfusion, the same confusion as Build-A-Blaster's Glitter: zombies/confusion.js). Bosses refuse it.
+    // (zombie.applyConfusion, the same confusion as Build-A-Blaster's Glitter: zombies/confusion.ts). Bosses refuse it.
     // The SPIN-O-MATIC Sentry: Kevin's own display stand with a staple gun taped on. Lobbed like the rest; where it first touches
     // the floor (or stops) it stands up and, for lifeSeconds, spins and fires at the nearest zombie it can see from its muzzle
     // (a hitscan shot every fireSeconds, damage x equipmentPower(round); bosses are hit normally). Then it falls apart. One out

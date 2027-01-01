@@ -9,7 +9,7 @@
 // =============================================================================
 
 import { createMenuNav, spatialStep } from '../core/menuNav.ts';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 
 export const menuNav = createMenuNav();
 export const TICK = 1 / feel.simulation.tickRate; // padNav runs on the fixed tick

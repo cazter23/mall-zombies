@@ -15,7 +15,7 @@
 
 import { economy } from '../config/economy.ts';
 import { weapons } from '../config/weapons.ts';
-import { upgrades } from '../config/upgrades.js';
+import { upgrades } from '../config/upgrades.ts';
 import { wardrobeItems } from '../config/wardrobe.js';
 import { kiosk as kioskConfig } from '../config/kiosk.js';
 import { featuresOf } from './features/index.js';
@@ -64,6 +64,7 @@ const fitsCarriedGun = (gun, id) => [gun?.def, gun?.inactiveSlot?.def].some((def
 /**
  * Is a normal Flash Sale group worth discounting right now?
  */
+/** @param {{ map: unknown; gun: unknown; warranty: unknown; wardrobe: unknown; kiosk: unknown; features?: unknown }} options */
 export function saleEligibility({ map, gun, warranty, wardrobe, kiosk, features = null }) {
   // ...and it must mark something you can walk up to and buy right now: the very spots the sale's tags will mark
   // (collectSaleSpots). A sale on nothing is 45 seconds of PA for no one. GRAB-A-GUN is the stated exception
@@ -104,6 +105,7 @@ function isKioskProductFull(id, kiosk, equipment, health) {
  * Enumerate specific unowned / reachable items eligible for a Doorbuster right now.
  * Each candidate: { category, id, itemLabel, itemPhrase, zone, area, zoneLabel, position, positions }.
  */
+/** @param {{ map: unknown; gun: unknown; wardrobe: unknown; kiosk: unknown; equipment?: unknown; health?: unknown }} options */
 export function doorbusterCandidates({ map, gun, wardrobe, kiosk, equipment = null, health = null }) {
   const out = [];
   const zones = map.zones ?? {};
@@ -336,6 +338,7 @@ const plainTarget = (t) => ({
 const boughtTarget = (target, purchase) => purchase.kind === target.category
   && (purchase.id === target.id || (target.category === 'door' && purchase.areaId === target.id));
 
+/** @param {{ events: unknown; pricing: unknown; random?: () => number; lineRandom?: () => number; config?: typeof economy.flashSales; eligible?: (sale: unknown) => boolean; doorbusters?: () => unknown[]; reachable?: (target: unknown) => boolean; getRound?: () => number; onRushSpawn?: ((points: unknown) => unknown) | null; canSpawnRush?: () => boolean; nearSpawnPoints?: ((target: unknown) => unknown) | null }} options */
 export function createFlashSales({
   events,
   pricing,

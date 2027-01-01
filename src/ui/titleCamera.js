@@ -41,6 +41,10 @@ export function createTitleCamera(shots, { shotSeconds = 9, fadeSeconds = 0.8 } 
       return time;
     },
 
+    /**
+     * @param {number} dt
+     * @param {unknown} [shot]
+     */
     update(dt, shot = null) {
       if (preview !== shot) {
         preview = shot;

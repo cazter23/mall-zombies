@@ -5,6 +5,7 @@ import { shutters } from '../config/shutters.js';
 // death/reset cancels it, debug open-all is not a purchase and never starts nine motors, and a load replays nothing.
 //   bought barrier:    unlock + motor at once, a roll tick while it rises, the heavy end clunk when it is fully up
 //   free connection:   only its end clunk, quieter (opening.lightVolume)
+/** @param {{ events: unknown; sound: unknown; soundStage?: unknown }} options */
 export function createShutterSounds({ events, sound, soundStage = null }) {
   const { profiles, lightVolume } = shutters.opening;
   const SHUTTER_DEF = { profile: 'cue', maxDistance: 40 };

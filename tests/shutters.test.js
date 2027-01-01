@@ -5,7 +5,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { createMapKit } from '../src/world/mapKit.js';
 import { createShutter } from '../src/world/shutter.js';
 import { shutters, shutterFinish } from '../src/config/shutters.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { batchStatic } from '../src/world/staticBatch.js';
 
 function fixture(alongX = true, minY = 0) {

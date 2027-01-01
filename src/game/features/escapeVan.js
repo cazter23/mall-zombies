@@ -1,4 +1,4 @@
-import { closingTime } from '../../config/closingTime.js';
+import { closingTime } from '../../config/closingTime.ts';
 
 // Every missing key first, then the unfinished duties whose key is already held.
 function prerequisites(closing) {

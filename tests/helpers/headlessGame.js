@@ -9,7 +9,7 @@
 //   t.standAt(x, z, yawDeg, pitch)  put the player somewhere, looking somewhere
 //   t.hud.calls    [name, ...args] for every HUD call; t.sounds = sound names played
 import * as THREE from 'three';
-import { feel } from '../../src/config/feel.js';
+import { feel } from '../../src/config/feel.ts';
 
 // Browser globals the game touches: <canvas> (map textures) and event listeners (core/input.js).
 const noop = () => {};
@@ -22,7 +22,7 @@ globalThis.document.createElement ??= () => ({ width: 0, height: 0, getContext: 
 globalThis.document.addEventListener ??= noop;
 globalThis.window ??= { addEventListener: noop };
 
-const { createGame } = await import('../../src/game/createGame.js');
+const { createGame } = await import('../../src/game/createGame.ts');
 const { PRICE_CATEGORIES } = await import('../../src/game/pricing.ts');
 const { Input } = await import('../../src/core/input.ts');
 

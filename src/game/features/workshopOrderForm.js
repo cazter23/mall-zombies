@@ -5,7 +5,7 @@
 // The world does NOT stop: while it is open the player stands still (createGame skips movement, the gun and buying
 // while state.menu is set) and the zombies keep coming. Cancel, death or Play again close it.
 //
-// DOM-free. ui/orderForm.js draws `view`; input arrives as ACTIONS (config/controls.js menuUp/menuDown/menuLeft/menuRight/
+// DOM-free. ui/orderForm.js draws `view`; input arrives as ACTIONS (config/controls.ts menuUp/menuDown/menuLeft/menuRight/
 // menuConfirm/menuBack) plus the left stick, read through core/menuNav.js (the one menu model: a held direction repeats),
 // so keyboard, mouse wheel and controller all work.
 //

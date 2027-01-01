@@ -4,7 +4,7 @@
 //
 //   blastFalloff(distance, blast)       1 at the centre, blast.edgeFraction at blast.radius, 0 beyond (a straight line in between)
 //   findInBlast(centre, blast, colliders, shootables)   -> [{ target, distance }], nearest first: every live ZOMBIE (a real zombie, see
-//                                       zombies/targets.js: never Sunny, signs, fans? Fans ARE zombies: they can be hurt, they just pay
+//                                       zombies/targets.ts: never Sunny, signs, fans? Fans ARE zombies: they can be hurt, they just pay
 //                                       nothing; never dummies) whose nearest hitbox point is within blast.radius of the centre,
 //                                       with no wall between the centre and its body (a wall shields it)
 //   selfBlastDamage({ eye, feetY }, centre, blast, colliders, maxHealth, multiplier)   -> what your OWN blast does to you: maxHealth x blast.self.share
@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { castShot } from './hitscan.ts';
 import type { ShootableTarget } from './hitscan.ts';
-import { isZombieTarget } from '../zombies/targets.js';
+import { isZombieTarget } from '../zombies/targets.ts';
 import type { BlastSpec } from './gunStats.ts';
 import type { ColliderList } from '../player/vault.ts';
 

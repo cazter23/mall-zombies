@@ -582,7 +582,7 @@ export const audio = {
       { type: 'tone', wave: 'sine', freq: 196, gain: 0.18, attack: 0.01, decay: 0.28, delay: 0.32 },
     ] },
 
-    // ---- Every zombie (config/zombies.js sounds; placed at the zombie by game/soundStage.js) ----------------------------
+    // ---- Every zombie (config/zombies.js sounds; placed at the zombie by game/soundStage.ts) ----------------------------
     // A shopper's feet dragging over the shiny tiles: a scuff that slides down, a soft heel knock, a faint sneaker squeak.
     shopperShuffle: { volume: 0.34, pitchVariation: 0.1, layers: [
       { type: 'noise', filter: 'bandpass', freq: 2600, freqEnd: 1500, q: 1.4, gain: 0.35, attack: 0.03, decay: 0.16 },
@@ -923,7 +923,7 @@ export const audio = {
       ],
     },
 
-    // Skylar's van at the end of a won run (fx/vanLights.js, config/closingTime.js vanShow): the hazard relay's click, the
+    // Skylar's van at the end of a won run (fx/vanLights.js, config/closingTime.ts vanShow): the hazard relay's click, the
     // starter cranking (nine strokes), and the engine catching with a rev and a muffler pop.
     vanHazardTick: { volume: 0.22, layers: [
       { type: 'noise', filter: 'bandpass', freq: 2600, q: 3, gain: 0.5, attack: 0.001, decay: 0.03 },

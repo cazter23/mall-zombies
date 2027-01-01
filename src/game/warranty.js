@@ -1,5 +1,5 @@
 // =============================================================================
-// WARRANTY: the rules around Extended Warranties that are not a stat change (config/upgrades.js: tiers, renewals, transfer, claimPa).
+// WARRANTY: the rules around Extended Warranties that are not a stat change (config/upgrades.ts: tiers, renewals, transfer, claimPa).
 //
 //   offer(gunId)   what the Customer Service desk can sell for that carried gun right now, or null:
 //                    { kind: 'transfer', tier, pricingId }   a warranty on file (left by a replaced gun) moves onto this gun, for a share of its price
@@ -13,7 +13,7 @@
 // A warranty stays with the gun, and a gun that goes away to Build-A-Blaster still has its own, so only a REPLACED gun leaves one on file.
 // =============================================================================
 
-import { upgrades } from '../config/upgrades.js';
+import { upgrades } from '../config/upgrades.ts';
 import { paRandom, pickPaLine } from './announcer.js';
 import { TIER_IDS, nextTier, renewalsOf, tierById, tierOf, withRenewals, withTier } from '../weapons/upgrades.ts';
 
@@ -69,7 +69,7 @@ export function createWarranty({ gun, events, rounds, lineRandom = paRandom }) {
       }
     },
 
-    // Save & Quit (game/saveGame.js): the warranty on file and the Platinum claims made (by round).
+    // Save & Quit (game/saveGame.ts): the warranty on file and the Platinum claims made (by round).
     serialize() {
       return { onFile, claimed: [...claimed] };
     },

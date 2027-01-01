@@ -8,8 +8,8 @@ import { createEvents } from '../src/game/events.ts';
 import { buildKiosk } from '../src/game/features/kiosk.js';
 import { bossVouchers } from '../src/config/bosses.ts';
 import { hasStatNumber } from '../src/config/effectWords.js';
-import { overlapsSolid } from '../src/world/collision.js';
-import { createNavigation } from '../src/zombies/navigation.js';
+import { overlapsSolid } from '../src/world/collision.ts';
+import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 
 function fixture() {

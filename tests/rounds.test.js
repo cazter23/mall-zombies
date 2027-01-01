@@ -5,7 +5,7 @@ import { zombieCountForRound, economy } from '../src/config/economy.ts';
 import { menuDom } from './helpers/menuDom.js';
 import { headlessGame } from './helpers/headlessGame.js';
 import { hasStatNumber } from '../src/config/effectWords.js';
-import { bindings, buttonLabels } from '../src/config/controls.js';
+import { bindings, buttonLabels } from '../src/config/controls.ts';
 import { createClockIn } from '../src/game/clockIn.js';
 import { createEvents } from '../src/game/events.ts';
 

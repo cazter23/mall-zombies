@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { kiosk } from '../src/config/kiosk.js';
-import { bindings, controlsHelp, buttonLabels } from '../src/config/controls.js';
+import { bindings, controlsHelp, buttonLabels } from '../src/config/controls.ts';
 import { debug } from '../src/config/debug.js';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieHealthForRound } from '../src/config/economy.ts';

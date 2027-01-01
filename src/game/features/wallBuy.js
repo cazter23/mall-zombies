@@ -7,7 +7,7 @@
 // feature: { kind: 'wallBuy', name, zone, weapon (config/weapons.ts id), position, normal (out of the wall) }
 // =============================================================================
 
-import { feel } from '../../config/feel.js';
+import { feel } from '../../config/feel.ts';
 import { weapons } from '../../config/weapons.ts';
 import { economy } from '../../config/economy.ts';
 import { ui } from '../../config/ui.js';

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { feel } from '../src/config/feel.js';
-import { rampHeightAt } from '../src/world/collision.js';
+import { feel } from '../src/config/feel.ts';
+import { rampHeightAt } from '../src/world/collision.ts';
 
 const AT = LAYOUT.atrium;
 const A = AT.rect;

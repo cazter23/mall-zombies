@@ -4,7 +4,7 @@ import { menuDom } from './helpers/menuDom.js';
 import { headlessGame } from './helpers/headlessGame.js';
 import { weapons } from '../src/config/weapons.ts';
 import { gunLabel, workshopStuffings } from '../src/config/workshop.js';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { ui } from '../src/config/ui.js';
 
 menuDom();

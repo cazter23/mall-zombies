@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
 import { padInput } from './helpers/padInput.js';
 import { createMenuNav, spatialStep, UI_ACTIONS, GAME_MENU_ACTIONS } from '../src/core/menuNav.ts';
-import { bindings, buttonLabels, menuHints, menuNav as navCfg, controlsHelp } from '../src/config/controls.js';
+import { bindings, buttonLabels, menuHints, menuNav as navCfg, controlsHelp } from '../src/config/controls.ts';
 
 menuDom(); // (config/settings reads the display density once when imported; the screens build DOM)
 const { promptDevice, buttonLabel, hintParts, hintHtml, glyphHtml, setPromptDevice } = await import('../src/ui/glyphs.js');

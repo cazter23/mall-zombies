@@ -5,7 +5,7 @@ import {
   CAREER_STATS_KEY,
   RECENT_RUN_LIMIT,
   createCareerStats,
-} from '../src/game/careerStats.js';
+} from '../src/game/careerStats.ts';
 
 function memoryStorage(seed = null) {
   const values = new Map(seed === null ? [] : [[CAREER_STATS_KEY, seed]]);

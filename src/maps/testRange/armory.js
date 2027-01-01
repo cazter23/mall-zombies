@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { weapons } from '../../config/weapons.ts';
-import { upgrades } from '../../config/upgrades.js';
+import { upgrades } from '../../config/upgrades.ts';
 import { economy } from '../../config/economy.ts';
 import { workshopStuffings, workshopHearts, workshopRitual, qualityById, buildOf } from '../../config/workshop.js';
 import { wardrobeItems, wardrobeSlots } from '../../config/wardrobe.js';

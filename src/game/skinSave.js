@@ -39,6 +39,7 @@ function merge(data, stored) {
   Object.assign(data.equipped, stored.equipped);
 }
 
+/** @param {{ storage?: Storage | { getItem(key: string): string | null; setItem(key: string, value: string): void } | null; key?: string }} [options] */
 export function createSkinSave({ storage, key = skinStorage.key } = {}) {
   let data = blank();
   let newer = false;

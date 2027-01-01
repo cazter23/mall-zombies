@@ -4,7 +4,87 @@
 // and spawn/backup/rescue placement. Cleared on dispose, death, discard, reset.
 // =============================================================================
 
-function pointToSegmentDistSqXZ(px, pz, ax, az, bx, bz) {
+/** Fields shared by every boss spawn-exclusion zone. */
+export interface BossSpawnZoneBase {
+  floorTolerance?: number;
+  floorY?: number;
+}
+
+/** A capsule (line segment + radius) spawn-exclusion zone. */
+export interface BossCapsuleSpawnZone extends BossSpawnZoneBase {
+  kind: 'capsule';
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  radius?: number;
+}
+
+/** A circular spawn-exclusion zone. */
+export interface BossCircleSpawnZone extends BossSpawnZoneBase {
+  kind: 'circle';
+  x: number;
+  z: number;
+  radius?: number;
+}
+
+/** An axis-aligned box spawn-exclusion zone. */
+export interface BossBoxSpawnZone extends BossSpawnZoneBase {
+  kind: 'box';
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** A transient spawn-exclusion zone coordinated across concurrent bosses. */
+export type BossSpawnZone = BossCapsuleSpawnZone | BossCircleSpawnZone | BossBoxSpawnZone;
+
+/** An active spawn-exclusion zone (with its owner and expiry). */
+export type ActiveBossSpawnZone = BossSpawnZone & {
+  owner: unknown;
+  expiresAt: number;
+};
+
+/** A critical-action reservation requested by a boss. */
+export interface BossCriticalPlan {
+  kind?: string;
+  duration?: number;
+  meta?: unknown;
+  checkCompatible?: (other: BossCriticalEntry) => boolean;
+}
+
+/** An active critical-action reservation. */
+export interface BossCriticalEntry {
+  owner: unknown;
+  kind: string;
+  expiresAt: number;
+  checkCompatible: ((other: BossCriticalEntry) => boolean) | null;
+  meta: unknown;
+}
+
+/** Shared encounter coordination across concurrent bosses. */
+export interface BossEncounterCoordinator {
+  readonly clock: number;
+  readonly activeCriticals: readonly BossCriticalEntry[];
+  readonly activeZones: readonly ActiveBossSpawnZone[];
+  update(dt: number): void;
+  setSpawnZones(owner: unknown, zones: readonly BossSpawnZone[] | null | undefined, ttlSeconds?: number): void;
+  clearSpawnZones(owner: unknown): void;
+  isSpawnBlocked(x: number, y: number, z: number, radius?: number): boolean;
+  requestCritical(owner: unknown, plan: BossCriticalPlan): boolean;
+  renewCritical(owner: unknown, ttlSeconds: number): boolean;
+  hasOtherCritical(owner: unknown): boolean;
+  releaseCritical(owner: unknown): void;
+  releaseOwner(owner: unknown): void;
+  reset(): void;
+}
+
+type ActiveSpawnZone = BossSpawnZone & {
+  expiresAt: number;
+};
+
+function pointToSegmentDistSqXZ(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const vx = bx - ax;
   const vz = bz - az;
   const lenSq = vx * vx + vz * vz;
@@ -15,14 +95,15 @@ function pointToSegmentDistSqXZ(px, pz, ax, az, bx, bz) {
   return (px - cx) ** 2 + (pz - cz) ** 2;
 }
 
-function zoneContainsPoint(zone, x, y, z, padRadius = 0) {
+function zoneContainsPoint(zone: BossSpawnZone, x: number, y: number, z: number, padRadius = 0): boolean {
   const tol = zone.floorTolerance ?? 1.4;
   if (zone.floorY !== undefined && Math.abs(y - zone.floorY) > tol) return false;
-  const r = (zone.radius ?? 0) + padRadius;
   if (zone.kind === 'capsule') {
+    const r = (zone.radius ?? 0) + padRadius;
     return pointToSegmentDistSqXZ(x, z, zone.ax, zone.az, zone.bx, zone.bz) <= r * r;
   }
   if (zone.kind === 'circle') {
+    const r = (zone.radius ?? 0) + padRadius;
     const dx = x - zone.x;
     const dz = z - zone.z;
     return dx * dx + dz * dz <= r * r;
@@ -34,13 +115,13 @@ function zoneContainsPoint(zone, x, y, z, padRadius = 0) {
   return false;
 }
 
-export function createEncounterCoordinator() {
+export function createEncounterCoordinator(): BossEncounterCoordinator {
   let clock = 0;
-  const spawnZones = new Map(); // owner -> [{ kind, ..., expiresAt }]
-  const criticals = new Map(); // owner -> { owner, kind, expiresAt, checkCompatible }
-  const waitQueue = []; // [owner, ...] FIFO fairness for denied critical actions
+  const spawnZones = new Map<unknown, ActiveSpawnZone[]>(); // owner -> [{ kind, ..., expiresAt }]
+  const criticals = new Map<unknown, BossCriticalEntry>(); // owner -> { owner, kind, expiresAt, checkCompatible }
+  const waitQueue: unknown[] = []; // [owner, ...] FIFO fairness for denied critical actions
 
-  function prune() {
+  function prune(): void {
     for (const [owner, zones] of spawnZones) {
       const alive = zones.filter((z) => z.expiresAt > clock);
       if (alive.length > 0) spawnZones.set(owner, alive);
@@ -56,22 +137,22 @@ export function createEncounterCoordinator() {
     if (released) pruneQueue();
   }
 
-  function pruneQueue() {
+  function pruneQueue(): void {
     for (let i = waitQueue.length - 1; i >= 0; i--) {
       if (criticals.has(waitQueue[i])) waitQueue.splice(i, 1);
     }
   }
 
-  function enqueue(owner) {
+  function enqueue(owner: unknown): void {
     if (!waitQueue.includes(owner)) waitQueue.push(owner);
   }
 
-  function removeFromQueue(owner) {
+  function removeFromQueue(owner: unknown): void {
     const i = waitQueue.indexOf(owner);
     if (i >= 0) waitQueue.splice(i, 1);
   }
 
-  function compatibleWith(a, b) {
+  function compatibleWith(a: BossCriticalEntry, b: BossCriticalEntry): boolean {
     if (a.checkCompatible && b.checkCompatible) {
       return Boolean(a.checkCompatible(b) && b.checkCompatible(a));
     }
@@ -88,36 +169,36 @@ export function createEncounterCoordinator() {
     },
     get activeZones() {
       prune();
-      const out = [];
+      const out: ActiveBossSpawnZone[] = [];
       for (const [owner, zones] of spawnZones) {
         for (const z of zones) out.push({ owner, ...z });
       }
       return out;
     },
 
-    update(dt) {
+    update(dt: number): void {
       clock += Math.max(0, dt);
       prune();
     },
 
     /** Replace all spawn-exclusion zones held by `owner`. Each zone gets `expiresAt = clock + ttl`. */
-    setSpawnZones(owner, zones, ttlSeconds = 2.0) {
+    setSpawnZones(owner: unknown, zones: readonly BossSpawnZone[] | null | undefined, ttlSeconds = 2.0): void {
       prune();
       if (!zones || zones.length === 0) {
         spawnZones.delete(owner);
         return;
       }
       const expiresAt = clock + Math.max(0.05, ttlSeconds);
-      spawnZones.set(owner, zones.map((z) => ({ ...z, expiresAt })));
+      spawnZones.set(owner, zones.map((z): ActiveSpawnZone => ({ ...z, expiresAt })));
     },
 
     /** Release all spawn-exclusion zones held by `owner`. */
-    clearSpawnZones(owner) {
+    clearSpawnZones(owner: unknown): void {
       spawnZones.delete(owner);
     },
 
     /** True when `(x, y, z)` with actor `radius` falls inside any active spawn-exclusion reservation. */
-    isSpawnBlocked(x, y, z, radius = 0) {
+    isSpawnBlocked(x: number, y: number, z: number, radius = 0): boolean {
       prune();
       for (const zones of spawnZones.values()) {
         for (const zone of zones) {
@@ -132,10 +213,10 @@ export function createEncounterCoordinator() {
      * Grants immediately if compatible with all other active reservations and no earlier queued owner is waiting ahead.
      * Denied owners are queued FIFO so neither partner can starve the other.
      */
-    requestCritical(owner, plan) {
+    requestCritical(owner: unknown, plan: BossCriticalPlan): boolean {
       prune();
       const ttl = Math.max(0.05, plan.duration ?? 2.0);
-      const candidate = {
+      const candidate: BossCriticalEntry = {
         owner,
         kind: plan.kind ?? 'critical',
         expiresAt: clock + ttl,
@@ -160,7 +241,8 @@ export function createEncounterCoordinator() {
     },
 
     /** Extend an existing critical reservation held by `owner`. */
-    renewCritical(owner, ttlSeconds) {
+    renewCritical(owner: unknown, ttlSeconds: number): boolean {
+      prune();
       const entry = criticals.get(owner);
       if (!entry) return false;
       entry.expiresAt = Math.max(entry.expiresAt, clock + Math.max(0.05, ttlSeconds));
@@ -168,7 +250,7 @@ export function createEncounterCoordinator() {
     },
 
     /** True if another boss currently holds a critical-action reservation. */
-    hasOtherCritical(owner) {
+    hasOtherCritical(owner: unknown): boolean {
       prune();
       for (const otherOwner of criticals.keys()) {
         if (otherOwner !== owner) return true;
@@ -177,19 +259,19 @@ export function createEncounterCoordinator() {
     },
 
     /** Release a critical-action reservation held by `owner`. */
-    releaseCritical(owner) {
+    releaseCritical(owner: unknown): void {
       criticals.delete(owner);
       removeFromQueue(owner);
     },
 
     /** Release everything owned by `owner` (idempotent; safe on defeat, death, discard, vanish). */
-    releaseOwner(owner) {
+    releaseOwner(owner: unknown): void {
       spawnZones.delete(owner);
       criticals.delete(owner);
       removeFromQueue(owner);
     },
 
-    reset() {
+    reset(): void {
       clock = 0;
       spawnZones.clear();
       criticals.clear();

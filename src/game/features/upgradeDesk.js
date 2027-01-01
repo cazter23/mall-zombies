@@ -1,6 +1,6 @@
 // =============================================================================
 // UPGRADE DESK (map feature kind 'upgradeDesk'): Customer Service. Hold the interact button at the counter
-// to buy what game/warranty.js offers for the gun in your hand: normally the NEXT Extended Warranty tier (config/upgrades.js)
+// to buy what game/warranty.js offers for the gun in your hand: normally the NEXT Extended Warranty tier (config/upgrades.ts)
 // Standard -> Deluxe -> Premium -> Platinum, then Warranty Renewals; or, when a replaced gun left a warranty on file, moving it onto this
 // gun for a share of its price. Prices come from g.pricing ('tier'). No prompt while switching guns, on the loaner, before its area is open,
 // or once nothing is left to sell. Buying does NOT refill ammo: the bigger magazine fills on the next reload or ammo buy.
@@ -12,7 +12,7 @@
 // =============================================================================
 
 import { renewalLines, tierById, tierLines, tierOf } from '../../weapons/upgrades.ts';
-import { gunBusyReason } from '../interactions.js';
+import { gunBusyReason } from '../interactions.ts';
 
 export function buildUpgradeDesk(desk, { map, player, gun, pricing, interactions, warranty, secondChance }) {
   interactions.add(upgradeDeskItem({ desk, zones: map.zones, gun, pricing, warranty }));
@@ -23,7 +23,7 @@ export function buildUpgradeDesk(desk, { map, player, gun, pricing, interactions
 /** What the offer is called: 'Deluxe', 'Renewal 2', 'Premium (on file)'. */
 const nameOf = (offer) => (offer.kind === 'renewal' ? `Renewal ${offer.count}` : offer.kind === 'transfer' ? `${tierById(offer.tier).name} (on file)` : tierById(offer.tier).name);
 
-/** What the offer does, in words (config/upgrades.js `lines`): a tier, a renewal, or the tier on file being moved. */
+/** What the offer does, in words (config/upgrades.ts `lines`): a tier, a renewal, or the tier on file being moved. */
 const linesOf = (offer) => (offer.kind === 'renewal' ? renewalLines() : tierLines(offer.tier));
 
 export function upgradeDeskItem({ desk, zones, gun, pricing, warranty }) {

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { settingDefs, settingPresets } from '../src/config/settings.js';
 import { atmosphere } from '../src/config/environment.js';
-import { createSettings } from '../src/game/settings.js';
+import { createSettings } from '../src/game/settings.ts';
 
 globalThis.window.innerWidth = 800;
 globalThis.window.innerHeight = 600;

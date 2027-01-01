@@ -1,4 +1,4 @@
-// Mascot costumes (config/zombies.js mascotVariants -> zombies/mascotVariants.js picking, game/rounds.ts debuts):
+// Mascot costumes (config/zombies.js mascotVariants -> zombies/mascotVariants.ts picking, game/rounds.ts debuts):
 // one Mascot slot, several costumes. Checked: every costume resolves to a full Mascot type with its own banner and
 // pop line; Sir Waffles is the type itself; costumes only appear from their unlock round and lean to their home
 // zones; the Mascot's spawn rate is the same with or without costumes; each debut round forces its costume once,
@@ -11,7 +11,7 @@ import { economy } from '../src/config/economy.ts';
 import { mascotPicking, mascotTypes, mascotVariants, zombieTypes } from '../src/config/zombies.ts';
 import { createRounds } from '../src/game/rounds.ts';
 import { seededRandom } from '../src/world/textures.js';
-import { MASCOT_VARIANT_IDS, mascotDebutIn, pickMascotVariant } from '../src/zombies/mascotVariants.js';
+import { MASCOT_VARIANT_IDS, mascotDebutIn, pickMascotVariant } from '../src/zombies/mascotVariants.ts';
 
 const mix = economy.zombieMix.mascot;
 

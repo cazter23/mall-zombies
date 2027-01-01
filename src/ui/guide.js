@@ -3,7 +3,7 @@
 // saver also stops the turning model. All words and numbers: config/guide.js.
 import * as THREE from 'three';
 import { guide as cfg, guideEntries, guideSections, guideStage, incentiveEntries } from '../config/guide.js';
-import { powerUps } from '../config/powerUps.js';
+import { powerUps } from '../config/powerUps.ts';
 import { Zombie } from '../zombies/zombie.ts';
 import { lostFound } from '../config/lostFound.js';
 import { lostFoundProgress } from '../game/lostFound.js';
@@ -111,6 +111,7 @@ export function createGuidePreview(host, { makeRenderer = (options) => new THREE
  * Three kinds of page: a zombie or boss ('entry'), a piece of lost property ('item', id 'lost:<id>') and the incident
  * summary that opens once every item is logged ('report', id 'lost:report').
  */
+/** @param {{ save: unknown; onBack: () => void; onTurn?: (() => void) | null; createPreview?: typeof createGuidePreview }} options */
 export function createGuideScreen({ save, onBack, onTurn = null, createPreview = createGuidePreview }) {
   const element = document.createElement('div');
   element.className = 'screen guide-screen hidden';

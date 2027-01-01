@@ -458,6 +458,7 @@ function drawFloor(ctx, floor, plan, state, view) {
   }
 }
 
+/** @param {{ onCornerChange?: ((on: boolean) => void) | null }} [options] */
 export function createMinimap({ onCornerChange = null } = {}) {
   const element = el('div', 'minimap');
   element.setAttribute('aria-hidden', 'true');
@@ -632,6 +633,7 @@ export function createMinimap({ onCornerChange = null } = {}) {
      * Each frame. `held` = the minimap button is down; `active` = a run is being played (not paused, dead or in a menu);
      * `dt` = real seconds since the last frame. A tap toggles the corner map, a hold shows the directory while held.
      */
+    /** @param {{ plan: unknown; state: unknown; held: boolean; active: boolean; dt: number; guidance?: boolean; stragglers?: readonly unknown[] }} options */
     update({ plan, state, held, active, dt, guidance = false, stragglers = [] }) {
       if (!plan || !active) {
         hideCorner();

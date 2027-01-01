@@ -9,15 +9,15 @@ import { returnToSender } from '../src/weapons/returnToSender.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
 import { buildOf } from '../src/config/workshop.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { clawMachine } from '../src/config/clawMachine.js';
 import { bossVouchers } from '../src/config/bosses.ts';
 import { kiosk } from '../src/config/kiosk.js';
 import { economy } from '../src/config/economy.ts';
-import { save as saveConfig } from '../src/config/save.js';
-import { createCareerStats } from '../src/game/careerStats.js';
+import { save as saveConfig } from '../src/config/save.ts';
+import { createCareerStats } from '../src/game/careerStats.ts';
 import { saleEligibility, collectSaleSpots } from '../src/game/flashSales.js';
-import { rampHeightAt, overlapsSolid } from '../src/world/collision.js';
+import { rampHeightAt, overlapsSolid } from '../src/world/collision.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createBallView } from '../src/fx/ballView.js';
 import { createRocketView } from '../src/fx/rocketView.js';
@@ -116,7 +116,7 @@ test('a gun with no reserve in config has none in the hand: the Leaf Blower carr
   g.gun.give(weapons.leafBlower);
   t.tick(60);
   assert.equal(g.gun.weapon.reserve, 0, 'no phantom round in the reserve');
-  // Platinum's promise (config/upgrades.js claim): a gun that runs completely dry is refilled, once a round.
+  // Platinum's promise (config/upgrades.ts claim): a gun that runs completely dry is refilled, once a round.
   g.gun.setMods('leafBlower', withTier(weapons.leafBlower, g.gun.modsFor('leafBlower'), 'platinum'));
   const claims = [];
   g.events.on('warrantyClaim', (claim) => claims.push(claim.weaponId));

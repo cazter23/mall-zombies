@@ -1,10 +1,10 @@
-// Walkable ramps (world/collision.js addRamp / rampHeightAt): a surface the feet follow, never a wall or a ceiling. A real
+// Walkable ramps (world/collision.ts addRamp / rampHeightAt): a surface the feet follow, never a wall or a ceiling. A real
 // 30-degree slope, walked up, walked down, jumped off, walked under, and switched off.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { moveAndCollide, addRamp, removeRamp, rampHeightAt, colliderSignature } from '../src/world/collision.js';
-import { feel } from '../src/config/feel.js';
+import { moveAndCollide, addRamp, removeRamp, rampHeightAt, colliderSignature } from '../src/world/collision.ts';
+import { feel } from '../src/config/feel.ts';
 
 const dt = 1 / 60;
 const RADIUS = 0.35;

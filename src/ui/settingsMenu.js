@@ -10,7 +10,7 @@ import { createModal } from './modal.js';
 import { menuNav, TICK } from './menuFocus.js';
 import { hintHtml } from './glyphs.js';
 import { sunny } from './sunny.js';
-import { menuNav as menuNavCfg } from '../config/controls.js';
+import { menuNav as menuNavCfg } from '../config/controls.ts';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -19,6 +19,10 @@ function el(tag, className, text) {
   return node;
 }
 
+/**
+ * @param {unknown} settings
+ * @param {{ onOpenControls?: (() => void) | null; onTurn?: (() => void) | null }} [options]
+ */
 export function createSettingsMenu(settings, { onOpenControls = null, onTurn = null } = {}) {
   const root = el('div', 'settings hidden');
   const card = el('div', 'settings-card');

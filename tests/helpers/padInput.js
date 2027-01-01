@@ -1,8 +1,8 @@
 // A controller as the menus see it (core/menuNav.js reads ACTIONS): the buttons pressed this tick, by their standard
-// codes ('PadA', 'PadDown'...), each read through the actions bound to it in config/controls.js. A press is consumed once.
+// codes ('PadA', 'PadDown'...), each read through the actions bound to it in config/controls.ts. A press is consumed once.
 //   padInput('PadDown', 'PadA')            two presses in the same tick
 //   padInput({ held: ['PadDown'], move: { x: 0, y: -1 } })   buttons held down / sticks (for the repeat and stick tests)
-import { bindings } from '../../src/config/controls.js';
+import { bindings } from '../../src/config/controls.ts';
 
 export function padInput(...args) {
   const options = typeof args[0] === 'object' ? args.shift() : {};

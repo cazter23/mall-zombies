@@ -5,7 +5,7 @@ import { createZombieManager } from '../src/zombies/zombieManager.ts';
 import { createRounds } from '../src/game/rounds.ts';
 import { zombieCrowd, zombieFailsafe, zombieSpawn, zombieTypes } from '../src/config/zombies.ts';
 import { economy, zombieCountForRound } from '../src/config/economy.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { buildMall } from '../src/maps/mall/mall.js';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
 

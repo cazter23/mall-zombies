@@ -50,11 +50,11 @@ import { clawMachine as cfg } from '../../config/clawMachine.js';
 import { weapons } from '../../config/weapons.ts';
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
 import { attachmentById, attachmentFits, attachmentsOf, tierById, tierOf, withAttachment } from '../../weapons/upgrades.ts';
-import { upgrades } from '../../config/upgrades.js';
+import { upgrades } from '../../config/upgrades.ts';
 import { buildOf, paLine } from '../../config/workshop.js';
 import { unlockAttachment } from './attachmentCounter.js';
 import { createClawSunny } from './clawSunny.js';
-import { gunBusyReason } from '../interactions.js';
+import { gunBusyReason } from '../interactions.ts';
 
 /** The plush's capsule. */
 export const PLUSH = Object.freeze({ plush: true, id: null, capsule: 'plush' });
@@ -581,7 +581,7 @@ export function buildClawMachine(feature, { scene, map, events, pricing, interac
       refreshScreen();
     },
 
-    // Save & Quit (game/saveGame.js): where the machine stands and how much stock it has left. (A closed machine reopens at
+    // Save & Quit (game/saveGame.ts): where the machine stands and how much stock it has left. (A closed machine reopens at
     // 'roundStart', before the save is taken, so a save never holds a closed one; a grab under way is not kept.)
     serialize() {
       // A grab under way is not kept, so the save holds the machine as it was before it: that grab back in stock, and what it

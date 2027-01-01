@@ -13,7 +13,7 @@ import { zombieTypes } from '../src/config/zombies.ts';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } from '../src/config/economy.ts';
 import { createRounds } from '../src/game/rounds.ts';
 import { pointsForHit } from '../src/game/wallet.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { audio } from '../src/config/audio.js';
 
 const dt = 1 / feel.simulation.tickRate;

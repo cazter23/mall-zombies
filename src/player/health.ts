@@ -7,7 +7,7 @@
 // Runs on the fixed tick.
 // =============================================================================
 
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { armourDefaults } from './stats.ts';
 import type { PlayerStats } from './stats.ts';
 
@@ -94,7 +94,7 @@ export function createPlayerHealth({ stats, onDeath, onRegenStart = null }: Play
       return added;
     },
 
-    // Save & Quit (game/saveGame.js): the layers as they are (each one's strength left).
+    // Save & Quit (game/saveGame.ts): the layers as they are (each one's strength left).
     restoreArmour(layers) {
       armour.length = 0;
       armour.push(...layers.slice(0, this.maxArmourLayers));

@@ -7,8 +7,8 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { overlapsSolid, rampHeightAt } from '../world/collision.js';
-import { cellFor } from '../world/colliderGrid.js';
+import { overlapsSolid, rampHeightAt } from '../world/collision.ts';
+import { cellFor } from '../world/colliderGrid.ts';
 
 const SEGMENTS = 36;
 const UP = new THREE.Vector3(0, 1, 0);

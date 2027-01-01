@@ -7,8 +7,8 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { atriumDetails } from '../src/config/atrium.js';
 import { parkingLot } from '../src/config/parkingLot.js';
-import { feel } from '../src/config/feel.js';
-import { overlapsSolid } from '../src/world/collision.js';
+import { feel } from '../src/config/feel.ts';
+import { overlapsSolid } from '../src/world/collision.ts';
 import { areaAt, visibleAreas } from '../src/fx/roomCulling.js';
 import { gradeZoneAt } from '../src/fx/zoneGrading.js';
 

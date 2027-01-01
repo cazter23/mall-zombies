@@ -11,7 +11,7 @@ import { kiosk } from '../src/config/kiosk.js';
 import { economy, zombieHealthFor, zombieHealthForRound } from '../src/config/economy.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import {
   ROUND_INCOME, TYPES, CROWD, products, price, charges, crowdFalloff, sodaBomb, sparklerCake, sentry, hitsToDeath, wrapShare,
   priceShare, ammoDamagePerPoint, zombiesPerPocket, damagePerPoint, equipmentPower, sustainedDps, layerStrength, maxLayers,

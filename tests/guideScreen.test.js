@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
 import { createGuideSave } from '../src/game/guideSave.js';
 import { guide as cfg, guideEntries, guideEntry, guideSections, incentiveEntries, incentiveEntry } from '../src/config/guide.js';
-import { powerUps } from '../src/config/powerUps.js';
+import { powerUps } from '../src/config/powerUps.ts';
 import { lostFound, lostItem } from '../src/config/lostFound.js';
 
 const VISIBLE_ENTRIES = guideEntries.filter((entry) => !entry.hiddenUntilSeen);

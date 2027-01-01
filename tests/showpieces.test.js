@@ -4,9 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 import { showpieces as cfg, wardrobeItems, wardrobeAnchor } from '../src/config/wardrobe.js';
-import { overlapsSolid } from '../src/world/collision.js';
+import { overlapsSolid } from '../src/world/collision.ts';
 
 const IDS = ['paperHat', 'wheelieSneakers', 'foamFinger'];
 const floorEntrances = {

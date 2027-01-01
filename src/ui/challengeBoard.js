@@ -8,6 +8,7 @@ import { challengeBoard as cfg } from '../config/challengeBoard.js';
 import { padBook } from './menuFocus.js';
 import { hintHtml } from './glyphs.js';
 
+/** @param {{ save: unknown; pins: unknown; onBack: () => void; trackerEnabled?: () => boolean; getChallenges?: () => unknown; guideSave?: unknown }} options */
 export function createChallengeBoard({ save, pins, onBack, trackerEnabled = () => true, getChallenges = () => null, guideSave = null }) {
   const element = document.createElement('div');
   element.className = 'screen locker-screen challenge-board hidden';

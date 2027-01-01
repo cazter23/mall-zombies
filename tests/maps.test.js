@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { wallSegments, slabPieces } from '../src/world/mapKit.js';
 import { createDoor, toggleDoors } from '../src/world/door.js';
 import { createShutter } from '../src/world/shutter.js';
-import { createNavigation } from '../src/zombies/navigation.js';
-import { markCollidersChanged } from '../src/world/collision.js';
+import { createNavigation } from '../src/zombies/navigation.ts';
+import { markCollidersChanged } from '../src/world/collision.ts';
 
 const bounds = (b) => [...b.min, ...b.max];
 

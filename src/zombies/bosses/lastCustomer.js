@@ -16,9 +16,9 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../../config/feel.js';
+import { feel } from '../../config/feel.ts';
 import { returnToSender } from '../../weapons/returnToSender.js';
-import { createBossEnrage } from './enrage.js';
+import { createBossEnrage } from './enrage.ts';
 import {
   createClearanceRingTexture,
   createExpressLaneTexture,

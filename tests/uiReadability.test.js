@@ -4,7 +4,7 @@ import { createNoticeHistory } from '../src/ui/noticeHistory.js';
 import { ui } from '../src/config/ui.js';
 import './helpers/headlessGame.js';
 import { settingDefs } from '../src/config/settings.js';
-import { createSettings } from '../src/game/settings.js';
+import { createSettings } from '../src/game/settings.ts';
 
 test('run correspondence retains instructions and certificates, bounds its archive, and resets independently of PA visibility', () => {
   const history = createNoticeHistory();

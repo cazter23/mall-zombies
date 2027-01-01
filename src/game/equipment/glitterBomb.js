@@ -1,7 +1,7 @@
 // =============================================================================
 // THE GLITTER BOMB GREETING CARD (Kiosk Kevin, Tactical; numbers: config/kiosk.js products.glitterBomb).
 // It opens where it first touches anything: up to maxTargets zombies round it (in sight of it, nearest first) are confused and
-// fight each other. This is Build-A-Blaster's Glitter confusion, the SAME path: zombie.applyConfusion and zombies/confusion.js,
+// fight each other. This is Build-A-Blaster's Glitter confusion, the SAME path: zombie.applyConfusion and zombies/confusion.ts,
 // with source 'equipment' so a kill made by a confused zombie is an equipment kill. Bosses refuse it (applyConfusion says no),
 // and so do a rising zombie, a frozen Mannequin and one still immune from its last dose. It deals no damage itself.
 //

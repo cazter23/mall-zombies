@@ -1,5 +1,5 @@
 import { bossComfort } from '../config/bosses.ts';
-import { powerUps } from '../config/powerUps.js';
+import { powerUps } from '../config/powerUps.ts';
 
 export function flashPresentation(flash) {
   return { color: bossComfort.dimPhoneFlash ? '#000' : (flash.color ?? '#fff'), opacity: bossComfort.dimPhoneFlash ? flash.dimOpacity : flash.opacity };

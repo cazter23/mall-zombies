@@ -4,22 +4,25 @@
 // windup and swing states as a normal attack, so the model plays the normal animation. Its hits go through takeHit with the dose's source
 // ('build', or 'equipment' for Kiosk Kevin's Glitter Bomb): a kill
 // pays once on the 'kill' event, and no Heart counts it.
-// Numbers: config/zombies.js zombieConfusion. How long and how hard come from the stuffing (zombie.applyConfusion).
+// Numbers: config/zombies.ts zombieConfusion. How long and how hard come from the stuffing (zombie.applyConfusion).
 // =============================================================================
 
-import { feel } from '../config/feel.js';
+import * as THREE from 'three';
+import { feel } from '../config/feel.ts';
 import { zombieConfusion as cfg } from '../config/zombies.ts';
-import { moveAndCollide } from '../world/collision.js';
+import { moveAndCollide } from '../world/collision.ts';
+import type { ColliderList } from '../player/vault.ts';
+import type { Zombie, ZombieBody, ZombieUpdateContext } from './zombie.ts';
 
-const body = { position: null, height: 0 }; // (a zombie, as canHit and wallBetween expect to be told about a target)
-const asTarget = (zombie) => {
+const body: ZombieBody = { position: new THREE.Vector3(), height: 0 }; // (a zombie, as canHit and wallBetween expect to be told about a target)
+const asTarget = (zombie: Zombie): ZombieBody => {
   body.position = zombie.position;
   body.height = zombie.type.height;
   return body;
 };
 
-function nearestZombie(zombie, zombies) {
-  let best = null, bestDistance = cfg.rangeMeters;
+function nearestZombie(zombie: Zombie, zombies: readonly Zombie[]): Zombie | null {
+  let best: Zombie | null = null, bestDistance = cfg.rangeMeters;
   for (const other of zombies) {
     if (other === zombie || !other.isAlive || other.state === 'spawning') continue;
     if (Math.abs(other.position.y - zombie.position.y) > cfg.floorTolerance) continue;
@@ -32,7 +35,7 @@ function nearestZombie(zombie, zombies) {
   return best;
 }
 
-function walkTo(zombie, target, dt, colliders) {
+function walkTo(zombie: Zombie, target: Zombie, dt: number, colliders: ColliderList): void {
   const dx = target.position.x - zombie.position.x, dz = target.position.z - zombie.position.z;
   const length = Math.hypot(dx, dz) || 1;
   const speed = zombie.speed * cfg.speedFraction * zombie.slowFraction;
@@ -43,8 +46,10 @@ function walkTo(zombie, target, dt, colliders) {
 }
 
 /** One tick of a confused zombie, in place of its normal behaviour. */
-export function updateConfusion(zombie, dt, ctx) {
-  const state = zombie.confusion, attack = zombie.type.attack;
+export function updateConfusion(zombie: Zombie, dt: number, ctx: ZombieUpdateContext): void {
+  const state = zombie.confusion;
+  if (!state) return;
+  const attack = zombie.type.attack;
   state.retarget -= dt;
   if (!state.target?.isAlive || state.retarget <= 0) {
     state.target = nearestZombie(zombie, ctx.zombies);

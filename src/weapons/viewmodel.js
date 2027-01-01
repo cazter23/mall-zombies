@@ -26,7 +26,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { gunSkin } from '../config/skins.js';
 import { makeBoxMesh, buildDeformedBoxGeometry } from '../player/body.ts';
 import { wardrobeLook, wardrobeItems } from '../config/wardrobe.js';
@@ -110,7 +110,7 @@ function buildMeleeArm(meleeColors) {
   part(meleeColors.grip, 0.014, 0.01, 0.035, 0, 0.031, -0.05, null, 0.2, 0.7); // thumb slider
   const bladeMesh = part(meleeColors.blade, 0.005, 0.03, 0.062, 0, 0.008, -0.165, meleeBladeGeo, 0.78, 0.25);
   bladeMesh.name = 'cutterBlade';
-  // The Customer Service tiers recolour the handle and blade (config/upgrades.js melee colors; createGame calls setMeleeColors).
+  // The Customer Service tiers recolour the handle and blade (config/upgrades.ts melee colors; createGame calls setMeleeColors).
   arm.userData.setColors = ({ handle, blade }) => {
     handleMesh.material.color.setHex(handle);
     bladeMesh.material.color.setHex(blade);
@@ -145,6 +145,11 @@ function buildMeleeArm(meleeColors) {
  * @param meleeDef   the box cutter
  * @param options.skinFor the base coat a gun wears (checked when it becomes active). A skinned model is built the first
  *                        time its gun is held in that skin, not at start-up: only the default looks are built up front.
+ */
+/**
+ * @param {unknown[]} weaponDefs
+ * @param {unknown} meleeDef
+ * @param {{ skinFor?: (gunId: string) => unknown }} [options]
  */
 export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefined } = {}) {
   const scene = new THREE.Scene();
@@ -274,6 +279,11 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     },
 
     // A shot just fired. `aimAmount` 0..1 (ADS kicks the model much less).
+    /**
+     * @param {number} [aimAmount]
+     * @param {unknown} [def]
+     * @param {'left' | 'right' | null} [side]
+     */
     fire(aimAmount = 0, def = active.def, side = null) {
       // A purchase and shot can happen in one fixed tick, before update() sees the new definition.
       setActive(def);
@@ -313,6 +323,11 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
      * (mid-switch it's still the old gun while it drops away); `switchLower` 0 (up) .. 1 (out of view).
      * `aimAmount` 0 (hip) .. 1 (fully aimed). `meleeProgress` 0..1 through a box cutter
      * swing, or null. `player` gives look angles, movement and footstep phase.
+     */
+    /**
+     * @param {number} frameTime
+     * @param {unknown} worldCamera
+     * @param {{ weapon: unknown; shownDef?: unknown; switchLower?: number; aimAmount: number; meleeProgress?: number | null; meleeReverse?: boolean; meleeContact?: boolean; throwBusy?: boolean; player: unknown; inspectProgress?: number | null }} state
      */
     update(frameTime, worldCamera, { weapon, shownDef = weapon.def, switchLower = 0, aimAmount, meleeProgress = null, meleeReverse = false, meleeContact = false, throwBusy = false, player, inspectProgress = null }) {
       const dt = frameTime;

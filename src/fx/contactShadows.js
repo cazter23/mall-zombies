@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { atmosphere } from '../config/environment.js';
 import { makeSoftFootprint } from '../world/atmosphereTextures.js';
-import { rampHeightAt, colliderSignature } from '../world/collision.js';
-import { cellFor } from '../world/colliderGrid.js';
+import { rampHeightAt, colliderSignature } from '../world/collision.ts';
+import { cellFor } from '../world/colliderGrid.ts';
 
 /**
  * One instanced draw, independent of hitboxes, navigation and damage.
  * The floor under a zombie is the highest collider top below its feet. The mall has about 600 colliders, so each zombie
  * remembers the few whose footprint is within `searchMargin` of where it last looked and only checks those, until it has
- * walked further than that or the collider list changed (a door: world/collision.js colliderSignature). Heights are read
+ * walked further than that or the collider list changed (a door: world/collision.ts colliderSignature). Heights are read
  * from the boxes every frame, so a shutter rolling under a zombie is still followed; a box moved SIDEWAYS in place is not.
  */
 export function createContactShadows(scene, colliders) {

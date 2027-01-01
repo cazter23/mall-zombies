@@ -16,7 +16,7 @@
 //     price  points (a number, or a function returning one)
 // =============================================================================
 
-import { closingTime } from '../../config/closingTime.js';
+import { closingTime } from '../../config/closingTime.ts';
 
 const isReturnsGun = (gun) => gun.def.id === closingTime.returnsDesk.weaponId;
 const returnsOnly = (gun, sealed = false) => !sealed && isReturnsGun(gun);

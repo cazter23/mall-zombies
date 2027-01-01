@@ -237,7 +237,7 @@ export function buildKiosk(feature, { map, rounds, zombies, pricing, interaction
         },
       });
     },
-    // Save & Quit (game/saveGame.js): where he stands at the round's start (and a move still waiting on a purchase). The
+    // Save & Quit (game/saveGame.ts): where he stands at the round's start (and a move still waiting on a purchase). The
     // snapshot is taken after every 'roundStart' listener, so this round's move is already in it.
     serialize() {
       return { siteId: site.id, pendingId: pending?.id ?? null };

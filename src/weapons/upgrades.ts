@@ -1,5 +1,5 @@
 // =============================================================================
-// GUN UPGRADES: Extended Warranty tiers + store attachments (config/upgrades.js) as MODS for
+// GUN UPGRADES: Extended Warranty tiers + store attachments (config/upgrades.ts) as MODS for
 // weapons/gunStats.ts resolveGun. Pure functions, no game state: a carried gun's upgrades live in its
 // slot's mod list (playerGun.modsFor / setMods), next to any Build-A-Blaster mod, so they stay through
 // ammo buys and go with the gun.
@@ -17,71 +17,34 @@
 // `base` = the gun's config entry (resolved guns carry it as def.base).
 // =============================================================================
 
-import { upgrades } from '../config/upgrades.js';
+import { upgrades } from '../config/upgrades.ts';
 import { describeEffects } from '../config/effectWords.js';
-import type { DamageFalloff, GunMod, GunStatModifier, WeaponDefinition } from './gunStats.ts';
+import type {
+  UpgradeAttachment,
+  UpgradeAttachmentSlot,
+  UpgradeConfig,
+  UpgradeEffects,
+  UpgradeLine,
+  UpgradeRenewals,
+  UpgradeTier,
+} from '../config/upgrades.ts';
+import type { GunMod, GunStatModifier, WeaponDefinition } from './gunStats.ts';
 
-/** One player-facing line of an upgrade (config/effectWords.js). */
-export interface UpgradeLine {
-  effect?: string;
-  text: string;
-  good?: boolean;
-}
+export type {
+  UpgradeAttachment,
+  UpgradeAttachmentSlot,
+  UpgradeConfig,
+  UpgradeEffects,
+  UpgradeLine,
+  UpgradeRenewals,
+  UpgradeTier,
+};
 
 /** A described upgrade line, upsides first. */
 export interface EffectLine {
   text: string;
   good: boolean;
 }
-
-/** One Extended Warranty tier in config/upgrades.js. */
-export interface UpgradeTier {
-  id: string;
-  name: string;
-  color: number;
-  job?: string;
-  effects: UpgradeEffects;
-  lines: UpgradeLine[];
-  holdsUntilRound?: number;
-  claim?: boolean;
-}
-
-/** The Warranty Renewal block in config/upgrades.js. */
-export interface UpgradeRenewals {
-  max: number;
-  effects: UpgradeEffects;
-  color: number;
-  lines: UpgradeLine[];
-}
-
-/** One store attachment in config/upgrades.js. */
-export interface UpgradeAttachment {
-  slot: string;
-  name: string;
-  effects: UpgradeEffects;
-  lines: UpgradeLine[];
-  disallowBlast?: boolean;
-  falloffIfNone?: DamageFalloff;
-}
-
-/** One attachment slot in config/upgrades.js. */
-export interface UpgradeAttachmentSlot {
-  name: string;
-  store: string;
-}
-
-/** The upgrade config shape (config/upgrades.js). */
-export interface UpgradeConfig {
-  tiers: UpgradeTier[];
-  renewals: UpgradeRenewals;
-  transfer: { feeFraction: number };
-  claimPa: { kicker: string; lines: string[] };
-  attachmentSlots: Record<string, UpgradeAttachmentSlot>;
-  attachments: Record<string, UpgradeAttachment>;
-}
-
-/** Effect multipliers by effect name (config/upgrades.js effects blocks). */
-export type UpgradeEffects = Record<string, number>;
 
 /** A Build-A-Blaster build stored on a mod. */
 export interface UpgradeBuild {
@@ -97,7 +60,7 @@ export interface UpgradeMod extends GunMod {
 /** The story/effects words for an upgrade's line. */
 export type DescribeEffects = (lines?: UpgradeLine[], effects?: UpgradeEffects) => EffectLine[];
 
-const config = upgrades as UpgradeConfig;
+const config = upgrades;
 const describe: DescribeEffects = describeEffects;
 
 export const TIER_IDS: string[] = config.tiers.map((t) => t.id);

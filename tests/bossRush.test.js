@@ -16,8 +16,8 @@ import { economy, zombieHealthFor } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { attachmentsOf } from '../src/weapons/upgrades.ts';
 import { clawMachine as clawCfg } from '../src/config/clawMachine.js';
-import { overlapsSolid } from '../src/world/collision.js';
-import { createCareerStats } from '../src/game/careerStats.js';
+import { overlapsSolid } from '../src/world/collision.ts';
+import { createCareerStats } from '../src/game/careerStats.ts';
 
 function memoryStorage() {
   const items = new Map();
@@ -433,7 +433,7 @@ test('Boss Rush UI: chooser button, preview, runStart persistence, Continue labe
   const { document } = menuDom();
   const { createScreens, receiptLinesFor } = await import('../src/ui/screens.js');
   const { createRunStart } = await import('../src/ui/runStart.js');
-  const { createSettings } = await import('../src/game/settings.js');
+  const { createSettings } = await import('../src/game/settings.ts');
 
   const stored = new Map();
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

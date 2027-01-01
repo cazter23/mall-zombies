@@ -16,7 +16,7 @@
 // minimap pings and the once-per-run PA line listen on the browser side.
 // =============================================================================
 
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 
 function sameTargets(a, b) {
   if (a.length !== b.length) return false;

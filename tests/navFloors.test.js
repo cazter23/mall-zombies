@@ -1,12 +1,12 @@
-// Zombie navigation across several floors (zombies/navigation.js `floors` + `links`), on small synthetic maps: a ground
+// Zombie navigation across several floors (zombies/navigation.ts `floors` + `links`), on small synthetic maps: a ground
 // floor, a gentle staircase of thin 4 cm treads (the collision code lets bumps under 5 cm be walked over), and an
 // upper floor 4 m up. Movers use the REAL moveAndCollide + gravity, so "reaches the player" means they really walked it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createNavigation } from '../src/zombies/navigation.js';
-import { moveAndCollide, markCollidersChanged } from '../src/world/collision.js';
-import { feel } from '../src/config/feel.js';
+import { createNavigation } from '../src/zombies/navigation.ts';
+import { moveAndCollide, markCollidersChanged } from '../src/world/collision.ts';
+import { feel } from '../src/config/feel.ts';
 import { zombieNav } from '../src/config/zombies.ts';
 
 const AGENT = { radius: 0.32, height: 1.75 };

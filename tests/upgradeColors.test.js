@@ -3,7 +3,7 @@
 // Distances are CIE76 delta-E in Lab (about 2 is the least a person can tell apart, 10-20 is "similar", 30+ is clearly different).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { workshopStuffings, workshopHearts } from '../src/config/workshop.js';
 import { gunStyle } from '../src/config/gunStyle.js';
 import { resolveGun } from '../src/weapons/gunStats.ts';

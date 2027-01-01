@@ -27,7 +27,7 @@
 
 import { economy } from '../config/economy.ts';
 import type { WallBuyConfig } from '../config/economy.ts';
-import { upgrades } from '../config/upgrades.js';
+import { upgrades } from '../config/upgrades.ts';
 import type { BossVoucherConfig } from '../config/bosses.ts';
 
 export type PriceCategory =
@@ -252,7 +252,7 @@ export function createPricing({ getPriceMultiplier = () => 1 }: PricingOptions =
       return Math.max(categoryOff, itemOff);
     },
 
-    // Save & Quit (game/saveGame.js): the discounts in force (a Flash Sale's included), and the boss voucher (not the coupon: see restore).
+    // Save & Quit (game/saveGame.ts): the discounts in force (a Flash Sale's included), and the boss voucher (not the coupon: see restore).
     serialize() {
       return {
         discounts: [...discounts],

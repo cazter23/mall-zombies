@@ -8,7 +8,7 @@ import {
 } from '../src/config/economy.ts';
 import { createRounds } from '../src/game/rounds.ts';
 import { pointsForHit } from '../src/game/wallet.ts';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 

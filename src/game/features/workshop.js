@@ -17,7 +17,7 @@ export function buildWorkshop(bench, { map, gun, pricing, interactions, events, 
       buildEffects.update(dt);
       spectacle.update(dt);
     },
-    // Save & Quit (game/saveGame.js): only the order and the run's names (puddles on the floor are not kept).
+    // Save & Quit (game/saveGame.ts): only the order and the run's names (puddles on the floor are not kept).
     serialize() {
       return { ritual: ritual.serialize() };
     },

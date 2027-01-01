@@ -2,7 +2,7 @@
 // EFFECT WORDS: the words-only rule for upgrades. Players never see what an upgrade does as a number: no percentages, multipliers,
 // "100 → 125", seconds or damage values anywhere in the UI (prices, points, ammo counts, round, the health and sprint bars and
 // countdown timers are still numbers: those are things you play with). An upgrade says what it does in a short plain line written in
-// ITS OWN config entry (config/upgrades.js tiers / attachments, config/wardrobe.js items, config/workshop.js blurbs, config/powerUps.js
+// ITS OWN config entry (config/upgrades.ts tiers / attachments, config/wardrobe.js items, config/workshop.js blurbs, config/powerUps.ts
 // hints), and where the SIZE of the change matters the line carries a token that this file fills in from one fixed set of bands:
 //
 //   {size}  -> "a little" | "noticeably" | "much"     "Reloads {size} faster"          -> "Reloads noticeably faster"

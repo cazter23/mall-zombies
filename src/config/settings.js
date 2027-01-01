@@ -1,7 +1,7 @@
 // =============================================================================
 // PLAYER SETTINGS (the options menu)
 // One entry per setting. The menu (ui/settingsMenu.js) and the saving/loading
-// (game/settings.js) are built from this list, so adding a setting = adding one
+// (game/settings.ts) are built from this list, so adding a setting = adding one
 // entry here. Nothing else needs touching.
 //
 // Entry fields:
@@ -27,15 +27,15 @@
 // every frame (feel, controls, audio), so changes show up immediately.
 // =============================================================================
 
-import { feel } from './feel.js';
+import { feel } from './feel.ts';
 import { audio } from './audio.js';
-import { haptics } from './haptics.js';
-import { gamepad, aimAssist } from './controls.js';
+import { haptics } from './haptics.ts';
+import { gamepad, aimAssist } from './controls.ts';
 import { atmosphere } from './environment.js';
 import { look } from './look.js';
 import { bossComfort } from './bosses.ts';
 import { idle } from './idle.js';
-import { closingTime } from './closingTime.js';
+import { closingTime } from './closingTime.ts';
 import { spatialAudio } from './spatialAudio.js';
 import { arenas } from './arenas.js';
 

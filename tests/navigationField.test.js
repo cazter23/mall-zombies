@@ -1,10 +1,10 @@
-// The zombies' route field (zombies/navigation.js computeField) is drawn with a bucket queue (a speed-up). It must be the
+// The zombies' route field (zombies/navigation.ts computeField) is drawn with a bucket queue (a speed-up). It must be the
 // field the old heap drew, cell for cell, wherever the player stands: both queues are still in the file
 // (createNavigation(..., { queue: 'heap' }) is the reference), and this compares them on the real mall.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame } from './helpers/headlessGame.js';
-import { createNavigation } from '../src/zombies/navigation.js';
+import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 
 function seeded(seed) {

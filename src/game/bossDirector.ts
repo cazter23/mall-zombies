@@ -14,12 +14,27 @@ import { bossRush } from '../config/bossRush.ts';
 import type { BossRushStageSpawn } from '../config/bossRush.ts';
 import { economy, maxAliveForRound, zombieCountForRound } from '../config/economy.ts';
 import { createJanitorBehavior } from '../zombies/bosses/janitor.js';
-import { createManagerBehavior } from '../zombies/bosses/manager.js';
-import { createGuardBehavior } from '../zombies/bosses/guard.js';
-import { createInfluencerBehavior } from '../zombies/bosses/influencer.js';
+import { createManagerBehavior } from '../zombies/bosses/manager.ts';
+import { createGuardBehavior } from '../zombies/bosses/guard.ts';
+import { createInfluencerBehavior } from '../zombies/bosses/influencer.ts';
 import { createLastCustomerBehavior } from '../zombies/bosses/lastCustomer.js';
 import { createAnchorTenantBehavior } from '../zombies/bosses/anchorTenant.js';
-import { createEncounterCoordinator } from '../zombies/bosses/encounterCoord.js';
+import { createEncounterCoordinator } from '../zombies/bosses/encounterCoord.ts';
+import type {
+  ActiveBossSpawnZone,
+  BossCriticalEntry,
+  BossCriticalPlan,
+  BossEncounterCoordinator,
+  BossSpawnZone,
+} from '../zombies/bosses/encounterCoord.ts';
+
+export type {
+  ActiveBossSpawnZone,
+  BossCriticalEntry,
+  BossCriticalPlan,
+  BossEncounterCoordinator,
+  BossSpawnZone,
+};
 import * as zombieConfig from '../config/zombies.ts';
 import { DEFAULT_GAUNTLET_ORDER, DEFAULT_RUN_RULES } from './runRules.ts';
 import type { RunRules } from './runRules.ts';
@@ -74,65 +89,6 @@ export interface BossBehavior {
   onPlayerHit?(hit: PlayerHitEvent): void;
 }
 
-/** A transient spawn-exclusion zone coordinated across concurrent bosses. */
-export interface BossSpawnZone {
-  kind: string;
-  floorTolerance?: number;
-  floorY?: number;
-  radius?: number;
-  ax?: number;
-  az?: number;
-  bx?: number;
-  bz?: number;
-  x?: number;
-  z?: number;
-  minX?: number;
-  maxX?: number;
-  minZ?: number;
-  maxZ?: number;
-  [key: string]: unknown;
-}
-
-/** An active spawn-exclusion zone (with its owner and expiry). */
-export interface ActiveBossSpawnZone extends BossSpawnZone {
-  owner: unknown;
-  expiresAt: number;
-}
-
-/** A critical-action reservation requested by a boss. */
-export interface BossCriticalPlan {
-  kind?: string;
-  duration?: number;
-  meta?: unknown;
-  checkCompatible?: (other: BossCriticalEntry) => boolean;
-}
-
-/** An active critical-action reservation. */
-export interface BossCriticalEntry {
-  owner: unknown;
-  kind: string;
-  expiresAt: number;
-  checkCompatible: ((other: BossCriticalEntry) => boolean) | null;
-  meta: unknown;
-}
-
-/** Shared encounter coordination across concurrent bosses (zombies/bosses/encounterCoord.js). */
-export interface BossEncounterCoordinator {
-  readonly clock: number;
-  readonly activeCriticals: readonly BossCriticalEntry[];
-  readonly activeZones: readonly ActiveBossSpawnZone[];
-  update(dt: number): void;
-  setSpawnZones(owner: unknown, zones: readonly BossSpawnZone[] | null | undefined, ttlSeconds?: number): void;
-  clearSpawnZones(owner: unknown): void;
-  isSpawnBlocked(x: number, y: number, z: number, radius?: number): boolean;
-  requestCritical(owner: unknown, plan: BossCriticalPlan): boolean;
-  renewCritical(owner: unknown, ttlSeconds: number): boolean;
-  hasOtherCritical(owner: unknown): boolean;
-  releaseCritical(owner: unknown): void;
-  releaseOwner(owner: unknown): void;
-  reset(): void;
-}
-
 /** The run-state fields the boss director and behaviours read. */
 export interface BossDirectorState {
   over: boolean;
@@ -164,29 +120,29 @@ export interface BossDirectorSoundStage {
 
 /** An interaction item added by a boss encounter (e.g. Return to Sender). */
 export interface BossInteraction {
-  id?: string;
-  label?: string;
-  verb?: string;
-  priceLabel?: string;
-  cost?: number;
-  quiet?: boolean;
+  id?: string | null;
+  label: string;
+  verb: string;
+  priceLabel?: string | null;
+  cost: number;
+  quiet?: boolean | null;
   priority?: number;
-  holdSeconds?: number;
-  position?: THREE.Vector3;
-  available?(): boolean;
-  use?(): unknown;
+  holdSeconds?: number | null;
+  position: THREE.Vector3;
+  available(): boolean;
+  use(purchase?: unknown): unknown;
 }
 
 /** The interactions registry the director passes to boss behaviours. */
 export interface BossInteractions {
-  add<T extends BossInteraction>(item: T): T;
+  add(item: BossInteraction): BossInteraction;
   remove(item: BossInteraction): void;
 }
 
 /** Options supplied to createBossDirector. */
 export interface BossDirectorOptions {
   events: EventBus;
-  rounds: RoundsController;
+  rounds: RoundsController<Zombie>;
   zombies: ZombieManager;
   scene: THREE.Scene;
   colliders: ColliderList;
@@ -212,7 +168,7 @@ export interface BossBehaviorOptions {
   health?: PlayerHealth | null;
   powerUps: PowerUpsController;
   zombies: ZombieManager;
-  rounds: RoundsController;
+  rounds: RoundsController<Zombie>;
   map: BossDirectorMap;
   events: EventBus;
   interactions: BossInteractions;
@@ -257,9 +213,9 @@ export interface BossDirector {
 // (health, soundStage, coord) to null | undefined, so view them through the typed factory contract.
 const behaviors: Record<BossId, BossBehaviorFactory> = {
   janitor: createJanitorBehavior as object as BossBehaviorFactory,
-  manager: createManagerBehavior as object as BossBehaviorFactory,
-  guard: createGuardBehavior as object as BossBehaviorFactory,
-  influencer: createInfluencerBehavior as object as BossBehaviorFactory,
+  manager: createManagerBehavior,
+  guard: createGuardBehavior,
+  influencer: createInfluencerBehavior,
   lastCustomer: createLastCustomerBehavior as object as BossBehaviorFactory,
   anchorTenant: createAnchorTenantBehavior as object as BossBehaviorFactory,
 };
@@ -320,7 +276,7 @@ export function createBossDirector({
   let leadHijacked = false;
   const met = new Set<BossId>();
   let lastBoss: BossId | null = null;
-  const coord = createEncounterCoordinator() as BossEncounterCoordinator;
+  const coord = createEncounterCoordinator();
   zombies.setSpawnBlocker?.((x, y, z, r) => coord.isSpawnBlocked(x, y, z, r));
 
   function clearLead(): void {
@@ -642,7 +598,7 @@ export function createBossDirector({
         }
       }
     },
-    // Save & Quit (game/saveGame.js): the run's boss schedule (encores included), who you have met, and the last one. The boss(es)
+    // Save & Quit (game/saveGame.ts): the run's boss schedule (encores included), who you have met, and the last one. The boss(es)
     // of the saved round are still to come, so a replay meets the same boss(es).
     serialize() {
       return { schedule: schedule ? [...schedule] : null, met: [...met], lastBoss };

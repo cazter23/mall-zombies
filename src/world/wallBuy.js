@@ -3,7 +3,7 @@
 // What a wall buy looks like (COD-style): a chalk outline on the wall with the
 // weapon's name, and the gun itself hanging on two pegs in front of it, side on,
 // so you can see what you're buying. Visual only: the buying is done by the
-// interaction system (game/interactions.js), set up in main.js.
+// interaction system (game/interactions.ts), set up in main.js.
 // The gun never moves on the wall, so its parts are merged into one mesh per material (mergeByMaterial): a gun model is
 // 25-50 meshes, and seven wall buys were ~260 draw calls the static batcher never saw (they aren't in the map's group).
 // =============================================================================

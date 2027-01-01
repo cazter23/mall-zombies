@@ -1,8 +1,8 @@
 // =============================================================================
 // MENU NAVIGATION: one controller model for every menu (DOM-free, so it runs headless in tests).
-//   D-pad or left stick moves: one step per push, and held it repeats after a moment (config/controls.js menuNav).
+//   D-pad or left stick moves: one step per push, and held it repeats after a moment (config/controls.ts menuNav).
 //   A confirms, B backs, LB / RB switch tabs, the right stick or a held trigger scrolls a long page, Y / X / Start are a
-//   screen's shortcuts. Every read is an ACTION (config/controls.js bindings):
+//   screen's shortcuts. Every read is an ACTION (config/controls.ts bindings):
 //     UI_ACTIONS        the menus around a run (ui/: title, pause, results, Settings, Controls, locker, Survival Guide...).
 //                       Controller-only actions: on a keyboard those screens are plain web pages.
 //     GAME_MENU_ACTIONS the in-run menus (game/features: the order form, the fitting room), which keys drive too.
@@ -15,7 +15,7 @@
 //   spatialStep(rects, from, dx, dy)   the item a move lands on: the nearest one that way, else the next in order (wrapping)
 // =============================================================================
 
-import { menuNav as defaults } from '../config/controls.js';
+import { menuNav as defaults } from '../config/controls.ts';
 import type { ActionName, StickVector } from './input.ts';
 
 export type MenuAction =

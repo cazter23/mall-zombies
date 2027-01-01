@@ -13,7 +13,7 @@ import { createDetailCulling } from '../src/fx/detailCulling.js';
 import { batchStatic, freezeStatic } from '../src/world/staticBatch.js';
 import { look } from '../src/config/look.js';
 import { perf } from '../src/config/performance.js';
-import { feel } from '../src/config/feel.js';
+import { feel } from '../src/config/feel.ts';
 
 const frustum = new THREE.Frustum();
 const projection = new THREE.Matrix4();

@@ -27,16 +27,16 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { zombieConfusion, zombieCrowd, zombieSoundCues } from '../config/zombies.ts';
 import type { ZombieSoundConfig, ZombieTypeConfig } from '../config/zombies.ts';
 import { workshopStuffings } from '../config/workshop.js';
-import { moveAndCollide } from '../world/collision.js';
+import { moveAndCollide } from '../world/collision.ts';
 import { createZombieModel } from './zombieModel.js';
 import { applyZombieRim } from './zombieRim.js';
-import { isObserved } from './observation.js';
-import { applyCartHitboxes } from './cartPose.js';
-import { updateConfusion } from './confusion.js';
+import { isObserved } from './observation.ts';
+import { applyCartHitboxes } from './cartPose.ts';
+import { updateConfusion } from './confusion.ts';
 import type { HitPart } from '../weapons/gunStats.ts';
 import type { TargetHitInput, TargetHitResult, TargetHitbox } from '../weapons/hitscan.ts';
 import type { ColliderList } from '../player/vault.ts';
@@ -83,7 +83,7 @@ export interface ZombieBody extends ZombiePositioned {
 /** The player fields the zombie AI reads. */
 export interface ZombiePlayerTarget extends ZombieBody {
   getAim?(origin: THREE.Vector3, direction: THREE.Vector3): void;
-  camera?: { aspect?: number } | null;
+  camera?: THREE.Camera | { aspect?: number } | null;
   velocity?: THREE.Vector3;
 }
 
@@ -327,6 +327,9 @@ export class Zombie {
   declare introTimer: number;
   declare introDuration: number;
   declare phaseShiftTimer: number;
+  declare followers?: number;
+  declare enraged?: boolean;
+  declare eldritchPhase?: number;
   declare burn: ZombieBurn | null;
   declare confusion: ZombieConfusion | null;
   declare confusionImmune: number;
@@ -445,7 +448,7 @@ export class Zombie {
     this.introDuration = 0;
     this.phaseShiftTimer = 0; // Boss Rush 50% HP Phase 2 transition beat (80% damage resistance)
     this.burn = null; // Fryer Oil: { perTick, tickSeconds, nextTick, left, weaponId }, or null
-    this.confusion = null; // Glitter: { left, damage, target, retarget, weaponId }, or null (zombies/confusion.js)
+    this.confusion = null; // Glitter: { left, damage, target, retarget, weaponId }, or null (zombies/confusion.ts)
     this.confusionImmune = 0; // seconds before it can be confused again
     this.dropHeight = 0; // > 0: it arrives by falling this far (the Returns Chute) rather than rising through the floor
     this.deathImpulse = 1;
@@ -514,7 +517,7 @@ export class Zombie {
       { part: 'body', box: new THREE.Box3() },
     ];
 
-    if (type.cartHitbox) this.hitboxes.push({ part: 'body', box: new THREE.Box3() }); // the tipped cart (zombies/cartPose.js)
+    if (type.cartHitbox) this.hitboxes.push({ part: 'body', box: new THREE.Box3() }); // the tipped cart (zombies/cartPose.ts)
     this.model = createZombieModel(type, { seed: lookSeed }) as ZombieModel;
     applyZombieRim(this.model.root, type); // (the soft edge glow: zombies/zombieRim.js)
     this.updateHitboxes();
@@ -1272,7 +1275,7 @@ export class Zombie {
   }
 
   // Play a sound ({ name, maxDistance, profile }) through ctx.onSound: (name, volume by distance, this zombie, the entry).
-  // The zombie goes along so the sound can come FROM it (game/soundStage.js places it and follows it while it plays).
+  // The zombie goes along so the sound can come FROM it (game/soundStage.ts places it and follows it while it plays).
   playSound(sound: ZombieSoundConfig | null | undefined, ctx: ZombieSoundContext): void {
     if (!sound || !ctx.onSound) return;
     const volume = 1 - this.distanceTo(ctx.player) / sound.maxDistance!;

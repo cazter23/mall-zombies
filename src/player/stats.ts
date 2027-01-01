@@ -7,7 +7,7 @@
 // bought or earned in one run carries into the next.
 // =============================================================================
 
-import { feel } from '../config/feel.js';
+import { feel } from '../config/feel.ts';
 import { weaponStatDefaults } from '../config/weapons.ts';
 import type { WeaponStatDefaults } from '../config/weapons.ts';
 import { kiosk } from '../config/kiosk.js';

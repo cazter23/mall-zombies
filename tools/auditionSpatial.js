@@ -78,7 +78,7 @@ export function mountSpatialAudition({ ensure, mount }) {
     const floor = $('sp-up').checked ? UPSTAIRS : 0;
     return { x: state.x, y: floor + (isStep(def) ? 0.1 : 1.45), z: state.z };
   }
-  /** What the game's stage would hand the engine for this sound now (game/soundStage.js place). */
+  /** What the game's stage would hand the engine for this sound now (game/soundStage.ts place). */
   function placeFor(def, out = {}) {
     const p = point(def), profile = profileOf(def);
     toListener(listener, p, out);
@@ -178,7 +178,7 @@ export function mountSpatialAudition({ ensure, mount }) {
     if (ensure.started?.()) {
       const { engine } = ensure();
       engine.updateSpatial();
-      // The horde where the dot is: as game/soundStage.js builds it (N zombies there, after walls).
+      // The horde where the dot is: as game/soundStage.ts builds it (N zombies there, after walls).
       const c = cfg.crowd, n = Number($('sp-crowdN').value);
       if (state.crowd) {
         const p = placeFor({ profile: 'voice', maxDistance: c.range });

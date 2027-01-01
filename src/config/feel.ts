@@ -4,7 +4,458 @@
 // Tweak freely while playtesting; no other file should hardcode these values.
 // =============================================================================
 
-export const feel = {
+export interface FeelSimulationConfig {
+  tickRate: number;
+  maxFrameTime: number;
+}
+
+export interface FeelPlayerConfig {
+  height: number;
+  eyeHeight: number;
+  radius: number;
+  maxHealth: number;
+  spawnYaw: number;
+}
+
+export interface FeelSecondChanceShoveConfig {
+  radius: number;
+  levelTolerance: number;
+  seconds: number;
+  knockback: number;
+  drag: number;
+}
+
+export interface FeelPaLineConfig {
+  kicker: string;
+  text: string;
+  priority?: number;
+}
+
+export interface FeelSecondChanceConfig {
+  protectionSeconds: number;
+  shove: FeelSecondChanceShoveConfig;
+  pa: FeelPaLineConfig;
+}
+
+export interface FeelHealthConfig {
+  regenDelay: number;
+  regenRate: number;
+  hitFlashSeconds: number;
+  hitFlashOpacity: number;
+  hitJoltDegrees: number;
+  hurtMaxOpacity: number;
+  lowHealthFraction: number;
+  lowHealthOpacity: number;
+  pulseAmount: number;
+  pulseSpeed: number;
+  secondChance: FeelSecondChanceConfig;
+}
+
+export interface FeelMovementConfig {
+  walkSpeed: number;
+  sprintSpeed: number;
+  backpedalMultiplier: number;
+  strafeMultiplier: number;
+  groundAcceleration: number;
+  airAcceleration: number;
+  jumpVelocity: number;
+  gravity: number;
+  maxFallSpeed: number;
+  coyoteTime: number;
+  jumpBufferTime: number;
+  stepTolerance: number;
+  fallOutHeight: number;
+}
+
+export interface FeelFallConfig {
+  safeDrop: number;
+  damagePerMeter: number;
+  viewJoltDegrees: number;
+}
+
+export interface FeelSprintConfig {
+  toggle: boolean;
+  duration: number;
+  refillDelay: number;
+  refillRate: number;
+  minToStart: number;
+  requiresForward: boolean;
+  minForwardInput: number;
+  fireBlocksSprintSeconds: number;
+}
+
+export interface FeelCrouchConfig {
+  toggle: boolean;
+  height: number;
+  eyeHeight: number;
+  speed: number;
+  eyeTransitionSpeed: number;
+  headroomMargin: number;
+}
+
+export interface FeelProneConfig {
+  height: number;
+  eyeHeight: number;
+  speed: number;
+  eyeTransitionSpeed: number;
+}
+
+export interface FeelSlideConfig {
+  startSpeed: number;
+  endSpeed: number;
+  duration: number;
+  cooldown: number;
+  eyeHeight: number;
+  chainPressBefore: number;
+  chainPressAfterLanding: number;
+  chainSpeed: number[];
+  chainResetSeconds: number;
+}
+
+export interface FeelVaultLedgeConfig {
+  maxHeight: number;
+  maxApproachDegrees: number;
+  maxLookDegrees: number;
+  pushSpeed: number;
+  preferredOut: number;
+  maxOut: number;
+  landingStep: number;
+  pathStep: number;
+  pathClearance: number;
+  landingMargin: number;
+  minDrop: number;
+  minClosing: number;
+  railMargin: number;
+  landingMaxY: number;
+}
+
+export interface FeelVaultConfig {
+  minHeight: number;
+  maxHeight: number;
+  maxDepth: number;
+  reach: number;
+  minSpeed: number;
+  pushSpeed: number;
+  maxApproachDegrees: number;
+  maxLookDegrees: number;
+  maxFaceDegrees: number;
+  magnetRange: number;
+  magnetSeconds: number;
+  airGraceSeconds: number;
+  directionSearchDegrees: number[];
+  clearance: number;
+  landingDistance: number;
+  minLiftSeconds: number;
+  maxSeconds: number;
+  momentumRetention: number;
+  sweepStep: number;
+  landingHeightTolerance: number;
+  displacementTolerance: number;
+  gunDrop: number;
+  gunTiltDegrees: number;
+  cameraDipDegrees: number;
+  cameraRollDegrees: number;
+  ledge: FeelVaultLedgeConfig;
+}
+
+export interface FeelLookConfig {
+  mouseSensitivity: number;
+  maxPitchDegrees: number;
+  invertY: boolean;
+  recoilFrequency: number;
+  recoilDamping: number;
+  recoilRollFrequency: number;
+  recoilRollDamping: number;
+}
+
+export interface FeelAdsConfig {
+  toggle: boolean;
+  moveSpeedMultiplier: number;
+  sensitivityFollowsZoom: boolean;
+}
+
+export interface FeelSprintFxConfig {
+  blendSpeed: number;
+  fireBlendOutSpeed: number;
+  bobStride: number;
+  walkBobHeight: number;
+  sprintBobHeight: number;
+  sprintBobRollDegrees: number;
+  gunDrop: number;
+  gunRight: number;
+  gunBack: number;
+  gunPitchDegrees: number;
+  gunYawDegrees: number;
+  gunRollDegrees: number;
+  gunBobSide: number;
+  gunBobUp: number;
+  speedLinesOpacity: number;
+}
+
+export interface FeelDeathConfig {
+  cameraSeconds: number;
+  cameraHeight: number;
+  rollRadians: number;
+  endPitch: number;
+  resultsDelay: number;
+}
+
+export interface FeelWeaponSwitchConfig {
+  lowerSeconds: number;
+  dropMeters: number;
+  tiltDegrees: number;
+}
+
+export interface FeelInteractConfig {
+  holdSeconds: number;
+  range: number;
+  maxAngleDegrees: number;
+  facingFreeDistance: number;
+  deniedSeconds: number;
+}
+
+export interface FeelMeleeConfig {
+  lungeEndSpeedKeep: number;
+  entryMomentumKeep: number;
+}
+
+export interface FeelCameraConfig {
+  fov: number;
+  near: number;
+  far: number;
+}
+
+export interface FeelRunIntroConfig {
+  kicker: string;
+  lines: string[];
+}
+
+export interface FeelStragglersConfig {
+  enabled: boolean;
+  threshold: number;
+  delaySeconds: number;
+  pa: FeelPaLineConfig;
+}
+
+export interface FeelTitleScreenConfig {
+  shotSeconds: number;
+  fadeSeconds: number;
+  fov: number;
+}
+
+export interface FeelWallBuyDisplayConfig {
+  width: number;
+  height: number;
+  gunScale: number;
+  standOff: number;
+}
+
+export interface FeelWorldConfig {
+  shutterOpenSeconds: number;
+  wallBuyDisplay: FeelWallBuyDisplayConfig;
+}
+
+export interface FeelInspectKeyframe {
+  t: number;
+  pos?: number[];
+  rot?: number[];
+}
+
+export interface FeelViewmodelKeyframe {
+  t: number;
+  pos: number[];
+  rot: number[];
+}
+
+export interface FeelViewmodelSwayConfig {
+  degreesPerTurnSpeed: number;
+  metersPerTurnSpeed: number;
+  rollDegreesPerTurnSpeed: number;
+  maxDegrees: number;
+  maxMeters: number;
+  maxTurnSpeed: number;
+  smoothing: number;
+  adsMultiplier: number;
+}
+
+export interface FeelViewmodelWalkBobConfig {
+  side: number;
+  up: number;
+  rollDegrees: number;
+  blendSpeed: number;
+  adsMultiplier: number;
+}
+
+export interface FeelViewmodelBreathingConfig {
+  speed: number;
+  up: number;
+  pitchDegrees: number;
+  adsMultiplier: number;
+}
+
+export interface FeelViewmodelLandingConfig {
+  minFallSpeed: number;
+  dipPerSpeed: number;
+  maxDip: number;
+  pitchPerSpeed: number;
+  maxPitchDegrees: number;
+  frequency: number;
+  damping: number;
+  adsMultiplier: number;
+}
+
+export interface FeelViewmodelMeleeConfig {
+  across: FeelViewmodelKeyframe[];
+  back: FeelViewmodelKeyframe[];
+  gunDrop: number;
+  gunTiltDegrees: number;
+}
+
+export interface FeelViewmodelConfig {
+  inspectKeys: FeelInspectKeyframe[];
+  fov: number;
+  reloadBlendOutSeconds: number;
+  dryFireKick: number;
+  sway: FeelViewmodelSwayConfig;
+  walkBob: FeelViewmodelWalkBobConfig;
+  breathing: FeelViewmodelBreathingConfig;
+  landing: FeelViewmodelLandingConfig;
+  melee: FeelViewmodelMeleeConfig;
+}
+
+export interface FeelBodyColorsConfig {
+  skin: number;
+  skinShade: number;
+  shirt: number;
+  shirtTrim: number;
+  shirtStripe: number;
+  uniformGold: number;
+  watchBand: number;
+  watchFace: number;
+  pants: number;
+  pantsShade: number;
+  shoes: number;
+  shoeAccent: number;
+  soles: number;
+  belt: number;
+  buckle: number;
+}
+
+export interface FeelBodyHipHeightConfig {
+  stand: number;
+  crouch: number;
+  slide: number;
+  prone: number;
+}
+
+export interface FeelBodyRunConfig {
+  strideLength: number;
+  plantFraction: number;
+  landingReach: number;
+  pushBack: number;
+  lift: number;
+  lean: number;
+  twist: number;
+  hipRise: number;
+  toeOff: number;
+}
+
+export interface FeelBodyConfig {
+  colors: FeelBodyColorsConfig;
+  hipHeight: FeelBodyHipHeightConfig;
+  proneLegBack: number;
+  proneAnkleHeight: number;
+  hipWidth: number;
+  thighLength: number;
+  shinLength: number;
+  ankleHeight: number;
+  torsoHeight: number;
+  crouchTorsoLean: number;
+  waistWidth: number;
+  waistDepth: number;
+  backOffset: number;
+  feetForward: number;
+  strideLength: number;
+  stepSwing: number;
+  stepLift: number;
+  run: FeelBodyRunConfig;
+  slideFrontFoot: number;
+  slideBackFoot: number;
+  slideSplay: number;
+  airTuck: number;
+  vaultSide: number;
+  vaultFootOut: number;
+  vaultFootForward: number;
+  vaultFootRaise: number;
+  vaultFeetGap: number;
+  blendSpeed: number;
+}
+
+export type FeelBloodMode = 'confetti' | 'red' | 'off';
+
+export interface FeelBloodConfig {
+  mode: FeelBloodMode;
+  colors: number[];
+  countScale: number;
+  poolVariants: number;
+  poolRadius: number;
+  poolShare: number;
+  poolSeconds: number;
+  fadeSeconds: number;
+  poolGrowSeconds: number;
+  maxPools: number;
+}
+
+export interface FeelEffectsConfig {
+  tracerPool: number;
+  maxPelletWallPuffs: number;
+  tracerSeconds: number;
+  tracerWidth: number;
+  maxParticles: number;
+  particleGravity: number;
+  particleLife: number;
+  particleSize: number;
+  splatCount: number;
+  headshotSplatCount: number;
+  splatSpeed: number;
+  puffCount: number;
+  puffSpeed: number;
+  puffColor: number;
+  blood: FeelBloodConfig;
+  hitMarkerSeconds: number;
+  crosshairMinGap: number;
+  lowAmmoThreshold: number;
+}
+
+export interface FeelConfig {
+  simulation: FeelSimulationConfig;
+  player: FeelPlayerConfig;
+  health: FeelHealthConfig;
+  movement: FeelMovementConfig;
+  fall: FeelFallConfig;
+  sprint: FeelSprintConfig;
+  crouch: FeelCrouchConfig;
+  prone: FeelProneConfig;
+  slide: FeelSlideConfig;
+  vault: FeelVaultConfig;
+  look: FeelLookConfig;
+  ads: FeelAdsConfig;
+  sprintFx: FeelSprintFxConfig;
+  death: FeelDeathConfig;
+  weaponSwitch: FeelWeaponSwitchConfig;
+  interact: FeelInteractConfig;
+  melee: FeelMeleeConfig;
+  camera: FeelCameraConfig;
+  runIntro: FeelRunIntroConfig;
+  stragglers: FeelStragglersConfig;
+  titleScreen: FeelTitleScreenConfig;
+  world: FeelWorldConfig;
+  viewmodel: FeelViewmodelConfig;
+  body: FeelBodyConfig;
+  effects: FeelEffectsConfig;
+}
+
+export const feel: FeelConfig = {
   simulation: {
     tickRate: 60, // fixed game-logic updates per second (same on 60Hz and 144Hz screens)
     maxFrameTime: 0.25, // seconds; caps huge frame gaps (e.g. after switching tabs)
@@ -184,7 +635,7 @@ export const feel = {
 
   ads: {
     toggle: false, // accessibility setting: press once to zoom; press again or sprint to lower
-    // (the aim button itself is in config/controls.js -> bindings.aim)
+    // (the aim button itself is in config/controls.ts -> bindings.aim)
     moveSpeedMultiplier: 0.75, // walking speed while fully aimed (goes into the stats object)
     sensitivityFollowsZoom: true, // mouse turns slower when zoomed in, so aim feels the same
   },
@@ -226,7 +677,7 @@ export const feel = {
     tiltDegrees: 35, // muzzle tips down as it drops
   },
 
-  // Buying things (doors, wall buys): hold the interact button (config/controls.js -> bindings.interact).
+  // Buying things (doors, wall buys): hold the interact button (config/controls.ts -> bindings.interact).
   interact: {
     holdSeconds: 0.25, // hold this long to buy
     range: 2.5, // meters from the thing's interaction point
@@ -236,7 +687,7 @@ export const feel = {
   },
 
   melee: {
-    // (the melee button is in config/controls.js -> bindings.melee)
+    // (the melee button is in config/controls.ts -> bindings.melee)
     lungeEndSpeedKeep: 0.3, // fraction of lunge speed kept when it ends (so you don't skate past)
     entryMomentumKeep: 0.85, // moving into melee carries some speed out of the lunge
   },

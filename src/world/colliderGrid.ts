@@ -1,6 +1,6 @@
 // =============================================================================
 // COLLIDER GRID (performance): the boxes near a point, without reading the whole collider list.
-// world/collision.js used to test every box (about 670 in the mall) for every body, several times a tick: a third of a
+// world/collision.ts used to test every box (about 670 in the mall) for every body, several times a tick: a third of a
 // late round's tick. The list is sorted once into a grid on the ground plane; each cell lists, IN THE LIST'S OWN ORDER,
 // every box whose footprint comes within `reach` of the cell, so one cell's list holds every box a body in that cell could
 // touch. Reading that list gives exactly the result of reading them all (the boxes left out are too far to matter, and the
@@ -11,20 +11,106 @@
 //   indexAfter(cell.order, n)                       where to carry on in a cell's list after list index n
 //   checkColliderGrid(colliders)                    once a tick (game/createGame.js): a box moved without being marked?
 //
-// WHEN IT IS REBUILT: when the list's length or version changes (world/collision.js markCollidersChanged: a shutter opening,
+// WHEN IT IS REBUILT: when the list's length or version changes (world/collision.ts markCollidersChanged: a shutter opening,
 // a barrier). A box that is moved in place without a mark is caught by checkColliderGrid at the next tick, which compares
 // every box with what the grid was built from. `colliders.noGrid = true` switches it off for that list (the tests' reference).
 // Numbers: config/performance.js collisionGrid.
 // =============================================================================
 
+import type * as THREE from 'three';
+import type { ColliderList, VaultCollider } from '../player/vault.ts';
 import { perf } from '../config/performance.js';
 
-const EPS = 1e-6;
-const same = (a, b) => a === b || (a !== a && b !== b); // (NaN counts as unchanged NaN)
+export type { ColliderList, VaultCollider };
 
-function build(colliders) {
+/** A spatial-grid cell: the colliders overlapping it (in list order) and the reach around it. */
+export interface ColliderCell {
+  boxes: VaultCollider[];
+  order: number[];
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+/** The state kept from the last asks, so a list is only sorted once it has been queried often enough. */
+export interface GridQueryState {
+  count: number;
+  version: number;
+  times: number;
+}
+
+/** A usable grid: the collider boxes sorted into ground-plane cells. */
+export interface ColliderGrid {
+  count: number;
+  version: number;
+  snapshot: Float64Array;
+  usable: true;
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+  cols: number;
+  rows: number;
+  cellSize: number;
+  cells: ColliderCell[];
+  stamp: Uint32Array;
+  stampGen: number;
+}
+
+/** A grid that could not be built (the list is read whole instead). */
+export interface DisabledColliderGrid {
+  count: number;
+  version: number;
+  snapshot: Float64Array;
+  usable: false;
+}
+
+export type StoredColliderGrid = ColliderGrid | DisabledColliderGrid;
+
+/** The shared collider list plus the grid state and opt-out flag used by this module. */
+export interface GridColliderList extends ColliderList {
+  noGrid?: boolean;
+  grid?: StoredColliderGrid | null;
+  gridAsked?: GridQueryState;
+  gridStale?: number;
+}
+
+/** Optional filters for raycastColliders. */
+export interface RaycastOptions {
+  ignoreShots?: boolean;
+  skipContainingOrigin?: boolean;
+  anyHit?: boolean;
+}
+
+/** The nearest hit result from raycastColliders (a point is written to outPoint when supplied). */
+export interface ColliderRaycastHit {
+  box: VaultCollider;
+  distance: number;
+  point: THREE.Vector3 | null;
+}
+
+/** The first blocker result from raycastColliders with anyHit: true. */
+export interface ColliderRaycastAnyHit {
+  box: VaultCollider;
+  distance: number;
+}
+
+export type ColliderRaycastResult = ColliderRaycastHit | ColliderRaycastAnyHit;
+
+interface MutablePoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+const EPS = 1e-6;
+const same = (a: number, b: number): boolean => a === b || (a !== a && b !== b); // (NaN counts as unchanged NaN)
+
+function build(colliders: GridColliderList): StoredColliderGrid {
   const { cellSize, reach, maxCells } = perf.collisionGrid;
   const count = colliders.length;
+  const version = colliders.version ?? 0;
   const snapshot = new Float64Array(count * 6);
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (let i = 0; i < count; i++) {
@@ -36,12 +122,12 @@ function build(colliders) {
     if (min.z < minZ) minZ = min.z;
     if (max.z > maxZ) maxZ = max.z;
   }
-  const grid = { count, version: colliders.version ?? 0, snapshot, usable: false };
+  const grid: DisabledColliderGrid = { count, version, snapshot, usable: false };
   minX -= reach; minZ -= reach; maxX += reach; maxZ += reach;
   const cols = Math.ceil((maxX - minX) / cellSize), rows = Math.ceil((maxZ - minZ) / cellSize);
   if (!(cols >= 1 && rows >= 1 && cols * rows <= maxCells)) return grid; // (nothing to sort, or spread too wide: read the list whole)
 
-  const cells = new Array(cols * rows);
+  const cells: ColliderCell[] = new Array(cols * rows);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x0 = minX + c * cellSize, z0 = minZ + r * cellSize;
@@ -49,7 +135,7 @@ function build(colliders) {
       cells[r * cols + c] = { boxes: [], order: [], x0: x0 - reach, x1: x0 + cellSize + reach, z0: z0 - reach, z1: z0 + cellSize + reach };
     }
   }
-  const clamp = (v, hi) => Math.max(0, Math.min(hi, v));
+  const clamp = (v: number, hi: number): number => Math.max(0, Math.min(hi, v));
   for (let i = 0; i < count; i++) {
     const { min, max } = colliders[i];
     if (!(min.x <= max.x && min.z <= max.z)) continue;
@@ -65,7 +151,10 @@ function build(colliders) {
       }
     }
   }
-  return Object.assign(grid, {
+  return {
+    count,
+    version,
+    snapshot,
     usable: true,
     minX,
     minZ,
@@ -77,11 +166,11 @@ function build(colliders) {
     cells,
     stamp: new Uint32Array(count),
     stampGen: 0,
-  });
+  };
 }
 
 /** The grid for this list, built or rebuilt if the list changed; null while the list is read whole. */
-function gridOf(colliders) {
+function gridOf(colliders: GridColliderList): ColliderGrid | null {
   const cfg = perf.collisionGrid;
   if (colliders.noGrid || colliders.length < cfg.minBoxes) return null;
   const version = colliders.version ?? 0;
@@ -94,15 +183,16 @@ function gridOf(colliders) {
     return null;
   }
   if (++asked.times < cfg.buildAfterQueries) return null;
-  colliders.grid = build(colliders);
-  return colliders.grid.usable ? colliders.grid : null;
+  const built = build(colliders);
+  colliders.grid = built;
+  return built.usable ? built : null;
 }
 
 /**
  * The cell whose list holds every box a body of `radius` at (x, z) can touch: { boxes, order } (order[i] = boxes[i]'s
  * index in the full list), or null when the whole list has to be read (no grid, off the grid, a body wider than `reach`).
  */
-export function cellFor(colliders, x, z, radius) {
+export function cellFor(colliders: GridColliderList, x: number, z: number, radius: number): ColliderCell | null {
   const grid = gridOf(colliders);
   if (!grid) return null;
   const c = Math.floor((x - grid.minX) / grid.cellSize), r = Math.floor((z - grid.minZ) / grid.cellSize);
@@ -112,12 +202,12 @@ export function cellFor(colliders, x, z, radius) {
 }
 
 /** Is this cell's list still complete for a body of `radius` at (x, z)? */
-export function covers(cell, x, z, radius) {
+export function covers(cell: ColliderCell, x: number, z: number, radius: number): boolean {
   return x - radius >= cell.x0 && x + radius <= cell.x1 && z - radius >= cell.z0 && z + radius <= cell.z1;
 }
 
 /** The position in a cell's `order` of the first box that comes after list index `n`. */
-export function indexAfter(order, n) {
+export function indexAfter(order: readonly number[], n: number): number {
   let i = 0;
   while (i < order.length && order[i] <= n) i++;
   return i;
@@ -127,15 +217,15 @@ export function indexAfter(order, n) {
  * The boxes whose XZ footprint can cover point (x, z), in collider list order.
  * Falls back to the full collider list when no grid is active or (x, z) is outside the grid.
  */
-export function boxesAtXZ(colliders, x, z) {
+export function boxesAtXZ(colliders: GridColliderList, x: number, z: number): VaultCollider[] {
   const cell = cellFor(colliders, x, z, 0);
   return cell ? cell.boxes : colliders;
 }
 
-const rayScratch = { x: 0, y: 0, z: 0 };
+const rayScratch: MutablePoint = { x: 0, y: 0, z: 0 };
 
 // Exact ray-AABB intersection matching THREE.Ray.intersectBox, returning t >= 0 (or -1 if missed) without allocations.
-function intersectRayBox(ox, oy, oz, dx, dy, dz, box, outPoint) {
+function intersectRayBox(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, box: VaultCollider, outPoint: MutablePoint | null): number {
   let tmin, tmax, tymin, tymax, tzmin, tzmax;
   const invx = 1 / dx;
   if (invx >= 0) {
@@ -183,16 +273,37 @@ function intersectRayBox(ox, oy, oz, dx, dy, dz, box, outPoint) {
  * collider list order), or `null` if nothing is hit within `maxDist`.
  * With `anyHit: true`, returns `{ box, distance }` on the first blocker strictly closer than `maxDist`.
  */
-export function raycastColliders(colliders, ray, maxDist, outPoint = null, {
+export function raycastColliders(
+  colliders: GridColliderList,
+  ray: THREE.Ray,
+  maxDist: number,
+  outPoint: THREE.Vector3 | null,
+  options: RaycastOptions & { anyHit: true },
+): ColliderRaycastAnyHit | null;
+export function raycastColliders(
+  colliders: GridColliderList,
+  ray: THREE.Ray,
+  maxDist: number,
+  outPoint?: THREE.Vector3 | null,
+  options?: RaycastOptions & { anyHit?: false },
+): ColliderRaycastHit | null;
+export function raycastColliders(
+  colliders: GridColliderList,
+  ray: THREE.Ray,
+  maxDist: number,
+  outPoint?: THREE.Vector3 | null,
+  options?: RaycastOptions,
+): ColliderRaycastResult | null;
+export function raycastColliders(colliders: GridColliderList, ray: THREE.Ray, maxDist: number, outPoint: THREE.Vector3 | null = null, {
   ignoreShots = false,
   skipContainingOrigin = true,
   anyHit = false,
-} = {}) {
+}: RaycastOptions = {}): ColliderRaycastResult | null {
   const ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z;
   const dx = ray.direction.x, dy = ray.direction.y, dz = ray.direction.z;
   const grid = gridOf(colliders);
   if (!grid) {
-    let bestBox = null;
+    let bestBox: VaultCollider | null = null;
     let bestDist = maxDist;
     for (let i = 0; i < colliders.length; i++) {
       const box = colliders[i];
@@ -256,7 +367,7 @@ export function raycastColliders(colliders, ray, maxDist, outPoint = null, {
   let tMaxX = dx !== 0 ? ((grid.minX + (c + (dx > 0 ? 1 : 0)) * cs) - ox) / dx : Infinity;
   let tMaxZ = dz !== 0 ? ((grid.minZ + (r + (dz > 0 ? 1 : 0)) * cs) - oz) / dz : Infinity;
 
-  let bestBox = null;
+  let bestBox: VaultCollider | null = null;
   let bestDist = maxDist;
   let bestOrder = Infinity;
   let tCurrent = tStart;
@@ -307,7 +418,7 @@ export function raycastColliders(colliders, ray, maxDist, outPoint = null, {
  * Once a tick: has a box been moved in place since the grid was built (nothing does today; the rule is add / remove and
  * markCollidersChanged)? Then the grid is dropped and built again. Returns true if it was stale.
  */
-export function checkColliderGrid(colliders) {
+export function checkColliderGrid(colliders: GridColliderList): boolean {
   const grid = colliders.grid;
   if (!grid || grid.count !== colliders.length) return false; // (none yet, or the length check will rebuild it anyway)
   const s = grid.snapshot;

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { weapons } from '../src/config/weapons.ts';
-import { upgrades } from '../src/config/upgrades.js';
+import { upgrades } from '../src/config/upgrades.ts';
 import { gunStyle } from '../src/config/gunStyle.js';
 import { workshopRitual } from '../src/config/workshop.js';
 import { buildWeaponModel } from '../src/weapons/models/index.js';

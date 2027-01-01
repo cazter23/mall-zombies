@@ -2,7 +2,7 @@
 // SCREENS: the menus around a run (plain DOM over the canvas).
 //   'title'    the main menu: logo + Play / Statistics / Settings / Controls over a live 3D flyover of the mall
 //              (main.js renders it with ui/titleCamera.js while this screen is up)
-//   'runMode' Directed / Classic choice over the title flyover (config/closingTime.js modes). The remembered mode is focused
+//   'runMode' Directed / Classic choice over the title flyover (config/closingTime.ts modes). The remembered mode is focused
 //              (setRunMode). A mode button emits 'startRun' and the chooser STAYS UP until play really starts: `startRequested`
 //              is true from that press until the next show() (ui/runStart.js). Its third choice, Extra Modes, opens:
 //   'arenaMode' the arenas (config/arenas.js): one button each with its line and best round (setArenaBests); an arena button
@@ -36,7 +36,7 @@ import { economy } from '../config/economy.ts';
 import { gunSkin, locker as lockerCfg } from '../config/skins.js';
 import { challengeBoard as boardCfg } from '../config/challengeBoard.js';
 import { guide as guideCfg } from '../config/guide.js';
-import { closingTime } from '../config/closingTime.js';
+import { closingTime } from '../config/closingTime.ts';
 import { arenas, arenaById } from '../config/arenas.js';
 import { bossRush } from '../config/bossRush.ts';
 import { receiptArtHtml, returnSlipHtml, bossRushReceiptArtHtml, bossRushSlipHtml, overtimeCouponHtml } from './receiptArt.js';
@@ -582,7 +582,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       return `<li><span>${done ? '✓' : '□'} ${duty}${progress}</span><small>${key}</small></li>`;
     }).join('');
     pauseOutfit.hidden = fresh;
-    // Save & quit (game/saveGame.js): hidden on a fresh shift; greyed out, with the reason, when it can't save now.
+    // Save & quit (game/saveGame.ts): hidden on a fresh shift; greyed out, with the reason, when it can't save now.
     saveQuitButton.hidden = fresh || !canSave;
     saveNote.hidden = saveQuitButton.hidden;
     saveQuitButton.disabled = !canSave?.ok;
@@ -849,6 +849,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     },
 
     // Boss Rush record shown under the Boss Rush button on the chooser.
+    /** @param {unknown} [record] */
     setBossRushBest(record = null) {
       if (!bossRushBestNode) return;
       if (record?.fastestClear != null) {
@@ -864,7 +865,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       }
     },
 
-    // The best round filed in each arena (game/careerStats.js snapshot().arenas: { [id]: { best } }, or { [id]: round }): shown
+    // The best round filed in each arena (game/careerStats.ts snapshot().arenas: { [id]: { best } }, or { [id]: round }): shown
     // under each arena's line.
     setArenaBests(bests = {}) {
       for (const node of arenaMode.querySelectorAll('[data-arena-best]')) {
@@ -879,9 +880,9 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       for (const fade of fades) fade.style.opacity = String(opacity);
     },
 
-    // Save & Quit's slot on the title (game/saveGame.js peek()): { round } shows "Continue · Round N" and makes Play ask
+    // Save & Quit's slot on the title (game/saveGame.ts peek()): { round } shows "Continue · Round N" and makes Play ask
     // twice (it discards the save); null hides it.
-    /** A line under the title's menu (the save slot's notice: game/saveGame.js takeNotice); null hides it. */
+    /** A line under the title's menu (the save slot's notice: game/saveGame.ts takeNotice); null hides it. */
     setTitleNote(text) {
       titleNote.hidden = !text;
       titleNote.textContent = text ?? '';

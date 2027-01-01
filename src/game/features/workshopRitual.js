@@ -25,7 +25,7 @@ import { weapons } from '../../config/weapons.ts';
 import { workshopRitual as cfg, workshopStuffings, workshopHearts, heartBlockReason, workshopNames, todayCount, buildOf, comboName, qualityFor, nextQualityFor, stageFor, paLine } from '../../config/workshop.js';
 import * as THREE from 'three';
 import { createOrderForm } from './workshopOrderForm.js';
-import { gunBusyReason } from '../interactions.js';
+import { gunBusyReason } from '../interactions.ts';
 
 const asLoaner = (def, name) => ({ ...def, name, loaner: true }); // (loaner: the gun model shows the security tag)
 const scratch = new THREE.Vector3();
@@ -329,7 +329,7 @@ export function createWorkshopRitual({ bench, map, gun, pricing, interactions, e
       }
     },
 
-    // Save & Quit (game/saveGame.js): an order in progress (its gun is saved as the gun away, game/playerGun.ts), the form's
+    // Save & Quit (game/saveGame.ts): an order in progress (its gun is saved as the gun away, game/playerGun.ts), the form's
     // last pick, today's bins and the names already given. Stage and quality are config objects: saved by what decides them.
     serialize() {
       return {

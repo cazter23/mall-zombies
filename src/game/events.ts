@@ -186,7 +186,7 @@
 //                                                        stands (config/skins.js `track` words it), failed = it was just lost (the
 //                                                        challenge tracker strikes it through); the next attempt reports failed false
 //   'runReset'    {}                                     after Play again reset everything
-//   'runSaved'    { round }                              Save & Quit wrote the slot (game/saveGame.js); the run ends next (main.js)
+//   'runSaved'    { round }                              Save & Quit wrote the slot (game/saveGame.ts); the run ends next (main.js)
 //   'runLoaded'   { round }                              a save was loaded: the run resumes at that round's break (horror relights, the PA welcomes you back)
 // =============================================================================
 
@@ -206,7 +206,8 @@ export interface PaAnnouncement {
   ifQuiet?: boolean;
   keep?: boolean;
   flavor?: boolean;
-  [key: string]: unknown;
+  replace?: boolean;
+  archiveOnly?: boolean;
 }
 
 /** Structural shape for a shootable / zombie actor passed in event payloads (until zombie.js is migrated). */
@@ -216,13 +217,18 @@ export interface ZombieLike {
   health?: number;
   maxHealth?: number;
   noRewards?: boolean;
+  model?: { root: THREE.Object3D };
   type?: {
-    id: string;
+    id?: string;
+    name?: string;
+    title?: string;
     variant?: string;
     boss?: boolean;
+    eldritch?: boolean;
+    height?: number;
     guaranteedDrop?: boolean;
     reward?: string;
-  };
+  } | null;
 }
 
 /** Structural shape for a map door / barrier passed in door-opening events. */
@@ -265,12 +271,11 @@ export interface ShotHit {
   distance?: number;
   killed?: boolean;
   interrupted?: boolean;
-  [key: string]: unknown;
 }
 
 export interface ShotEvent {
-  weaponId: string;
-  magazineLeft: number;
+  weaponId?: string;
+  magazineLeft?: number;
   origin?: THREE.Vector3;
   end?: THREE.Vector3;
   endNormal?: THREE.Vector3 | null;
@@ -280,11 +285,10 @@ export interface ShotEvent {
   target?: ZombieLike | null;
   part?: string | null;
   hits: ShotHit[];
-  worldHit?: boolean;
+  worldHit?: boolean | object | null;
   cone?: boolean;
   projectile?: boolean;
   blast?: boolean;
-  [key: string]: unknown;
 }
 
 export interface ProjectileImpactEvent {
@@ -413,7 +417,7 @@ export interface GunBlastEvent {
 export interface ArmourHitEvent {
   absorbed: number;
   layers: number;
-  popped: boolean;
+  popped: number | boolean;
 }
 
 export interface KioskStockEvent {

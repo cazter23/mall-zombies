@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createBeacon } from './beacon.js';
-import { powerUps as config } from '../config/powerUps.js';
+import { powerUps as config } from '../config/powerUps.ts';
 import { bossVouchers } from '../config/bosses.ts';
-import { rampHeightAt } from '../world/collision.js';
+import { rampHeightAt } from '../world/collision.ts';
 
 const _euler = new THREE.Euler();
 const _quat = new THREE.Quaternion();
