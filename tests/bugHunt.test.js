@@ -26,7 +26,7 @@ import { createRungUpView } from '../src/fx/rungUpView.js';
 import { createLootView } from '../src/fx/lootView.js';
 import { createScanLine } from '../src/fx/scanLine.js';
 import { createSaleTagView } from '../src/fx/saleTagView.js';
-import { createBenchForm } from '../src/maps/testRange/benchForm.js';
+import { createBenchForm } from '../src/maps/testRange/benchForm.ts';
 import { createEvents } from '../src/game/events.ts';
 
 // A real game with the rounds held still (no zombies of its own) and the hallway bought.

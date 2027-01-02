@@ -251,7 +251,7 @@ test('one nail through three weak zombies: three kill payouts; one blast through
 });
 
 test('shooting a practice dummy (test range) pays nothing, but still counts as a hit', async () => {
-  const { buildTestRange } = await import('../src/maps/testRange/testRange.js');
+  const { buildTestRange } = await import('../src/maps/testRange/testRange.ts');
   const t = headlessGame({ buildTestRange });
   const { g } = t;
   t.tick(1); g.zombies.clear(); g.rounds.update = () => {};

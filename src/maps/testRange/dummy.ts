@@ -8,6 +8,40 @@
 
 import * as THREE from 'three';
 import { debug } from '../../config/debug.ts';
+import type { ColliderList, VaultCollider } from '../../world/collision.ts';
+import type { ShootableTarget, TargetHitbox, TargetHitInput, TargetHitResult } from '../../weapons/hitscan.ts';
+import type { HitPart } from '../../weapons/gunStats.ts';
+
+export interface DummyHitInfo {
+  damage: number;
+  part: HitPart;
+  distance: number | null;
+  weaponId: string | null;
+  killed: boolean;
+}
+
+export interface Dummy extends ShootableTarget {
+  readonly hitboxes: TargetHitbox[];
+  readonly splatColors: number[];
+  readonly isAlive: boolean;
+  readonly health: number;
+  readonly maxHealth: number;
+  readonly round: number;
+  setRound(nextRound: number, nextHealth: number): void;
+  takeHit(hit: TargetHitInput): TargetHitResult;
+  update(dt: number): void;
+}
+
+export interface DummyOptions {
+  parent: THREE.Object3D;
+  colliders: ColliderList;
+  position: THREE.Vector3;
+  health: number;
+  round?: number;
+  onHit?: ((info: DummyHitInfo, dummy: Dummy) => void) | null;
+}
+
+type DummyState = 'up' | 'falling' | 'down' | 'rising';
 
 const COLORS = {
   skin: 0xeadcc6, // mannequin beige
@@ -32,8 +66,8 @@ const SHAPE = {
 };
 
 // round: the round it stands in for (a gun with round scaling reads it: weapons/gunStats.ts); onHit(info, dummy): every hit it takes,
-// { damage, part, distance, weaponId, killed } (the shooting gallery's readout: maps/testRange/gallery.js).
-export function createDummy({ parent, colliders, position, health, round = 1, onHit = null }) {
+// { damage, part, distance, weaponId, killed } (the shooting gallery's readout: maps/testRange/gallery.ts).
+export function createDummy({ parent, colliders, position, health, round = 1, onHit = null }: DummyOptions): Dummy {
   const d = debug.dummies;
 
   // The pivot sits at the feet so the dummy tips over around its base.
@@ -44,7 +78,7 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
   const skin = new THREE.MeshStandardMaterial({ color: COLORS.skin, roughness: 0.7, flatShading: true });
   const standMat = new THREE.MeshStandardMaterial({ color: COLORS.stand, roughness: 0.8, flatShading: true });
 
-  function part(geometry, material, y) {
+  function part(geometry: THREE.BufferGeometry, material: THREE.Material, y: number): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.y = y;
     pivot.add(mesh);
@@ -62,7 +96,7 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
   const halfBodyW = S.torso.w / 2;
   const halfBodyD = S.torso.d / 2;
   const half = S.head.size / 2;
-  const hitboxes = [
+  const hitboxes: TargetHitbox[] = [
     {
       part: 'head',
       box: new THREE.Box3(
@@ -80,7 +114,7 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
   ];
 
   // Stops the player walking through it, but doesn't stop bullets (the hitboxes handle those).
-  const blocker = hitboxes[1].box.clone();
+  const blocker: VaultCollider = hitboxes[1].box.clone();
   blocker.min.y = p.y;
   blocker.ignoreShots = true;
   colliders.push(blocker);
@@ -95,7 +129,7 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
   barFill.renderOrder = 1;
   pivot.add(barFill);
 
-  function setBar(fraction) {
+  function setBar(fraction: number): void {
     barFill.visible = fraction > 0;
     if (fraction <= 0) return;
     // Anchor the fill to the bar's left edge: a sprite's `center` is where its position sits.
@@ -105,7 +139,7 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
 
   // --- State -------------------------------------------------------------------
   let hp = health;
-  let state = 'up'; // 'up' | 'falling' | 'down' | 'rising'
+  let state: DummyState = 'up'; // 'up' | 'falling' | 'down' | 'rising'
   let timer = 0;
   let flash = 0;
   setBar(1);
@@ -114,20 +148,20 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
     hitboxes,
     splatColors: SPLAT_COLORS,
 
-    get isAlive() {
+    get isAlive(): boolean {
       return state === 'up';
     },
-    get health() {
+    get health(): number {
       return hp;
     },
-    get maxHealth() {
+    get maxHealth(): number {
       return health;
     },
-    get round() {
+    get round(): number {
       return round;
     },
     /** Stand in for another round: this health, back up and full at once. */
-    setRound(nextRound, nextHealth) {
+    setRound(nextRound: number, nextHealth: number): void {
       round = nextRound;
       health = nextHealth;
       hp = health;
@@ -136,8 +170,7 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
       setBar(1);
     },
 
-    /** @param {{ damage: number; part?: string; distance?: number | null; weaponId?: string | null }} hit */
-    takeHit({ damage, part = 'body', distance = null, weaponId = null }) {
+    takeHit({ damage, part = 'body', distance = null, weaponId = null }: TargetHitInput): TargetHitResult {
       if (state !== 'up') return { killed: false };
       hp = Math.max(0, hp - damage);
       flash = S.flashSeconds;
@@ -151,7 +184,7 @@ export function createDummy({ parent, colliders, position, health, round = 1, on
     },
 
     // Fixed-tick update: hit flash, tipping over, waiting, standing back up.
-    update(dt) {
+    update(dt: number): void {
       flash = Math.max(0, flash - dt);
       skin.emissive.setScalar(flash > 0 ? 0.6 : 0);
 

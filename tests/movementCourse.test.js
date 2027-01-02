@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
-import { buildTestRange } from '../src/maps/testRange/testRange.js';
+import { buildTestRange } from '../src/maps/testRange/testRange.ts';
 import { feel } from '../src/config/feel.ts';
 
 const R = feel.player.radius;

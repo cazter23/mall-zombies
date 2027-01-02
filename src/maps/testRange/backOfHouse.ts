@@ -25,17 +25,34 @@ export const BACK_OF_HOUSE = {
   stripeHeight: 0.14, // the yellow safety stripe at the foot of the walls
 };
 
-let blockTexture = null;
+export interface BackOfHouseRect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+export interface DressInteriorOptions {
+  group: THREE.Group;
+  rooms: BackOfHouseRect[];
+  stripes?: BackOfHouseRect[];
+  cones?: [number, number][];
+  pallets?: ([number, number] | [number, number, number])[];
+  cx: number;
+  cz: number;
+}
+
+let blockTexture: THREE.CanvasTexture | null = null;
 
 /** The concrete-block canvas: one metre of wall. Made once, shared. */
-function makeBlockTexture() {
+function makeBlockTexture(): THREE.CanvasTexture {
   if (blockTexture) return blockTexture;
   const C = BACK_OF_HOUSE.colors;
   const px = 256; // pixels per metre
   const canvas = document.createElement('canvas');
   canvas.width = px;
   canvas.height = px;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const rand = seededRandom(19);
   const bw = BACK_OF_HOUSE.block.width * px;
   const bh = BACK_OF_HOUSE.block.height * px;
@@ -57,15 +74,15 @@ function makeBlockTexture() {
   return blockTexture;
 }
 
-export function blockWallMaterial() {
+export function blockWallMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ map: makeBlockTexture(), roughness: 0.9 });
 }
 
 /** Rescale a BoxGeometry mesh's UVs so 1 unit of texture = 1 metre on every face (faces: +x, -x, +y, -y, +z, -z; 4 vertices each). */
-export function worldUVs(mesh) {
+export function worldUVs<T extends THREE.Mesh<THREE.BoxGeometry>>(mesh: T): T {
   const geometry = mesh.geometry;
   const { width: w, height: h, depth: d } = geometry.parameters;
-  const sizes = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  const sizes: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   const uv = geometry.attributes.uv;
   for (let face = 0; face < 6; face++) {
     const [su, sv] = sizes[face];
@@ -75,17 +92,17 @@ export function worldUVs(mesh) {
   return mesh;
 }
 
-export function dressInterior({ group, rooms, stripes = [], cones = [], pallets = [], cx, cz }) {
+export function dressInterior({ group, rooms, stripes = [], cones = [], pallets = [], cx, cz }: DressInteriorOptions): THREE.Group {
   const B = BACK_OF_HOUSE;
   const C = B.colors;
   const root = new THREE.Group();
   root.name = 'staffTrainingCenter';
   group.add(root);
-  const add = (mesh, name) => { mesh.name = name; root.add(mesh); return mesh; };
+  const add = <T extends THREE.Object3D>(mesh: T, name: string): T => { mesh.name = name; root.add(mesh); return mesh; };
 
   // The ceiling: one slab over every room, and the fluorescent strips under it (one instanced draw).
   const ceiling = new THREE.MeshStandardMaterial({ color: C.ceiling, roughness: 1 });
-  const stripSpots = [];
+  const stripSpots: [number, number][] = [];
   for (const r of rooms) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(r.x1 - r.x0, 0.2, r.z1 - r.z0), ceiling);
     slab.position.set(cx + (r.x0 + r.x1) / 2, B.ceilingHeight + 0.1, cz + (r.z0 + r.z1) / 2);

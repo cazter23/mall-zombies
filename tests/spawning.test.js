@@ -7,7 +7,7 @@ import { zombieCrowd, zombieFailsafe, zombieSpawn, zombieTypes } from '../src/co
 import { economy, zombieCountForRound } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.ts';
 import { buildMall } from '../src/maps/mall/mall.js';
-import { buildTestRange } from '../src/maps/testRange/testRange.js';
+import { buildTestRange } from '../src/maps/testRange/testRange.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 const marker = (x, cost = x, zone = 'open') => ({

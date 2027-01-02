@@ -25,7 +25,7 @@ import { Input } from './core/input.ts';
 import { createGamepad } from './core/gamepad.ts';
 import { createHaptics } from './core/haptics.ts';
 import { promptDevice as devicePrompted, buttonLabel as labelOf, setPromptDevice } from './ui/glyphs.ts';
-import { buildTestRange } from './maps/testRange/testRange.js';
+import { buildTestRange } from './maps/testRange/testRange.ts';
 import { createHud } from './ui/hud.ts';
 import type { HudController } from './ui/hud.ts';
 import { createMinimap } from './ui/minimap.ts';

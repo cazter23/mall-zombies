@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { buildTestRange } from '../src/maps/testRange/testRange.js';
+import { buildTestRange } from '../src/maps/testRange/testRange.ts';
 import { debug } from '../src/config/debug.ts';
 import { feel } from '../src/config/feel.ts';
 import { weapons } from '../src/config/weapons.ts';

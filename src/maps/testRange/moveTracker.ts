@@ -12,30 +12,91 @@
 //   tracker.update(dt) / tracker.view
 // =============================================================================
 
-const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+import type * as THREE from 'three';
+import type {
+  MovementAirView,
+  MovementFallView,
+  MovementReadoutView,
+  MovementSlideView,
+  MovementVaultView,
+} from '../../ui/movementReadout.ts';
 
-export function createMoveTracker() {
-  let player = null;
+interface TrackedFall {
+  drop: number;
+  damage: number;
+}
+
+export interface MoveTrackerPlayer {
+  position: THREE.Vector3;
+  velocity: { x: number; z: number };
+  grounded: boolean;
+  stance: string;
+  vault?: { active: boolean } | null;
+  onFall?: ((fall: TrackedFall) => void) | null;
+}
+
+interface SpeedSample {
+  t: number;
+  speed: number;
+}
+
+interface ActiveAir {
+  from: THREE.Vector3;
+  peak: number;
+}
+
+interface ActiveSlide {
+  from: THREE.Vector3;
+  t: number;
+}
+
+interface ActiveVault {
+  from: THREE.Vector3;
+}
+
+interface TimedAir extends MovementAirView {
+  at: number;
+}
+
+interface TimedFall extends MovementFallView {
+  at: number;
+}
+
+export interface MoveTracker {
+  readonly view: MovementReadoutView | null;
+  connect(target: MoveTrackerPlayer): void;
+  update(dt: number): void;
+}
+
+const flat = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+export function createMoveTracker(): MoveTracker {
+  let player: MoveTrackerPlayer | null = null;
   let time = 0;
-  let speeds = []; // [{ t, speed }] over the last second
-  let air = null; // the stretch in the air under way: { from, peak }
-  let slide = null; // the slide under way: { from, t }
-  let vault = null; // the vault under way: { from }
+  let speeds: SpeedSample[] = []; // [{ t, speed }] over the last second
+  let air: ActiveAir | null = null; // the stretch in the air under way: { from, peak }
+  let slide: ActiveSlide | null = null; // the slide under way: { from, t }
+  let vault: ActiveVault | null = null; // the vault under way: { from }
   let wasGrounded = true;
   let groundY = 0; // the floor last stood on (a drop counts from there, not from a jump's rise before a climb)
-  const last = { air: null, fall: null, slide: null, vault: null };
+  const last: {
+    air: TimedAir | null;
+    fall: TimedFall | null;
+    slide: MovementSlideView | null;
+    vault: MovementVaultView | null;
+  } = { air: null, fall: null, slide: null, vault: null };
 
   return {
-    connect(target) {
+    connect(target: MoveTrackerPlayer): void {
       player = target;
       const before = player.onFall;
-      player.onFall = (fall) => {
+      player.onFall = (fall: TrackedFall): void => {
         last.fall = { drop: fall.drop, damage: fall.damage, at: time };
         before?.(fall);
       };
     },
 
-    update(dt) {
+    update(dt: number): void {
       if (!player) return;
       time += dt;
       const p = player.position;
@@ -67,7 +128,7 @@ export function createMoveTracker() {
     },
 
     /** What ui/movementReadout.ts draws. */
-    get view() {
+    get view(): MovementReadoutView | null {
       if (!player) return null;
       return {
         speed: speeds.at(-1)?.speed ?? 0,

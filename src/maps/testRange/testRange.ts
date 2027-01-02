@@ -22,15 +22,56 @@
 
 import * as THREE from 'three';
 import { makeTileTexture, makeSignTexture } from '../../world/textures.ts';
-import { createDummy } from './dummy.js';
-import { createGallery } from './gallery.js';
-import { createArmory } from './armory.js';
-import { createPen } from './pen.js';
-import { buildMovementCourse } from './movementCourse.js';
-import { createMoveTracker } from './moveTracker.js';
-import { BACK_OF_HOUSE, blockWallMaterial, worldUVs, dressInterior } from './backOfHouse.js';
+import { createDummy } from './dummy.ts';
+import type { Dummy } from './dummy.ts';
+import { createGallery } from './gallery.ts';
+import type { Gallery, GalleryEvents, GalleryGun, GalleryInteractions, GalleryPlayer } from './gallery.ts';
+import { createArmory } from './armory.ts';
+import type { ArmoryContext, ArmoryEquipment, ArmoryGun, ArmoryHealth, ArmoryWardrobe } from './armory.ts';
+import { createPen } from './pen.ts';
+import type { Pen, PenBosses, PenContext, PenRounds, PenZombies } from './pen.ts';
+import { buildMovementCourse } from './movementCourse.ts';
+import type { CourseBoxOptions, CourseLabelOptions, MovementCourse } from './movementCourse.ts';
+import { createMoveTracker } from './moveTracker.ts';
+import type { MoveTracker, MoveTrackerPlayer } from './moveTracker.ts';
+import { BACK_OF_HOUSE, blockWallMaterial, worldUVs, dressInterior } from './backOfHouse.ts';
+import type { BenchForm, BenchFormPoint, BenchFormSound, BenchFormState } from './benchForm.ts';
+import type { MenuNavInput } from '../../core/menuNav.ts';
+import type { ColliderList } from '../../world/collision.ts';
 import { debug } from '../../config/debug.ts';
 import { zombieHealthForRound } from '../../config/economy.ts';
+
+export interface TestRangeConnectOptions {
+  events: GalleryEvents;
+  player: GalleryPlayer & MoveTrackerPlayer & { position: THREE.Vector3 };
+  gun: ArmoryGun & GalleryGun;
+  interactions?: (GalleryInteractions & { add(interaction: unknown): unknown }) | null;
+  input: MenuNavInput;
+  state: BenchFormState;
+  sound?: BenchFormSound | null;
+  wardrobe: ArmoryWardrobe;
+  equipment: ArmoryEquipment;
+  health: ArmoryHealth;
+  zombies: PenZombies;
+  bosses: PenBosses;
+  rounds: PenRounds;
+}
+
+export interface TestRange {
+  group: THREE.Group;
+  playerSpawn: { position: THREE.Vector3; yaw: number };
+  contains: (pos: BenchFormPoint) => boolean;
+  shootables: Dummy[];
+  course: MovementCourse;
+  movement: MoveTracker;
+  inHall: (pos: BenchFormPoint) => boolean;
+  gallery: Gallery;
+  inGallery: (pos: BenchFormPoint) => boolean;
+  armory: BenchForm<ArmoryContext>;
+  pen: Pen;
+  connect: (opts: TestRangeConnectOptions) => void;
+  update: (dt: number) => void;
+}
 
 const ARENA = {
   center: { x: 0, z: -100 }, // far south of the mall, out of sight behind its walls
@@ -72,7 +113,7 @@ const COLORS = {
   platform: 0x4caf50,
 };
 
-export function buildTestRange(scene, colliders) {
+export function buildTestRange(scene: THREE.Scene, colliders: ColliderList): TestRange {
   const group = new THREE.Group();
   group.name = 'testArena';
   scene.add(group);
@@ -81,17 +122,17 @@ export function buildTestRange(scene, colliders) {
   const cz = ARENA.center.z;
   const S = ARENA.halfSize;
   const T = ARENA.wallThickness;
-  const materials = new Map();
+  const materials = new Map<number, THREE.MeshStandardMaterial>();
 
-  function mat(color) {
+  function mat(color: number): THREE.MeshStandardMaterial {
     if (!materials.has(color)) {
       materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true }));
     }
-    return materials.get(color);
+    return materials.get(color)!;
   }
 
   /** Box in arena-local coordinates. Solid unless { collide: false }. */
-  function box(x0, y0, z0, x1, y1, z1, material, { collide = true } = {}) {
+  function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, material: THREE.Material, { collide = true }: CourseBoxOptions = {}): THREE.Mesh<THREE.BoxGeometry> {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
     mesh.position.set(cx + (x0 + x1) / 2, (y0 + y1) / 2, cz + (z0 + z1) / 2);
     group.add(mesh);
@@ -108,7 +149,7 @@ export function buildTestRange(scene, colliders) {
    * paints its own plate and type, e.g. 'industrial' for a station's header, 'wayfinding', 'handwritten'). Its canvas is sized by its
    * width (SIGN_PIXELS_PER_METRE), as the mall's signs are.
    */
-  function label(text, x, y, z, width, height, background = '#1f1a24', color = '#ffffff', { style, subtext } = {}) {
+  function label(text: string, x: number, y: number, z: number, width: number, height: number, background = '#1f1a24', color = '#ffffff', { style, subtext }: CourseLabelOptions = {}): void {
     const texture = makeSignTexture(text, { background: style ? undefined : background, color: style ? undefined : color, style, subtext,
       aspect: width / height, pixelsWide: Math.min(1024, Math.round(width * SIGN_PIXELS_PER_METRE)) });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }));
@@ -124,7 +165,7 @@ export function buildTestRange(scene, colliders) {
 
   const H = ARENA.wallHeight;
   const wall = blockWallMaterial();
-  const wallBox = (...args) => worldUVs(box(...args)); // (a block wall: its texture at 1 m = 1 m, whatever its size)
+  const wallBox = (...args: Parameters<typeof box>): THREE.Mesh<THREE.BoxGeometry> => worldUVs(box(...args)); // (a block wall: its texture at 1 m = 1 m, whatever its size)
   wallBox(-S - T, 0, -S - T, -HALL.halfWidth, H, -S, wall); // north, west of the gallery's opening
   wallBox(HALL.halfWidth, 0, -S - T, S + T, H, -S, wall); // north, east of it
   wallBox(-S - T, 0, S, S + T, H, S + T, wall); // south
@@ -250,7 +291,7 @@ export function buildTestRange(scene, colliders) {
     };
   });
   const gallery = createGallery({ targets: galleryTargets, cfg: G, healthFor: zombieHealthForRound });
-  const counterAt = (x) => new THREE.Vector3(cx + x, C.height + 0.1, cz + fl + 0.05);
+  const counterAt = (x: number): THREE.Vector3 => new THREE.Vector3(cx + x, C.height + 0.1, cz + fl + 0.05);
   const counter = { easier: counterAt(-0.75), harder: counterAt(0.75), normal: new THREE.Vector3(0, 0, 1) };
   // --- Right of the spawn: the armory bench (armory.js) -----------------------------
   box(BENCH.x0, 0, BENCH.z0, BENCH.x1, BENCH.height, BENCH.z1, mat(COLORS.step));
@@ -267,7 +308,7 @@ export function buildTestRange(scene, colliders) {
   box(desk.x0, 0, desk.z0, desk.x1, desk.height, desk.z1, mat(COLORS.tooHigh)); // the console
   label('ZOMBIE PEN', (desk.x0 + desk.x1) / 2, 2.5, desk.z0 - 0.05, 4.2, 0.9, undefined, undefined, { style: 'industrial', subtext: 'CONSOLE: HOLD F' });
   label('\u2190 ZOMBIE PEN', -26, 2.6, PEN.doorway.z1 + 2, 4, 0.7, undefined, undefined, { style: 'wayfinding' });
-  const inPen = (pos) => pos.x - cx >= penX0 - T && pos.x - cx <= -S && pos.z - cz >= PEN.z0 - T && pos.z - cz <= PEN.z1 + T;
+  const inPen = (pos: BenchFormPoint): boolean => pos.x - cx >= penX0 - T && pos.x - cx <= -S && pos.z - cz >= PEN.z0 - T && pos.z - cz <= PEN.z1 + T;
   const pen = createPen({
     position: new THREE.Vector3(cx + (desk.x0 + desk.x1) / 2, desk.height + 0.1, cz + desk.z0 - 0.05),
     spawnSpots: PEN.spawnZ.map((z) => new THREE.Vector3(cx + PEN.spawnX, 0, cz + z)),
@@ -296,7 +337,7 @@ export function buildTestRange(scene, colliders) {
     pallets: [[26.5, 27.5, 3], [28.2, 27.6, 2], [-27.8, 28.6, 1], [27.5, -27, 4]],
   });
 
-  const inGallery = (pos) => Math.abs(pos.x - cx) <= HALL.halfWidth + T && pos.z - cz <= -S && pos.z - cz >= hallEnd - T;
+  const inGallery = (pos: BenchFormPoint): boolean => Math.abs(pos.x - cx) <= HALL.halfWidth + T && pos.z - cz <= -S && pos.z - cz >= hallEnd - T;
 
   // --- Lighting ------------------------------------------------------------------
   // The mall's sky lights reach everywhere (they are hemisphere lights), so the range is lit like the mall. Its own lamp has a
@@ -307,7 +348,7 @@ export function buildTestRange(scene, colliders) {
   group.add(fill);
 
   // Is a point in the range (its hall, the gallery, the pen)? Rounds pause there; T goes back from there.
-  function contains(pos) {
+  function contains(pos: BenchFormPoint): boolean {
     return (Math.abs(pos.x - cx) <= S + T && Math.abs(pos.z - cz) <= S + T) || inGallery(pos) || inPen(pos);
   }
 
@@ -323,18 +364,19 @@ export function buildTestRange(scene, colliders) {
     course,
     movement,
     // The range's main hall (the movement course): the movement readout shows there.
-    inHall: (pos) => Math.abs(pos.x - cx) <= S + T && Math.abs(pos.z - cz) <= S + T,
+    inHall: (pos: BenchFormPoint): boolean => Math.abs(pos.x - cx) <= S + T && Math.abs(pos.z - cz) <= S + T,
     gallery,
     inGallery,
-    armory: armory,
+    armory,
     pen,
-    connect({ events, player, gun, interactions, input, state, sound, wardrobe, equipment, health, zombies, bosses, rounds }) {
+    connect({ events, player, gun, interactions, input, state, sound, wardrobe, equipment, health, zombies, bosses, rounds }: TestRangeConnectOptions): void {
       gallery.connect({ events, player, gun, interactions, counter });
       armory.connect({ events, player, gun, interactions, input, state, sound, wardrobe, equipment, health });
-      pen.connect({ events, player, interactions, input, state, sound, zombies, bosses, rounds });
+      const penCtx: PenContext = { events, player, interactions, input, state, sound, zombies, bosses, rounds };
+      pen.connect(penCtx);
       movement.connect(player);
     },
-    update(dt) {
+    update(dt: number): void {
       for (const dummy of dummies) dummy.update(dt);
       for (const { dummy } of galleryTargets) dummy.update(dt);
       gallery.update(dt);

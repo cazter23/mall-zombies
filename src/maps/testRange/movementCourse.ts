@@ -15,12 +15,64 @@
 
 import * as THREE from 'three';
 import { addRamp } from '../../world/collision.ts';
+import type { ColliderList, VaultCollider, VaultRamp } from '../../world/collision.ts';
 import { feel } from '../../config/feel.ts';
+
+export interface CourseLabelOptions {
+  style?: string;
+  subtext?: string;
+}
+
+export interface CourseBoxOptions {
+  collide?: boolean;
+}
+
+export interface CourseColors {
+  jumpBox: number;
+  tooHigh: number;
+  post: number;
+  platform: number;
+}
+
+export interface BuildMovementCourseOptions {
+  group: THREE.Group;
+  box: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, material: THREE.Material, options?: CourseBoxOptions) => THREE.Mesh<THREE.BoxGeometry>;
+  label: (text: string, x: number, y: number, z: number, width: number, height: number, background?: string, color?: string, options?: CourseLabelOptions) => void;
+  mat: (color: number) => THREE.MeshStandardMaterial;
+  colliders: ColliderList;
+  cx: number;
+  cz: number;
+  colors: CourseColors;
+}
+
+export interface VaultRowEntry {
+  collider: VaultCollider;
+  height: number;
+  depth: number;
+  vaults: boolean;
+  mesh: THREE.Mesh<THREE.BoxGeometry>;
+}
+
+export interface MovementCourse {
+  vaultRow: VaultRowEntry[];
+  ramp: VaultRamp;
+  rampHeightAt: (s: number) => number;
+  landing: { height: number; rail: VaultCollider; z: [number, number]; x: [number, number] };
+  balcony: { box: VaultCollider; rails: VaultCollider[]; height: number };
+  reach: { counter: VaultCollider; low: VaultCollider; tall: VaultCollider };
+  mesh: { landingRail: THREE.Mesh<THREE.BoxGeometry>; balcony: THREE.Mesh<THREE.BoxGeometry> };
+}
+
+interface VaultRowConfig {
+  z: number;
+  height: number;
+  depth?: number;
+}
 
 export const COURSE = {
   vaultRow: { x0: -3, x1: 3, depth: 0.6, rows: [
     { z: -14, height: 0.9 }, { z: -17.5, height: 1.0 }, { z: -21, height: 1.1 }, { z: -24.5, height: 1.2 }, { z: -27.4, height: 1.0, depth: 1.6 },
-  ] },
+  ] as VaultRowConfig[] },
   // The ramp runs north (-Z) from z0, x x0..x1: up to the landing's height, flat across the landing, up to the balcony's.
   // (overrun: the ramp's flat top carries on this far over the balcony, so a body, which reaches ahead of its feet, never meets the
   // balcony's edge while its feet are still a little below it: as the mall's escalators do, props.js)
@@ -34,7 +86,7 @@ export const COURSE = {
   reach: { z0: 13, z1: 15, counter: { x0: 18, x1: 19, height: 0.95 }, low: { x0: 16, x1: 18, height: 2.0 }, tall: { x0: 19, x1: 21, height: 2.1 } },
 };
 
-export function buildMovementCourse({ group, box, label, mat, colliders, cx, cz, colors }) {
+export function buildMovementCourse({ group, box, label, mat, colliders, cx, cz, colors }: BuildMovementCourseOptions): MovementCourse {
   const ok = mat(colors.jumpBox);
   const no = mat(colors.tooHigh);
   const rail = mat(colors.post);
@@ -42,7 +94,7 @@ export function buildMovementCourse({ group, box, label, mat, colliders, cx, cz,
 
   // --- Vault row -----------------------------------------------------------------
   const V = COURSE.vaultRow;
-  const vaultRow = V.rows.map(({ z, height, depth = V.depth }) => {
+  const vaultRow: VaultRowEntry[] = V.rows.map(({ z, height, depth = V.depth }) => {
     const vaults = height <= feel.vault.maxHeight && depth <= feel.vault.maxDepth;
     const mesh = box(V.x0, 0, z - depth / 2, V.x1, height, z + depth / 2, vaults ? ok : no);
     const collider = colliders[colliders.length - 1];
@@ -57,10 +109,10 @@ export function buildMovementCourse({ group, box, label, mat, colliders, cx, cz,
   const R = COURSE.ramp;
   const L = COURSE.landingHeight;
   const B = COURSE.balcony;
-  const zAt = (s) => R.z0 - s; // (s = metres north along the ramp from its foot)
+  const zAt = (s: number): number => R.z0 - s; // (s = metres north along the ramp from its foot)
   const s1 = R.up1, s2 = s1 + R.landing, s3 = s2 + R.up2, s4 = s3 + R.overrun;
-  const points = [[0, 0], [s1, L], [s2, L], [s3, B.height], [s4, B.height]];
-  const heightAt = (s) => {
+  const points: [number, number][] = [[0, 0], [s1, L], [s2, L], [s3, B.height], [s4, B.height]];
+  const heightAt = (s: number): number => {
     for (let i = 1; i < points.length; i++) {
       const [sa, ya] = points[i - 1], [sb, yb] = points[i];
       if (s <= sb) return ya + ((s - sa) / (sb - sa)) * (yb - ya);
@@ -72,7 +124,7 @@ export function buildMovementCourse({ group, box, label, mat, colliders, cx, cz,
   });
   // Its surface (two sloped slabs, the flat landing between and the flat top over the balcony's edge), and solid steps underneath
   // (their tops `underside` below the surface, the landing's too: a solid top flush with the slope would be a lip to walk into).
-  const slope = (sa, sb) => {
+  const slope = (sa: number, sb: number): void => {
     const ya = heightAt(sa), yb = heightAt(sb), run = sb - sa, rise = yb - ya;
     const slab = new THREE.Mesh(new THREE.BoxGeometry(R.x1 - R.x0, 0.1, Math.hypot(run, rise)), floor);
     slab.position.set(cx + (R.x0 + R.x1) / 2, (ya + yb) / 2 - 0.05, cz + zAt((sa + sb) / 2));
@@ -98,7 +150,7 @@ export function buildMovementCourse({ group, box, label, mat, colliders, cx, cz,
   const balcony = box(B.x0, 0, B.z1, B.x1, B.height, zAt(s4), floor);
   box(B.x0, 0, zAt(s4), R.x0, B.height, zAt(s3), floor);
   const balconyBox = colliders[colliders.length - 1];
-  const railBox = (x0, z0, x1, z1) => {
+  const railBox = (x0: number, z0: number, x1: number, z1: number): VaultCollider => {
     box(x0, B.height, z0, x1, B.height + COURSE.railHeight, z1, rail);
     const c = colliders[colliders.length - 1];
     c.ledge = true;

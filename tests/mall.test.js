@@ -14,7 +14,7 @@ import { PlayerController } from '../src/player/controller.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { featuresOf } from '../src/game/features/index.ts';
-import { buildTestRange } from '../src/maps/testRange/testRange.js';
+import { buildTestRange } from '../src/maps/testRange/testRange.ts';
 
 // A 2D context where every method is a no-op returning the context (gradients, measureText...).
 const ctx = new Proxy({}, {

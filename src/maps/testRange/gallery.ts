@@ -17,23 +17,114 @@
 
 import * as THREE from 'three';
 import { damageFalloff } from '../../weapons/gunStats.ts';
+import type { DamageFalloff } from '../../weapons/gunStats.ts';
+import type { RangeHitView, RangeKillView, RangeReadoutView } from '../../ui/rangeReadout.ts';
+import type { Dummy, DummyHitInfo } from './dummy.ts';
 
-export function createGallery({ targets, cfg, healthFor }) {
+export interface GalleryTarget {
+  dummy: Dummy;
+  distance: number;
+}
+
+export interface GalleryConfig {
+  rounds: number[];
+  aimCone: number;
+  readoutHits: number;
+}
+
+export interface GalleryGun {
+  readonly def?: {
+    id: string;
+    name?: string;
+    falloff?: DamageFalloff | null;
+  } | null;
+}
+
+export interface GalleryPlayer {
+  getAim(origin: THREE.Vector3, direction: THREE.Vector3): void;
+}
+
+export interface GalleryEvents {
+  on(name: string, fn: () => void): unknown;
+}
+
+export interface GalleryInteraction {
+  kind: string;
+  id: string;
+  label: string;
+  title: string;
+  verb: string;
+  readonly detail: string;
+  readonly priceLabel: string;
+  cost: number;
+  quiet: boolean;
+  instant: boolean;
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+  available(): boolean;
+  use(): void;
+}
+
+export interface GalleryInteractions {
+  add(interaction: GalleryInteraction): unknown;
+}
+
+export interface GalleryCounter {
+  easier: THREE.Vector3;
+  harder: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
+export interface GalleryConnectOptions {
+  events: GalleryEvents;
+  player: GalleryPlayer;
+  gun: GalleryGun | null;
+  interactions?: GalleryInteractions | null;
+  counter?: GalleryCounter | null;
+}
+
+export interface GalleryOptions {
+  targets: GalleryTarget[];
+  cfg: GalleryConfig;
+  healthFor: (round: number) => number;
+}
+
+interface GalleryLaneState {
+  distance: number;
+  shots: number;
+  hitShots: number;
+  lastHitTick: number;
+  firstHitAt: number | null;
+  hitsThisLife: number;
+  lastKill: RangeKillView | null;
+}
+
+export interface Gallery {
+  readonly round: number;
+  readonly view: RangeReadoutView;
+  onHit(info: DummyHitInfo, dummy: Dummy): void;
+  clear(): void;
+  stepRound(step: number): void;
+  connect(opts: GalleryConnectOptions): void;
+  update(dt: number): void;
+}
+
+export function createGallery({ targets, cfg, healthFor }: GalleryOptions): Gallery {
   let roundIndex = 0;
   let tick = 0;
   let time = 0;
-  let gun = null;
-  let hits = []; // latest first: { distance, target, damage, part, falloff, killed }
-  const lanes = new Map(); // dummy -> { distance, shots, hitShots, lastHitTick, firstHitAt, hitsThisLife, lastKill }
+  let gun: GalleryGun | null = null;
+  let hits: RangeHitView[] = []; // latest first: { distance, target, damage, part, falloff, killed }
+  const lanes = new Map<Dummy, GalleryLaneState>(); // dummy -> { distance, shots, hitShots, lastHitTick, firstHitAt, hitsThisLife, lastKill }
 
-  function blankLane(distance) {
+  function blankLane(distance: number): GalleryLaneState {
     return { distance, shots: 0, hitShots: 0, lastHitTick: -1, firstHitAt: null, hitsThisLife: 0, lastKill: null };
   }
-  function clear() {
+  function clear(): void {
     hits = [];
     for (const { dummy, distance } of targets) lanes.set(dummy, blankLane(distance));
   }
-  function setRound(index) {
+  function setRound(index: number): void {
     roundIndex = Math.max(0, Math.min(cfg.rounds.length - 1, index));
     const round = cfg.rounds[roundIndex];
     for (const { dummy } of targets) dummy.setRound(round, healthFor(round));
@@ -42,13 +133,13 @@ export function createGallery({ targets, cfg, healthFor }) {
   setRound(0);
 
   // The share of the gun's damage the distance left: 1 = none lost. Only for the gun in hand (its resolved numbers: tiers, attachments).
-  function falloffFor(weaponId, distance) {
+  function falloffFor(weaponId: string | null, distance: number | null): number | null {
     const def = gun?.def;
     if (!def || def.id !== weaponId || distance == null || !def.falloff) return null;
     return damageFalloff(distance, def.falloff);
   }
 
-  function onHit({ damage, part, distance, weaponId, killed }, dummy) {
+  function onHit({ damage, part, distance, weaponId, killed }: DummyHitInfo, dummy: Dummy): void {
     const lane = lanes.get(dummy);
     if (!lane) return; // (not a gallery target: the range's old dummies)
     if (lane.lastHitTick !== tick) {
@@ -70,12 +161,13 @@ export function createGallery({ targets, cfg, healthFor }) {
   const origin = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const toTarget = new THREE.Vector3();
-  function aimedTarget(player) {
+  function aimedTarget(player: GalleryPlayer): Dummy | null {
     player.getAim(origin, direction);
-    let best = null;
+    let best: Dummy | null = null;
     let bestAngle = THREE.MathUtils.degToRad(cfg.aimCone);
     for (const { dummy } of targets) {
-      if (!dummy.isAlive && lanes.get(dummy).lastHitTick !== tick) continue; // (down, unless this very shot just felled it)
+      const lane = lanes.get(dummy);
+      if (!dummy.isAlive && lane?.lastHitTick !== tick) continue; // (down, unless this very shot just felled it)
       const centre = dummy.hitboxes.find((h) => h.part === 'body')?.box.getCenter(toTarget);
       if (!centre) continue;
       const angle = direction.angleTo(centre.sub(origin));
@@ -87,21 +179,21 @@ export function createGallery({ targets, cfg, healthFor }) {
   return {
     onHit,
     clear,
-    get round() { return cfg.rounds[roundIndex]; },
-    stepRound(step) { setRound(roundIndex + step); },
+    get round(): number { return cfg.rounds[roundIndex]; },
+    stepRound(step: number): void { setRound(roundIndex + step); },
 
     /** Wire the gallery to the game: shots for the hit rate, the gun in hand for the falloff, the round counter's two prompts. */
-    connect({ events, player, gun: playerGun, interactions, counter }) {
+    connect({ events, player, gun: playerGun, interactions, counter }: GalleryConnectOptions): void {
       gun = playerGun;
       events.on('shot', () => {
         const aimed = aimedTarget(player);
-        if (aimed) lanes.get(aimed).shots++;
+        if (aimed) lanes.get(aimed)!.shots++;
       });
       if (!interactions || !counter) return;
-      const roundPrompt = (step, label, at) => interactions.add({
+      const roundPrompt = (step: number, label: string, at: THREE.Vector3) => interactions.add({
         kind: 'galleryRound', id: step > 0 ? 'harder' : 'easier', label, title: label, verb: 'set',
-        get detail() { return `The targets are on round ${cfg.rounds[roundIndex]}: their health, and round scaling. Clears the readout.`; },
-        get priceLabel() { return `Round ${cfg.rounds[Math.max(0, Math.min(cfg.rounds.length - 1, roundIndex + step))]}`; },
+        get detail(): string { return `The targets are on round ${cfg.rounds[roundIndex]}: their health, and round scaling. Clears the readout.`; },
+        get priceLabel(): string { return `Round ${cfg.rounds[Math.max(0, Math.min(cfg.rounds.length - 1, roundIndex + step))]}`; },
         cost: 0, quiet: true, instant: true,
         position: at, normal: counter.normal,
         available: () => (step > 0 ? roundIndex < cfg.rounds.length - 1 : roundIndex > 0),
@@ -111,20 +203,20 @@ export function createGallery({ targets, cfg, healthFor }) {
       roundPrompt(+1, 'Harder targets', counter.harder);
     },
 
-    update(dt) {
+    update(dt: number): void {
       tick++;
       time += dt;
     },
 
     /** What ui/rangeReadout.ts draws. */
-    get view() {
+    get view(): RangeReadoutView {
       return {
         round: cfg.rounds[roundIndex],
         health: targets[0] ? targets[0].dummy.maxHealth : 0,
         gun: gun?.def?.name ?? null,
         hits: hits.map((h) => ({ ...h })),
         lanes: targets.map(({ dummy, distance }) => {
-          const lane = lanes.get(dummy);
+          const lane = lanes.get(dummy)!;
           return { distance, shots: lane.shots, hitShots: lane.hitShots, rate: lane.shots ? Math.min(1, lane.hitShots / lane.shots) : null, lastKill: lane.lastKill };
         }),
       };
