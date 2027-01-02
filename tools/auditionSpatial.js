@@ -11,8 +11,8 @@ import { spatialAudio } from '../src/config/spatialAudio.ts';
 import { zombieTypes, zombieSoundCues } from '../src/config/zombies.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 import { audio } from '../src/config/audio.ts';
-import { toListener, distanceGain, occlusionOf, worseLevel } from '../src/audio/spatial.js';
-import { createSound } from '../src/audio/sound.js';
+import { toListener, distanceGain, occlusionOf, worseLevel } from '../src/audio/spatial.ts';
+import { createSound } from '../src/audio/sound.ts';
 
 const cfg = spatialAudio;
 const EAR = 1.6; // your ears, m above the floor

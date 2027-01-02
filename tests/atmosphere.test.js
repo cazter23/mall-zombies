@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createAmbience } from '../src/game/ambience.ts';
 import { createContactShadows } from '../src/fx/contactShadows.js';
-import { createSound } from '../src/audio/sound.js';
+import { createSound } from '../src/audio/sound.ts';
 import { atmosphere } from '../src/config/environment.ts';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { buildMallAtmosphere } from '../src/maps/mall/atmosphere.js';

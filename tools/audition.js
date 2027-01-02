@@ -8,7 +8,7 @@
 // pairs of guns that sound most alike, plus a stress render of the fastest gun.
 // =============================================================================
 
-import { createSound } from '../src/audio/sound.js';
+import { createSound } from '../src/audio/sound.ts';
 import { audio } from '../src/config/audio.ts';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { workshopStuffings } from '../src/config/workshop.ts';

@@ -27,7 +27,7 @@ import type {
   SpatialAudioSurfaceConfig,
 } from '../config/spatialAudio.ts';
 import { gradeZoneAt } from '../fx/zoneGrading.js';
-import { toListener, distanceGain, occlusionOf, worseLevel, segmentHitsBox } from '../audio/spatial.js';
+import { toListener, distanceGain, occlusionOf, worseLevel, segmentHitsBox } from '../audio/spatial.ts';
 
 /** A point in world or listener space. */
 export interface SoundStagePoint {

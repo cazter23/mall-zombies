@@ -10,9 +10,9 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { spatialAudio } from '../src/config/spatialAudio.ts';
 import { zombieTypes, zombieSoundCues } from '../src/config/zombies.ts';
 import { audio } from '../src/config/audio.ts';
-import { toListener, distanceGain, segmentHitsBox } from '../src/audio/spatial.js';
-import { crowdBedPcm } from '../src/audio/crowdBed.js';
-import { createSound } from '../src/audio/sound.js';
+import { toListener, distanceGain, segmentHitsBox } from '../src/audio/spatial.ts';
+import { crowdBedPcm } from '../src/audio/crowdBed.ts';
+import { createSound } from '../src/audio/sound.ts';
 import { createSoundStage } from '../src/game/soundStage.ts';
 
 const DEG = Math.PI / 180;

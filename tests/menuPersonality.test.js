@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { audio } from '../src/config/audio.ts';
-import { validateRecipe } from '../src/audio/recipes.js';
+import { validateRecipe } from '../src/audio/recipes.ts';
 import { menuDom } from './helpers/menuDom.js';
 import { returnLine, courtesyLine } from '../src/ui/sunny.ts';
 

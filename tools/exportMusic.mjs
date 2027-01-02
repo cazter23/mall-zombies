@@ -2,7 +2,7 @@
 // Usage: node tools/exportMusic.mjs <folder> [trackId ...]   (no ids = every song)
 import fs from 'node:fs';
 import path from 'node:path';
-import { renderTrack, trackById } from '../src/audio/mallMusic.js';
+import { renderTrack, trackById } from '../src/audio/mallMusic.ts';
 import { radioTracks } from '../src/config/radioTracks.ts';
 
 const [folder, ...ids] = process.argv.slice(2);

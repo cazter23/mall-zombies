@@ -11,10 +11,10 @@ import { weapons, melee } from '../src/config/weapons.ts';
 import { kiosk } from '../src/config/kiosk.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { workshopStuffings } from '../src/config/workshop.ts';
-import { normalizeRecipe, validateRecipe, resolveVariant, variantKey, driveCurve, softClipCurve } from '../src/audio/recipes.js';
-import { roomImpulse } from '../src/audio/roomImpulse.js';
+import { normalizeRecipe, validateRecipe, resolveVariant, variantKey, driveCurve, softClipCurve } from '../src/audio/recipes.ts';
+import { roomImpulse } from '../src/audio/roomImpulse.ts';
 import { soundVariantOf } from '../src/weapons/upgrades.ts';
-import { createSound } from '../src/audio/sound.js';
+import { createSound } from '../src/audio/sound.ts';
 
 const guns = Object.values(weapons);
 
