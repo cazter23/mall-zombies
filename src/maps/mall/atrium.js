@@ -17,11 +17,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { slabPiecesWithHoles } from '../../world/mapKit.ts';
-import { COLORS } from './palette.js';
+import { COLORS } from './palette.ts';
 import { buildAtriumDetails } from './atriumDetails.js';
 import { buildAtriumMurals } from './atriumMurals.js';
 import { atriumDetails as ATRIUM_DRESSING } from '../../config/atrium.ts';
-import { atriumShopOpenings } from './atriumStorefronts.js';
+import { atriumShopOpenings } from './atriumStorefronts.ts';
 import { atriumDetails } from '../../config/atrium.ts';
 import { wayfinding } from '../../config/concourse.ts';
 import { shutters } from '../../config/shutters.ts';

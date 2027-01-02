@@ -10,9 +10,45 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { wardrobeItems, wardrobeSlots, wardrobeMachine } from '../../config/wardrobe.ts';
+import { wardrobeItems, wardrobeSlots, wardrobeMachine, type WardrobeSlotId } from '../../config/wardrobe.ts';
+import type { MapSignOptions, createMapKit } from '../../world/mapKit.ts';
 
-export const WEAR_O_MATIC = {
+export interface WardrobeMachineColors {
+  body: number;
+  bodyDark: number;
+  trim: number;
+  glow: number;
+  metal: number;
+  slot: number;
+  led: number;
+  hanger: number;
+}
+
+export interface WardrobeMachineSpec {
+  width: number;
+  depth: number;
+  height: number;
+  colors: WardrobeMachineColors;
+  garment: Record<WardrobeSlotId, readonly [number, number]>;
+}
+
+export type WardrobeMachineMapKit = Pick<ReturnType<typeof createMapKit>, 'mat' | 'box' | 'sign' | 'addCollider' | 'group'>;
+
+export interface BuildWardrobeMachineOptions {
+  kit: WardrobeMachineMapKit;
+  center: number;
+  wallAt: number;
+  facing: 1 | -1;
+  floorY?: number;
+  spec?: WardrobeMachineSpec;
+}
+
+export interface WardrobeMachineSpot {
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
+export const WEAR_O_MATIC: WardrobeMachineSpec = {
   width: 1.3,
   depth: 0.8,
   height: 2.25,
@@ -30,19 +66,29 @@ export const WEAR_O_MATIC = {
   garment: { head: [0.2, 0.09], torso: [0.2, 0.24], feet: [0.09, 0.08], accessory: [0.15, 0.12] },
 };
 
-const SLOTS = Object.keys(wardrobeSlots);
-const itemsIn = (slot) => Object.values(wardrobeItems).filter((item) => item.slot === slot);
+const SLOTS = Object.keys(wardrobeSlots) as WardrobeSlotId[];
+const itemsIn = (slot: WardrobeSlotId) => Object.values(wardrobeItems).filter((item) => item.slot === slot);
 
-export function buildWardrobeMachine({ kit, center, wallAt, facing, floorY = 0, spec = WEAR_O_MATIC }) {
+export function buildWardrobeMachine({ kit, center, wallAt, facing, floorY = 0, spec = WEAR_O_MATIC }: BuildWardrobeMachineOptions): WardrobeMachineSpot {
   const { width, depth, height, colors } = spec;
-  const solid = (hex, options = {}) => kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
-  const glow = (hex) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.85, roughness: 0.3, flatShading: false });
+  const solid = (hex: THREE.ColorRepresentation, options: THREE.MeshStandardMaterialParameters = {}) =>
+    kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
+  const glow = (hex: THREE.ColorRepresentation) =>
+    kit.mat(hex, { emissive: hex, emissiveIntensity: 0.85, roughness: 0.3, flatShading: false });
   const glassMat = kit.mat(0xffe6f4, { transparent: true, opacity: 0.16, roughness: 0.08, depthWrite: false, flatShading: false });
-  const d = (offset) => wallAt + facing * offset;
+  const d = (offset: number) => wallAt + facing * offset;
   // u = x along the wall, a..b = z away from it
-  const place = (u0, y0, u1, y1, a, b, material, options = { collide: false }) =>
-    kit.box(u0, floorY + y0, Math.min(a, b), u1, floorY + y1, Math.max(a, b), material, options);
-  const sign = (text, options) => kit.sign(text, { ...options, y: floorY + options.y });
+  const place = (
+    u0: number,
+    y0: number,
+    u1: number,
+    y1: number,
+    a: number,
+    b: number,
+    material: THREE.Material,
+    options: { collide?: boolean; name?: string } = { collide: false },
+  ) => kit.box(u0, floorY + y0, Math.min(a, b), u1, floorY + y1, Math.max(a, b), material, options);
+  const sign = (text: string, options: MapSignOptions) => kit.sign(text, { ...options, y: floorY + options.y });
   const u0 = center - width / 2;
   const u1 = center + width / 2;
 
@@ -73,7 +119,7 @@ export function buildWardrobeMachine({ kit, center, wallAt, facing, floorY = 0, 
   place(winU1, binY1, u1, height - 0.02, d(bayBack), d(depth), bodyMat); // right control column
   place(binU1, 0, u1, binY1, d(bayBack), d(depth), bodyMat); // right of bin
   place(winU0, 0, binU1, binY0, d(bayBack), d(depth), bodyMat); // below bin
-  place(winU0, binY0, binU0, binY1, d(bayBack), d(depth), bodyMat); // left of bin
+  place(winU0, binY0, winU0, binY1, d(bayBack), d(depth), bodyMat); // left of bin
   place(winU0, binY1, winU1, winY0, d(bayBack), d(depth), bodyMat); // rail between bin and window
   place(winU0, winY1, winU1, height - 0.02, d(bayBack), d(depth), bodyMat); // header band above window
 
@@ -187,7 +233,7 @@ export function buildWardrobeMachine({ kit, center, wallAt, facing, floorY = 0, 
   kit.group.add(pushFlap);
 
   // --- Side signs, so it reads when you walk past along the wall ---
-  for (const [u, side] of [[u0 - 0.025, 'x-'], [u1 + 0.025, 'x+']]) {
+  for (const [u, side] of [[u0 - 0.025, 'x-'], [u1 + 0.025, 'x+']] as const) {
     sign('CLOTHES', { x: u, y: 1.45, z: d(depth / 2), facing: side, width: depth - 0.12, height: 0.36, background: '#a82763', color: '#fff0f6', font: 'wayfinding' });
   }
 

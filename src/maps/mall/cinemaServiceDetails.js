@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
-import { cinemaDecorKit } from './cinemaDecorKit.js';
+import { cinemaDecorKit } from './cinemaDecorKit.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { drawType } from '../../world/typeKit.ts';
 import { buildCinemaServiceFinish } from './cinemaServiceFinish.js';

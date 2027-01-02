@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cinemaDetails } from '../../config/cinemaDetails.ts';
 import { cinemaFinish } from '../../config/cinemaFinish.ts';
-import { cinemaPrint } from './cinemaPrint.js';
+import { cinemaPrint } from './cinemaPrint.ts';
 
 // Continuous surfaces and purposeful landmarks for all three service spaces.
 // Shallow wall fittings stay outside the existing tested standing envelopes.

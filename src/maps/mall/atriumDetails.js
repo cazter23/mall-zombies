@@ -7,7 +7,7 @@ import { atmosphere } from '../../config/environment.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { drawType } from '../../world/typeKit.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
-import { buildAtriumStorefronts } from './atriumStorefronts.js';
+import { buildAtriumStorefronts } from './atriumStorefronts.ts';
 
 export function buildAtriumDetails(kit, layout, upperY) {
   const root = new THREE.Group(); root.name = 'atrium_details'; kit.group.add(root);

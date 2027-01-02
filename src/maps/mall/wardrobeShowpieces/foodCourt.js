@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { makeSignTexture } from '../../../world/textures.ts';
 import { printedMaterial, signPixels } from '../../../world/mapKit.ts';
 import { wardrobeItems } from '../../../config/wardrobe.ts';
-import { createShowpiece } from './showpiece.js';
+import { createShowpiece } from './showpiece.ts';
 
 const ink = 0x2e2332;
 const cream = 0xffedca;

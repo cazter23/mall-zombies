@@ -4,19 +4,56 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails as cfg } from '../../config/atrium.ts';
 import { makeSignTexture } from '../../world/textures.ts';
-import { developing, skincare } from './windowPrints.js';
-import { printedMaterial, signPixels } from '../../world/mapKit.ts';
+import { developing, skincare, type WindowPrintPainter } from './windowPrints.ts';
+import { printedMaterial, signPixels, type createMapKit, type MapRect } from '../../world/mapKit.ts';
 
-export function atriumShopOpenings(layout, wall, upper = false) {
+export type AtriumWall = 'west' | 'east' | 'north';
+
+export interface AtriumLayout {
+  rect: MapRect;
+}
+
+export interface AtriumShopOpening {
+  from: number;
+  to: number;
+  top: number;
+}
+
+export type AtriumStorefrontMapKit = Pick<ReturnType<typeof createMapKit>, 'mat'>;
+
+interface AtriumStorefrontConfig {
+  wall: AtriumWall;
+  upper?: boolean;
+  at: number;
+  width: number;
+  theme: keyof typeof cfg.shopInterior.finishes;
+  style?: string;
+  font?: string;
+  name: string;
+  sub: string;
+  color: number;
+  awning?: boolean;
+}
+
+const STOREFRONTS = cfg.storefronts as readonly AtriumStorefrontConfig[];
+
+interface AtlasRegion {
+  u: number;
+  v: number;
+  w: number;
+  h: number;
+}
+
+export function atriumShopOpenings(layout: AtriumLayout, wall: AtriumWall, upper = false): AtriumShopOpening[] {
   const origin = wall === 'north' ? layout.rect.minX : layout.rect.minZ;
-  return cfg.storefronts.filter(s => s.wall === wall && !!s.upper === upper).map(s => ({
+  return STOREFRONTS.filter(s => s.wall === wall && !!s.upper === upper).map(s => ({
     from: origin + s.at - s.width / 2, to: origin + s.at + s.width / 2, top: cfg.shopInterior.openingHeight,
   }));
 }
 
-export function buildAtriumStorefronts(kit, layout, upperY, root) {
+export function buildAtriumStorefronts(kit: AtriumStorefrontMapKit, layout: AtriumLayout, upperY: number, root: THREE.Object3D): void {
   const A = layout.rect, P = cfg.palette, D = cfg.shopInterior.depth, H = cfg.shopInterior.openingHeight;
-  const mat = (color, extra = {}) => kit.mat(color, extra);
+  const mat = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) => kit.mat(color, extra);
   const cream = mat(P.cream), ink = mat(P.ink), paper = mat(P.paper);
   const chrome = mat(P.chrome, { metalness: .65, roughness: .3 });
   const gold = mat(P.gold, { metalness: .45, roughness: .4 });
@@ -24,20 +61,36 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
   const glass = mat(0xb6d8dd, { transparent: true, opacity: cfg.shopInterior.glassOpacity,
     roughness: .12, metalness: .12, depthWrite: false, side: THREE.DoubleSide });
   // One sheet for every shop's lettering lets static batching combine window labels and headers.
-  const prints = new Map(), sheet = document.createElement('canvas'); sheet.width = sheet.height = 2048;
-  const pen = sheet.getContext('2d'), atlas = new THREE.CanvasTexture(sheet); atlas.colorSpace = THREE.SRGBColorSpace;
+  const prints = new Map<string, AtlasRegion>();
+  const sheet = document.createElement('canvas'); sheet.width = sheet.height = 2048;
+  const pen = sheet.getContext('2d')!;
+  const atlas = new THREE.CanvasTexture(sheet); atlas.colorSpace = THREE.SRGBColorSpace;
   const printMaterial = printedMaterial(atlas, { glow: 0.4 });
   pen.fillStyle = '#ffedcc'; pen.fillRect(0, 0, 16, 16);
   let column = 0, cursor = 20;
-  function mesh(g, name, geometry, material, at, rotation = [0, 0, 0]) {
+  function mesh(
+    g: THREE.Object3D,
+    name: string,
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    at: [number, number, number],
+    rotation: [number, number, number] = [0, 0, 0],
+  ): THREE.Mesh {
     const m = new THREE.Mesh(geometry, material); m.name = name;
     m.position.set(...at); m.rotation.set(...rotation); g.add(m); return m;
   }
-  function box(g, name, size, at, material, rotation) {
+  function box(
+    g: THREE.Object3D,
+    name: string,
+    size: [number, number, number],
+    at: [number, number, number],
+    material: THREE.Material,
+    rotation?: [number, number, number],
+  ): THREE.Mesh {
     const geometry = new THREE.BoxGeometry(...size);
     // Sealed rooms are only visible from +Z. Omit the rear two triangles of
     // interior stock and fixtures, retaining the room envelope and tilted props.
-    if (at[2] < 0 && !rotation?.[0] && !rotation?.[1] && !name.endsWith('_wall')) {
+    if (at[2] < 0 && !rotation?.[0] && !rotation?.[1] && !name.endsWith('_wall') && geometry.index) {
       const indices = geometry.index.array;
       const flush = ['perfume_bottle', 'perfume_cap', 'shop_stock_carton', 'fitout_stock_carton',
         'folded_clothes', 'television_foot', 'television_display_bench'].includes(name);
@@ -48,14 +101,41 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     }
     return mesh(g, name, geometry, material, at, rotation);
   }
-  const face = (g, name, w, h, at, material, rotation) => mesh(g, name, new THREE.PlaneGeometry(w, h), material, at, rotation);
-  const cyl = (g, name, r, h, at, material, sides = 6) => mesh(g, name, new THREE.CylinderGeometry(r, r, h, sides), material, at);
-  const glow = m => {
+  const face = (
+    g: THREE.Object3D,
+    name: string,
+    w: number,
+    h: number,
+    at: [number, number, number],
+    material: THREE.Material,
+    rotation?: [number, number, number],
+  ) => mesh(g, name, new THREE.PlaneGeometry(w, h), material, at, rotation);
+  const cyl = (
+    g: THREE.Object3D,
+    name: string,
+    r: number,
+    h: number,
+    at: [number, number, number],
+    material: THREE.Material,
+    sides = 6,
+  ) => mesh(g, name, new THREE.CylinderGeometry(r, r, h, sides), material, at);
+  const glow = (m: THREE.Mesh): THREE.Mesh => {
     const uv = m.geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 8 / 2048, 1 - 8 / 2048);
     return m;
   };
-  function label(g, name, text, at, w, h, bg = '#eee2ca', color = '#363642', font = 'cinemaBody', style = 'standard') {
+  function label(
+    g: THREE.Object3D,
+    name: string,
+    text: string | WindowPrintPainter,
+    at: [number, number, number],
+    w: number,
+    h: number,
+    bg = '#eee2ca',
+    color = '#363642',
+    font = 'cinemaBody',
+    style = 'standard',
+  ): THREE.Mesh {
     const artwork = typeof text === 'function';
     const key = JSON.stringify([artwork ? name : text, w / h, bg, color, font, style]);
     if (!prints.has(key)) {
@@ -66,17 +146,17 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
       const x = column * 512 + 4, y = cursor + 4;
       if (artwork) {
         pen.save(); pen.translate(x, y); text(pen, 504, height); pen.restore();
-      } else {
+      } else if (source) {
         pen.drawImage(source.image, x, y, 504, height); source.dispose();
       }
       prints.set(key, { u: x / 2048, v: 1 - (y + height) / 2048, w: 504 / 2048, h: height / 2048 });
       cursor += height + 8;
     }
-    const region = prints.get(key), geometry = new THREE.PlaneGeometry(w, h), uv = geometry.attributes.uv;
+    const region = prints.get(key)!, geometry = new THREE.PlaneGeometry(w, h), uv = geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, region.u + uv.getX(i) * region.w, region.v + uv.getY(i) * region.h);
     return mesh(g, name, geometry, printMaterial, at);
   }
-  function mannequin(g, x, z, cloth, pose, uneasy = false) {
+  function mannequin(g: THREE.Object3D, x: number, z: number, cloth: THREE.Material, pose: number, uneasy = false): void {
     cyl(g, 'mannequin_base', .23, .04, [x, .22, z], chrome);
     box(g, 'mannequin_torso', [.32, .5, .19], [x, 1.14, z], cloth);
     box(g, 'mannequin_neck', [.07, .09, .07], [x, 1.41, z], cream);
@@ -93,13 +173,13 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
       box(g, 'mannequin_arm', [.075, .46, .09], [x + side * .23, 1.13, z], cream, [0, 0, side * (pose ? .32 : .12)]);
     }
   }
-  function bottle(g, x, bottom, z, i) {
-    const h = .15 + i % 3 * .055;
-    box(g, 'perfume_bottle', [.11 + i % 2 * .035, h, .1], [x, bottom + h / 2, z], colors[i % colors.length]);
+  function bottle(g: THREE.Object3D, x: number, bottom: number, z: number, i: number): void {
+    const h = .15 + (i % 3) * .055;
+    box(g, 'perfume_bottle', [.11 + (i % 2) * .035, h, .1], [x, bottom + h / 2, z], colors[i % colors.length]);
     box(g, 'perfume_cap', [.07, .045, .065], [x, bottom + h + .02, z], gold);
   }
-  function suitcase(g, x, bottom, z, i) {
-    const h = .48 + i % 2 * .17;
+  function suitcase(g: THREE.Object3D, x: number, bottom: number, z: number, i: number): void {
+    const h = .48 + (i % 2) * .17;
     box(g, 'suitcase', [.43, h, .28], [x, bottom + h / 2 + .04, z], colors[i % colors.length]);
     for (const dx of [-.11, .11]) {
       box(g, 'case_strap', [.028, h + .016, .298], [x + dx, bottom + h / 2 + .04, z], gold);
@@ -107,7 +187,7 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     }
     box(g, 'case_handle', [.15, .045, .05], [x, bottom + h + .1, z], ink);
   }
-  function television(g, x, bottom, z, colorIndex) {
+  function television(g: THREE.Object3D, x: number, bottom: number, z: number, colorIndex: number): void {
     box(g, 'television_case', [.68, .52, .36], [x, bottom + .26, z], colors[colorIndex % colors.length]);
     const screen = mat(0x6da8b6, { emissive: 0x265c6b, emissiveIntensity: .65, roughness: .3 });
     face(g, 'television_screen', .51, .35, [x - .035, bottom + .29, z + .19], screen);
@@ -115,14 +195,14 @@ export function buildAtriumStorefronts(kit, layout, upperY, root) {
     for (const y of [.16, .34]) mesh(g, 'television_control', new THREE.CylinderGeometry(.021, .024, .028, 5), chrome, [x + .275, bottom + y, z + .194], [Math.PI / 2, 0, 0]);
     for (const dx of [-.22, .22]) box(g, 'television_foot', [.09, .045, .2], [x + dx, bottom - .02, z], ink);
   }
-  function portrait(g, x, y, z, size = 1) {
+  function portrait(g: THREE.Object3D, x: number, y: number, z: number, size = 1): void {
     box(g, 'portrait_frame', [.57 * size, .76 * size, .06], [x, y, z], gold);
     box(g, 'portrait_paper', [.48 * size, .66 * size, .01], [x, y, z + .036], paper);
     mesh(g, 'same_employee_head', new THREE.CircleGeometry(.1 * size, 8), colors[1], [x, y + .12 * size, z + .044]);
     box(g, 'same_employee_uniform', [.25 * size, .22 * size, .012], [x, y - .13 * size, z + .045], colors[0]);
   }
 
-  for (const [index, s] of cfg.storefronts.entries()) {
+  for (const [index, s] of STOREFRONTS.entries()) {
     const g = new THREE.Group(); g.name = `display_${s.name}`;
     const alongZ = s.wall !== 'north';
     g.position.set(alongZ ? (s.wall === 'west' ? A.minX : A.maxX) : A.minX + s.at,

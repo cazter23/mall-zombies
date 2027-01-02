@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { look } from '../../config/look.ts';
-import { cinemaDecorKit } from './cinemaDecorKit.js';
+import { cinemaDecorKit } from './cinemaDecorKit.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { batchStatic } from '../../world/staticBatch.ts';
 

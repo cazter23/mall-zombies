@@ -23,7 +23,7 @@ import { bossRush } from '../../config/bossRush.ts';
 import { upgrades } from '../../config/upgrades.ts';
 import { createMallProps } from './props.js';
 import { buildRestockMachine } from './restockMachine.js';
-import { buildWardrobeMachine } from './wardrobeMachine.js';
+import { buildWardrobeMachine } from './wardrobeMachine.ts';
 
 const v3 = (a) => new THREE.Vector3(...a);
 

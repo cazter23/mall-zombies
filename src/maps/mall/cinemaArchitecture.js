@@ -1,5 +1,5 @@
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
-import { cinemaDecorKit } from './cinemaDecorKit.js';
+import { cinemaDecorKit } from './cinemaDecorKit.ts';
 
 export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }) {
   const { box, cyl, placard, y } = cinemaDecorKit(kit, d.palette, Y), C = d.palette, L = c.lobby;

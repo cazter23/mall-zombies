@@ -91,3 +91,5 @@ export const COLORS = {
   // Product boxes on the shelves (cereal, snacks, detergent, toys...)
   products: [0xff4f9a, 0xffd23f, 0x2ec4b6, 0xff8a3d, 0x9b6bff, 0x58c46b, 0xe63946, 0x3a86ff, 0xf1faee, 0xffb4a2],
 };
+
+export type MallColors = typeof COLORS;

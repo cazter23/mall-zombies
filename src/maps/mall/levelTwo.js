@@ -19,10 +19,10 @@
 import * as THREE from 'three';
 import { concourse } from '../../config/concourse.ts';
 import { slabPiecesWithHoles } from '../../world/mapKit.ts';
-import { COLORS } from './palette.js';
+import { COLORS } from './palette.ts';
 import { buildPromenadeShop } from './promenadeShop.js';
 import { buildWorkshopRoom } from './workshopRoom.js';
-import { promenadeShopOpenings } from './promenadeStorefronts.js';
+import { promenadeShopOpenings } from './promenadeStorefronts.ts';
 
 const WALL = 0xf4dcc8; // warm peach
 const STRIPE = 0xff8a5c; // sunset coral

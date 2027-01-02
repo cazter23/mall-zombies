@@ -1,7 +1,7 @@
 // Small low-poly stock models, built at the origin with their feet on y=0. The stock arranger
 // fits each whole product to its shelf cell before batching it; none of these add collision.
 import * as THREE from 'three';
-import { wrapPrint } from './martPrint.js';
+import { wrapPrint } from './martPrint.ts';
 
 // Eight bays per shelf. Number from the back of the store towards the checkouts.
 // Keep key displays together across tiers and use a fixed stock plan for each department.
