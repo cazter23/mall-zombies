@@ -10,19 +10,39 @@
 // =============================================================================
 import * as THREE from 'three';
 
+import type { createMapKit } from '../../world/mapKit.ts';
+
+type StoreFacadeKit = Pick<ReturnType<typeof createMapKit>, 'group' | 'mat' | 'box' | 'sign'>;
+
+export interface StoreFacadeContext {
+  kit: StoreFacadeKit;
+  F: (x0: number, y0: number, x1: number, y1: number, d0: number, d1: number, material: THREE.Material) => THREE.Mesh;
+  out: (d: number) => number;
+  zOut: number;
+  zIn?: number;
+  store?: unknown;
+  cx: number;
+  from: number;
+  to: number;
+  opening: { from: number; to: number };
+  doorLo: number;
+  doorHi: number;
+  facingOut: 1 | -1;
+}
+
 const PIER = 0.7;     // stores.js MARGIN
 const LEDGE_D = 0.38; // how far the window ledge sticks out
 const LEDGE_Y = 0.9;  // the sill's top
 
-const glow = (color) => new THREE.MeshBasicMaterial({ color });
+const glow = (color: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color });
 
 /** A flat decoration box measured out from the wall. */
-function Fb(c, x0, y0, x1, y1, d0, d1, color, material) {
+function Fb(c: StoreFacadeContext, x0: number, y0: number, x1: number, y1: number, d0: number, d1: number, color: number, material?: THREE.Material): THREE.Mesh {
   return c.F(x0, y0, x1, y1, d0, d1, material ?? c.kit.mat(color));
 }
 
 /** The frame round the name sign: four bars just outside its rectangle (sign y 3.5..4.3, width as stores.js). */
-function signFrame(c, color, { t = 0.06, reach = 0.2 } = {}) {
+function signFrame(c: StoreFacadeContext, color: number, { t = 0.06, reach = 0.2 } = {}): { x0: number; x1: number } {
   const w = Math.min(c.to - c.from - 1.2, 5.2);
   const x0 = c.cx - w / 2 - reach, x1 = c.cx + w / 2 + reach;
   const m = c.kit.mat(color);
@@ -34,13 +54,18 @@ function signFrame(c, color, { t = 0.06, reach = 0.2 } = {}) {
 }
 
 /** Flags along the awning's front edge (above head height, y 2.84..3.02), cycling the given colours. */
-function bunting(c, colors) {
+function bunting(c: StoreFacadeContext, colors: number[]): void {
   const mats = colors.map((k) => c.kit.mat(k));
   for (let x = c.opening.from + 0.05, k = 0; x < c.opening.to - 0.2; x += 0.26, k++) c.F(x, 2.84, x + 0.18, 3.02, 0.95, 0.97, mats[k % mats.length]);
 }
 
 /** The window ledge on each side of the door: calls goods(group, x, y, z, i, window) for each slot along it. */
-function ledges(c, color, pitch, goods) {
+function ledges(
+  c: StoreFacadeContext,
+  color: number,
+  pitch: number,
+  goods: (group: THREE.Group, x: number, y: number, z: number, i: number, window: number) => void,
+): void {
   const { kit, zOut, out, facingOut, doorLo, doorHi, opening } = c;
   const zLo = Math.min(zOut, out(LEDGE_D)), zHi = Math.max(zOut, out(LEDGE_D));
   const m = kit.mat(color);
@@ -52,7 +77,16 @@ function ledges(c, color, pitch, goods) {
   });
 }
 
-function put(group, geometry, material, x, y, z, rotation = [0, 0, 0], scale = [1, 1, 1]) {
+function put(
+  group: THREE.Group,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  rotation: [number, number, number] = [0, 0, 0],
+  scale: [number, number, number] = [1, 1, 1],
+): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(x, y, z);
   mesh.rotation.set(...rotation);
@@ -65,7 +99,7 @@ function put(group, geometry, material, x, y, z, rotation = [0, 0, 0], scale = [
 
 /** GOOD SPORTS: a jersey and a stadium. Racing stripes and jersey-number plaques on the piers, a navy-and-white sign frame,
  *  pennant bunting, and a window ledge of balls. */
-function goodSports(c) {
+function goodSports(c: StoreFacadeContext): void {
   const { kit, from, to, cx, out, facingOut } = c;
   const navy = 0x14284b, white = 0xf4f1e8;
   for (const px of [from, to - PIER]) {
@@ -73,7 +107,7 @@ function goodSports(c) {
     Fb(c, px + 0.18, 0.05, px + 0.5, 1.9, 0.12, 0.14, navy);
     Fb(c, px + 0.5, 0.05, px + 0.6, 1.9, 0.12, 0.14, white);
   }
-  [['07', from, '#d62839'], ['23', to - PIER, '#3a86ff']].forEach(([n, px, bg]) => {
+  ([['07', from, '#d62839'], ['23', to - PIER, '#3a86ff']] as const).forEach(([n, px, bg]) => {
     kit.sign(n, { x: px + PIER / 2, y: 2.5, z: out(0.15), width: 0.52, height: 0.7, facing: facingOut, background: bg, color: '#ffffff', style: 'varsity' });
   });
   signFrame(c, white);
@@ -86,7 +120,7 @@ function goodSports(c) {
 
 /** NUTS & BOLTS: a workshop. Hazard bands on the piers, a riveted steel sign plate with a hazard strip, a giant hex nut and an
  *  open-end wrench on the roof, and a window ledge of paint cans and toolboxes. */
-function nutsAndBolts(c) {
+function nutsAndBolts(c: StoreFacadeContext): void {
   const { kit, from, to, cx, out, facingOut } = c;
   const yellow = 0xffd23f, black = 0x1b1d21, steel = 0x9aa3ad;
   for (const px of [from, to - PIER]) {
@@ -98,7 +132,7 @@ function nutsAndBolts(c) {
   for (let x = x0 + 0.15; x < x1 - 0.1; x += 0.45) {
     for (const y of [3.435, 4.365]) Fb(c, x - 0.03, y - 0.03, x + 0.03, y + 0.03, 0.18, 0.2, 0xc8d0d8);
   }
-  const strip = (x) => Fb(c, x, 3.3, x + 0.2, 3.38, 0.12, 0.14, Math.round((x - c.opening.from) / 0.2) % 2 ? black : yellow);
+  const strip = (x: number) => Fb(c, x, 3.3, x + 0.2, 3.38, 0.12, 0.14, Math.round((x - c.opening.from) / 0.2) % 2 ? black : yellow);
   for (let x = c.opening.from; x < c.opening.to - 0.19; x += 0.2) strip(x);
   // roof: a giant hex nut (a hexagonal drum with a dark bore) and an open-end wrench
   const nutX = from + 1.4, nutY = 4.5 + 0.48;
@@ -125,14 +159,14 @@ function nutsAndBolts(c) {
 
 /** PLAY TIME TOYS: a toy box. Rainbow stripes on the piers, a pink sign frame, giant T-O-Y blocks and balloon clusters on the roof,
  *  a garland of coloured beads under the awning, and plush bears on the window ledge. */
-function playTimeToys(c) {
+function playTimeToys(c: StoreFacadeContext): void {
   const { kit, from, to, cx, out, facingOut } = c;
   const rainbow = [0xe63946, 0xff8a3d, 0xffd23f, 0x63e6be, 0x3a86ff, 0xb36bff];
   for (const px of [from, to - PIER]) rainbow.forEach((k, i) => Fb(c, px + 0.06 + i * 0.1, 0.1, px + 0.16 + i * 0.1, 3.2, 0.12, 0.14, k));
   signFrame(c, 0xff7bd5, { t: 0.08, reach: 0.22 });
   bunting(c, rainbow);
   // roof: three alphabet blocks
-  [['T', 0xe63946, -0.7], ['O', 0x3a86ff, 0], ['Y', 0x63e6be, 0.7]].forEach(([letter, color, d0]) => {
+  ([['T', 0xe63946, -0.7], ['O', 0x3a86ff, 0], ['Y', 0x63e6be, 0.7]] as const).forEach(([letter, color, d0]) => {
     const dx = d0 * facingOut; // (read left to right from the court, whichever wall the store stands on)
     Fb(c, cx + dx - 0.3, 4.5, cx + dx + 0.3, 5.1, 0.12, 0.72, color);
     kit.sign(letter, { x: cx + dx, y: 4.8, z: out(0.72) + facingOut * 0.006, width: 0.46, height: 0.46, facing: facingOut,
@@ -158,7 +192,7 @@ function playTimeToys(c) {
 
 /** BYTE ME ELECTRONICS: a CRT arcade. Dark pier panels with glowing circuit lines and a pixel space invader each, a neon-cyan
  *  sign frame, a satellite dish and a TV aerial on the roof, and a window ledge of glowing monitors. */
-function byteMe(c) {
+function byteMe(c: StoreFacadeContext): void {
   const { kit, from, to, cx, out, facingOut } = c;
   const cyan = 0x63e6ff;
   const INVADER = ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#', '#.#.....#.#', '...##.##...'];
@@ -193,4 +227,5 @@ function byteMe(c) {
   });
 }
 
-export const storeFacades = { goodSports, nutsAndBolts, playTimeToys, byteMe };
+export type StoreFacadeBuilder = (c: StoreFacadeContext) => void;
+export const storeFacades: Record<string, StoreFacadeBuilder> = { goodSports, nutsAndBolts, playTimeToys, byteMe };

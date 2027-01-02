@@ -9,7 +9,28 @@ import { startRoomLighting } from '../../config/environment.ts';
 import { drawType } from '../../world/typeKit.ts';
 import { atlasQuad } from '../../world/canvasAtlas.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
 import { seededRandom } from '../../world/textures.ts';
+
+type StartRoomMapKit = ReturnType<typeof createMapKit>;
+export interface StartRoomRect { minX: number; maxX: number; minZ: number; maxZ: number; height: number; }
+export interface ExactAtlasCell {
+  name: string;
+  w: number;
+  h: number;
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+}
+export interface ExactAtlas {
+  texture: THREE.CanvasTexture;
+  width: number;
+  height: number;
+  uv: (i: number) => [number, number, number, number];
+}
+export interface StartRoomMaterials {
+  carpet: THREE.MeshStandardMaterial;
+  ceiling: THREE.MeshStandardMaterial;
+  laminate: THREE.MeshStandardMaterial;
+}
 
 // Shared palette for Parker's Office Supply (distinct from mall pastels, liquidation neon, and brands).
 const PARKER = {
@@ -24,7 +45,7 @@ const PARKER = {
 };
 
 /** Draws the Parker's Office Supply fountain-nib & ledger shield emblem centred at (cx, cy). */
-export function drawParkerCrest(ctx, cx, cy, r, { fg = PARKER.gold, bg = PARKER.burgundyDark, accent = PARKER.ivory } = {}) {
+export function drawParkerCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, { fg = PARKER.gold, bg = PARKER.burgundyDark, accent = PARKER.ivory } = {}): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.fillStyle = bg;
@@ -62,8 +83,8 @@ export function drawParkerCrest(ctx, cx, cy, r, { fg = PARKER.gold, bg = PARKER.
 }
 
 /** Shelf-packs explicit (w, h) cells into a compact power-of-two/tight canvas with zero aspect distortion. */
-export function packExactAtlas(cells, { width = 1024, padding = 4 } = {}) {
-  const slots = [];
+export function packExactAtlas(cells: ExactAtlasCell[], { width = 1024, padding = 4 } = {}): ExactAtlas {
+  const slots: { x: number; y: number; w: number; h: number }[] = [];
   let x = 0, y = 0, rowH = 0;
   for (const cell of cells) {
     const w = Math.min(width, Math.max(16, Math.round(cell.w)));
@@ -81,7 +102,7 @@ export function packExactAtlas(cells, { width = 1024, padding = 4 } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   cells.forEach((cell, i) => {
     const s = slots[i];
     ctx.save();
@@ -106,7 +127,7 @@ export function packExactAtlas(cells, { width = 1024, padding = 4 } = {}) {
   };
 }
 
-function makeRepeatingTexture(canvas) {
+function makeRepeatingTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
@@ -116,12 +137,12 @@ function makeRepeatingTexture(canvas) {
 }
 
 /** Commercial 1986 low-pile office carpet tiles (4x4 50cm tiles per 2m repeat) in warm faded oatmeal-taupe. */
-function makeCarpetTexture() {
+function makeCarpetTexture(): THREE.CanvasTexture {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const rand = seededRandom(1974);
   const tiles = 4;
   const step = size / tiles;
@@ -165,12 +186,12 @@ function makeCarpetTexture() {
 }
 
 /** Suspended 2'x4' commercial acoustic drop-ceiling panels with aluminum T-bar grid and mismatched replacement tiles. */
-function makeCeilingTexture() {
+function makeCeilingTexture(): THREE.CanvasTexture {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const rand = seededRandom(1986);
   const cols = 4; // 1m wide per 4m repeat
   const rows = 8; // 0.5m deep per 4m repeat
@@ -214,12 +235,12 @@ function makeCeilingTexture() {
 }
 
 /** Printed 1970s/80s walnut woodgrain Formica laminate for retail counters, shelving trim, and frames. */
-function makeWalnutLaminateTexture() {
+function makeWalnutLaminateTexture(): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const rand = seededRandom(412);
 
   const grad = ctx.createLinearGradient(0, 0, size, 0);
@@ -254,7 +275,7 @@ function makeWalnutLaminateTexture() {
  * Creates the minimal 3-texture localized material set for Parker's Office Supply (owned & disposed by kit.dispose()).
  * Walls & steel shelving stay untextured kit.mat() so they keep free baked floor-grounding in staticBatch.js and share 1 draw call.
  */
-export function createStartRoomMaterials(kit) {
+export function createStartRoomMaterials(_kit?: StartRoomMapKit): StartRoomMaterials {
   const carpet = new THREE.MeshStandardMaterial({
     map: makeCarpetTexture(),
     roughness: 0.92,
@@ -275,7 +296,7 @@ export function createStartRoomMaterials(kit) {
 
 // ---- Unified Start Room Print & Packaging Atlas (exact-aspect packed into <= 1024x768, 1 draw call) ----
 
-function drawMaskingTape(ctx, x, y, w, h, angle = 0) {
+function drawMaskingTape(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, angle = 0): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -286,7 +307,7 @@ function drawMaskingTape(ctx, x, y, w, h, angle = 0) {
   ctx.restore();
 }
 
-function drawHazardStripes(ctx, x, y, w, h, gap = 12) {
+function drawHazardStripes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, gap = 12): void {
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
@@ -306,8 +327,8 @@ function drawHazardStripes(ctx, x, y, w, h, gap = 12) {
   ctx.restore();
 }
 
-function buildStartRoomPrintAtlas() {
-  const cells = [
+function buildStartRoomPrintAtlas(): { atlas: ExactAtlas; index: Record<string, number> } {
+  const cells: ExactAtlasCell[] = [
     // SOURCE 1 (Original Retailer) — Permanent back-wall department header (5.20 x 0.68 -> 768x100 exact aspect)
     {
       name: 'parkerBackHeader',
@@ -451,7 +472,7 @@ function buildStartRoomPrintAtlas() {
         ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = 'rgba(255,255,255,0.16)';
         ctx.fillRect(0, 0, w, 2);
-        for (const [frac, title, price] of [[0.06, '20LB BOND REAM', '$4.99'], [0.54, '3-RING BINDERS', '$2.49']]) {
+        for (const [frac, title, price] of [[0.06, '20LB BOND REAM', '$4.99'], [0.54, '3-RING BINDERS', '$2.49']] as const) {
           const tx = w * frac, tw = w * 0.38;
           ctx.fillStyle = '#f2e8cf';
           ctx.fillRect(tx, 3, tw, h - 6);
@@ -471,7 +492,7 @@ function buildStartRoomPrintAtlas() {
         ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = 'rgba(255,255,255,0.16)';
         ctx.fillRect(0, 0, w, 2);
-        for (const [frac, title, price] of [[0.06, 'MANILA FOLDERS', '$3.29'], [0.54, 'TYPEWRITER RIBBON', '$5.49']]) {
+        for (const [frac, title, price] of [[0.06, 'MANILA FOLDERS', '$3.29'], [0.54, 'TYPEWRITER RIBBON', '$5.49']] as const) {
           const tx = w * frac, tw = w * 0.38;
           ctx.fillStyle = '#f2e8cf';
           ctx.fillRect(tx, 3, tw, h - 6);
@@ -618,7 +639,7 @@ function buildStartRoomPrintAtlas() {
         ctx.closePath();
         ctx.fill();
         const ink = '#2d2638';
-        const lines = [
+        const lines: [string, number, number][] = [
           ["PARKER'S OFFICE", 700, 1.05],
           ['GALLERIA #104', 400, 0.82],
           ['04/18/86  REG 01', 400, 0.78],
@@ -932,17 +953,17 @@ function buildStartRoomPrintAtlas() {
   return { atlas, index };
 }
 
-export function buildStartRoomDetails(kit, room, mats = null) {
+export function buildStartRoomDetails(kit: StartRoomMapKit, room: StartRoomRect, mats: StartRoomMaterials | null = null): THREE.Group {
   const details = new THREE.Group();
   details.name = 'start_room_details';
   kit.group.add(details);
   const cx = (room.minX + room.maxX) / 2;
   const front = room.minZ;
-  const boxes = [];
+  const boxes: THREE.Mesh[] = [];
 
   // Keep untextured detail materials on kit.mat(color) default roughness/metalness so staticBatch merges them
   // into a single shared vertex-coloured draw call!
-  const material = (color, options) => kit.mat(color, options);
+  const material = (color: number, options?: THREE.MeshStandardMaterialParameters) => kit.mat(color, options);
   const walnut = mats?.laminate ?? material(0x6e4827);
   const walnutTrim = material(0x472e19);
   const pine = material(0xb38a56);
@@ -957,7 +978,7 @@ export function buildStartRoomDetails(kit, room, mats = null) {
   const tape = material(0xd2bd84);
   const blotterGreen = material(0x304a3c);
 
-  function box(name, x0, y0, z0, x1, y1, z1, mat) {
+  function box(name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, mat: THREE.Material): THREE.Mesh {
     const mesh = kit.box(cx + x0, y0, front + z0, cx + x1, y1, front + z1, mat, { collide: false, name });
     details.add(mesh);
     boxes.push(mesh);
@@ -966,8 +987,8 @@ export function buildStartRoomDetails(kit, room, mats = null) {
 
   // Single-draw-call exact-aspect atlas quad accumulator (all printed decals, labels, packaging, receipts, employee notes).
   const { atlas, index } = buildStartRoomPrintAtlas();
-  const printGeos = [];
-  function decal(cellName, x, y, z, width, height, facing, { rotX = 0, rotY = 0, rotZ = 0 } = {}) {
+  const printGeos: THREE.BufferGeometry[] = [];
+  function decal(cellName: string, x: number, y: number, z: number, width: number, height: number, facing: number | 'x+' | 'x-' | 'floor', { rotX = 0, rotY = 0, rotZ = 0 } = {}): void {
     const g = atlasQuad(width, height, atlas.uv(index[cellName]));
     const pose = new THREE.Object3D();
     pose.position.set(cx + x, y, front + z);
@@ -1200,12 +1221,13 @@ export function buildStartRoomDetails(kit, room, mats = null) {
     details.add(light);
   }
 
-  const batches = new Map();
+  const batches = new Map<THREE.Material | THREE.Material[], THREE.BufferGeometry[]>();
   for (const mesh of boxes) {
     mesh.updateMatrix();
     mesh.geometry.applyMatrix4(mesh.matrix);
-    if (!batches.has(mesh.material)) batches.set(mesh.material, []);
-    batches.get(mesh.material).push(mesh.geometry);
+    let list = batches.get(mesh.material);
+    if (!list) { list = []; batches.set(mesh.material, list); }
+    list.push(mesh.geometry);
     mesh.removeFromParent();
   }
   for (const [mat, geometries] of batches) {

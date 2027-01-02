@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { createMapKit } from '../src/world/mapKit.ts';
-import { createLookKit } from '../src/maps/mall/lookKit.js';
+import { createLookKit } from '../src/maps/mall/lookKit.ts';
 import { buildPromenadeDetails } from '../src/maps/mall/promenadeDetails.js';
 import { batchStatic } from '../src/world/staticBatch.ts';
 import { areaAt, visibleAreas } from '../src/fx/roomCulling.ts';

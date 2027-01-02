@@ -16,8 +16,45 @@
 
 import * as THREE from 'three';
 import { drawType } from '../../world/typeKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
 
-export const RESTOCK = {
+type RestockMapKit = Pick<ReturnType<typeof createMapKit>, 'group' | 'mat' | 'box' | 'sign' | 'addCollider'>;
+
+export interface RestockSpec {
+  name: string;
+  width: number;
+  depth: number;
+  height: number;
+  colors: {
+    body: number;
+    bodyDark: number;
+    trim: number;
+    hazardYellow: string;
+    hazardBlack: string;
+    glow: number;
+    glass: number;
+    metal: number;
+    slot: number;
+    led: number;
+    boxes: number[];
+  };
+}
+
+export interface RestockScreen {
+  texture: THREE.CanvasTexture;
+  show: (opts: { title?: string; line?: string; note?: string; tone?: string }) => void;
+}
+
+export interface BuildRestockMachineOptions {
+  kit: RestockMapKit;
+  center: number;
+  wallAt: number;
+  facing: 1 | -1;
+  floorY?: number;
+  spec?: RestockSpec;
+}
+
+export const RESTOCK: RestockSpec = {
   name: 'RESTOCK-O-MATIC',
   width: 1.7,
   depth: 0.85,
@@ -37,21 +74,21 @@ export const RESTOCK = {
   },
 };
 
-const canvas = (w, h) => {
+const canvas = (w: number, h: number): HTMLCanvasElement => {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return c;
 };
-const srgb = (texture) => {
+const srgb = (texture: THREE.CanvasTexture): THREE.CanvasTexture => {
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 };
 
 /** Diagonal yellow / black warning stripes, tileable. */
-function hazardTexture() {
+function hazardTexture(): THREE.CanvasTexture {
   const c = canvas(128, 128);
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d')!;
   ctx.fillStyle = RESTOCK.colors.hazardYellow;
   ctx.fillRect(0, 0, 128, 128);
   ctx.fillStyle = RESTOCK.colors.hazardBlack;
@@ -70,9 +107,9 @@ function hazardTexture() {
 }
 
 /** A soft warm radial glow (transparent edges), for the light pool on the floor. */
-function glowTexture() {
+function glowTexture(): THREE.CanvasTexture {
   const c = canvas(128, 128);
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d')!;
   const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   gradient.addColorStop(0, 'rgba(255, 150, 60, 0.85)');
   gradient.addColorStop(0.5, 'rgba(255, 120, 40, 0.32)');
@@ -83,12 +120,12 @@ function glowTexture() {
 }
 
 /** The live LCD: a canvas redrawn only when the words change. */
-function createScreen() {
+function createScreen(): RestockScreen {
   const c = canvas(256, 160);
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d')!;
   const texture = srgb(new THREE.CanvasTexture(c));
   let key = '';
-  function show({ title = '', line = '', note = '', tone = '#7dffb0' }) {
+  function show({ title = '', line = '', note = '', tone = '#7dffb0' }: { title?: string; line?: string; note?: string; tone?: string }): void {
     const next = `${title}|${line}|${note}|${tone}`;
     if (next === key) return;
     key = next;
@@ -105,21 +142,21 @@ function createScreen() {
   return { texture, show };
 }
 
-export function buildRestockMachine({ kit, center, wallAt, facing, floorY = 0, spec = RESTOCK }) {
+export function buildRestockMachine({ kit, center, wallAt, facing, floorY = 0, spec = RESTOCK }: BuildRestockMachineOptions): { position: THREE.Vector3; normal: THREE.Vector3; screen: RestockScreen } {
   const { width, depth, height, colors } = spec;
-  const solid = (hex, options = {}) => kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
-  const glow = (hex) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.9, roughness: 0.3, flatShading: false });
+  const solid = (hex: number, options: THREE.MeshStandardMaterialParameters = {}) => kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
+  const glow = (hex: number) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.9, roughness: 0.3, flatShading: false });
   const glassMat = kit.mat(0xc9ecff, { transparent: true, opacity: 0.16, roughness: 0.08, depthWrite: false, flatShading: false });
-  const d = (offset) => wallAt + facing * offset;
+  const d = (offset: number) => wallAt + facing * offset;
   // u = x along the wall, a..b = z away from it
-  const place = (u0, y0, u1, y1, a, b, material, options = { collide: false }) =>
+  const place = (u0: number, y0: number, u1: number, y1: number, a: number, b: number, material: THREE.Material, options: { collide?: boolean; name?: string } = { collide: false }) =>
     kit.box(u0, floorY + y0, Math.min(a, b), u1, floorY + y1, Math.max(a, b), material, options);
-  const sign = (text, options) => kit.sign(text, { ...options, y: floorY + options.y });
-  const signAt = (u, y, offset) => ({ x: u, y, z: d(offset), facing }); // a sign on the front, facing out
+  const sign = (text: string, options: Parameters<RestockMapKit['sign']>[1]) => kit.sign(text, { ...options, y: floorY + options.y });
+  const signAt = (u: number, y: number, offset: number) => ({ x: u, y, z: d(offset), facing }); // a sign on the front, facing out
   const u0 = center - width / 2;
   const u1 = center + width / 2;
   const hazard = new THREE.MeshStandardMaterial({ map: hazardTexture(), roughness: 0.7 });
-  hazard.map.repeat.set(width / 0.5, 1);
+  hazard.map!.repeat.set(width / 0.5, 1);
 
   const bodyMat = solid(colors.body);
   const trimMat = solid(colors.trim);
@@ -265,7 +302,7 @@ export function buildRestockMachine({ kit, center, wallAt, facing, floorY = 0, s
   // --- The floor: a hazard-striped stand pad (no collision, 2.5 cm high) and a warm light pool around it ---
   const pad = { u0: center - width / 2 - 0.1, u1: center + width / 2 + 0.1, a: d(depth + 0.12), b: d(depth + 1.12) };
   const padMaterial = new THREE.MeshStandardMaterial({ map: hazardTexture(), roughness: 0.8 });
-  padMaterial.map.repeat.set((pad.u1 - pad.u0) / 0.5, 1);
+  padMaterial.map!.repeat.set((pad.u1 - pad.u0) / 0.5, 1);
   place(pad.u0, 0, pad.u1, 0.025, pad.a, pad.b, padMaterial, { collide: false, name: 'restock_pad' });
   place(pad.u0 + 0.12, 0.04, pad.u1 - 0.12, 0.045, pad.a + 0.12 * facing, pad.b - 0.12 * facing, solid(0x2a2a30)); // dark inner mat, above decorative floor inlays
   const pool = new THREE.Mesh(

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createMapKit } from '../src/world/mapKit.ts';
-import { buildStartRoomDetails } from '../src/maps/mall/startRoomDetails.js';
+import { buildStartRoomDetails } from '../src/maps/mall/startRoomDetails.ts';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 
 test('start-room decoration adds no collision and leaves the centre, spawn bodies and vault lane visually clear', () => {

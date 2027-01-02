@@ -13,13 +13,25 @@
 // =============================================================================
 import * as THREE from 'three';
 
+import type { createMapKit } from '../../world/mapKit.ts';
+
+type ServiceDetailsKit = Pick<ReturnType<typeof createMapKit>, 'group' | 'mat' | 'box' | 'sign'>;
+
+export interface BuildServiceDetailsOptions {
+  kit: ServiceDetailsKit;
+  eastX: number;
+  zAt: (m: number) => number;
+  endZ: number;
+  shortcut: { minZ: number; maxZ: number };
+}
+
 /** Dress the Service Corridor's east wall. */
-export function buildServiceDetails({ kit, eastX, zAt, endZ, shortcut }) {
-  const mat = (color, opts) => kit.mat(color, opts);
+export function buildServiceDetails({ kit, eastX, zAt, endZ, shortcut }: BuildServiceDetailsOptions): void {
+  const mat = (color: number, opts?: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => kit.mat(color, opts);
   // A box flush on the painted east wall: z0..z1 along it, y0..y1 up it, d0..d1 out from eastX (d0 = 0.01 meets paintPanel).
-  const B = (z0, y0, z1, y1, d0, d1, material) => kit.box(
+  const B = (z0: number, y0: number, z1: number, y1: number, d0: number, d1: number, material: THREE.Material) => kit.box(
     eastX - d1, y0, Math.min(z0, z1), eastX - d0, y1, Math.max(z0, z1), material, { collide: false });
-  const cyl = (rt, rb, h, segs, d, y, z, material, rx = 0, ry = 0, rz = 0, sx = 1) => {
+  const cyl = (rt: number, rb: number, h: number, segs: number, d: number, y: number, z: number, material: THREE.Material, rx = 0, ry = 0, rz = 0, sx = 1) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), material);
     m.position.set(eastX - d, y, z);
     m.rotation.set(rx, ry, rz);
@@ -27,7 +39,7 @@ export function buildServiceDetails({ kit, eastX, zAt, endZ, shortcut }) {
     kit.group.add(m);
     return m;
   };
-  const plaque = (text, z, y, width, height, background, color, backMat) => {
+  const plaque = (text: string, z: number, y: number, width: number, height: number, background: string, color: string, backMat: THREE.Material) => {
     B(z - width / 2 - 0.015, y - height / 2 - 0.015, z + width / 2 + 0.015, y + height / 2 + 0.015, 0.01, 0.032, backMat);
     return kit.sign(text, { x: eastX - 0.042, y, z, width, height, facing: 'x-', background, color });
   };

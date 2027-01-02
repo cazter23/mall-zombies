@@ -7,7 +7,7 @@ import { createContactShadows } from '../src/fx/contactShadows.ts';
 import { createSound } from '../src/audio/sound.ts';
 import { atmosphere } from '../src/config/environment.ts';
 import { createMapKit } from '../src/world/mapKit.ts';
-import { buildMallAtmosphere } from '../src/maps/mall/atmosphere.js';
+import { buildMallAtmosphere } from '../src/maps/mall/atmosphere.ts';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { rampHeightAt, markCollidersChanged } from '../src/world/collision.ts';
 

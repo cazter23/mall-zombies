@@ -12,10 +12,30 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { look } from '../../config/look.ts';
 import { atlasQuad } from '../../world/canvasAtlas.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
 import { drawType } from '../../world/typeKit.ts';
-import { drawParkerCrest, packExactAtlas } from './startRoomDetails.js';
+import { drawParkerCrest, packExactAtlas } from './startRoomDetails.ts';
+import type { createLookKit } from './lookKit.ts';
 
-export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
+type HallwayMapKit = ReturnType<typeof createMapKit>;
+type HallwayLooks = ReturnType<typeof createLookKit>;
+interface Rect2D { minX: number; maxX: number; minZ: number; maxZ: number; }
+
+interface HallwayLayout {
+  wallThickness: number;
+  hallway: Rect2D & { height: number };
+  foodCourtDoorway: { minX: number; maxX: number; height: number };
+  megaMartDoorway: { minZ: number; maxZ: number; height: number };
+  serviceCorridor: { doorway: { minZ: number; maxZ: number } };
+  atrium: { gate: { from: number; to: number } };
+  serviceDesk: { center: number };
+  elevator: { centerX: number };
+  departmentStore: { gate: { from: number; to: number } };
+  startRoom: Rect2D;
+  doorway: { minX: number; maxX: number; height: number };
+}
+
+export function buildHallwayLook({ looks, kit, layout, keepClear = [] }: { looks: HallwayLooks; kit: HallwayMapKit; layout: HallwayLayout; keepClear?: Rect2D[] }): void {
   const L = look.hallway;
   const H = layout.hallway;
   const FD = layout.foodCourtDoorway;
@@ -42,7 +62,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
   // The east end wall is the Mega Mart's (white on both faces): a 1 cm panel in the hallway's colour over its hallway side,
   // round the Mega Mart gate (behind the wainscot, which stands 2 cm proud).
   const paint = kit.mat(L.wall);
-  const eastPanel = (z0, z1, y0, y1) => kit.box(H.maxX - 0.01, y0, z0, H.maxX, y1, z1, paint, { collide: false, name: 'hallway_east_paint' });
+  const eastPanel = (z0: number, z1: number, y0: number, y1: number) => kit.box(H.maxX - 0.01, y0, z0, H.maxX, y1, z1, paint, { collide: false, name: 'hallway_east_paint' });
   eastPanel(H.minZ, MD.minZ, 0, H.height);
   eastPanel(MD.maxZ, H.maxZ, 0, H.height);
   eastPanel(MD.minZ, MD.maxZ, MD.height, H.height);
@@ -54,8 +74,8 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
   const rail = kit.mat(L.rail);
   for (const [left, right, wall, dir, gallery] of [
     [FD.minX, FD.maxX, H.minZ, 1, false], [gate.from, gate.to, H.maxZ, -1, true],
-  ]) {
-    const trim = (x, half, y0, y1, d0, d1, material, name) => {
+  ] as const) {
+    const trim = (x: number, half: number, y0: number, y1: number, d0: number, d1: number, material: THREE.Material, name: string) => {
       const z = wall + dir * (d0 + d1) / 2, dz = (d1 - d0) / 2;
       kit.box(x - half, y0, z - dz, x + half, y1, z + dz, material, { collide: false, name });
     };
@@ -91,7 +111,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
   const martCaseMat = kit.mat(look.megaMart.wainscot);
   const martMetalMat = kit.mat(0x9aa6b2, { metalness: 0.55, roughness: 0.35 });
   const martGlassMat = kit.mat(0xc8e4ec, { transparent: true, opacity: 0.16, roughness: 0.12, depthWrite: false });
-  for (const [z, text, subtext] of [[MD.minZ - .53, '99¢', 'WEEKLY DEAL'], [MD.maxZ + .53, '2 FOR 1', 'CLUB PRICE']]) {
+  for (const [z, text, subtext] of [[MD.minZ - .53, '99¢', 'WEEKLY DEAL'], [MD.maxZ + .53, '2 FOR 1', 'CLUB PRICE']] as const) {
     // Recessed wall display case framing each Mega Mart promo card flush to the east wall
     const wHalf = .41, h0 = 1.69, h1 = 2.81;
     kit.box(H.maxX - .035, h0, z - wHalf, H.maxX - .01, h1, z + wHalf, martCaseMat, { collide: false, name: 'mart_offer_case' });
@@ -116,7 +136,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
     const sfWalnut = kit.mat(0x694526), sfWood = kit.mat(0x9b7042);
     const sfCream = kit.mat(0xece2ca), sfBlue = kit.mat(0x1f4f94), sfGreen = kit.mat(0x1f5138);
     const sfGlow = kit.mat(0xffe0a3, { emissive: 0xffc870, emissiveIntensity: 0.65 });
-    const sfBox = (name, x0, y0, d0, x1, y1, d1, m) =>
+    const sfBox = (name: string, x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, m: THREE.Material) =>
       kit.box(x0, y0, sfWall - d1, x1, y1, sfWall - d0, m, { collide: false, name });
 
     // Single exact-aspect compact atlas (1024x340) for Parker's storefront fascia, window backdrops, and liquidation posters (1 draw call).
@@ -125,7 +145,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
         name: 'fasciaBrand',
         w: 1024,
         h: 72,
-        draw(ctx, w, h) {
+        draw(ctx: CanvasRenderingContext2D, w: number, h: number) {
           ctx.fillStyle = '#421620';
           ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = '#d4aa55';
@@ -146,7 +166,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
         name: 'windowBack',
         w: 256,
         h: 244,
-        draw(ctx, w, h) {
+        draw(ctx: CanvasRenderingContext2D, w: number, h: number) {
           ctx.fillStyle = '#dfd3b9';
           ctx.fillRect(0, 0, w, h);
           ctx.fillStyle = '#5a212d';
@@ -173,7 +193,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
         name: 'liqPosterWest',
         w: 192,
         h: 244,
-        draw(ctx, w, h) {
+        draw(ctx: CanvasRenderingContext2D, w: number, h: number) {
           ctx.fillStyle = '#ffe500';
           ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = '#141418';
@@ -194,7 +214,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
         name: 'liqPosterEast',
         w: 192,
         h: 244,
-        draw(ctx, w, h) {
+        draw(ctx: CanvasRenderingContext2D, w: number, h: number) {
           ctx.fillStyle = '#d11c24';
           ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = '#ffe500';
@@ -211,8 +231,8 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
       },
     ];
     const sfAtlas = packExactAtlas(sfCells, { width: 1024, padding: 4 });
-    const sfGeos = [];
-    const sfDecal = (idx, x, y, d, w, h, rotZ = 0) => {
+    const sfGeos: THREE.BufferGeometry[] = [];
+    const sfDecal = (idx: number, x: number, y: number, d: number, w: number, h: number, rotZ = 0) => {
       const g = atlasQuad(w, h, sfAtlas.uv(idx));
       const pose = new THREE.Object3D();
       pose.position.set(x, y, sfWall - d);
@@ -277,7 +297,7 @@ export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {
   neon.sign({ text: sat.smile, style: 'script', x: smileX, y: 4.35, z: south, facing: 1, height: 0.26, color: S.smile, backing });
   // Trim: one tube a little under the ceiling line on each long wall, in pieces (one dead, two stuttering).
   const trimY = L.trimY;
-  const trim = (x0, x1, z, color, opts = {}) => neon.tube([[x0, trimY, z], [x1, trimY, z]], { color, ...opts });
+  const trim = (x0: number, x1: number, z: number, color: THREE.ColorRepresentation, opts: Record<string, unknown> = {}) => neon.tube([[x0, trimY, z], [x1, trimY, z]], { color, ...opts });
   // (No tube at the west end of the north wall any more: HOFFMAN'S gate and its sign are there.)
   trim(-6.8, layout.startRoom.minX - 0.3, north, L.trim.north, { dead: true });
   trim(layout.startRoom.maxX + 0.3, desk.center - 2.1, north, L.trim.north);

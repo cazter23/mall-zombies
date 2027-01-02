@@ -3,22 +3,24 @@ import { drawType } from '../../world/typeKit.ts';
 
 const ink = '#382832', teal = '#146b70', coral = '#e65368', cream = '#fff3d9', yellow = '#ffce45';
 
-export function cartPrint(width, height, paint) {
+export type CartPaintFn = (c: CanvasRenderingContext2D, w: number, h: number) => void;
+
+export function cartPrint(width: number, height: number, paint: CartPaintFn): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  paint(canvas.getContext('2d'), width, height);
+  paint(canvas.getContext('2d')!, width, height);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
 }
 
 // Kevin commissioned one portrait, then used it for everything, including his staff award.
-function mascot(c, x, y, scale) {
+function mascot(c: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
   c.save();
   c.translate(x, y);
   c.scale(scale, scale);
-  function patch(color, x, y, w, h, radius) {
+  function patch(color: string, x: number, y: number, w: number, h: number, radius: number | number[]): void {
     c.fillStyle = color;
     c.beginPath();
     c.roundRect(x, y, w, h, radius);
@@ -48,7 +50,7 @@ function mascot(c, x, y, scale) {
   c.restore();
 }
 
-export function cartArtwork() {
+export function cartArtwork(): { header: THREE.CanvasTexture; badge: THREE.CanvasTexture; award: THREE.CanvasTexture } {
   const header = cartPrint(1024, 192, (c, w, h) => {
     c.fillStyle = cream;
     c.fillRect(0, 0, w, h);
@@ -78,7 +80,7 @@ export function cartArtwork() {
   return { header, badge, award };
 }
 
-export function paintShutterSlats(c, w, h) {
+export function paintShutterSlats(c: CanvasRenderingContext2D, w: number, h: number): void {
   c.fillStyle = '#eddcbf';
   c.fillRect(0, 0, w, h);
   for (let y = 0; y < h; y += 32) {
@@ -89,7 +91,7 @@ export function paintShutterSlats(c, w, h) {
   }
 }
 
-export function paintShutter(c, w, h, text) {
+export function paintShutter(c: CanvasRenderingContext2D, w: number, h: number, text: string): void {
   paintShutterSlats(c, w, h);
   c.save();
   c.translate(w / 2, h / 2);

@@ -16,18 +16,30 @@
 // =============================================================================
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { cartArtwork, cartPrint, paintShutter, paintShutterSlats } from './kioskArt.js';
+import { cartArtwork, cartPrint, paintShutter, paintShutterSlats } from './kioskArt.ts';
 import { kiosk, productOf } from '../../config/kiosk.ts';
 import { economy } from '../../config/economy.ts';
 import { look } from '../../config/look.ts';
 import { createBeacon } from '../../fx/beacon.ts';
 import { drawType } from '../../world/typeKit.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
 import { buildProductDisplay } from '../../world/kioskProducts.ts';
-import { buildKevin, buildSpeechBubble } from './kioskKevin.js';
+import { buildKevin, buildSpeechBubble } from './kioskKevin.ts';
+
+type KioskMapKit = ReturnType<typeof createMapKit>;
+type KioskFacing = '+z' | '-z' | '+x' | '-x';
+
+export interface KioskSite {
+  id: string;
+  x: number;
+  z: number;
+  faces: KioskFacing;
+  floorY?: number;
+}
 
 // World x/z from the cart's frame, per facing.
-const FRAMES = {
+const FRAMES: Record<KioskFacing, { map: (x: number, z: number, u: number, v: number) => [number, number]; normal: [number, number]; sign: 1 | -1 | 'x+' | 'x-'; yaw: number }> = {
   '+z': { map: (x, z, u, v) => [x + u, z + v], normal: [0, 1], sign: 1, yaw: 0 },
   '-z': { map: (x, z, u, v) => [x - u, z - v], normal: [0, -1], sign: -1, yaw: Math.PI },
   '+x': { map: (x, z, u, v) => [x + v, z - u], normal: [1, 0], sign: 'x+', yaw: Math.PI / 2 },
@@ -35,7 +47,7 @@ const FRAMES = {
 };
 
 const railHeight = .17;
-const star = (ctx, x, y, radius) => {
+const star = (ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void => {
   ctx.fillStyle = '#e65368';
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -46,12 +58,26 @@ const star = (ctx, x, y, radius) => {
   ctx.fill();
 };
 
-const nameOf = (id) => productOf(id)?.name ?? kiosk.bubbleWrap.name;
+const nameOf = (id: string): string => productOf(id)?.name ?? kiosk.bubbleWrap.name;
+
+interface SharedKioskAssets {
+  sticker: THREE.CanvasTexture;
+  sideShutterMap: THREE.CanvasTexture;
+  shutterMapFor: (text: string) => THREE.CanvasTexture;
+  liveRig: THREE.Group;
+  labelsMesh: THREE.Mesh;
+  drawLabels: (stock: string[], prices: number[], state: string) => void;
+  displays: Record<string, THREE.Object3D>[];
+  kevin: ReturnType<typeof buildKevin>;
+  bubble: ReturnType<typeof buildSpeechBubble>;
+  beacon: ReturnType<typeof createBeacon>;
+  owner: unknown;
+}
 
 // Per-map shared assets & single active Kevin rig (only one of the 5 kiosk sites is live at a time).
-const sharedByKit = new WeakMap();
+const sharedByKit = new WeakMap<object, SharedKioskAssets>();
 
-function cropPlaneTopUV(geometry, remaining) {
+function cropPlaneTopUV(geometry: THREE.PlaneGeometry, remaining: number): void {
   const uv = geometry.attributes.uv;
   uv.setY(0, remaining);
   uv.setY(1, remaining);
@@ -60,13 +86,13 @@ function cropPlaneTopUV(geometry, remaining) {
   uv.needsUpdate = true;
 }
 
-function getSharedKioskAssets(kit) {
+function getSharedKioskAssets(kit: KioskMapKit): SharedKioskAssets {
   let assets = sharedByKit.get(kit);
   if (assets) return assets;
   const { depth, height, slotSpacing, productY } = kiosk.cart;
   const front = depth / 2;
   const back = -depth / 2;
-  const slotU = (index) => (index - (kiosk.slots.length - 1) / 2) * slotSpacing;
+  const slotU = (index: number) => (index - (kiosk.slots.length - 1) / 2) * slotSpacing;
 
   const sticker = cartPrint(256, 62, (c, w, h) => {
     c.fillStyle = '#fffaf1';
@@ -77,8 +103,8 @@ function getSharedKioskAssets(kit) {
     drawType(c, 'NO REFUNDS', w / 2, h / 2, { role: 'wayfinding', size: 43, fill: '#b82b36', maxWidth: w - 22 });
   });
   const sideShutterMap = cartPrint(256, 512, paintShutterSlats);
-  const shutterCache = new Map();
-  const shutterMapFor = (text) => {
+  const shutterCache = new Map<string, THREE.CanvasTexture>();
+  const shutterMapFor = (text: string): THREE.CanvasTexture => {
     let tex = shutterCache.get(text);
     if (!tex) {
       tex = cartPrint(1024, 512, (ctx, w, h) => paintShutter(ctx, w, h, text));
@@ -98,7 +124,7 @@ function getSharedKioskAssets(kit) {
   const labelsCanvas = document.createElement('canvas');
   labelsCanvas.width = kiosk.slots.length * 198;
   labelsCanvas.height = 96;
-  const labelsCtx = labelsCanvas.getContext('2d');
+  const labelsCtx = labelsCanvas.getContext('2d')!;
   const labelsTex = new THREE.CanvasTexture(labelsCanvas);
   labelsTex.colorSpace = THREE.SRGBColorSpace;
   const labelsMesh = new THREE.Mesh(new THREE.PlaneGeometry(kiosk.slots.length * slotSpacing, railHeight), printedMaterial(labelsTex));
@@ -129,10 +155,11 @@ function getSharedKioskAssets(kit) {
   liveRig.add(beacon.root);
   // liveRig sits at the origin (inside hallway) when room culling tags the map; keep it off any room layer so Kevin stays visible everywhere.
   liveRig.traverse((o) => {
-    if (o.isMesh || o.isSprite || o.isPoints || o.isLine) o.userData.alwaysVisible = true;
+    const obj = o as THREE.Object3D & { isMesh?: boolean; isSprite?: boolean; isPoints?: boolean; isLine?: boolean };
+    if (obj.isMesh || obj.isSprite || obj.isPoints || obj.isLine) o.userData.alwaysVisible = true;
   });
 
-  function drawLabels(stock, prices, state) {
+  function drawLabels(stock: string[], prices: number[], state: string): void {
     const cell = labelsCanvas.width / kiosk.slots.length;
     labelsCtx.fillStyle = '#fff4dd';
     labelsCtx.fillRect(0, 0, labelsCanvas.width, labelsCanvas.height);
@@ -143,8 +170,8 @@ function getSharedKioskAssets(kit) {
         labelsCtx.fillRect(index * cell - 2, 0, 4, labelsCanvas.height);
       }
       drawType(labelsCtx, nameOf(id), x, 23, { role: 'cinemaBody', tracking: .015, size: 30, fill: '#382832', maxWidth: cell - 16 });
-      const fill = prices[index] < economy.kiosk[id] ? '#b32532' : '#382832';
-      drawType(labelsCtx, prices[index] ?? '', x, 64, { role: 'wayfinding', tracking: .02, size: 48, fill, maxWidth: cell - 60 });
+      const fill = prices[index] < economy.kiosk[id as keyof typeof economy.kiosk] ? '#b32532' : '#382832';
+      drawType(labelsCtx, String(prices[index] ?? ''), x, 64, { role: 'wayfinding', tracking: .02, size: 48, fill, maxWidth: cell - 60 });
       if (id === state) {
         star(labelsCtx, x - cell / 2 + 23, 64, 13);
         labelsCtx.fillRect(x - cell / 2 + 6, labelsCanvas.height - 6, cell - 12, 6);
@@ -170,28 +197,41 @@ function getSharedKioskAssets(kit) {
   return assets;
 }
 
-function dressCart({ kit, box, point, yaw, half, front, back, height, slotSpacing, sticker }) {
+interface DressCartOptions {
+  kit: KioskMapKit;
+  box: (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, material: THREE.Material, options?: { collide?: boolean }) => THREE.Mesh;
+  point: (u: number, y: number, v: number) => THREE.Vector3;
+  yaw: number;
+  half: number;
+  front: number;
+  back: number;
+  height: number;
+  slotSpacing: number;
+  sticker: THREE.CanvasTexture;
+}
+
+function dressCart({ kit, box, point, yaw, half, front, back, height, slotSpacing, sticker }: DressCartOptions) {
   const { roofY, width, depth } = kiosk.cart;
   const cream = kit.mat(0xf2e4c8), teal = kit.mat(0x146b70), coral = kit.mat(0xe65368);
   const chrome = kit.mat(0xb9bcbc, { metalness: .35 }), dark = kit.mat(0x382832);
   const art = cartArtwork();
-  const add = (geometry, material, u, y, v, angle = 0) => {
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, u: number, y: number, v: number, angle = 0) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(point(u, y, v));
     mesh.rotation.y = yaw + angle;
     kit.group.add(mesh);
     return mesh;
   };
-  const block = (x0, y0, z0, x1, y1, z1, mat) => box(x0, y0, z0, x1, y1, z1, mat, { collide: false });
+  const block = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, mat: THREE.Material) => box(x0, y0, z0, x1, y1, z1, mat, { collide: false });
   // Three builds the rounded shell from a unit cube. Keep its reported dimensions
   // in sync with the final vertices for tools that inspect flat faces.
-  function shell(width, height, depth, radius) {
+  function shell(width: number, height: number, depth: number, radius: number) {
     const geometry = new RoundedBoxGeometry(width, height, depth, 1, radius);
     Object.assign(geometry.parameters, { width, height, depth });
     return geometry;
   }
-  const rounded = (w, h, d, r, mat, y) => add(shell(w, h, d, r), mat, 0, y, 0);
-  const decal = (map, w, h, u, y, v, angle = 0) =>
+  const rounded = (w: number, h: number, d: number, r: number, mat: THREE.Material, y: number) => add(shell(w, h, d, r), mat, 0, y, 0);
+  const decal = (map: THREE.CanvasTexture, w: number, h: number, u: number, y: number, v: number, angle = 0) =>
     add(new THREE.PlaneGeometry(w, h), printedMaterial(map, { alphaTest: .5 }), u, y, v, angle);
 
   // Laminate cabinet, continuous wraparound stripes, kick plate and inset casters.
@@ -280,15 +320,15 @@ function dressCart({ kit, box, point, yaw, half, front, back, height, slotSpacin
   return { lights, logo: logo.material };
 }
 
-export function buildKioskCart(kit, site) {
+export function buildKioskCart(kit: KioskMapKit, site: KioskSite) {
   const frame = FRAMES[site.faces];
   if (!frame) throw new Error(`kiosk site "${site.id}": faces must be one of ${Object.keys(FRAMES).join(', ')}`);
   const { width, depth, height, slotSpacing, signWidth, productY } = kiosk.cart;
   const fy = site.floorY ?? 0;
-  const at = (u, v) => frame.map(site.x, site.z, u, v);
-  const point = (u, y, v) => { const [x, z] = at(u, v); return new THREE.Vector3(x, fy + y, z); };
+  const at = (u: number, v: number) => frame.map(site.x, site.z, u, v);
+  const point = (u: number, y: number, v: number) => { const [x, z] = at(u, v); return new THREE.Vector3(x, fy + y, z); };
   // An axis-aligned box from two corners in the cart's frame.
-  const box = (u0, y0, v0, u1, y1, v1, material, options) => {
+  const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, material: THREE.Material, options?: { collide?: boolean }) => {
     const [ax, az] = at(u0, v0);
     const [bx, bz] = at(u1, v1);
     return kit.box(Math.min(ax, bx), fy + y0, Math.min(az, bz), Math.max(ax, bx), fy + y1, Math.max(az, bz), material, options);
@@ -300,12 +340,14 @@ export function buildKioskCart(kit, site) {
   // The full footprint remains solid to the roof, including the open counter.
   {
     const [ax, az] = at(-half, back), [bx, bz] = at(half, front);
-    kit.addCollider(Math.min(ax, bx), fy, Math.min(az, bz), Math.max(ax, bx), fy + kiosk.cart.roofY + kiosk.cart.roofThickness, Math.max(az, bz))
-      .kioskCart = site.id; // (tagged: tests/showpieces.test.js knowingly lets a cart hide a display, see there)
+    Object.assign(
+      kit.addCollider(Math.min(ax, bx), fy, Math.min(az, bz), Math.max(ax, bx), fy + kiosk.cart.roofY + kiosk.cart.roofThickness, Math.max(az, bz)),
+      { kioskCart: site.id },
+    ); // (tagged: tests/showpieces.test.js knowingly lets a cart hide a display, see there)
   }
   const shared = getSharedKioskAssets(kit);
   const trim = dressCart({ kit, box, point, yaw: frame.yaw, half, front, back, height, slotSpacing, sticker: shared.sticker });
-  const slotU = (index) => (index - (kiosk.slots.length - 1) / 2) * slotSpacing;
+  const slotU = (index: number) => (index - (kiosk.slots.length - 1) / 2) * slotSpacing;
   const slots = kiosk.slots.map((_, index) => ({ position: point(slotU(index), height + .1, front + .09) }));
 
   const rig = new THREE.Group();
@@ -319,12 +361,12 @@ export function buildKioskCart(kit, site) {
     ...productIds.map((id) => [id, `KEVIN'S PICK · ${nameOf(id)}`]),
   ]);
   let awayCount = 0; // each time this cart is left, its notice is the next of kiosk.lid.notices
-  const noticeFor = (state) => (state === 'away' ? kiosk.lid.notices[awayCount % kiosk.lid.notices.length] : notices[state]);
+  const noticeFor = (state: string) => (state === 'away' ? kiosk.lid.notices[awayCount % kiosk.lid.notices.length] : notices[state]);
   // The header notice strip on each cart (repainted only when this cart's state changes).
   const noticeCanvas = document.createElement('canvas');
   noticeCanvas.width = 768;
   noticeCanvas.height = 50;
-  const noticeCtx = noticeCanvas.getContext('2d');
+  const noticeCtx = noticeCanvas.getContext('2d')!;
   const noticeTex = new THREE.CanvasTexture(noticeCanvas);
   noticeTex.colorSpace = THREE.SRGBColorSpace;
   const noticeMesh = new THREE.Mesh(new THREE.PlaneGeometry(signWidth + .1, .092), printedMaterial(noticeTex));
@@ -357,7 +399,7 @@ export function buildKioskCart(kit, site) {
   const handle = new THREE.Mesh(new THREE.BoxGeometry(.34, .036, .045), kit.mat(0xb9bcbc));
   handle.rotation.y = frame.yaw;
   rig.add(handle);
-  function rollShutter(open) {
+  function rollShutter(open: number): void {
     const remaining = 1 - open;
     shutter.visible = remaining > 0;
     handle.visible = remaining > .07;
@@ -377,7 +419,7 @@ export function buildKioskCart(kit, site) {
   rollShutter(0);
 
   const stand = point(0, 0, back + .23);
-  let shown;
+  let shown: string | undefined;
   let shownStock = '';
   let products = kiosk.slots.map((choices) => choices[0]);
   let shutterOpen = 0; // 0 = shut over the counter, 1 = rolled into the canopy (animate eases it)
@@ -389,7 +431,7 @@ export function buildKioskCart(kit, site) {
     stand,
     normal: facing.clone(),
     slots,
-    show(state, stock = null, prices = []) {
+    show(state: string, stock: string[] | null = null, prices: number[] = []) {
       const key = stock ? stock.join() + '/' + prices.join() : shownStock;
       if (state === shown && key === shownStock) return;
       const wasHere = here();
@@ -417,9 +459,10 @@ export function buildKioskCart(kit, site) {
       }
       const text = noticeFor(state);
       const scared = state === 'hiding';
+      const logoMat = trim.logo as THREE.MeshLambertMaterial;
       trim.lights.color.set(scared ? 0xffae28 : isHere ? 0xffefbf : 0x807973);
-      trim.logo.color.set(isHere ? 0xffffff : 0xb5ada5);
-      trim.logo.emissiveIntensity = isHere ? look.print.glow : 0.08;
+      logoMat.color.set(isHere ? 0xffffff : 0xb5ada5);
+      logoMat.emissiveIntensity = isHere ? look.print.glow : 0.08;
       noticeCtx.fillStyle = scared ? '#ffae28' : '#10585c';
       noticeCtx.fillRect(0, 0, noticeCanvas.width, noticeCanvas.height);
       drawType(noticeCtx, isHere ? text : 'KIOSK KEVIN   ·   EST. 1986', noticeCanvas.width / 2, noticeCanvas.height / 2,
@@ -432,10 +475,10 @@ export function buildKioskCart(kit, site) {
         shutterMat.needsUpdate = true;
       }
     },
-    say(line) {
+    say(line: string) {
       if (here() && shared.owner === cartApi) shared.bubble.say(line);
     },
-    animate(dt, time, viewer = null) {
+    animate(dt: number, time: number, viewer: { x: number; z: number } | null = null) {
       // The shutter rolls up once he's here (he springs up as it clears the counter) and shuts once he's gone.
       const isHere = here();
       const was = shutterOpen;
@@ -445,8 +488,9 @@ export function buildKioskCart(kit, site) {
         rollShutter(shutterOpen * shutterOpen * (3 - 2 * shutterOpen));
         if (isHere) {
           const lit = shutterOpen >= .25;
-          trim.logo.color.set(lit ? 0xffffff : 0xb5ada5);
-          trim.logo.emissiveIntensity = lit ? look.print.glow : 0.08;
+          const logoMat = trim.logo as THREE.MeshLambertMaterial;
+          logoMat.color.set(lit ? 0xffffff : 0xb5ada5);
+          logoMat.emissiveIntensity = lit ? look.print.glow : 0.08;
         }
       }
       if (shared.owner !== cartApi) return;

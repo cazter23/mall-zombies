@@ -8,7 +8,7 @@ import './helpers/headlessGame.js'; // (stubs <canvas>)
 import { atmosphere } from '../src/config/environment.ts';
 
 const { buildMall } = await import('../src/maps/mall/mall.js');
-const { SET_PIECES } = await import('../src/maps/mall/setPieces.js');
+const { SET_PIECES } = await import('../src/maps/mall/setPieces.ts');
 
 function build() {
   const colliders = [];

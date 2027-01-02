@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { createMapKit } from '../src/world/mapKit.ts';
-import { createMallProps } from '../src/maps/mall/props.js';
+import { createMallProps } from '../src/maps/mall/props.ts';
 import { buildLevelTwo } from '../src/maps/mall/levelTwo.js';
 import { markCollidersChanged, overlapsSolid } from '../src/world/collision.ts';
 import { feel } from '../src/config/feel.ts';

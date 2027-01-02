@@ -5,17 +5,84 @@
 // Front of house is bright and cheerful; back of house (the Service Corridor, stockrooms) is where it gets dark.
 // =============================================================================
 
+import type * as THREE from 'three';
 import { look } from '../../config/look.ts';
 import { promenade } from '../../config/promenade.ts';
 import { concourse } from '../../config/concourse.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { createLookKit } from './lookKit.ts';
+
+type ZoneMapKit = ReturnType<typeof createMapKit>;
+type ZoneLooks = ReturnType<typeof createLookKit>;
+interface Rect2D { minX: number; maxX: number; minZ: number; maxZ: number; }
+interface PaintHole { from: number; to: number; top?: number; }
+
+// Minimal structural shape of the mall LAYOUT object (mall.js is migrated in Wave 4C).
+interface MallLayout {
+  wallThickness: number;
+  hallway: Rect2D & { height: number };
+  foodCourt: Rect2D & { height: number };
+  foodCourtDoorway: { minX: number; maxX: number; height: number };
+  foodCourtMegaMartDoorway: { minZ: number; maxZ: number; height: number };
+  serviceCorridorFoodCourtDoorway: { minZ: number; maxZ: number; height: number };
+  stores: { side: string; from: number; to: number }[];
+  restockMachine: { x: number };
+  megaMart: Rect2D & { height: number };
+  megaMartDoorway: { minZ: number; maxZ: number; height: number };
+  parkingLot: { gate: { from: number; to: number } };
+  serviceCorridor: { width: number; length: number; height: number; doorway: { minZ: number; maxZ: number } };
+  startRoom: Rect2D & { height: number };
+  doorway: { minX: number; maxX: number; height: number };
+  level2: {
+    rect: Rect2D;
+    voids: Rect2D[];
+    shoeStore: { entrances: { from: number; to: number }[] };
+    expansionConnections: { wall: string; from: number; to: number }[];
+  };
+  atrium: {
+    rect: Rect2D;
+    ringDepth: number;
+    link: { from: number; to: number };
+    gate: { from: number; to: number };
+    martLink: { from: number; to: number };
+    escalator: { bottomX: number; minZ: number; maxZ: number };
+  };
+  departmentStore: {
+    rect: Rect2D;
+    height: number;
+    colors: { wall: number };
+    gate: { from: number; to: number; height: number };
+    startRoomLink: { from: number; to: number; height: number };
+    fittingRooms: { x0: number; x1: number; depth: number };
+    shoeWall: { depth: number; z0: number; z1: number };
+    stockroomDoorX: number;
+    westVentZ: number;
+    scannerZ: number;
+    counters: { x0: number; x1: number; z: number }[];
+    layaway: { x0: number; x1: number; z: number };
+  };
+}
+
+interface PaintPanelOptions {
+  along: 'x' | 'z';
+  from: number;
+  to: number;
+  wallAt: number;
+  facing: number;
+  height: number;
+  holes?: PaintHole[];
+  color?: number;
+  material?: THREE.Material | null;
+  name?: string;
+}
 
 // A 1 cm paint panel over the face of a wall the area shares with a neighbour (whose paint is on both faces), with holes for
 // its openings. along 'x': a wall at z = wallAt; 'z': a wall at x = wallAt. holes: [{ from, to, top }] (top = the opening's height).
-function paintPanel(kit, { along, from, to, wallAt, facing, height, holes = [], color, material: customMat = null, name }) {
-  const material = customMat ?? kit.mat(color);
+function paintPanel(kit: ZoneMapKit, { along, from, to, wallAt, facing, height, holes = [], color, material: customMat = null, name }: PaintPanelOptions): void {
+  const material = customMat ?? kit.mat(color!);
   const d0 = wallAt;
   const d1 = wallAt + facing * 0.01;
-  const piece = (u0, u1, y0, y1) => {
+  const piece = (u0: number, u1: number, y0: number, y1: number) => {
     if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
     if (along === 'x') kit.box(u0, y0, Math.min(d0, d1), u1, y1, Math.max(d0, d1), material, { collide: false, name });
     else kit.box(Math.min(d0, d1), y0, u0, Math.max(d0, d1), y1, u1, material, { collide: false, name });
@@ -30,14 +97,14 @@ function paintPanel(kit, { along, from, to, wallAt, facing, height, holes = [], 
 }
 
 /** The Food Court: peach / teal / coral, FRESH MEAT DAILY over the stalls, the health inspection and the BRAINS COMBO. */
-export function buildFoodCourtLook({ looks, kit, layout, keepClear = [] }) {
+export function buildFoodCourtLook({ looks, kit, layout, keepClear = [] }: { looks: ZoneLooks; kit: ZoneMapKit; layout: MallLayout; keepClear?: Rect2D[] }): void {
   const L = look.foodCourt;
   const F = layout.foodCourt;
   const FD = layout.foodCourtDoorway;
   const FM = layout.foodCourtMegaMartDoorway;
   const SF = layout.serviceCorridorFoodCourtDoorway;
-  const pods = layout.stores.filter((s) => s.side === 'north').map((s) => [s.from - 0.2, s.to + 0.2]);
-  const restock = [layout.restockMachine.x - 1.35, layout.restockMachine.x + 1.35];
+  const pods = layout.stores.filter((s) => s.side === 'north').map((s): [number, number] => [s.from - 0.2, s.to + 0.2]);
+  const restock: [number, number] = [layout.restockMachine.x - 1.35, layout.restockMachine.x + 1.35];
   const colors = { wainscot: L.wainscot, rail: L.rail, band: L.band };
 
   // Borrowed walls: the north one is the hallway's (mint), the east one the Mega Mart's (white). Paint the Food Court's faces.
@@ -103,7 +170,7 @@ export function buildFoodCourtLook({ looks, kit, layout, keepClear = [] }) {
 }
 
 /** Mega Mart: cool white, navy and orange, with printed price signs and a dying receiving light. */
-export function buildMegaMartLook({ looks, kit, layout, keepClear = [] }) {
+export function buildMegaMartLook({ looks, kit, layout, keepClear = [] }: { looks: ZoneLooks; kit: ZoneMapKit; layout: MallLayout; keepClear?: Rect2D[] }): void {
   const L = look.megaMart;
   const M = layout.megaMart;
   const T = layout.wallThickness;
@@ -173,13 +240,13 @@ export function buildMegaMartLook({ looks, kit, layout, keepClear = [] }) {
  * The Service Corridor (back of house): green-and-cream two-tone, a dying sick-green tube, a red EXIT, staff notices.
  * corridor = the corridor builder's layout (mall.js `service`), for the west wall and the dead end.
  */
-export function buildServiceCorridorLook({ looks, kit, layout, corridor, keepClear = [] }) {
+export function buildServiceCorridorLook({ looks, kit, layout, corridor, keepClear = [] }: { looks: ZoneLooks; kit: ZoneMapKit; layout: MallLayout; corridor: { points: { x: number; z: number }[]; pointAt: (seg: number, at: number, side?: string) => { x: number; z: number } }; keepClear?: Rect2D[] }): void {
   const L = look.serviceCorridor;
   const SC = layout.serviceCorridor;
   const SF = layout.serviceCorridorFoodCourtDoorway;
   const eastX = layout.hallway.minX - layout.wallThickness; // the hallway's and Food Court's west walls (their outer face)
   const westX = corridor.pointAt(1, 0, 'left').x;
-  const zAt = (at) => corridor.pointAt(1, at).z;
+  const zAt = (at: number) => corridor.pointAt(1, at).z;
   const northZ = corridor.points[1].z + SC.width / 2;
   const endZ = zAt(SC.length);
   const colors = { wainscot: L.wainscot, rail: L.rail, band: L.band };
@@ -234,7 +301,7 @@ export function buildServiceCorridorLook({ looks, kit, layout, corridor, keepCle
 }
 
 /** The start room (Parker's Office Supply): warm aged ivory walls, burgundy wainscot, walnut rail, mustard pinstripe, and vintage amber/red neon. */
-export function buildStartRoomLook({ looks, kit, layout, wallMat = null }) {
+export function buildStartRoomLook({ looks, kit, layout, wallMat = null }: { looks: ZoneLooks; kit: ZoneMapKit; layout: MallLayout; wallMat?: THREE.Material | null }): void {
   const L = look.startRoom;
   const R = layout.startRoom;
   const D = layout.doorway;
@@ -271,11 +338,11 @@ export function buildStartRoomLook({ looks, kit, layout, wallMat = null }) {
 }
 
 /** Level 2 (the Sunset Promenade): pink trim, THE SUN NEVER SETS ON SAVINGS, YOUR STORE HERE!, posters, light clutter. */
-export function buildLevelTwoLook({ looks, layout, floorY, hole, keepClear = [] }) {
+export function buildLevelTwoLook({ looks, layout, floorY, hole, keepClear = [] }: { looks: ZoneLooks; layout: MallLayout; floorY: number; hole: Rect2D; keepClear?: Rect2D[] }): void {
   const L = look.level2;
   const H = layout.level2.rect;
   const L2 = layout.level2;
-  const y = (h) => floorY + h;
+  const y = (h: number) => floorY + h;
   const S = L.signs;
   const sat = L.satire;
   const backing = look.hallway.backing;
@@ -306,11 +373,12 @@ export function buildLevelTwoLook({ looks, layout, floorY, hole, keepClear = [] 
   looks.poster('banner', { text: sat.top[0], sub: sat.top[1], colors: ['#ffb38a', '#c9b6e4'] }, -6.7, y(1.9), H.minZ + 0.03, 3.4, 0.9, 1);
   looks.poster('sunny', { text: sat.view[0], sub: sat.view[1] }, H.maxX - 0.03, y(1.9), 0, 1.0, 1.5, 'x-');
   for (const b of promenade.details.wallBanners) { // the north wall's bare stretches
-    looks.poster('banner', { text: sat[b.line][0], sub: sat[b.line][1], colors: b.colors }, b.x, y(b.y), H.maxZ - 0.03, b.width, b.height, -1);
+    const line = sat[b.line as keyof typeof sat];
+    looks.poster('banner', { text: line[0], sub: line[1], colors: b.colors }, b.x, y(b.y), H.maxZ - 0.03, b.width, b.height, -1);
   }
 
   // Clutter (never over the escalator well or the balcony voids, spawns, doors).
-  const pad = (r) => ({ minX: r.minX - 0.3, maxX: r.maxX + 0.3, minZ: r.minZ - 0.3, maxZ: r.maxZ + 0.3 });
+  const pad = (r: Rect2D) => ({ minX: r.minX - 0.3, maxX: r.maxX + 0.3, minZ: r.minZ - 0.3, maxZ: r.maxZ + 0.3 });
   looks.clutter({
     name: 'level2', area: { minX: H.minX + 0.3, maxX: H.maxX - 0.3, minZ: H.minZ + 0.3, maxZ: H.maxZ - 0.3, y: floorY },
     kinds: L.clutter.kinds, seed: L.clutter.seed, perSquareMeter: L.clutter.perSquareMeter,
@@ -325,7 +393,7 @@ export function buildLevelTwoLook({ looks, layout, floorY, hole, keepClear = [] 
 }
 
 /** The Grand Atrium: neon suns, the mall's promise across the court, trim round both floors, posters, clutter in the court. */
-export function buildAtriumLook({ looks, layout, upperY, keepClear = [] }) {
+export function buildAtriumLook({ looks, layout, upperY, keepClear = [] }: { looks: ZoneLooks; layout: MallLayout; upperY: number; keepClear?: Rect2D[] }): void {
   const L = look.atrium;
   const AT = layout.atrium;
   const A = AT.rect;
@@ -346,17 +414,17 @@ export function buildAtriumLook({ looks, layout, upperY, keepClear = [] }) {
   neon.sign({ text: sat.promise, style: 'deco', x: promiseX, y: upperY + 2.3, z: A.minZ + inset, facing: 1, height: 0.46, color: S.promise, backing, border: L.trim.ringLong, flickerLetters: [27] });
 
   // Trim: orange round the arcade (under the ring), cyan on the ring's long walls, pink on its ends (one tube dying).
-  const tube = (points, opts) => neon.tube(points, opts);
+  const tube = (points: [number, number, number][], opts: Record<string, unknown>) => neon.tube(points, opts);
   const aY = L.arcadeTrimY;
   const rY = upperY + L.ringTrimY;
-  const edges = (y) => ({
+  const edges = (y: number): Record<'north' | 'south' | 'west' | 'east', [number, number, number][]> => ({
     north: [[A.minX + 0.4, y, A.maxZ - inset], [A.maxX - 0.4, y, A.maxZ - inset]],
     south: [[A.minX + 0.4, y, A.minZ + inset], [A.maxX - 0.4, y, A.minZ + inset]],
     west: [[A.minX + inset, y, A.minZ + 0.4], [A.minX + inset, y, A.maxZ - 0.4]],
     east: [[A.maxX - inset, y, A.minZ + 0.4], [A.maxX - inset, y, A.maxZ - 0.4]],
   });
   const arcade = edges(aY);
-  for (const side of ['north', 'south', 'west', 'east']) tube(arcade[side], { color: L.trim.arcade, flicker: side === 'east' });
+  for (const side of ['north', 'south', 'west', 'east'] as const) tube(arcade[side], { color: L.trim.arcade, flicker: side === 'east' });
   const ring = edges(rY);
   tube(ring.north, { color: L.trim.ringLong });
   const southRing = A.minZ + inset; // (split round the PROMENADE · LEVEL 2 sign over the link)
@@ -372,7 +440,7 @@ export function buildAtriumLook({ looks, layout, upperY, keepClear = [] }) {
   const midZ = (A.minZ + A.maxZ) / 2;
   const midX = (A.minX + A.maxX) / 2;
   looks.staticPools('atrium', pool => {
-    for (const [y, longColor, endColor] of [[aY, L.trim.arcade, L.trim.arcade], [rY, L.trim.ringLong, L.trim.ringEnds]]) {
+    for (const [y, longColor, endColor] of [[aY, L.trim.arcade, L.trim.arcade], [rY, L.trim.ringLong, L.trim.ringEnds]] as const) {
       pool(midX, y - 0.45, A.maxZ - 0.01, w, 0.9, -1, longColor, P.trimOpacity, { wash: true });
       pool(midX, y - 0.45, A.minZ + 0.01, w, 0.9, 1, longColor, P.trimOpacity, { wash: true });
       pool(A.minX + 0.01, y - 0.45, midZ, dz, 0.9, 'x+', endColor, P.trimOpacity, { wash: true });
@@ -404,7 +472,7 @@ export function buildAtriumLook({ looks, layout, upperY, keepClear = [] }) {
 }
 
 /** HOFFMAN'S: a brass-and-walnut department store with window displays and printed house signs. */
-export function buildDepartmentStoreLook({ looks, kit, layout, keepClear = [] }) {
+export function buildDepartmentStoreLook({ looks, kit, layout, keepClear = [] }: { looks: ZoneLooks; kit: ZoneMapKit; layout: MallLayout; keepClear?: Rect2D[] }): void {
   const L = look.departmentStore;
   const DS = layout.departmentStore;
   const r = DS.rect;
@@ -428,7 +496,7 @@ export function buildDepartmentStoreLook({ looks, kit, layout, keepClear = [] })
   });
 
   // Bands round the gate, the side door, the vent, the stockroom door, and the fitting rooms and shoe wall (flush to the walls).
-  const stockroom = [DS.stockroomDoorX - 1.1, DS.stockroomDoorX + 1.1];
+  const stockroom: [number, number] = [DS.stockroomDoorX - 1.1, DS.stockroomDoorX + 1.1];
   looks.bands({ along: 'x', from: r.minX, to: r.maxX, wallAt: r.minZ + 0.01, facing: 1, colors, gaps: [[gate.from, gate.to]], name: 'deptstore_wainscot' });
   looks.bands({ along: 'x', from: r.minX, to: r.maxX, wallAt: r.maxZ, facing: -1, colors, gaps: [[F.x0, F.x1 + 0.1], stockroom, [r.maxX - W.depth - 0.1, r.maxX]], name: 'deptstore_wainscot' });
   looks.bands({ along: 'z', from: r.minZ, to: r.maxZ, wallAt: r.minX, facing: 1, colors, gaps: [[DS.westVentZ - 0.8, DS.westVentZ + 0.8], [r.maxZ - F.depth - 0.1, r.maxZ]], name: 'deptstore_wainscot' });
@@ -437,7 +505,7 @@ export function buildDepartmentStoreLook({ looks, kit, layout, keepClear = [] })
 
   const sat = L.satire;
   const logoX = (F.x1 + DS.stockroomDoorX - 1.1) / 2 - 0.4;
-  const plaque = (text, x, y, z, width, height, facing, subtext) =>
+  const plaque = (text: string, x: number, y: number, z: number, width: number, height: number, facing: 1 | -1 | 'x+' | 'x-', subtext?: string) =>
     kit.sign(text, { x, y, z, width, height, facing, subtext, style: 'hoffmanBrand' });
   plaque(sat.logo, logoX, 3.91, r.maxZ - .065, 3.65, .83, -1, sat.tagline).name = 'hoffman_interior_wordmark';
   const finalX = (gate.to + r.maxX) / 2;
@@ -449,7 +517,7 @@ export function buildDepartmentStoreLook({ looks, kit, layout, keepClear = [] })
   const walnut = kit.mat(0x362426);
   const brass = kit.mat(L.rail, { metalness: .35, roughness: .42 });
   const velvet = kit.mat(0x522b38);
-  const facade = (name, x0, y0, depth0, x1, y1, depth1, material) =>
+  const facade = (name: string, x0: number, y0: number, depth0: number, x1: number, y1: number, depth1: number, material: THREE.Material) =>
     kit.box(x0, y0, hallNorth - depth1, x1, y1, hallNorth - depth0, material, { collide: false, name });
   facade('hoffman_cornice', gate.from - .27, 3.5, .026, gate.to + .28, 4.58, .24, walnut);
   plaque(sat.logo, gateX, 4.04, hallNorth - .265, 4.46, .88, -1, 'DEPARTMENT STORE  ·  EST. FOREVER').name = 'hoffman_fascia_wordmark';
@@ -473,7 +541,7 @@ export function buildDepartmentStoreLook({ looks, kit, layout, keepClear = [] })
   plaque('EVENINGWEAR', display, .94, hallNorth - .246, .60, .19, -1);
 
   // An inset-looking runner guides the approach from the gate without changing the floor collision (below contact shadows 0.007).
-  const runner = (name, x0, x1, z0, z1, top, material) =>
+  const runner = (name: string, x0: number, x1: number, z0: number, z1: number, top: number, material: THREE.Material) =>
     kit.box(x0, top - .003, z0, x1, top, z1, material, { collide: false, name });
   runner('hoffman_runner_border', gateX - 1.18, gateX + 1.18, r.minZ + .16, r.minZ + 3.5, .004, brass);
   runner('hoffman_runner', gateX - 1.115, gateX + 1.115, r.minZ + .222, r.minZ + 3.438, .006, velvet);

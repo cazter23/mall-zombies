@@ -32,6 +32,25 @@ import * as THREE from 'three';
 import { clawMachine } from '../../config/clawMachine.ts';
 import { drawType } from '../../world/typeKit.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+
+type ClawMapKit = ReturnType<typeof createMapKit>;
+export type ClawFacing = '+z' | '-z' | '+x' | '-x';
+type SignFacing = 1 | -1 | 'x+' | 'x-';
+
+interface ClawArt {
+  marquee: THREE.MeshBasicMaterial;
+  backdrop: THREE.MeshBasicMaterial;
+  sunny: THREE.MeshLambertMaterial;
+  sunnyFace: THREE.MeshLambertMaterial;
+  cloth: THREE.MeshStandardMaterial;
+  note: THREE.MeshLambertMaterial;
+}
+
+export interface ClawScreen {
+  texture: THREE.CanvasTexture;
+  show: (opts: { title?: string; lines?: string[]; dots?: (number | null | undefined)[]; highlight?: number; note?: string; tone?: string }) => void;
+}
 
 const CLAW_CABINET = {
   colors: {
@@ -58,20 +77,20 @@ const CLAW_CABINET = {
   topper: { size: 0.5, lift: 0.04 }, // Sunny on the header
 };
 
-const canvas = (w, h) => {
+const canvas = (w: number, h: number): HTMLCanvasElement => {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return c;
 };
-const texture = (c) => {
+const texture = (c: HTMLCanvasElement): THREE.CanvasTexture => {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 };
 
 /** Sunny, the Galleria's sun mascot: rays, a smile that's trying, one button eye and one staring eye. Transparent around him. */
-export function drawSunny(ctx, cx, cy, r) {
+export function drawSunny(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   ctx.fillStyle = '#ffb21a';
   for (let i = 0; i < 12; i++) { // rays
     const a = (i / 12) * Math.PI * 2;
@@ -114,13 +133,13 @@ export function drawSunny(ctx, cx, cy, r) {
 }
 
 // The canvas art, drawn once and shared by every cabinet (one material each, so the static batcher can merge them).
-let art = null;
-function cabinetArt() {
+let art: ClawArt | null = null;
+function cabinetArt(): ClawArt {
   if (art) return art;
   // The marquee: a dark board, a ring of painted bulbs, the name in pink with a gold outline.
   const marquee = canvas(512, 96);
   {
-    const ctx = marquee.getContext('2d');
+    const ctx = marquee.getContext('2d')!;
     ctx.fillStyle = '#1d1626';
     ctx.fillRect(0, 0, 512, 96);
     for (let i = 0; i < 26; i++) {
@@ -134,7 +153,7 @@ function cabinetArt() {
   // The backdrop inside the glass: pink rays, stars, and the promise.
   const backdrop = canvas(256, 224);
   {
-    const ctx = backdrop.getContext('2d');
+    const ctx = backdrop.getContext('2d')!;
     ctx.fillStyle = '#ffd6ec';
     ctx.fillRect(0, 0, 256, 224);
     ctx.fillStyle = '#ffb8dc';
@@ -150,11 +169,11 @@ function cabinetArt() {
   }
   // Sunny on his own (the sides), with a see-through background.
   const sunny = canvas(256, 256);
-  drawSunny(sunny.getContext('2d'), 128, 128, 86);
+  drawSunny(sunny.getContext('2d')!, 128, 128, 86);
   // Sunny's face-only medallion decal (for the 3D sculpted topper disc, front & back).
   const sunnyFace = canvas(256, 256);
   {
-    const ctx = sunnyFace.getContext('2d');
+    const ctx = sunnyFace.getContext('2d')!;
     const cx = 128, cy = 128, r = 114;
     ctx.fillStyle = '#ffd23f';
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
@@ -184,7 +203,7 @@ function cabinetArt() {
   // The dust sheet: off-white cloth with a few soft, uneven folds (not stripes) and a little grime toward the hem.
   const cloth = canvas(128, 128);
   {
-    const ctx = cloth.getContext('2d');
+    const ctx = cloth.getContext('2d')!;
     ctx.fillStyle = '#ddd6c6';
     ctx.fillRect(0, 0, 128, 128);
     for (const [x, w, shade] of [[0, 30, 0.1], [30, 18, 0.14], [48, 36, 0.08], [84, 22, 0.12], [106, 22, 0.09]]) {
@@ -204,7 +223,7 @@ function cabinetArt() {
   // The note taped to the sheet.
   const note = canvas(256, 160);
   {
-    const ctx = note.getContext('2d');
+    const ctx = note.getContext('2d')!;
     ctx.fillStyle = '#fff6d8';
     ctx.fillRect(0, 0, 256, 160);
     ctx.fillStyle = 'rgba(200, 200, 160, 0.7)'; // tape
@@ -225,12 +244,12 @@ function cabinetArt() {
 }
 
 /** The screen: a canvas redrawn only when the words change. Title, three lane lines (a capsule dot each, one highlighted) and a note. */
-function createScreen() {
+function createScreen(): ClawScreen {
   const c = canvas(256, 192);
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d')!;
   const map = texture(c);
   let key = '';
-  function show({ title = '', lines = [], dots = [], highlight = -1, note = '', tone = '#ffd6ec' }) {
+  function show({ title = '', lines = [], dots = [], highlight = -1, note = '', tone = '#ffd6ec' }: Parameters<ClawScreen['show']>[0]): void {
     const next = JSON.stringify([title, lines, dots, highlight, note, tone]);
     if (next === key) return;
     key = next;
@@ -261,29 +280,39 @@ function createScreen() {
 }
 
 // Local (u along the wall, as seen from the front: + is the viewer's right; a out from the wall) to world x / z.
-const FRAMES = {
+interface WallFrameSpec {
+  x: (b: { x: number; z: number }, u: number) => number;
+  z: (b: { x: number; z: number }, a: number) => number;
+  normal: [number, number];
+  sign: SignFacing;
+  alongZ?: boolean;
+  right: SignFacing;
+  left: SignFacing;
+}
+
+const FRAMES: Record<ClawFacing, WallFrameSpec> = {
   '+z': { x: (b, u) => b.x + u, z: (b, a) => b.z + a, normal: [0, 1], sign: 1, right: 'x+', left: 'x-' },
   '-z': { x: (b, u) => b.x - u, z: (b, a) => b.z - a, normal: [0, -1], sign: -1, right: 'x-', left: 'x+' },
   '+x': { x: (b, a) => b.x + a, z: (b, u) => b.z - u, normal: [1, 0], sign: 'x+', alongZ: true, right: -1, left: 1 },
   '-x': { x: (b, a) => b.x - a, z: (b, u) => b.z + u, normal: [-1, 0], sign: 'x-', alongZ: true, right: 1, left: -1 },
 };
 // A plane facing one of the four ways (kit.sign's rule: 1 = +z, -1 = -z, 'x+' / 'x-').
-const ROTATION_Y = { 1: 0, '-1': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 };
+const ROTATION_Y: Record<string, number> = { 1: 0, '-1': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 };
 
-/**
- * Building against a wall in local coordinates (u along the wall, + = the viewer's right as they face it; a out from the wall; y up
- * from floorY), for any of the four facings, in world-space axis-aligned boxes (the coplanar test reads them as they are).
- * Shared by the claw cabinet and the Prize Counter booth (mall/prizeCounter.js).
- *   -> { frame, normal, wx, wz, world(u, y, a, out?), place(u0, y0, u1, y1, a0, a1, material, options), sign(text, u, y, a, options),
- *        picture(material, u, y, a, w, h, facing?, name?), collider(u0, y0, u1, y1, a0, a1) }
- */
-export function wallFrame({ kit, back, faces = '+z', floorY = 0 }) {
+export interface WallFrameOptions {
+  kit: ClawMapKit;
+  back: { x: number; z: number };
+  faces?: ClawFacing;
+  floorY?: number;
+}
+
+export function wallFrame({ kit, back, faces = '+z', floorY = 0 }: WallFrameOptions) {
   const frame = FRAMES[faces];
   if (!frame) throw new Error(`wall frame: unknown facing "${faces}"`);
-  const wx = (u, a) => (frame.alongZ ? frame.x(back, a) : frame.x(back, u));
-  const wz = (u, a) => (frame.alongZ ? frame.z(back, u) : frame.z(back, a));
-  const world = (u, y, a, out = new THREE.Vector3()) => out.set(wx(u, a), floorY + y, wz(u, a));
-  const bounds = (u0, a0, u1, a1) => {
+  const wx = (u: number, a: number) => (frame.alongZ ? frame.x(back, a) : frame.x(back, u));
+  const wz = (u: number, a: number) => (frame.alongZ ? frame.z(back, u) : frame.z(back, a));
+  const world = (u: number, y: number, a: number, out = new THREE.Vector3()) => out.set(wx(u, a), floorY + y, wz(u, a));
+  const bounds = (u0: number, a0: number, u1: number, a1: number): [number, number, number, number] => {
     const xs = [wx(u0, a0), wx(u1, a1)];
     const zs = [wz(u0, a0), wz(u1, a1)];
     return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
@@ -292,17 +321,18 @@ export function wallFrame({ kit, back, faces = '+z', floorY = 0 }) {
     frame,
     normal: new THREE.Vector3(frame.normal[0], 0, frame.normal[1]),
     wx, wz, world,
-    place(u0, y0, u1, y1, a0, a1, material, options = { collide: false }) {
+    place(u0: number, y0: number, u1: number, y1: number, a0: number, a1: number, material: THREE.Material, options: { collide?: boolean; name?: string } = { collide: false }) {
       const [x0, z0, x1, z1] = bounds(u0, a0, u1, a1);
       return kit.box(x0, floorY + y0, z0, x1, floorY + y1, z1, material, options);
     },
-    collider(u0, y0, u1, y1, a0, a1) {
+    collider(u0: number, y0: number, u1: number, y1: number, a0: number, a1: number) {
       const [x0, z0, x1, z1] = bounds(u0, a0, u1, a1);
       return kit.addCollider(x0, floorY + y0, z0, x1, floorY + y1, z1);
     },
-    sign: (text, u, y, a, options) => kit.sign(text, { x: wx(u, a), y: floorY + y, z: wz(u, a), facing: frame.sign, ...options }),
+    sign: (text: string, u: number, y: number, a: number, options: Omit<Parameters<ClawMapKit['sign']>[1], 'x' | 'y' | 'z' | 'facing'>) =>
+      kit.sign(text, { x: wx(u, a), y: floorY + y, z: wz(u, a), facing: frame.sign, ...options }),
     // A flat picture (any material), facing `facing` (frame.sign = out of the front).
-    picture(material, u, y, a, w, h, facing = frame.sign, name = 'wall_art') {
+    picture(material: THREE.Material, u: number, y: number, a: number, w: number, h: number, facing: SignFacing = frame.sign, name = 'wall_art') {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
       world(u, y, a, mesh.position);
       mesh.rotation.y = ROTATION_Y[facing];
@@ -313,15 +343,15 @@ export function wallFrame({ kit, back, faces = '+z', floorY = 0 }) {
   };
 }
 
-export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = CLAW_CABINET }) {
+export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = CLAW_CABINET }: { kit: ClawMapKit; back: { x: number; z: number }; faces?: ClawFacing; floorY?: number; spec?: typeof CLAW_CABINET }) {
   const { frame, normal, wx, wz, world, place, sign, picture: placePicture } = wallFrame({ kit, back, faces, floorY });
   const { width, depth, height } = clawMachine.cabinet;
   const { colors } = spec;
   const half = width / 2;
   const looks = cabinetArt();
-  const picture = (material, u, y, a, w, h, facing = frame.sign, name = 'claw_art') => placePicture(material, u, y, a, w, h, facing, name);
-  const solid = (hex, options = {}) => kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
-  const glow = (hex) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.9, roughness: 0.3, flatShading: false });
+  const picture = (material: THREE.Material, u: number, y: number, a: number, w: number, h: number, facing: SignFacing = frame.sign, name = 'claw_art') => placePicture(material, u, y, a, w, h, facing, name);
+  const solid = (hex: number, options: THREE.MeshStandardMaterialParameters = {}) => kit.mat(hex, { roughness: 0.55, flatShading: false, ...options });
+  const glow = (hex: number) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.9, roughness: 0.3, flatShading: false });
   const glass = kit.mat(colors.glass, { transparent: true, opacity: 0.15, roughness: 0.1, depthWrite: false, flatShading: false });
   const chromeMat = solid(colors.chrome, { metalness: 0.6, roughness: 0.3 });
   const bodyMat = solid(colors.body);
@@ -366,7 +396,7 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
   sign('DROP!', 0.42, 0.805, depth + 0.025, { width: 0.2, height: 0.045, background: '#b8236f', color: '#fff3d6', font: 'arcade' });
   const button = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.05, 20), glow(colors.button));
   const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 20), chromeMat);
-  for (const [mesh, out] of [[button, 0.04], [bezel, 0.022]]) {
+  for (const [mesh, out] of [[button, 0.04], [bezel, 0.022]] as const) {
     mesh.rotation.x = Math.PI / 2;
     if (frame.alongZ) mesh.rotation.z = Math.PI / 2;
     world(0.42, 0.68, depth + out, mesh.position);
@@ -472,7 +502,7 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
   }
   kit.group.add(rayParent);
   // Front & back Sunny face medallions (double-sided visibility)
-  const backFacing = { 1: -1, '-1': 1, 'x+': 'x-', 'x-': 'x+' }[frame.sign];
+  const backFacing = ({ 1: -1, '-1': 1, 'x+': 'x-', 'x-': 'x+' } as Record<string, SignFacing>)[frame.sign];
   const faceSize = discR * 1.9;
   picture(looks.sunnyFace, 0, topY, topA + discThick / 2 + 0.008, faceSize, faceSize, frame.sign, 'claw_topper_face');
   picture(looks.sunnyFace, 0, topY, topA - discThick / 2 - 0.008, faceSize, faceSize, backFacing, 'claw_topper_face');
@@ -484,7 +514,7 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
   kit.group.add(rig);
   const clawMaterial = solid(colors.claw, { metalness: 0.5, roughness: 0.35 });
   const mid = depth / 2;
-  const add = (mesh, name) => { mesh.name = name; rig.add(mesh); return mesh; };
+  const add = <T extends THREE.Object3D>(mesh: T, name: string): T => { mesh.name = name; rig.add(mesh); return mesh; };
   const carriage = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.07, 12), clawMaterial), 'claw_part');
   const cable = add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), clawMaterial), 'claw_part'); // (scaled to the drop)
   const head = add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.06, 12), clawMaterial), 'claw_part');
@@ -534,11 +564,11 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
   let clawDrop = 0;
   let clawOpen = 0.3;
   let clawSway = 0;
-  let carried = null;
+  let carried: number | null = null;
   let live = true;
-  const headY = (drop) => spec.clawUp - drop * (spec.clawUp - (spec.pitTop + 2 * spec.capsuleRadius + 0.05));
+  const headY = (drop: number) => spec.clawUp - drop * (spec.clawUp - (spec.pitTop + 2 * spec.capsuleRadius + 0.05));
 
-  function setClaw(u, drop, open = 0.3, sway = 0) {
+  function setClaw(u: number, drop: number, open = 0.3, sway = 0): void {
     clawU = u;
     clawDrop = Math.max(0, Math.min(1, drop));
     clawOpen = Math.max(0, Math.min(1, open));
@@ -573,7 +603,7 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
     get clawU() { return clawU; },
     get clawDrop() { return clawDrop; },
     get clawOpen() { return clawOpen; },
-    setCapsule(lane, color) {
+    setCapsule(lane: number, color: number | null | undefined) {
       const { mesh, lowerMat, u } = capsules[lane];
       mesh.visible = live && color !== null && color !== undefined;
       if (color !== null && color !== undefined) lowerMat.color.setHex(color);
@@ -582,7 +612,7 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
         mesh.rotation.set(0, 0, 0);
       }
     },
-    carry(lane) {
+    carry(lane: number | null) {
       const was = carried;
       carried = lane;
       if (was !== null && was !== lane) {
@@ -592,13 +622,13 @@ export function buildClawCabinet({ kit, back, faces = '+z', floorY = 0, spec = C
       setClaw(clawU, clawDrop, clawOpen, clawSway);
     },
     setClaw,
-    setFlap(open) {
+    setFlap(open: number) {
       const angle = Math.max(0, Math.min(1, open)) * 1.1;
       flap.rotation.set(0, 0, 0);
       flap.rotation[flapAxis] = flapSign * angle;
       flap.position.copy(hinge).add(flapOffset.set(0, -flapHeight / 2, 0).applyEuler(flap.rotation));
     },
-    setLive(isLive) {
+    setLive(isLive: boolean) {
       live = isLive;
       for (const mesh of sheet) mesh.visible = !isLive;
       // Under the sheet, nothing moves and nothing needs drawing: the claw and its capsules hide with it.

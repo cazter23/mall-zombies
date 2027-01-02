@@ -11,13 +11,26 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atmosphere } from '../../config/environment.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
 import { drawType } from '../../world/typeKit.ts';
 
-function makeTrayReturnPlaque() {
+type FoodCourtDetailsKit = Pick<ReturnType<typeof createMapKit>, 'group' | 'mat'>;
+
+export interface FoodCourtLayout {
+  foodCourt: {
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+    height: number;
+  };
+}
+
+function makeTrayReturnPlaque(): THREE.MeshLambertMaterial {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 96;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#f5e9cf';
   ctx.fillRect(0, 0, 512, 96);
   ctx.strokeStyle = '#28908e';
@@ -29,14 +42,14 @@ function makeTrayReturnPlaque() {
   return printedMaterial(t);
 }
 
-export function buildFoodCourtDetails(kit, layout) {
+export function buildFoodCourtDetails(kit: FoodCourtDetailsKit, layout: FoodCourtLayout): void {
   const F = layout.foodCourt;
   const FZ = (F.minZ + F.maxZ) / 2;
   const group = new THREE.Group();
   group.name = 'food_court_details';
   kit.group.add(group);
 
-  const batches = new Map();
+  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const matMetal = kit.mat(0xb8c2ca, atmosphere.surfaces.metal);
   const matCream = kit.mat(0xf5e9cf, atmosphere.surfaces.plastic);
   const matTeal = kit.mat(0x28908e, atmosphere.surfaces.plastic);
@@ -52,22 +65,26 @@ export function buildFoodCourtDetails(kit, layout) {
   const tmpV = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
 
-  function push(geo, material, x, y, z, rx = 0, ry = 0, rz = 0) {
+  function push(geo: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): void {
     tmpE.set(rx, ry, rz);
     tmpQ.setFromEuler(tmpE);
     tmpV.set(x, y, z);
     tmpM.compose(tmpV, tmpQ, one);
     geo.applyMatrix4(tmpM);
-    if (!batches.has(material)) batches.set(material, []);
-    batches.get(material).push(geo);
+    let list = batches.get(material);
+    if (!list) {
+      list = [];
+      batches.set(material, list);
+    }
+    list.push(geo);
   }
-  const box = (x, y, z, w, h, d, m, rx = 0, ry = 0, rz = 0) =>
+  const box = (x: number, y: number, z: number, w: number, h: number, d: number, m: THREE.Material, rx = 0, ry = 0, rz = 0) =>
     push(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz);
-  const cyl = (x, y, z, rt, rb, h, m, seg = 8, rx = 0, ry = 0, rz = 0) =>
+  const cyl = (x: number, y: number, z: number, rt: number, rb: number, h: number, m: THREE.Material, seg = 8, rx = 0, ry = 0, rz = 0) =>
     push(new THREE.CylinderGeometry(rt, rb, h, seg), m, x, y, z, rx, ry, rz);
 
   // --- Condiment & napkin caddy on every table (y = 0.75 table top) ----------
-  const tables = [
+  const tables: [number, number, boolean][] = [
     [-9, 1.8, true],   // already has an atmosphere.js lunch tray
     [-9, -1.2, false],
     [-5.5, 0.8, false],
@@ -82,8 +99,8 @@ export function buildFoodCourtDetails(kit, layout) {
     const tz = FZ + dz;
     const yaw = (idx % 2 === 0 ? 1 : -1) * 0.22 + (idx - 3.5) * 0.06;
     const cs = Math.cos(yaw), sn = Math.sin(yaw);
-    const lx = (ox, oz) => tx + ox * cs - oz * sn;
-    const lz = (ox, oz) => tz + ox * sn + oz * cs;
+    const lx = (ox: number, oz: number) => tx + ox * cs - oz * sn;
+    const lz = (ox: number, oz: number) => tz + ox * sn + oz * cs;
 
     // Small napkin dispenser + ketchup/mustard squeeze bottles in one corner.
     const cx = hasTray ? 0.26 : -0.22;
@@ -125,7 +142,7 @@ export function buildFoodCourtDetails(kit, layout) {
   ];
   const plaqueMat = makeTrayReturnPlaque();
   for (const s of stations) {
-    const face = (d) => s.x + s.dir * d;
+    const face = (d: number) => s.x + s.dir * d;
     const chuteZ = s.z - 0.35;
     // Recessed cabinet: full-height back half + front half split cleanly around the 0.18 m-deep trash-chute pocket.
     box(face(-0.085), 0.5, s.z, 0.17, 1.0, 1.65, matWood); // rear carcass
@@ -155,7 +172,7 @@ export function buildFoodCourtDetails(kit, layout) {
     // Condiment pumps + napkin stack + straw box.
     box(face(0.03), 1.135, s.z + 0.12, 0.22, 0.17, 0.18, matMetal);
     box(face(0.12), 1.135, s.z + 0.12, 0.06, 0.13, 0.13, matPaper);
-    for (const [oz, mat] of [[0.36, matCoral], [0.5, matYellow], [0.64, matCream]]) {
+    for (const [oz, mat] of [[0.36, matCoral], [0.5, matYellow], [0.64, matCream]] as const) {
       cyl(face(0.04), 1.13, s.z + oz, 0.04, 0.042, 0.16, mat, 7);
       cyl(face(0.04), 1.23, s.z + oz, 0.008, 0.008, 0.05, matMetal, 6);
     }

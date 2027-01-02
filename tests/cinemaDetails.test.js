@@ -6,7 +6,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { cinema as C } from '../src/config/cinema.ts';
 import { cinemaDetails as D } from '../src/config/cinemaDetails.ts';
 import { createMapKit } from '../src/world/mapKit.ts';
-import { createLookKit } from '../src/maps/mall/lookKit.js';
+import { createLookKit } from '../src/maps/mall/lookKit.ts';
 import { buildCinemaDetails } from '../src/maps/mall/cinemaDetails.js';
 import { batchStatic } from '../src/world/staticBatch.ts';
 import { areaAt, visibleAreas } from '../src/fx/roomCulling.ts';

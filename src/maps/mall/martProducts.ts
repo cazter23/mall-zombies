@@ -5,7 +5,7 @@ import { wrapPrint } from './martPrint.ts';
 
 // Eight bays per shelf. Number from the back of the store towards the checkouts.
 // Keep key displays together across tiers and use a fixed stock plan for each department.
-export const MART_PRODUCTS = {
+export const MART_PRODUCTS: Record<string, string[][]> = {
   snacks: [
     ['sodaPack','sodaPack','jar','can','noodleCup','biscuits','sodaPack','crisps'],
     ['jar','can','can','can','noodleCup','biscuits','crisps','sodaPack'],
@@ -31,27 +31,27 @@ export const MART_PRODUCTS = {
     ['buckets','towels','tissues','tissues','sprayBottle','detergent','dishSoap','sprayBottle'],
   ],
 };
-export function buildMartProduct(id, mat, print) {
+export function buildMartProduct(id: string, mat: (color: number) => THREE.Material, print: THREE.Material): THREE.Group {
   const root = new THREE.Group(); root.name = id;
   const cream = mat(0xeee5ca), steel = mat(0x78868b), dark = mat(0x354044);
   const red = mat(0xc95045), blue = mat(0x4479a6), green = mat(0x638363);
   const yellow = mat(0xe8bd56), orange = mat(0xd68138), pink = mat(0xc8a4c5);
   const brown = mat(0x72503a);
-  const add = (geometry, material, x, y, z, rotation = [0, 0, 0]) => {
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rotation: [number, number, number] = [0, 0, 0]): THREE.Mesh => {
     // Polyhedra are non-indexed in Three.js; boxes/cylinders are indexed. Normalise here so
     // products sharing a material can all merge into the same draw call.
     if (!geometry.index) geometry.setIndex(Array.from({ length: geometry.attributes.position.count }, (_, i) => i));
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z); mesh.rotation.set(...rotation); root.add(mesh); return mesh;
   };
-  const box = (x, y, z, w, h, d, m, rotation) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rotation);
-  const cyl = (x, y, z, r, h, m, top = r, rotation) => add(new THREE.CylinderGeometry(top, r, h, 8), m, x, y, z, rotation);
-  const ball = (x, y, z, r, m) => add(new THREE.IcosahedronGeometry(r, 1), m, x, y, z);
-  const ring = (x, y, z, r, tube, m, rotation, arc = Math.PI * 2) =>
+  const box = (x: number, y: number, z: number, w: number, h: number, d: number, m: THREE.Material, rotation?: [number, number, number]) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rotation);
+  const cyl = (x: number, y: number, z: number, r: number, h: number, m: THREE.Material, top = r, rotation?: [number, number, number]) => add(new THREE.CylinderGeometry(top, r, h, 8), m, x, y, z, rotation);
+  const ball = (x: number, y: number, z: number, r: number, m: THREE.Material) => add(new THREE.IcosahedronGeometry(r, 1), m, x, y, z);
+  const ring = (x: number, y: number, z: number, r: number, tube: number, m: THREE.Material, rotation?: [number, number, number], arc = Math.PI * 2) =>
     add(new THREE.TorusGeometry(r, tube, 4, 12, arc), m, x, y, z, rotation);
-  const carton = (depth, height, width, base = 0) =>
+  const carton = (depth: number, height: number, width: number, base = 0) =>
     add(wrapPrint(new THREE.BoxGeometry(depth, height, width), id), print, 0, base + height / 2, 0);
-  function sleeve(y, r, h, top = r) {
+  function sleeve(y: number, r: number, h: number, top = r) {
     for (const start of [0, Math.PI]) {
       const half = new THREE.CylinderGeometry(top, r, h, 6, 1, true, start, Math.PI);
       add(wrapPrint(half, id), print, 0, y, 0);
@@ -70,12 +70,12 @@ export function buildMartProduct(id, mat, print) {
     add(wrapPrint(g, id), print, 0, .15, 0);
     for (const y of [.007, .293]) box(0, y, 0, .017, .014, .19, red);
   }
-  const cooler = (base, color) => {
+  const cooler = (base: number, color: THREE.Material) => {
     box(0, base + 0.075, 0, 0.24, 0.15, 0.31, color);
     box(0, base + 0.165, 0, 0.27, 0.03, 0.34, cream);
     for (const side of [-1, 1]) box(side * 0.13, base + 0.09, 0, 0.025, 0.045, 0.09, dark);
   };
-  const bucket = (base, r, color) => {
+  const bucket = (base: number, r: number, color: THREE.Material) => {
     add(new THREE.CylinderGeometry(r, r * 0.72, 0.16, 8, 1, true), color, 0, base + 0.08, 0);
     ring(0, base + 0.16, 0, r, 0.012, color, [Math.PI / 2, 0, 0]);
     cyl(0, base + 0.008, 0, r * 0.72, 0.016, color);
