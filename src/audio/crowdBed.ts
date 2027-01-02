@@ -6,7 +6,13 @@
 //   crowdBedPcm(sampleRate, { seconds, voices, seed }) -> Float32Array (mono, peak 0.9)
 // =============================================================================
 
-function mulberry(seed) {
+export interface CrowdBedOptions {
+  seconds?: number;
+  voices?: number;
+  seed?: number;
+}
+
+function mulberry(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -17,7 +23,10 @@ function mulberry(seed) {
   };
 }
 
-export function crowdBedPcm(sampleRate, { seconds = 6, voices = 9, seed = 1957 } = {}) {
+export function crowdBedPcm(
+  sampleRate: number,
+  { seconds = 6, voices = 9, seed = 1957 }: CrowdBedOptions = {},
+): Float32Array<ArrayBuffer> {
   const random = mulberry(seed);
   const n = Math.max(1, Math.round(seconds * sampleRate));
   const out = new Float32Array(n);

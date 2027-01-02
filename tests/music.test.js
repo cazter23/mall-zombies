@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/headlessGame.js';
-import { renderTrack, songEvents, noteNumber, parseChord, trackById, tapeWear } from '../src/audio/mallMusic.js';
+import { renderTrack, songEvents, noteNumber, parseChord, trackById, tapeWear } from '../src/audio/mallMusic.ts';
 import { radio } from '../src/config/music.ts';
 import { radioTracks } from '../src/config/radioTracks.ts';
 import { deathMusic } from '../src/config/deathMusic.ts';
@@ -9,7 +9,7 @@ import { closingMusic } from '../src/config/closingMusic.ts';
 import { feel } from '../src/config/feel.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 import { audio } from '../src/config/audio.ts';
-import { createSound } from '../src/audio/sound.js';
+import { createSound } from '../src/audio/sound.ts';
 import { createAmbience } from '../src/game/ambience.ts';
 import { createSettings } from '../src/game/settings.ts';
 import * as THREE from 'three';

@@ -23,7 +23,7 @@ export default {
   server: {
     // Compile the game while the server starts, not while the browser waits. index.html loads boot.js and main.ts statically and
     // the music is a worker, so neither main.ts nor the worker is reached by following boot.js's own imports: each is listed.
-    warmup: { clientFiles: ['./src/boot.js', './src/main.ts', './src/audio/musicWorker.js'] },
+    warmup: { clientFiles: ['./src/boot.js', './src/main.ts', './src/audio/musicWorker.ts'] },
     watch: { ignored: isNotSource },
   },
 };

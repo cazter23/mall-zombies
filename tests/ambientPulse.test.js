@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeAmbientPulse } from '../src/audio/ambientPulse.js';
+import { makeAmbientPulse } from '../src/audio/ambientPulse.ts';
 import { atmosphere } from '../src/config/environment.ts';
 
 test('the projector relay is a quiet, bounded tick with silence between clicks and no random draws', context => {

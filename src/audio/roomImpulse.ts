@@ -9,8 +9,36 @@
 //   roomImpulse(room, sampleRate, random = seeded) -> { left: Float32Array, right: Float32Array, seconds }
 // =============================================================================
 
+export interface RoomEarlyReflections {
+  count: number;
+  spread: number;
+  gain: number;
+}
+
+export interface RoomRing {
+  freq: number;
+  feedback: number;
+}
+
+export interface RoomImpulsePreset {
+  seconds: number;
+  preDelay?: number;
+  brightness?: readonly number[];
+  lowCut?: number;
+  early?: RoomEarlyReflections;
+  ring?: RoomRing;
+  width?: number;
+  seed?: number;
+}
+
+export interface RoomImpulseResult {
+  left: Float32Array<ArrayBuffer>;
+  right: Float32Array<ArrayBuffer>;
+  seconds: number;
+}
+
 /** Small seeded generator, so a room always sounds the same (and tests are repeatable). */
-export function seededRandom(seed = 1) {
+export function seededRandom(seed = 1): () => number {
   let s = seed >>> 0 || 1;
   return () => {
     s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
@@ -22,11 +50,16 @@ export function seededRandom(seed = 1) {
  * @param room { seconds, preDelay, brightness: [startHz, endHz], lowCut, early: { count, spread, gain }, ring: { freq, feedback }, width }
  *   seconds: time to fall 60 dB. width 0..1: how different the two ears are (1 = fully independent noise).
  */
-export function roomImpulse(room, sampleRate, random = seededRandom(room.seed ?? 7)) {
+export function roomImpulse(
+  room: RoomImpulsePreset,
+  sampleRate: number,
+  random: () => number = seededRandom(room.seed ?? 7),
+): RoomImpulseResult {
   const seconds = room.seconds;
   const pre = Math.round((room.preDelay ?? 0) * sampleRate);
   const length = pre + Math.ceil(seconds * sampleRate);
-  const [startHz, endHz] = room.brightness ?? [8000, 2000];
+  const startHz = room.brightness?.[0] ?? 8000;
+  const endHz = room.brightness?.[1] ?? 2000;
   const width = room.width ?? 0.8;
   const shared = new Float32Array(length);
   for (let i = pre; i < length; i++) shared[i] = random() * 2 - 1;
