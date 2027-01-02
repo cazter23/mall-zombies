@@ -1,20 +1,44 @@
 // Double-barrel party popper. Barrels hinge open and two shells are inserted separately.
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 
-let partyBrandTex = null;
-function getPartyBrandTexture() {
+type TimeWindow = readonly [number, number];
+
+interface ConfettiCannonFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+}
+
+interface ConfettiCannonReloadConfig {
+  handKeys: readonly PoseKey[];
+  barrelKeys: readonly PoseKey[];
+  shellKeys: readonly PoseKey[];
+  shellVisible: readonly TimeWindow[];
+}
+
+interface ConfettiCannonViewmodel {
+  fire: ConfettiCannonFireConfig;
+  reload: ConfettiCannonReloadConfig;
+}
+
+let partyBrandTex: THREE.CanvasTexture | null = null;
+function getPartyBrandTexture(): THREE.CanvasTexture | null {
   if (partyBrandTex) return partyBrandTex;
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 48;
   const ctx = c.getContext('2d');
+  if (!ctx) return null;
   ctx.fillStyle = '#fef6e4';
   ctx.fillRect(0, 0, 128, 48);
   ctx.strokeStyle = '#ff5ea8';
@@ -28,10 +52,10 @@ function getPartyBrandTexture() {
   return partyBrandTex;
 }
 
-function buildGun(vm) {
+function buildGun(vm: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (color) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (color: string): THREE.MeshStandardMaterial => {
     if (!materials.has(color)) {
       const isMetal = color === 'metalColor';
       const isDark = color === 'darkColor' || color === 'gripColor';
@@ -44,13 +68,13 @@ function buildGun(vm) {
         flatShading: true,
       }));
     }
-    return materials.get(color);
+    return materials.get(color)!;
   };
-  const box = (w, h, d, x, y, z, color, parent = gun) => {
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, parent: THREE.Object3D = gun): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
     mesh.position.set(x, y, z); parent.add(mesh); return mesh;
   };
-  const cylinder = (radius, length, x, y, z, color, parent, openEnded = false) => {
+  const cylinder = (radius: number, length: number, x: number, y: number, z: number, color: string, parent: THREE.Object3D, openEnded = false): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 12, 1, openEnded), mat(color));
     mesh.rotation.x = Math.PI / 2; mesh.position.set(x, y, z); parent.add(mesh); return mesh;
   };
@@ -91,7 +115,7 @@ function buildGun(vm) {
   box(0.014, 0.017, 0.018, 0, 0.057, -0.22, 'sightColor', assembly);
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0, -0.258); assembly.add(muzzle);
   // Where upgrade parts go (models/upgradeParts.js). Barrel parts and the laser ride on the barrels (they hinge).
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { parent: assembly, position: [0, 0, -0.255], radius: 0.04, twin: 0.044, size: { w: 0.18, h: 0.09 } },
     top: { position: [-0.03, 0.025, 0.03] },
     side: { parent: assembly, position: [0.094, -0.012, -0.15] },
@@ -103,10 +127,10 @@ function buildGun(vm) {
   return { gun, muzzle, trigger, barrels, cylinder, mounts };
 }
 
-export function buildConfettiCannonDisplay(def) { return buildGun(resolveGunColors(def)).gun; }
+export function buildConfettiCannonDisplay(def: SkinColorWeaponDef): THREE.Group { return buildGun(resolveGunColors(def)).gun; }
 
-export function buildConfettiCannonModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildConfettiCannonModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as ConfettiCannonViewmodel;
   const { gun, muzzle, trigger, barrels, cylinder, mounts } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun, {
     leftOffset: new THREE.Vector3(-0.028, -0.027, 0),
@@ -140,6 +164,6 @@ export function buildConfettiCannonModel(def, skinId) {
       samplePose(r.shellKeys, reloadProgress, shell.position, shell.rotation);
       shell.visible = reloadWeight > 0.5 && r.shellVisible.some(([a, b]) => reloadProgress > a && reloadProgress < b);
     },
-    set leftHandVisible(visible) { leftArm.visible = visible; },
+    set leftHandVisible(visible: boolean) { leftArm.visible = visible; },
   };
 }

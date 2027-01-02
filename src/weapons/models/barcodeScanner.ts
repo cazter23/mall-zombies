@@ -10,12 +10,37 @@
 
 import * as THREE from 'three';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
+
+type Vec3 = readonly [number, number, number];
+type TimeWindow = readonly [number, number];
+
+interface BarcodeScannerFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+  coilKick?: number;
+}
+
+interface BarcodeScannerReloadConfig {
+  handKeys: readonly PoseKey[];
+  batteryGone: TimeWindow;
+  oldBatteryVisible: TimeWindow;
+  newBatteryVisible: TimeWindow;
+}
+
+interface BarcodeScannerViewmodel {
+  fire: BarcodeScannerFireConfig;
+  reload: BarcodeScannerReloadConfig;
+}
 
 // Sculpted ergonomic 90s supermarket scanner head: wider flared front scan hood (-Z)
 // tapering cleanly into the rear deck and handle neck (+Z), keeping top flat along mounts.top.
@@ -71,8 +96,8 @@ const coiledCordGeo = (() => {
   return geo;
 })();
 
-let cachedScannerDecalTex = null;
-function getScannerDecalTexture() {
+let cachedScannerDecalTex: THREE.CanvasTexture | null = null;
+function getScannerDecalTexture(): THREE.CanvasTexture | null {
   if (cachedScannerDecalTex) return cachedScannerDecalTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -98,7 +123,7 @@ function getScannerDecalTexture() {
   return cachedScannerDecalTex;
 }
 
-function buildBatteryPack(vm) {
+function buildBatteryPack(vm: GunColors): THREE.Group {
   const pack = new THREE.Group();
   pack.name = 'scannerBattery';
   const darkMat = new THREE.MeshStandardMaterial({
@@ -121,9 +146,9 @@ function buildBatteryPack(vm) {
   return pack;
 }
 
-function buildGun(vm) {
+function buildGun(vm: GunColors) {
   const gun = new THREE.Group();
-  const mat = (color, opts = {}) =>
+  const mat = (color: number | undefined, opts: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15, flatShading: true, ...opts });
 
   const bodyMat = mat(vm.bodyColor, { roughness: 0.42, metalness: 0.12 });
@@ -141,7 +166,7 @@ function buildGun(vm) {
     flatShading: true,
   });
 
-  function box(name, size, at, material, parent = gun, geo = null) {
+  function box(name: string, size: Vec3, at: Vec3, material: THREE.Material, parent: THREE.Object3D = gun, geo: THREE.BufferGeometry | null = null): THREE.Mesh {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(...size), material);
     if (geo) mesh.scale.set(...size);
     mesh.name = name;
@@ -150,7 +175,7 @@ function buildGun(vm) {
     return mesh;
   }
 
-  function tube(name, radius, length, at, material, parent = gun, axis = 'z', segs = 10) {
+  function tube(name: string, radius: number, length: number, at: Vec3, material: THREE.Material, parent: THREE.Object3D = gun, axis: 'x' | 'y' | 'z' = 'z', segs = 10): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, segs), material);
     mesh.name = name;
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
@@ -209,7 +234,7 @@ function buildGun(vm) {
   box('frontSightPost', [0.01, 0.03, 0.014], [0, 0.048, -0.185], darkMat);
   box('frontSightTip', [0.014, 0.008, 0.012], [0, 0.066, -0.185], sightMat);
 
-  const chargeLeds = [0, 1, 2].map((i) => {
+  const chargeLeds: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>[] = [0, 1, 2].map((i) => {
     const ledMat = new THREE.MeshStandardMaterial({
       color: vm.sightColor,
       emissive: vm.sightColor,
@@ -217,7 +242,11 @@ function buildGun(vm) {
       roughness: 0.25,
       flatShading: true,
     });
-    return box(`chargeLed${i}`, [0.01, 0.006, 0.012], [-0.013 + i * 0.013, 0.058, 0.008], ledMat);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.006, 0.012), ledMat);
+    led.name = `chargeLed${i}`;
+    led.position.set(-0.013 + i * 0.013, 0.058, 0.008);
+    gun.add(led);
+    return led;
   });
 
   // Ergonomic checkout grip, ribs, trigger, trigger guard bow & helical checkout-cord stub
@@ -251,7 +280,7 @@ function buildGun(vm) {
   muzzle.position.set(0, 0.008, -0.232);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, 0.008, -0.222], radius: 0.022, size: { w: 0.068, h: 0.052 } },
     top: { position: [-0.022, 0.04, -0.075] },
     side: { position: [0.052, 0.006, -0.095] },
@@ -263,12 +292,12 @@ function buildGun(vm) {
   return { gun, muzzle, trigger, emitterWindow, windowMat, coilGroup, chargeLeds, battery, mounts };
 }
 
-export function buildBarcodeScannerDisplay(def) {
+export function buildBarcodeScannerDisplay(def: SkinColorWeaponDef): THREE.Group {
   return buildGun(resolveGunColors(def)).gun;
 }
 
-export function buildBarcodeScannerModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildBarcodeScannerModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as BarcodeScannerViewmodel;
   const colors = resolveGunColors(def, skinId);
   const { gun, muzzle, trigger, windowMat, coilGroup, chargeLeds, battery, mounts } = buildGun(colors);
   const { leftArm } = buildPistolArms(gun);
@@ -310,12 +339,12 @@ export function buildBarcodeScannerModel(def, skinId) {
         leftArm.rotation.y * reloadWeight,
         leftArm.rotation.z * reloadWeight,
       );
-      const during = ([a, b]) => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
+      const during = ([a, b]: TimeWindow): boolean => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
       battery.visible = !during(r.batteryGone);
       if (reloadWeight > 0) heldBattery.position.set(-0.01, -0.042, -0.05);
       heldBattery.visible = during(r.oldBatteryVisible) || during(r.newBatteryVisible);
     },
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };

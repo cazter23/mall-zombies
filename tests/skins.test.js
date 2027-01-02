@@ -302,7 +302,7 @@ const canvasFunctions = {
 };
 test('converted models contain colour literals only in their canvas drawing functions', () => {
   for (const id of phaseTwoGuns) {
-    let source = readFileSync(new URL('../src/weapons/models/' + id + '.js', import.meta.url), 'utf8');
+    let source = readFileSync(new URL('../src/weapons/models/' + id + '.ts', import.meta.url), 'utf8');
     if (canvasFunctions[id]) {
       const drawing = new RegExp('function ' + canvasFunctions[id] + '\\([^]*?^\\}', 'm');
       assert.ok(drawing.test(source), id + ' canvas function');

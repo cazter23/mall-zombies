@@ -12,14 +12,50 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { buildPistolArms } from './arms.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 
+type Vec3 = readonly [number, number, number];
+type TimeWindow = readonly [number, number];
+
+interface BalloonLauncherFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+  inflateSeconds: number;
+  needleRestDegrees: number;
+  needleDipDegrees: number;
+  needleEmptyDegrees: number;
+}
+
+interface BalloonLauncherReloadConfig {
+  cartridgeInHand: Vec3;
+  handKeys: readonly PoseKey[];
+  twistKeys: readonly PoseKey[];
+  needleKeys: readonly PoseKey[];
+  cartridgeOut: TimeWindow;
+  cartridgeVisible: readonly TimeWindow[];
+  deflateBy: number;
+  inflateFrom: number;
+}
+
+interface BalloonLauncherViewmodel {
+  fire: BalloonLauncherFireConfig;
+  reload: BalloonLauncherReloadConfig;
+}
+
+type MeshFn = (name: string, geometry: THREE.BufferGeometry, at: Vec3, key: string, parent?: THREE.Object3D) => THREE.Mesh;
+type BoxFn = (name: string, size: Vec3, at: Vec3, key: string, parent?: THREE.Object3D) => THREE.Mesh;
+type TubeFn = (name: string, radius: number, length: number, at: Vec3, key: string, parent?: THREE.Object3D, segments?: number, radiusBack?: number) => THREE.Mesh;
+
 // A teardrop balloon (round, narrowing to the knot at +Z, which faces the nozzle), lathed about Y then laid along Z.
-function balloonGeometry() {
-  const points = [];
+function balloonGeometry(): THREE.LatheGeometry {
+  const points: THREE.Vector2[] = [];
   for (let i = 0; i <= 10; i++) {
     const a = (i / 10) * Math.PI; // 0 at the far end, PI at the knot
     const r = Math.sin(a) * (1 - 0.32 * (i / 10) ** 2); // fuller at the far end
@@ -29,7 +65,7 @@ function balloonGeometry() {
 }
 
 // A curly ribbon: a thin tube down a small helix, hanging from the nozzle.
-function ribbonGeometry(length, turns, radius, phase) {
+function ribbonGeometry(length: number, turns: number, radius: number, phase: number): THREE.TubeGeometry {
   const curve = new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => {
     const k = i / 12, a = phase + k * turns * Math.PI * 2;
     return new THREE.Vector3(Math.cos(a) * radius, -k * length, Math.sin(a) * radius);
@@ -37,10 +73,10 @@ function ribbonGeometry(length, turns, radius, phase) {
   return new THREE.TubeGeometry(curve, 24, 0.0018, 4, false);
 }
 
-function buildGun(colors) {
+function buildGun(colors: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (key) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (key: string): THREE.MeshStandardMaterial => {
     if (!materials.has(key)) {
       const metal = key === 'metalColor' || key === 'tankColor';
       const glow = key === 'sightColor';
@@ -53,22 +89,22 @@ function buildGun(colors) {
         flatShading: true,
       }));
     }
-    return materials.get(key);
+    return materials.get(key)!;
   };
-  const mesh = (name, geometry, at, key, parent = gun) => {
+  const mesh: MeshFn = (name, geometry, at, key, parent = gun) => {
     const m = new THREE.Mesh(geometry, mat(key));
     m.name = name;
     m.position.set(...at);
     parent.add(m);
     return m;
   };
-  const box = (name, size, at, key, parent = gun) => mesh(name, new THREE.BoxGeometry(...size), at, key, parent);
-  const tube = (name, radius, length, at, key, parent = gun, segments = 14, radiusBack = radius) => {
+  const box: BoxFn = (name, size, at, key, parent = gun) => mesh(name, new THREE.BoxGeometry(...size), at, key, parent);
+  const tube: TubeFn = (name, radius, length, at, key, parent = gun, segments = 14, radiusBack = radius) => {
     const m = mesh(name, new THREE.CylinderGeometry(radius, radiusBack, length, segments), at, key, parent);
     m.rotation.x = Math.PI / 2; // along Z
     return m;
   };
-  const dot = (name, radius, at, key, parent = gun) => { // a flat disc on a side of the gun (facing X)
+  const dot = (name: string, radius: number, at: Vec3, key: string, parent: THREE.Object3D = gun): THREE.Mesh => { // a flat disc on a side of the gun (facing X)
     const m = mesh(name, new THREE.CylinderGeometry(radius, radius, 0.002, 10), at, key, parent);
     m.rotation.z = Math.PI / 2;
     return m;
@@ -153,7 +189,7 @@ function buildGun(colors) {
   muzzle.position.set(0, -0.005, -0.29);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, -0.005, -0.285], radius: 0.02, size: { w: 0.05, h: 0.05 } },
     top: { position: [0.03, 0.04, -0.14] }, // beside the tank's nose
     side: { position: [0.037, -0.01, -0.1] },
@@ -166,7 +202,7 @@ function buildGun(colors) {
 
 // A helium cartridge lying along Z, its neck at -Z (the end that screws in): a silver can, a pink label band, a pink cap with a notch.
 // Spun about Z by the model (group.rotation.z) as it is screwed in or out.
-function buildCartridge(mesh, tube, box) {
+function buildCartridge(_mesh: MeshFn, tube: TubeFn, box: BoxFn): THREE.Group {
   const group = new THREE.Group();
   tube('cartridgeNeck', 0.007, 0.012, [0, 0, -0.006], 'metalColor', group, 8, 0.012);
   tube('cartridgeCan', 0.016, 0.044, [0, 0, 0.022], 'tankColor', group, 10);
@@ -176,10 +212,10 @@ function buildCartridge(mesh, tube, box) {
   return group;
 }
 
-export function buildBalloonLauncherDisplay(def) { return buildGun(resolveGunColors(def)).gun; }
+export function buildBalloonLauncherDisplay(def: SkinColorWeaponDef): THREE.Group { return buildGun(resolveGunColors(def)).gun; }
 
-export function buildBalloonLauncherModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildBalloonLauncherModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as BalloonLauncherViewmodel;
   const { gun, muzzle, trigger, balloon, needle, seated, cartridge, mounts } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun, {
     leftOffset: new THREE.Vector3(-0.006, -0.06, -0.15),
@@ -192,8 +228,8 @@ export function buildBalloonLauncherModel(def, skinId) {
   leftArm.add(cartridge);
   const twist = { pos: new THREE.Vector3(), rot: new THREE.Euler() };
   const dial = { pos: new THREE.Vector3(), rot: new THREE.Euler() };
-  const during = (windows, p) => windows.some(([a, b]) => p > a && p < b);
-  const smooth = (t) => t * t * (3 - 2 * t);
+  const during = (windows: readonly TimeWindow[], p: number): boolean => windows.some(([a, b]) => p > a && p < b);
+  const smooth = (t: number): number => t * t * (3 - 2 * t);
   return {
     mounts, // where upgrade parts go (models/upgradeParts.js)
     root: gun, muzzle,
@@ -232,6 +268,6 @@ export function buildBalloonLauncherModel(def, skinId) {
       const idle = loaded ? rest - (1 - inflate) * f.needleDipDegrees * DEG_TO_RAD : -f.needleEmptyDegrees * DEG_TO_RAD;
       needle.rotation.x = -(idle + (dial.rot.z - idle) * reloadWeight); // (the dial faces +X: turning about X sweeps the needle across it)
     },
-    set leftHandVisible(visible) { leftArm.visible = visible; },
+    set leftHandVisible(visible: boolean) { leftArm.visible = visible; },
   };
 }

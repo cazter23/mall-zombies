@@ -12,15 +12,44 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { buildPistolArms } from './arms.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 
-function buildGun(colors) {
+type Vec3 = readonly [number, number, number];
+type TimeWindow = readonly [number, number];
+
+interface BottleRocketFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+  fuseFlicker: number;
+}
+
+interface BottleRocketReloadConfig {
+  rocketInHand: Vec3;
+  handKeys: readonly PoseKey[];
+  capKeys: readonly PoseKey[];
+  capOpenDegrees: number;
+  rocketVisible: readonly TimeWindow[];
+  spentVisible: readonly TimeWindow[];
+  rocketInAt: number;
+  spentPulledAt: number;
+}
+
+interface BottleRocketViewmodel {
+  fire: BottleRocketFireConfig;
+  reload: BottleRocketReloadConfig;
+}
+
+function buildGun(colors: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (key) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (key: string): THREE.MeshStandardMaterial => {
     if (!materials.has(key)) {
       const metal = key === 'metalColor';
       const glow = key === 'sightColor';
@@ -32,23 +61,24 @@ function buildGun(colors) {
         flatShading: true,
       }));
     }
-    return materials.get(key);
+    return materials.get(key)!;
   };
-  const mesh = (name, geometry, at, key, parent = gun) => {
+  const mesh = (name: string, geometry: THREE.BufferGeometry, at: Vec3, key: string, parent: THREE.Object3D = gun): THREE.Mesh => {
     const m = new THREE.Mesh(geometry, mat(key));
     m.name = name;
     m.position.set(...at);
     parent.add(m);
     return m;
   };
-  const box = (name, size, at, key, parent = gun) => mesh(name, new THREE.BoxGeometry(...size), at, key, parent);
-  const tube = (name, radius, length, at, key, parent = gun, segments = 16, radiusBack = radius, open = false) => {
+  const box = (name: string, size: Vec3, at: Vec3, key: string, parent: THREE.Object3D = gun): THREE.Mesh =>
+    mesh(name, new THREE.BoxGeometry(...size), at, key, parent);
+  const tube = (name: string, radius: number, length: number, at: Vec3, key: string, parent: THREE.Object3D = gun, segments = 16, radiusBack = radius, open = false): THREE.Mesh => {
     const m = mesh(name, new THREE.CylinderGeometry(radius, radiusBack, length, segments, 1, open), at, key, parent);
     m.rotation.x = Math.PI / 2; // along Z (the cylinder's top end points to -Z)
     return m;
   };
   // A four-point star printed on the tube's left side (on the label wrap, 2 mm proud of it).
-  const star = (y, z, size) => {
+  const star = (y: number, z: number, size: number): void => {
     box('tubeStar', [0.002, size, size * 0.28], [-0.054, y, z], 'sightColor');
     box('tubeStar', [0.002, size * 0.28, size], [-0.054, y, z], 'sightColor');
   };
@@ -137,7 +167,7 @@ function buildGun(colors) {
   muzzle.position.set(0, 0, -0.43);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, 0, -0.428], radius: 0.058, size: { w: 0.12, h: 0.12 } },
     top: { position: [0.03, 0.055, -0.12] }, // the tube's top, right of the sight line
     side: { position: [0.053, 0, -0.16] },
@@ -148,10 +178,10 @@ function buildGun(colors) {
   return { gun, muzzle, trigger, loadedRocket, heldRocket, spentCasing, spentTail, cap, fuseTip, mounts };
 }
 
-export function buildBottleRocketDisplay(def) { return buildGun(resolveGunColors(def)).gun; }
+export function buildBottleRocketDisplay(def: SkinColorWeaponDef): THREE.Group { return buildGun(resolveGunColors(def)).gun; }
 
-export function buildBottleRocketModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildBottleRocketModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as BottleRocketViewmodel;
   const { gun, muzzle, trigger, loadedRocket, heldRocket, spentCasing, spentTail, cap, fuseTip, mounts } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun, {
     leftOffset: new THREE.Vector3(-0.006, -0.06, -0.24),
@@ -178,7 +208,7 @@ export function buildBottleRocketModel(def, skinId) {
       leftArm.position.multiplyScalar(reloadWeight);
       leftArm.rotation.set(leftArm.rotation.x * reloadWeight, leftArm.rotation.y * reloadWeight, leftArm.rotation.z * reloadWeight);
       const reloading = reloadWeight > 0.5;
-      const during = ([a, b]) => reloading && reloadProgress > a && reloadProgress < b;
+      const during = ([a, b]: TimeWindow): boolean => reloading && reloadProgress > a && reloadProgress < b;
       heldRocket.visible = r.rocketVisible.some(during);
       spentCasing.visible = r.spentVisible.some(during);
       // The breech cap swings open on its hinge, round to the left (capKeys pos[0]: 0 shut .. 1 open).
@@ -191,6 +221,6 @@ export function buildBottleRocketModel(def, skinId) {
       // The fuse tip flickers like a lit wick.
       fuseTip.scale.setScalar(1 + f.fuseFlicker * Math.sin(time * 23) * Math.sin(time * 37));
     },
-    set leftHandVisible(visible) { leftArm.visible = visible; },
+    set leftHandVisible(visible: boolean) { leftArm.visible = visible; },
   };
 }
