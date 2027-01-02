@@ -1,6 +1,6 @@
 // =============================================================================
 // IN-WORLD SALE TAGS (browser side): draws floating retail clearance tags over every currently discounted (or
-// teased) buy spot the player can use, using world/typeKit.js roles (never raw font strings) and shared instanced
+// teased) buy spot the player can use, using world/typeKit.ts roles (never raw font strings) and shared instanced
 // geometries so draw calls stay near zero.
 // =============================================================================
 
@@ -15,12 +15,81 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from 'three';
+import type { Scene } from 'three';
 import { economy } from '../config/economy.ts';
 import { collectSaleSpots } from '../game/flashSales.ts';
+import type { FlashSaleCollectOptions, FlashSaleSelection, SaleSpot } from '../game/flashSales.ts';
+import type { EventBus } from '../game/events.ts';
 import { drawType } from '../world/typeKit.ts';
-import { createBeacon } from './beacon.js';
+import { createBeacon } from './beacon.ts';
 
-function twoSidedCardGeometry(width, height) {
+interface TagPalette {
+  bg: string;
+  border: string;
+  ink: string;
+}
+
+interface WorldTagConfig {
+  canvasWidth: number;
+  canvasHeight: number;
+  fontSize: number;
+  minFontSize: number;
+  tagWidth: number;
+  tagHeight: number;
+  doorbusterWidth: number;
+  doorbusterHeight: number;
+  maxNormal: number;
+  maxDoorbuster: number;
+  syncIntervalSeconds: number;
+  doorOffset: number;
+  wallOffset: number;
+  beaconFloorDrop: number;
+  spinSpeed: number;
+  doorbusterSpinSpeed: number;
+  bobSpeed: number;
+  bobAmplitude: number;
+  doorbusterPulseAmplitude: number;
+  doorbusterPulseSpeed: number;
+  hoverY: number;
+  colors: {
+    soonBg: string;
+    soonBorder: string;
+    soonInk: string;
+    saleBg: string;
+    saleBorder: string;
+    saleInk: string;
+    doorbusterBg: number | string;
+    doorbusterBorder: string;
+    doorbusterInk: string;
+  };
+}
+
+export interface SaleTagGameLike extends FlashSaleCollectOptions {
+  events: Pick<EventBus, 'on'>;
+  state?: { over?: boolean } | null;
+  flashSales?: {
+    active?: FlashSaleSelection | null;
+    pending?: FlashSaleSelection | null;
+  } | null;
+}
+
+export interface SaleTagCounts {
+  soon: number;
+  sale: number;
+  doorbuster: number;
+  beacon: boolean;
+}
+
+export interface SaleTagView {
+  root: Group;
+  refresh(): void;
+  clear(): void;
+  dispose(): void;
+  counts(): SaleTagCounts;
+  update(dt: number): void;
+}
+
+function twoSidedCardGeometry(width: number, height: number): BufferGeometry {
   const halfOffset = 0.002;
   const front = new PlaneGeometry(width, height);
   front.translate(0, 0, halfOffset);
@@ -28,9 +97,9 @@ function twoSidedCardGeometry(width, height) {
   back.rotateY(Math.PI);
   back.translate(0, 0, -halfOffset);
 
-  const joinFloat = (name, size) => {
-    const a = front.attributes[name].array;
-    const b = back.attributes[name].array;
+  const joinFloat = (name: string, size: number): BufferAttribute => {
+    const a = front.attributes[name].array as Float32Array;
+    const b = back.attributes[name].array as Float32Array;
     const out = new Float32Array(a.length + b.length);
     out.set(a, 0);
     out.set(b, a.length);
@@ -41,9 +110,9 @@ function twoSidedCardGeometry(width, height) {
   geo.setAttribute('position', joinFloat('position', 3));
   geo.setAttribute('normal', joinFloat('normal', 3));
   geo.setAttribute('uv', joinFloat('uv', 2));
-  const fi = front.index.array;
-  const bi = back.index.array;
-  const indices = [];
+  const fi = front.index!.array;
+  const bi = back.index!.array;
+  const indices: number[] = [];
   for (let i = 0; i < fi.length; i++) indices.push(fi[i]);
   const vOffset = front.attributes.position.count;
   for (let i = 0; i < bi.length; i++) indices.push(bi[i] + vOffset);
@@ -54,7 +123,7 @@ function twoSidedCardGeometry(width, height) {
   return geo;
 }
 
-function makeTagTexture(label, { bg, border, ink }, cfg) {
+function makeTagTexture(label: string, { bg, border, ink }: TagPalette, cfg: WorldTagConfig): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = cfg.canvasWidth;
   canvas.height = cfg.canvasHeight;
@@ -100,8 +169,8 @@ function makeTagTexture(label, { bg, border, ink }, cfg) {
   return texture;
 }
 
-export function createSaleTagView(scene, g) {
-  const cfg = economy.flashSales.worldTag;
+export function createSaleTagView(scene: Scene, g: SaleTagGameLike): SaleTagView {
+  const cfg = economy.flashSales.worldTag as unknown as WorldTagConfig;
   const root = new Group();
   root.name = 'saleTags';
   root.userData.dynamic = true;
@@ -110,7 +179,12 @@ export function createSaleTagView(scene, g) {
   const normalGeo = twoSidedCardGeometry(cfg.tagWidth, cfg.tagHeight);
   const doorbusterGeo = twoSidedCardGeometry(cfg.doorbusterWidth, cfg.doorbusterHeight);
 
-  const makeMesh = (geo, max, label, palette) => {
+  const makeMesh = (
+    geo: BufferGeometry,
+    max: number,
+    label: string,
+    palette: TagPalette,
+  ): InstancedMesh<BufferGeometry, MeshBasicMaterial> => {
     const mat = new MeshBasicMaterial({
       map: makeTagTexture(label, palette, cfg),
       transparent: true,
@@ -131,24 +205,27 @@ export function createSaleTagView(scene, g) {
     doorbusterGeo,
     cfg.maxDoorbuster,
     'DOORBUSTER',
-    { bg: c.doorbusterBg, border: c.doorbusterBorder, ink: c.doorbusterInk },
+    { bg: String(c.doorbusterBg), border: c.doorbusterBorder, ink: c.doorbusterInk },
   );
 
-  const beacon = createBeacon({ color: c.doorbusterBg });
+  const beaconColor = typeof c.doorbusterBg === 'string'
+    ? Number.parseInt(c.doorbusterBg.replace('#', ''), 16)
+    : c.doorbusterBg;
+  const beacon = createBeacon({ color: beaconColor });
   beacon.root.visible = false;
   root.add(beacon.root);
 
-  let spots = [];
+  let spots: SaleSpot[] = [];
   let dirty = true;
   let clock = 0;
   let syncTimer = 0;
   const dummy = new Object3D();
 
   // Re-read at once on these (a bought item loses its tag the same frame); otherwise every cfg.syncIntervalSeconds.
-  const refreshEvents = ['flashSaleSoon', 'flashSaleStart', 'flashSaleEnd', 'purchase', 'clawMoved', 'kioskMoved', 'kioskStock', 'runReset', 'runLoaded'];
+  const refreshEvents = ['flashSaleSoon', 'flashSaleStart', 'flashSaleEnd', 'purchase', 'clawMoved', 'kioskMoved', 'kioskStock', 'runReset', 'runLoaded'] as const;
   const unsubscribe = refreshEvents.map((ev) => g.events.on(ev, () => { dirty = true; }));
 
-  function sync() {
+  function sync(): void {
     dirty = false;
     syncTimer = cfg.syncIntervalSeconds;
     const hideAll = g.state?.over;
@@ -159,7 +236,7 @@ export function createSaleTagView(scene, g) {
       m.visible = m === activeMesh;
       if (m !== activeMesh) m.count = 0;
     }
-    if (!spots.length) {
+    if (!spots.length || !activeMesh) {
       beacon.root.visible = false;
       return;
     }
@@ -205,7 +282,7 @@ export function createSaleTagView(scene, g) {
     counts() {
       return { soon: soonMesh.count, sale: saleMesh.count, doorbuster: doorbusterMesh.count, beacon: beacon.root.visible };
     },
-    update(dt) {
+    update(dt: number) {
       clock += dt;
       syncTimer -= dt;
       // Re-read on a timer whenever a sale or teaser is on, even with no tag up yet: a spot can become usable without an

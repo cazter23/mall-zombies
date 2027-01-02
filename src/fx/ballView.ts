@@ -8,17 +8,34 @@
 import * as THREE from 'three';
 import { weapons } from '../config/weapons.ts';
 
-export function createBallView(scene, balls) {
+export interface BallLike {
+  previous: THREE.Vector3;
+  position: THREE.Vector3;
+  projectile: { radius: number };
+}
+
+export interface BallSource {
+  list: readonly BallLike[];
+}
+
+export interface BallView {
+  group: THREE.Group;
+  update(alpha?: number): void;
+  clear(): void;
+  dispose(): void;
+}
+
+export function createBallView(scene: THREE.Scene, balls: BallSource): BallView {
   const look = weapons.tennisBallLauncher.projectile.look;
   const geometry = new THREE.SphereGeometry(1, 12, 8);
   const fuzz = new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.95, flatShading: true });
   const seam = new THREE.MeshStandardMaterial({ color: look.seamColor, roughness: 0.6, flatShading: true });
-  const pool = [];
+  const pool: THREE.Group[] = [];
   const group = new THREE.Group();
   group.name = 'balls';
   scene.add(group);
 
-  function make() {
+  function make(): THREE.Group {
     const ball = new THREE.Group();
     const body = new THREE.Mesh(geometry, fuzz);
     const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.07, 4, 14), seam); // the curved seam, a ring round the middle

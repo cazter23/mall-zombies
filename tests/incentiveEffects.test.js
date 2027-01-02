@@ -6,7 +6,7 @@ import { powerUps } from '../src/config/powerUps.ts';
 import { weapons, melee as meleeWeapons } from '../src/config/weapons.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { createIncentiveHud } from '../src/ui/incentiveHud.ts';
-import { createPowerUpView } from '../src/fx/powerUpView.js';
+import { createPowerUpView } from '../src/fx/powerUpView.ts';
 import { menuDom } from './helpers/menuDom.js';
 import { Zombie } from '../src/zombies/zombie.ts';
 import { zombieTypes } from '../src/config/zombies.ts';

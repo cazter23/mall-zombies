@@ -5,7 +5,7 @@ import { feel } from '../../config/feel.ts';
 import type { JanitorBossConfig } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions, BossPatch } from '../../game/bossDirector.ts';
 import type { ColliderList } from '../../world/collision.ts';
-import { createGroundWaves } from '../../fx/groundWave.js';
+import { createGroundWaves } from '../../fx/groundWave.ts';
 import type { Zombie, ZombieHitbox, ZombieUpdateContext } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import { createBossCuePlayer } from './bossAudio.ts';

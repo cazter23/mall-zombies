@@ -6,7 +6,7 @@
 //                     and a tongue of light across your side's floor)
 //   'barrierOpened'   dust falls from the roller housing as it clunks home (the escalator: a puff at its foot)
 // Free connections (opened because you now own both sides) get light dust only: no glow.
-// Dust goes through the shared particle pool (fx/effects.js). The glow is `opening.glow.slots` pooled pairs of meshes
+// Dust goes through the shared particle pool (fx/effects.ts). The glow is `opening.glow.slots` pooled pairs of meshes
 // made once and hidden when idle: no real lights, no draw calls between openings.
 //
 //   const view = createDoorOpenView({ scene, events, effects, player })
@@ -17,17 +17,71 @@
 
 import * as THREE from 'three';
 import { shutters } from '../config/shutters.ts';
+import type { EventBus, BarrierOpeningEvent } from '../game/events.ts';
+
+interface DoorBarrierLike {
+  kind?: string;
+  collider?: THREE.Box3 | null;
+  state?: string;
+  raised?: number;
+}
+
+interface DoorLike {
+  position: THREE.Vector3;
+  barrier: DoorBarrierLike;
+}
+
+interface DoorwayInfo {
+  box: THREE.Box3;
+  alongX: boolean;
+  span: number;
+  height: number;
+}
+
+interface GlowSlot {
+  card: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  floor: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  barrier: DoorBarrierLike | null;
+  height: number;
+  tail: number;
+}
+
+export interface DoorOpenEffectsLike {
+  splat(
+    point: THREE.Vector3,
+    normal: THREE.Vector3,
+    colors: readonly number[],
+    count: number,
+    options?: { speedScale?: number },
+  ): void;
+}
+
+export interface DoorOpenViewOptions {
+  scene: THREE.Scene;
+  events: Pick<EventBus, 'on'>;
+  effects: DoorOpenEffectsLike;
+  player: { position: THREE.Vector3 };
+}
+
+export interface DoorOpenView {
+  update(dt: number): void;
+  readonly active: number;
+  dispose(): void;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 // A greyscale ramp (additive: black adds nothing). shape(u, v) -> 0..1, u across, v up the texture.
-function rampTexture(shape) {
+function rampTexture(shape: (u: number, v: number) => number): THREE.CanvasTexture {
   const size = 64;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const image = ctx.createImageData(size, size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -43,32 +97,34 @@ function rampTexture(shape) {
   return texture;
 }
 
-export function createDoorOpenView({ scene, events, effects, player }) {
+export function createDoorOpenView({ scene, events, effects, player }: DoorOpenViewOptions): DoorOpenView {
   const cfg = shutters.opening;
-  const edge = (u) => smooth(0, 0.22, u) * smooth(0, 0.22, 1 - u);
+  const glowColors = cfg.glowColor as Record<string, number | undefined>;
+  const profiles = cfg.profiles as Record<string, { dustScale: number } | undefined>;
+  const edge = (u: number): number => smooth(0, 0.22, u) * smooth(0, 0.22, 1 - u);
   // The opening: soft at the jambs, brightest low down (light pools on the floor), fading toward the head.
   const cardTexture = rampTexture((u, v) => edge(u) * smooth(0, 0.08, v) * (1 - 0.6 * v));
   // The floor tongue: brightest at the doorway (v = 1), dying away into your side.
   const floorTexture = rampTexture((u, v) => edge(u) * v ** 1.6);
   const geometry = new THREE.PlaneGeometry(1, 1);
-  const material = (map) => new THREE.MeshBasicMaterial({
+  const material = (map: THREE.Texture): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({
     map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     toneMapped: false,
   });
-  const slots = [];
+  const slots: GlowSlot[] = [];
   for (let i = 0; i < cfg.glow.slots; i++) {
     const card = new THREE.Mesh(geometry, material(cardTexture));
     const floor = new THREE.Mesh(geometry, material(floorTexture));
     card.name = 'doorOpenGlow'; floor.name = 'doorOpenGlowFloor';
     floor.rotation.order = 'YXZ';
     for (const mesh of [card, floor]) { mesh.visible = false; mesh.renderOrder = 2; scene.add(mesh); }
-    slots.push({ card, floor, barrier: null, tail: Infinity });
+    slots.push({ card, floor, barrier: null, height: 1, tail: Infinity });
   }
   let nextSlot = 0;
   const at = new THREE.Vector3();
 
   /** The doorway a shutter fills: its collider (kept even once it leaves the colliders list). */
-  function doorway(door) {
+  function doorway(door: DoorLike): DoorwayInfo | null {
     const box = door.barrier.kind === 'shutter' ? door.barrier.collider : null;
     if (!box) return null;
     const alongX = box.max.x - box.min.x >= box.max.z - box.min.z;
@@ -80,7 +136,7 @@ export function createDoorOpenView({ scene, events, effects, player }) {
   }
 
   /** `spots` evenly spaced points across the doorway at height y. */
-  function* across(d, spots, y) {
+  function* across(d: DoorwayInfo, spots: number, y: number): Generator<THREE.Vector3> {
     const { box, alongX } = d;
     for (let i = 0; i < spots; i++) {
       const f = (i + 0.5) / spots;
@@ -93,18 +149,18 @@ export function createDoorOpenView({ scene, events, effects, player }) {
     }
   }
 
-  function dust(d, y, normal, perSpot, scale) {
+  function dust(d: DoorwayInfo, y: number, normal: THREE.Vector3, perSpot: number, scale: number): void {
     const { dust: dc } = cfg;
     const spots = Math.min(dc.maxSpots, Math.max(2, Math.round(d.span * dc.perMetre * scale)));
     const count = Math.max(1, Math.round(perSpot * scale));
     for (const point of across(d, spots, y)) effects.splat(point, normal, dc.colors, count, { speedScale: dc.speedScale });
   }
 
-  function glow(d, areaId, barrier) {
+  function glow(d: DoorwayInfo, areaId: string, barrier: DoorBarrierLike): void {
     const slot = slots[nextSlot];
     nextSlot = (nextSlot + 1) % slots.length;
     const { box, alongX, span, height } = d;
-    const color = cfg.glowColor[areaId] ?? cfg.glowColor.color;
+    const color = glowColors[areaId] ?? glowColors.color ?? 0xffffff;
     // Which side you are on: the light comes from the far side (the area just opened) toward you.
     const p = player.position;
     const side = alongX ? Math.sign(p.z - (box.min.z + box.max.z) / 2) || 1 : Math.sign(p.x - (box.min.x + box.max.x) / 2) || 1;
@@ -129,40 +185,42 @@ export function createDoorOpenView({ scene, events, effects, player }) {
   }
 
   const off = [
-    events.on('barrierOpening', ({ door, areaId, bought, profile }) => {
-      const scale = cfg.profiles[profile].dustScale * (bought ? 1 : cfg.lightScale);
-      const d = doorway(door);
+    events.on('barrierOpening', ({ door, areaId, bought, profile }: BarrierOpeningEvent) => {
+      const doorLike = door as unknown as DoorLike;
+      const scale = (profiles[profile]?.dustScale ?? 1) * (bought ? 1 : cfg.lightScale);
+      const d = doorway(doorLike);
       if (!d) {
-        at.copy(door.position); at.y -= 1;
+        at.copy(doorLike.position); at.y -= 1;
         effects.splat(at, UP, cfg.dust.colors, Math.max(1, Math.round(cfg.dust.count * 2 * scale)), { speedScale: cfg.dust.speedScale });
         return;
       }
       dust(d, d.box.min.y + 0.05, UP, cfg.dust.count, scale);
-      if (bought) glow(d, areaId, door.barrier);
+      if (bought) glow(d, areaId ?? '', doorLike.barrier);
     }),
     events.on('barrierOpened', ({ door, bought, profile }) => {
-      const d = doorway(door);
+      const doorLike = door as unknown as DoorLike;
+      const d = doorway(doorLike);
       if (!d) return;
-      dust(d, d.box.max.y - 0.08, DOWN, cfg.dust.topCount, cfg.profiles[profile].dustScale * (bought ? 1 : cfg.lightScale));
+      dust(d, d.box.max.y - 0.08, DOWN, cfg.dust.topCount, (profiles[profile]?.dustScale ?? 1) * (bought ? 1 : cfg.lightScale));
     }),
     events.on('runReset', () => { for (const slot of slots) hide(slot); }),
   ];
 
-  function hide(slot) {
+  function hide(slot: GlowSlot): void {
     slot.barrier = null;
     slot.tail = Infinity;
     slot.card.visible = slot.floor.visible = false;
   }
 
   return {
-    update(dt) {
+    update(dt: number) {
       const { rise, tail, peak, floorPeak } = cfg.glow;
       for (const slot of slots) {
         if (!slot.barrier) continue;
-        let envelope;
+        let envelope: number;
         if (slot.barrier.state === 'opening') {
           // Brightens with the REAL roll (game time: a paused game or a long frame cannot use it up).
-          envelope = smooth(0, rise, slot.barrier.raised / slot.height);
+          envelope = smooth(0, rise, (slot.barrier.raised ?? 0) / slot.height);
         } else {
           slot.tail += Math.min(dt, 0.1); // (up, or slammed shut: fade out)
           if (slot.tail >= tail) { hide(slot); continue; }

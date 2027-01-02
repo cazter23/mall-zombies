@@ -11,7 +11,7 @@ import { createSettings } from '../src/game/settings.ts';
 
 globalThis.window.innerWidth = 800;
 globalThis.window.innerHeight = 600;
-const { createPostProcessing } = await import('../src/fx/postProcessing.js');
+const { createPostProcessing } = await import('../src/fx/postProcessing.ts');
 
 // A renderer that records what it was asked to draw.
 function fakeRenderer() {

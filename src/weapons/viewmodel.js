@@ -40,7 +40,7 @@ import { buildOf, workshopStuffings } from '../config/workshop.ts';
 import { kiosk } from '../config/kiosk.ts';
 import { createUpgradeVisuals } from './models/upgradeParts.js';
 import { tierOf, attachmentsOf, renewalsOf } from './upgrades.ts';
-import { applyMetalSheen } from '../fx/metalSheen.js';
+import { applyMetalSheen } from '../fx/metalSheen.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 const clamp = (v, max) => Math.max(-max, Math.min(max, v));

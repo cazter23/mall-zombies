@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (stubs <canvas>)
-import { createRoomCulling, visibleAreas, areaAt } from '../src/fx/roomCulling.js';
+import { createRoomCulling, visibleAreas, areaAt } from '../src/fx/roomCulling.ts';
 import { batchStatic } from '../src/world/staticBatch.ts';
 
 const { buildMall } = await import('../src/maps/mall/mall.js');

@@ -2,7 +2,35 @@ import * as THREE from 'three';
 import { atmosphere } from '../config/environment.ts';
 import { makeSoftFootprint } from '../world/atmosphereTextures.ts';
 import { rampHeightAt, colliderSignature } from '../world/collision.ts';
+import type { ColliderList, VaultCollider, VaultRamp } from '../world/collision.ts';
 import { cellFor } from '../world/colliderGrid.ts';
+
+interface ContactRamp extends VaultRamp {
+  highY?: number;
+  lowY?: number;
+}
+
+interface NearbyBoxes {
+  x: number;
+  z: number;
+  signature: string;
+  boxes: VaultCollider[];
+}
+
+export interface ContactShadowZombieLike {
+  removed?: boolean;
+  state?: string;
+  prevPosition: THREE.Vector3;
+  position: THREE.Vector3;
+  type?: { radius?: number };
+}
+
+export interface ContactShadows {
+  mesh: THREE.InstancedMesh;
+  update(zombies: Iterable<ContactShadowZombieLike>, alpha?: number): void;
+  clear(): void;
+  dispose(): void;
+}
 
 /**
  * One instanced draw, independent of hitboxes, navigation and damage.
@@ -11,21 +39,26 @@ import { cellFor } from '../world/colliderGrid.ts';
  * walked further than that or the collider list changed (a door: world/collision.ts colliderSignature). Heights are read
  * from the boxes every frame, so a shutter rolling under a zombie is still followed; a box moved SIDEWAYS in place is not.
  */
-export function createContactShadows(scene, colliders) {
+export function createContactShadows(scene: THREE.Scene, colliders: ColliderList): ContactShadows {
   const cfg = atmosphere.contact;
   const geometry = new THREE.PlaneGeometry(1, 1); geometry.rotateX(-Math.PI / 2);
   const map = makeSoftFootprint();
-  const material = new THREE.MeshBasicMaterial({ map, color: 0x161c20, transparent: true,
-    opacity: cfg.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const material = new THREE.MeshBasicMaterial({
+    map, color: 0x161c20, transparent: true,
+    opacity: cfg.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  });
   const mesh = new THREE.InstancedMesh(geometry, material, cfg.maxZombies);
   mesh.name = 'zombie_contact_shadows'; mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 1;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(mesh);
   const transform = new THREE.Object3D(), position = new THREE.Vector3();
-  const nearby = new WeakMap(); // zombie -> { x, z, signature, boxes }: the colliders around where it last looked
-  function boxesNear(zombie, signature) {
+  const nearby = new WeakMap<object, NearbyBoxes>(); // zombie -> { x, z, signature, boxes }: the colliders around where it last looked
+  function boxesNear(zombie: ContactShadowZombieLike, signature: string): VaultCollider[] {
     let entry = nearby.get(zombie);
     const m = cfg.searchMargin;
-    if (!entry) nearby.set(zombie, entry = { x: NaN, z: 0, signature: '', boxes: [] });
+    if (!entry) {
+      entry = { x: NaN, z: 0, signature: '', boxes: [] };
+      nearby.set(zombie, entry);
+    }
     if (entry.signature !== signature || !(Math.abs(position.x - entry.x) <= m && Math.abs(position.z - entry.z) <= m)) {
       entry.x = position.x; entry.z = position.z; entry.signature = signature; entry.boxes.length = 0;
       const cell = cellFor(colliders, position.x, position.z, m);
@@ -39,7 +72,7 @@ export function createContactShadows(scene, colliders) {
   }
   return {
     mesh,
-    update(zombies, alpha = 1) {
+    update(zombies: Iterable<ContactShadowZombieLike>, alpha = 1) {
       let count = 0;
       const signature = colliderSignature(colliders);
       for (const zombie of zombies) {
@@ -47,7 +80,7 @@ export function createContactShadows(scene, colliders) {
         if (zombie.removed || zombie.state === 'spawning' || zombie.state === 'dead') continue;
         position.lerpVectors(zombie.prevPosition, zombie.position, alpha);
         let floor = -Infinity;
-        let bestRamp = null;
+        let bestRamp: ContactRamp | null = null;
         for (const b of boxesNear(zombie, signature)) {
           if (b.max.y <= position.y + cfg.floorTolerance && b.max.y > floor && b.min.x <= position.x && b.max.x >= position.x
             && b.min.z <= position.z && b.max.z >= position.z) floor = b.max.y;
@@ -65,7 +98,7 @@ export function createContactShadows(scene, colliders) {
         const radius = cfg.radius * sizeScale * (1 - Math.max(0, height) / cfg.fadeHeight);
         if (bestRamp) {
           const span = bestRamp.axis === 'x' ? (bestRamp.maxX - bestRamp.minX) : (bestRamp.maxZ - bestRamp.minZ);
-          const slope = span > 0 ? Math.atan2(bestRamp.highY - bestRamp.lowY, span) * (bestRamp.dir ?? 1) : 0;
+          const slope = span > 0 ? Math.atan2((bestRamp.highY ?? 0) - (bestRamp.lowY ?? 0), span) * (bestRamp.dir ?? 1) : 0;
           if (bestRamp.axis === 'x') transform.rotation.set(0, 0, slope);
           else transform.rotation.set(-slope, 0, 0);
           transform.position.set(position.x, floor + cfg.lift + 0.015, position.z);

@@ -9,7 +9,7 @@ import { createMapKit } from '../src/world/mapKit.ts';
 import { createLookKit } from '../src/maps/mall/lookKit.js';
 import { buildCinemaDetails } from '../src/maps/mall/cinemaDetails.js';
 import { batchStatic } from '../src/world/staticBatch.ts';
-import { areaAt, visibleAreas } from '../src/fx/roomCulling.js';
+import { areaAt, visibleAreas } from '../src/fx/roomCulling.ts';
 
 const Y = 6.3;
 function make() {

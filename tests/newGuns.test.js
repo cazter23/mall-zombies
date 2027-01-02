@@ -16,7 +16,7 @@ import { createRunStats } from '../src/game/runStats.ts';
 import { pointsForHit, createWallet } from '../src/game/wallet.ts';
 import { createInteractions } from '../src/game/interactions.ts';
 import { featuresOf } from '../src/game/features/index.ts';
-import { createEffects } from '../src/fx/effects.js';
+import { createEffects } from '../src/fx/effects.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 const tick = (w, input = {}) => w.update(dt, { triggerPressed: false, reloadPressed: false, ...input });

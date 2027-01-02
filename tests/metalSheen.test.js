@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { metalMaterials, applyMetalSheen } from '../src/fx/metalSheen.js';
+import { metalMaterials, applyMetalSheen } from '../src/fx/metalSheen.ts';
 import { look } from '../src/config/look.ts';
 
 function scene() {

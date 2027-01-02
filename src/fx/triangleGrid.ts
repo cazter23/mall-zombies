@@ -2,7 +2,7 @@
 // TRIANGLE GRID: the nearest ray hit on a big mesh without testing every triangle.
 // three's Mesh.raycast tests ALL of a mesh's triangles once the ray crosses its box. After static batching the mall's
 // walls and stock are a few hundred merged meshes of up to 60,000 triangles, so one bullet mark (a ray along the shot and
-// four short probes at its corners: fx/impactMarks.js) tested about 70,000 triangles, inside the fixed tick.
+// four short probes at its corners: fx/impactMarks.ts) tested about 70,000 triangles, inside the fixed tick.
 //
 // A grid sorts a geometry's triangles ONCE into the cells of a box grid (in the mesh's own space, so the mesh may sit
 // anywhere; the geometry itself must not change afterwards). A ray then walks only the cells it passes through, nearest
@@ -19,36 +19,69 @@ import * as THREE from 'three';
 const EPS = 1e-4; // (metres: triangles are filed a hair wide, so one lying exactly on a cell boundary is in both cells)
 const inverse = new THREE.Matrix4(), localRay = new THREE.Ray(), end = new THREE.Vector3();
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), at = new THREE.Vector3(), world = new THREE.Vector3(), bestAt = new THREE.Vector3();
-const AXES = ['x', 'y', 'z'];
+const AXES = ['x', 'y', 'z'] as const;
 
-export function triangleCount(geometry) {
+export interface TriangleGridOptions {
+  cellSize?: number;
+  maxCells?: number;
+}
+
+export interface TriangleGrid {
+  geometry: THREE.BufferGeometry;
+  lo: [number, number, number];
+  hi: [number, number, number];
+  n: [number, number, number];
+  perMetre: [number, number, number];
+  offsets: Uint32Array;
+  items: Uint32Array;
+  count: number;
+}
+
+export interface TriangleGridHit {
+  distance: number;
+  point: THREE.Vector3;
+  object: THREE.Mesh;
+  face: { normal: THREE.Vector3 };
+}
+
+export function triangleCount(geometry: THREE.BufferGeometry): number {
   return (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
 }
 
 /** A plain, single-material mesh with enough triangles for a grid to pay off (anything else: three's own raycast). */
-export function canGrid(mesh, minTriangles) {
-  const g = mesh.geometry;
-  if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.raycast !== THREE.Mesh.prototype.raycast) return false;
-  if (!mesh.material || Array.isArray(mesh.material) || !g?.isBufferGeometry || !g.attributes.position) return false;
+export function canGrid(mesh: THREE.Object3D, minTriangles: number): mesh is THREE.Mesh {
+  const candidate = mesh as THREE.Mesh;
+  const g = candidate.geometry;
+  if (
+    !candidate.isMesh
+    || (candidate as THREE.InstancedMesh).isInstancedMesh
+    || (candidate as THREE.SkinnedMesh).isSkinnedMesh
+    || candidate.raycast !== THREE.Mesh.prototype.raycast
+  ) return false;
+  if (!candidate.material || Array.isArray(candidate.material) || !g?.isBufferGeometry || !g.attributes.position) return false;
   if (g.morphAttributes?.position || g.drawRange.start !== 0 || g.drawRange.count !== Infinity) return false;
   return triangleCount(g) >= minTriangles;
 }
 
-export function buildTriangleGrid(geometry, { cellSize = 1, maxCells = 48 } = {}) {
+export function buildTriangleGrid(geometry: THREE.BufferGeometry, { cellSize = 1, maxCells = 48 }: TriangleGridOptions = {}): TriangleGrid {
   const position = geometry.attributes.position, index = geometry.index;
   const count = triangleCount(geometry);
   if (geometry.boundingBox === null) geometry.computeBoundingBox();
-  const min = geometry.boundingBox.min.clone().addScalar(-2 * EPS), max = geometry.boundingBox.max.clone().addScalar(2 * EPS);
-  const n = [0, 0, 0], perMetre = [0, 0, 0], lo = [min.x, min.y, min.z];
+  const bb = geometry.boundingBox!;
+  const min = bb.min.clone().addScalar(-2 * EPS), max = bb.max.clone().addScalar(2 * EPS);
+  const n: [number, number, number] = [0, 0, 0];
+  const perMetre: [number, number, number] = [0, 0, 0];
+  const lo: [number, number, number] = [min.x, min.y, min.z];
   AXES.forEach((axis, i) => {
     n[i] = Math.max(1, Math.min(maxCells, 255, Math.ceil((max[axis] - min[axis]) / cellSize)));
     perMetre[i] = n[i] / (max[axis] - min[axis]);
   });
-  const cellOf = (value, i) => Math.max(0, Math.min(n[i] - 1, Math.floor((value - lo[i]) * perMetre[i])));
+  const cellOf = (value: number, i: number): number => Math.max(0, Math.min(n[i] - 1, Math.floor((value - lo[i]) * perMetre[i])));
   // Pass 1: each triangle's cell range (its box, a hair wide) and how many triangles each cell holds.
   const ranges = new Uint8Array(count * 6);
   const offsets = new Uint32Array(n[0] * n[1] * n[2] + 1);
-  const vertex = (t, k, out) => out.fromBufferAttribute(position, index ? index.getX(t * 3 + k) : t * 3 + k);
+  const vertex = (t: number, k: number, out: THREE.Vector3): THREE.Vector3 =>
+    out.fromBufferAttribute(position, index ? index.getX(t * 3 + k) : t * 3 + k);
   for (let t = 0; t < count; t++) {
     vertex(t, 0, a); vertex(t, 1, b); vertex(t, 2, c);
     for (let i = 0; i < 3; i++) {
@@ -73,10 +106,10 @@ export function buildTriangleGrid(geometry, { cellSize = 1, maxCells = 48 } = {}
 }
 
 /** The nearest hit of the raycaster's ray (its near..far) on this mesh, as Raycaster.intersectObject(mesh)[0], or null. */
-export function gridRaycast(grid, mesh, raycaster) {
+export function gridRaycast(grid: TriangleGrid, mesh: THREE.Mesh, raycaster: THREE.Raycaster): TriangleGridHit | null {
   const { geometry, lo, hi, n, perMetre, offsets, items } = grid;
   const position = geometry.attributes.position, index = geometry.index;
-  const side = mesh.material.side;
+  const side = (mesh.material as THREE.Material).side;
   inverse.copy(mesh.matrixWorld).invert();
   localRay.copy(raycaster.ray).applyMatrix4(inverse);
   // The ray's reach, in the mesh's own space (a scaled mesh stretches it).

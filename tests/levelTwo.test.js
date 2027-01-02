@@ -260,7 +260,7 @@ test('level 2 has its own ambience: its music and air-con play up there (once op
 });
 
 test('contact shadows sit on the escalator surface under a zombie riding it, and on level 2', async () => {
-  const { createContactShadows } = await import('../src/fx/contactShadows.js');
+  const { createContactShadows } = await import('../src/fx/contactShadows.ts');
   const t = fixture({ repaired: true });
   const { g } = t;
   const scene = new THREE.Scene();

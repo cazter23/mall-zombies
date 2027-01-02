@@ -8,7 +8,7 @@
 //   row is only drawn if the openings line up on screen).
 // Layers, not .visible, so nothing that shows / hides things itself (settings, shutters, the horror layer) is disturbed.
 // Anything that straddles rooms (shared walls, big floors), the camera inside a doorway, and everything not in the map
-// (zombies, effects, the gun) are always drawn. ?noculling turns it off (main.js), to compare.
+// (zombies, effects, the gun) are always drawn. ?noculling turns it off (main.ts), to compare.
 //
 //   map.cullAreas    [{ id, minX, maxX, minY, maxY, minZ, maxZ }]
 //   map.cullPortals  [{ a, b, door?, minX, maxX, minY, maxY, minZ, maxZ }]   door = a door id: closed = blocked
@@ -41,18 +41,101 @@ import * as THREE from 'three';
 
 export const CULLED_LAYER = 29; // a room's object that its doorway doesn't show: on no camera, still found by ray tests
 export const OUTSIDE_LAYER = 30; // drawn only when the camera is in no room or sees the open air (culling.tagOutside)
-const MAX_ROOMS = 28; // (layers 1..28; 29-31 are CULLED_LAYER, OUTSIDE_LAYER and the shader warm-up's, fx/shaderWarmup.js)
+const MAX_ROOMS = 28; // (layers 1..28; 29-31 are CULLED_LAYER, OUTSIDE_LAYER and the shader warm-up's, fx/shaderWarmup.ts)
 const DYNAMIC_MARGIN = 0.75; // metres added round a moving object's sphere (its matrix is last frame's)
 
-const FULL = Object.freeze({ x0: -1, x1: 1, y0: -1, y1: 1 });
-const isFull = (r) => r.x0 <= -1 && r.x1 >= 1 && r.y0 <= -1 && r.y1 >= 1;
+export interface CullArea {
+  id: string;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+  outdoors?: boolean;
+}
+
+export interface CullPortal {
+  a: string;
+  b: string;
+  door?: string | null;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface ScreenRect {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+export interface FarPropsLimit {
+  metres: number;
+  maxRadius: number;
+  hysteresis: number;
+}
+
+export interface VisibleAreasOptions {
+  areas: readonly CullArea[];
+  portals: readonly CullPortal[];
+  camera: THREE.PerspectiveCamera | THREE.Camera;
+  isOpen?: (doorId: string) => boolean;
+  maxDepth?: number;
+  windows?: Map<string, ScreenRect> | null;
+}
+
+export interface RoomCullingOptions {
+  areas?: readonly CullArea[];
+  portals?: readonly CullPortal[];
+  camera: THREE.PerspectiveCamera | THREE.Camera;
+  isOpen?: (doorId: string) => boolean;
+  windowCulling?: boolean;
+  farProps?: () => FarPropsLimit | null | undefined;
+}
+
+export interface RoomCulling {
+  tag(root: THREE.Object3D): Record<string, number>;
+  tagProps(scene: THREE.Scene): number;
+  tagOutside(root: THREE.Object3D | null | undefined): number;
+  collect(...roots: (THREE.Object3D | null | undefined)[]): number;
+  readonly windowCulled: number;
+  windowCulling: boolean;
+  readonly visible: Set<string> | null;
+  update(enabled?: boolean): Set<string> | null;
+}
+
+interface RoomEntry {
+  object: THREE.Mesh;
+  mask: number;
+  moving: boolean;
+  culled: boolean;
+  far: boolean;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  geometry: THREE.BufferGeometry | null;
+}
+
+interface RoomBucket {
+  entries: RoomEntry[];
+  culled: number;
+}
+
+const FULL: Readonly<ScreenRect> = Object.freeze({ x0: -1, x1: 1, y0: -1, y1: 1 });
+const isFull = (r: ScreenRect): boolean => r.x0 <= -1 && r.x1 >= 1 && r.y0 <= -1 && r.y1 >= 1;
 const center = new THREE.Vector3();
 const corner = new THREE.Vector3();
 const local = new THREE.Vector3();
 const box = new THREE.Box3();
 
 /** The room containing a point, or null (in a doorway, outside the map...). */
-export function areaAt(areas, p) {
+export function areaAt(areas: readonly CullArea[], p: { x: number; y: number; z: number }): CullArea | null {
   for (const a of areas) {
     if (p.x >= a.minX && p.x <= a.maxX && p.y >= a.minY && p.y <= a.maxY && p.z >= a.minZ && p.z <= a.maxZ) return a;
   }
@@ -60,16 +143,17 @@ export function areaAt(areas, p) {
 }
 
 /** A portal's rectangle on screen (normalised device coordinates), FULL when the camera is at / behind it, null off screen. */
-function portalRect(p, camera) {
+function portalRect(p: CullPortal, camera: THREE.PerspectiveCamera | THREE.Camera): ScreenRect | null {
   const near = 0.6; // closer than this to the opening: treat it as filling the screen
   if (camera.position.x > p.minX - near && camera.position.x < p.maxX + near && camera.position.y > p.minY - near
     && camera.position.y < p.maxY + near && camera.position.z > p.minZ - near && camera.position.z < p.maxZ + near) return FULL;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   let behind = 0;
+  const camNear = (camera as THREE.PerspectiveCamera).near ?? 0.1;
   for (let i = 0; i < 8; i++) {
     corner.set(i & 1 ? p.maxX : p.minX, i & 2 ? p.maxY : p.minY, i & 4 ? p.maxZ : p.minZ);
     local.copy(corner).applyMatrix4(camera.matrixWorldInverse);
-    if (local.z > -camera.near) { behind++; continue; }
+    if (local.z > -camNear) { behind++; continue; }
     corner.project(camera);
     x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x);
     y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y);
@@ -80,8 +164,8 @@ function portalRect(p, camera) {
   return { x0, x1, y0, y1 };
 }
 
-const intersect = (a, b) => {
-  const r = { x0: Math.max(a.x0, b.x0), x1: Math.min(a.x1, b.x1), y0: Math.max(a.y0, b.y0), y1: Math.min(a.y1, b.y1) };
+const intersect = (a: ScreenRect, b: ScreenRect): ScreenRect | null => {
+  const r: ScreenRect = { x0: Math.max(a.x0, b.x0), x1: Math.min(a.x1, b.x1), y0: Math.max(a.y0, b.y0), y1: Math.min(a.y1, b.y1) };
   return r.x0 < r.x1 && r.y0 < r.y1 ? r : null;
 };
 
@@ -89,13 +173,20 @@ const intersect = (a, b) => {
  * The ids of the rooms visible from the camera (a Set), or null = draw everything (the camera isn't in a room).
  * `windows` (optional Map): filled with room id -> the screen rectangle it is seen through (the bounds of every way in).
  */
-export function visibleAreas({ areas, portals, camera, isOpen = () => true, maxDepth = 5, windows = null }) {
+export function visibleAreas({
+  areas,
+  portals,
+  camera,
+  isOpen = () => true,
+  maxDepth = 5,
+  windows = null,
+}: VisibleAreasOptions): Set<string> | null {
   const start = areaAt(areas, camera.position);
   if (!start) return null;
-  const seen = new Set([start.id]);
+  const seen = new Set<string>([start.id]);
   windows?.set(start.id, FULL);
-  const best = new Map([[start.id, FULL]]); // the widest window each room has been reached through (prunes repeats)
-  const walk = (id, window, depth, via) => {
+  const best = new Map<string, ScreenRect>([[start.id, FULL]]); // the widest window each room has been reached through (prunes repeats)
+  const walk = (id: string, window: ScreenRect, depth: number, via: CullPortal | null): void => {
     if (depth >= maxDepth) return;
     for (const p of portals) {
       if (p === via || (p.a !== id && p.b !== id)) continue;
@@ -122,37 +213,43 @@ export function visibleAreas({ areas, portals, camera, isOpen = () => true, maxD
 }
 
 /** Is this object under a parent that moves it (userData.dynamic, a shutter)? The rule world/staticBatch.js freezes by. */
-function moves(object) {
-  for (let o = object; o; o = o.parent) if (o.userData.dynamic || o.userData.kind === 'shutter') return true;
+function moves(object: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = object; o; o = o.parent) if (o.userData.dynamic || o.userData.kind === 'shutter') return true;
   return false;
 }
 
 /** An object's bounding sphere in the world, into `entry` (x, y, z, r). */
-function measure(entry) {
+function measure(entry: RoomEntry): void {
   const o = entry.object;
   const geometry = o.geometry;
   if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-  const sphere = geometry.boundingSphere;
+  const sphere = geometry.boundingSphere!;
   center.copy(sphere.center).applyMatrix4(o.matrixWorld);
   entry.x = center.x; entry.y = center.y; entry.z = center.z;
   entry.r = sphere.radius * o.matrixWorld.getMaxScaleOnAxis();
   entry.geometry = geometry;
 }
 
-const NO_LIMIT = Object.freeze({ metres: Infinity, maxRadius: 0, hysteresis: 0 });
+const NO_LIMIT: Readonly<FarPropsLimit> = Object.freeze({ metres: Infinity, maxRadius: 0, hysteresis: 0 });
 
-/** @param {{ areas?: readonly unknown[]; portals?: readonly unknown[]; camera: unknown; isOpen?: (id: string) => boolean; windowCulling?: boolean; farProps?: () => { metres: number; maxRadius: number; hysteresis: number } }} options */
-export function createRoomCulling({ areas = [], portals = [], camera, isOpen = () => true, windowCulling = true, farProps = () => NO_LIMIT }) {
-  const layerOf = new Map(areas.map((a, i) => [a.id, i + 1])); // layer 0 = always drawn
+export function createRoomCulling({
+  areas = [],
+  portals = [],
+  camera,
+  isOpen = () => true,
+  windowCulling = true,
+  farProps = () => NO_LIMIT,
+}: RoomCullingOptions): RoomCulling {
+  const layerOf = new Map<string, number>(areas.map((a, i) => [a.id, i + 1])); // layer 0 = always drawn
   if (layerOf.size > MAX_ROOMS) throw new Error(`roomCulling: at most ${MAX_ROOMS} rooms (camera layers)`);
-  let visible = null;
+  let visible: Set<string> | null = null;
   // Each room's meshes for the doorway test (collect): [{ object, mask, moving, x, y, z, r, geometry, culled }].
-  const rooms = new Map(areas.map((a) => [a.id, { entries: [], culled: 0 }]));
-  const windows = new Map();
-  const outdoors = new Set(areas.filter((a) => a.outdoors).map((a) => a.id));
+  const rooms = new Map<string, RoomBucket>(areas.map((a) => [a.id, { entries: [], culled: 0 }]));
+  const windows = new Map<string, ScreenRect>();
+  const outdoors = new Set<string>(areas.filter((a) => a.outdoors).map((a) => a.id));
   let windowCulled = 0;
 
-  function restore(room) {
+  function restore(room: RoomBucket): void {
     if (!room.culled) return;
     for (const e of room.entries) if (e.culled) { e.culled = false; e.object.layers.mask = e.mask; }
     room.culled = 0;
@@ -160,11 +257,14 @@ export function createRoomCulling({ areas = [], portals = [], camera, isOpen = (
 
   // Skip the objects of a room that lie outside the screen rectangle it is seen through (w; null = the whole screen), and,
   // on the weakest settings, the small ones further than `far.metres` from the camera.
-  function cullRoom(room, w, far) {
+  function cullRoom(room: RoomBucket, w: ScreenRect | null, far: FarPropsLimit): number {
     const m = camera.matrixWorldInverse.elements, p = camera.projectionMatrix.elements;
     const fx = p[0], fy = p[5]; // (a symmetric perspective camera: screen x = fx * X / -Z)
     // The rectangle's four planes through the eye, in view space (a point is inside when every n . v >= 0).
-    const lx = w && Math.hypot(fx, w.x0), rx = w && Math.hypot(fx, w.x1), ly = w && Math.hypot(fy, w.y0), ry = w && Math.hypot(fy, w.y1);
+    const lx = w ? Math.hypot(fx, w.x0) : 1;
+    const rx = w ? Math.hypot(fx, w.x1) : 1;
+    const ly = w ? Math.hypot(fy, w.y0) : 1;
+    const ry = w ? Math.hypot(fy, w.y1) : 1;
     const limited = far.metres < Infinity;
     const goes = far.metres * far.metres, returns = Math.max(0, far.metres - far.hysteresis) ** 2;
     let culled = 0;
@@ -194,11 +294,12 @@ export function createRoomCulling({ areas = [], portals = [], camera, isOpen = (
 
   return {
     /** Puts every mesh wholly inside one room on that room's layer. Returns how many meshes went to each room. */
-    tag(root) {
+    tag(root: THREE.Object3D): Record<string, number> {
       root.updateWorldMatrix(true, true);
-      const counts = {};
+      const counts: Record<string, number> = {};
       root.traverse((o) => {
-        if (!(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return;
+        const obj = o as { isMesh?: boolean; isSprite?: boolean; isPoints?: boolean; isLine?: boolean };
+        if (!(obj.isMesh || obj.isSprite || obj.isPoints || obj.isLine)) return;
         // Exterior facades must still occlude a room when its interior layer is culled.
         if (o.userData.alwaysVisible) { o.layers.set(0); return; }
         box.setFromObject(o);
@@ -207,13 +308,13 @@ export function createRoomCulling({ areas = [], portals = [], camera, isOpen = (
         const room = areas.find((a) => box.min.x >= a.minX - eps && box.max.x <= a.maxX + eps && box.min.y >= a.minY - eps
           && box.max.y <= a.maxY + eps && box.min.z >= a.minZ - eps && box.max.z <= a.maxZ + eps);
         if (!room) return;
-        o.layers.set(layerOf.get(room.id));
+        o.layers.set(layerOf.get(room.id)!);
         counts[room.id] = (counts[room.id] ?? 0) + 1;
       });
       return counts;
     },
     /** Scene-level props a feature flagged userData.roomProp (they never leave their room): tagged like the map's meshes. */
-    tagProps(scene) {
+    tagProps(scene: THREE.Scene): number {
       let tagged = 0;
       for (const child of scene.children) {
         if (!child.userData.roomProp) continue;
@@ -222,32 +323,35 @@ export function createRoomCulling({ areas = [], portals = [], camera, isOpen = (
       return tagged;
     },
     /** These meshes are drawn only when the camera is in no room or sees an `outdoors` room (the debug test range). Lights are left alone. */
-    tagOutside(root) {
+    tagOutside(root: THREE.Object3D | null | undefined): number {
       let tagged = 0;
       root?.traverse((o) => {
-        if (!(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return;
+        const obj = o as { isMesh?: boolean; isSprite?: boolean; isPoints?: boolean; isLine?: boolean };
+        if (!(obj.isMesh || obj.isSprite || obj.isPoints || obj.isLine)) return;
         o.layers.set(OUTSIDE_LAYER);
         tagged++;
       });
       return tagged;
     },
     /** After static batching: list each room's meshes for the doorway test. Returns how many were listed. */
-    collect(...roots) {
+    collect(...roots: (THREE.Object3D | null | undefined)[]): number {
       for (const room of rooms.values()) { restore(room); room.entries.length = 0; }
-      const idOf = new Map([...layerOf].map(([id, layer]) => [1 << layer, id]));
+      const idOf = new Map<number, string>([...layerOf].map(([id, layer]) => [1 << layer, id]));
       let listed = 0;
       for (const root of roots) {
         root?.updateWorldMatrix(true, true);
         root?.traverse((o) => {
+          const mesh = o as THREE.Mesh;
           // (Not instanced meshes: their instances can be anywhere, and move, whatever the one geometry's sphere says.)
-          if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+          if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || !mesh.geometry) return;
           // Not what can show where no doorway is: a material drawn without the depth test, or with a depth offset (a floor
           // decal pulled toward the eye bleeds a few pixels through the foot of the wall in front of it: measured, 45 pixels
           // from the start room). Those keep the old rule (drawn with their room), so the picture is the same to the pixel.
-          if ([o.material].flat().some((mat) => !mat || mat.depthTest === false || mat.polygonOffset)) return;
-          const room = rooms.get(idOf.get(o.layers.mask));
+          if ((Array.isArray(mesh.material) ? mesh.material : [mesh.material]).some((mat) => !mat || mat.depthTest === false || mat.polygonOffset)) return;
+          const roomId = idOf.get(mesh.layers.mask);
+          const room = roomId !== undefined ? rooms.get(roomId) : undefined;
           if (!room) return;
-          const entry = { object: o, mask: o.layers.mask, moving: moves(o), culled: false, far: false, x: 0, y: 0, z: 0, r: 0, geometry: null };
+          const entry: RoomEntry = { object: mesh, mask: mesh.layers.mask, moving: moves(mesh), culled: false, far: false, x: 0, y: 0, z: 0, r: 0, geometry: null };
           measure(entry);
           room.entries.push(entry);
           listed++;
@@ -262,7 +366,7 @@ export function createRoomCulling({ areas = [], portals = [], camera, isOpen = (
     get windowCulling() {
       return windowCulling;
     },
-    set windowCulling(on) {
+    set windowCulling(on: boolean) {
       windowCulling = !!on;
     },
     get visible() {
@@ -282,9 +386,9 @@ export function createRoomCulling({ areas = [], portals = [], camera, isOpen = (
       const far = farProps() ?? NO_LIMIT;
       let mask = 1;
       for (const id of visible) {
-        mask |= 1 << layerOf.get(id);
+        mask |= 1 << layerOf.get(id)!;
         if (outdoors.has(id)) mask |= 1 << OUTSIDE_LAYER; // (the open air: what stands outside the rooms can be seen)
-        const room = rooms.get(id), seen = windows.get(id);
+        const room = rooms.get(id)!, seen = windows.get(id);
         const w = windowCulling && seen && !isFull(seen) ? seen : null;
         if (!w && far.metres === Infinity) restore(room);
         else windowCulled += cullRoom(room, w, far);

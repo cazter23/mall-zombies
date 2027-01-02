@@ -5,7 +5,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { parkingLot } from '../src/config/parkingLot.ts';
 import { economy } from '../src/config/economy.ts';
 import { buildTestRange } from '../src/maps/testRange/testRange.ts';
-import { createRoomCulling } from '../src/fx/roomCulling.js';
+import { createRoomCulling } from '../src/fx/roomCulling.ts';
 import { batchStatic } from '../src/world/staticBatch.ts';
 import { atmosphere } from '../src/config/environment.ts';
 

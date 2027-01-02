@@ -9,7 +9,7 @@ import { isObserved } from '../src/zombies/observation.ts';
 import { createRounds } from '../src/game/rounds.ts';
 import { workshopStuffings } from '../src/config/workshop.ts';
 import { feel } from '../src/config/feel.ts';
-import { createEffects } from '../src/fx/effects.js';
+import { createEffects } from '../src/fx/effects.ts';
 
 function fixture() {
   const t = headlessGame(); t.tick();

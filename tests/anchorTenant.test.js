@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { bossRush } from '../src/config/bossRush.ts';
 import { bossTypes } from '../src/config/bosses.ts';
-import { createBossRushShow } from '../src/fx/bossRushShow.js';
+import { createBossRushShow } from '../src/fx/bossRushShow.ts';
 import { getDeathReport } from '../src/config/deathReports.ts';
 import { boutCardEmblemSvg } from '../src/ui/boutCardArt.ts';
 import {

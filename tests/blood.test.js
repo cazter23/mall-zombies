@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
-import { createEffects } from '../src/fx/effects.js';
+import { createEffects } from '../src/fx/effects.ts';
 import { feel } from '../src/config/feel.ts';
 import { settingDefs } from '../src/config/settings.ts';
 import { zombieTypes } from '../src/config/zombies.ts';

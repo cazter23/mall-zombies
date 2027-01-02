@@ -1,6 +1,6 @@
 // =============================================================================
 // ZONE COLOUR GRADING (visual overhaul, zone lighting): each area of the map has a GRADE (exposure, tint, saturation,
-// contrast; config/look.js `grading`), and the view eases towards the grade of the area the camera is in. The front of the
+// contrast; config/look.ts `grading`), and the view eases towards the grade of the area the camera is in. The front of the
 // mall stays bright; back of house goes dark and sickly, with the screen edges closing in (vignette). Visual only: nothing in the game reads it.
 //
 //   map.gradeZones  [{ grade, minX, maxX, minZ, maxZ, minY?, maxY? }]   first match wins (list small areas first);
@@ -10,18 +10,103 @@
 //     mood (the horror layer, map.horror.state): { exposure (x every grade), decay (0..1: the `lateHours` grade multiplied
 //     on by that much), cut: { grades, level } (those areas blend towards the `powerCut` grade by level) }
 //   grading.snap(position)   jump straight to that spot's grade (no easing)
-// fx/postProcessing.js applies a grade: exposure through the tone mapping, tint / saturation / contrast in its grade pass;
-// main.js turns fog / fogColor into the scene's haze (0 while switched off).
+// fx/postProcessing.ts applies a grade: exposure through the tone mapping, tint / saturation / contrast in its grade pass;
+// main.ts turns fog / fogColor into the scene's haze (0 while switched off).
 // =============================================================================
 
-export const NEUTRAL_GRADE = Object.freeze({ exposure: 1, tint: Object.freeze([1, 1, 1]), saturation: 1, contrast: 1, vignette: 0,
-  fog: 0, fogColor: Object.freeze([1, 1, 1]) });
+export type GradeRgb = [number, number, number];
+
+export interface ZoneGradeInput {
+  exposure?: number;
+  tint?: readonly number[];
+  saturation?: number;
+  contrast?: number;
+  vignette?: number;
+  fog?: number;
+  fogColor?: number | readonly number[];
+  fogBlend?: number;
+}
+
+export interface ZoneGrade {
+  exposure: number;
+  tint: GradeRgb;
+  saturation: number;
+  contrast: number;
+  vignette: number;
+  fog: number;
+  fogColor: GradeRgb;
+}
+
+export interface GradeZone {
+  grade: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY?: number;
+  maxY?: number;
+}
+
+export interface GradePoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface ZoneGradingMoodStage extends ZoneGradeInput {
+  level: number;
+}
+
+export interface ZoneGradingMoodCut {
+  grades: readonly string[];
+  level: number;
+}
+
+export interface ZoneGradingMood {
+  exposure?: number;
+  decay?: number;
+  cut?: ZoneGradingMoodCut | null;
+  stage?: ZoneGradingMoodStage | null;
+}
+
+export interface ZoneGradingOptions {
+  zones?: readonly GradeZone[];
+  grades: Record<string, ZoneGradeInput | undefined>;
+  fallback: string;
+  blendSeconds?: number;
+}
+
+export interface ZoneGrading {
+  readonly current: ZoneGrade;
+  update(dt: number, position: GradePoint, enabled?: boolean, mood?: ZoneGradingMood | null, overdrive?: boolean): ZoneGrade;
+  snap(position: GradePoint): ZoneGrade;
+}
+
+export const NEUTRAL_GRADE: Readonly<{
+  exposure: number;
+  tint: readonly [number, number, number];
+  saturation: number;
+  contrast: number;
+  vignette: number;
+  fog: number;
+  fogColor: readonly [number, number, number];
+}> = Object.freeze({
+  exposure: 1,
+  tint: Object.freeze([1, 1, 1] as const),
+  saturation: 1,
+  contrast: 1,
+  vignette: 0,
+  fog: 0,
+  fogColor: Object.freeze([1, 1, 1] as const),
+});
 
 // A grade's fogColor is a hex colour in the config; the grade carries it as [r, g, b] (0..1, sRGB) so it can ease.
-const rgbOf = (c) => (Array.isArray(c) ? [...c] : [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
+const rgbOf = (c: number | readonly number[]): GradeRgb =>
+  (Array.isArray(c) ? [c[0], c[1], c[2]] : [(((c as number) >> 16) & 255) / 255, (((c as number) >> 8) & 255) / 255, ((c as number) & 255) / 255]);
 
 /** The id of the grade for a position (the first zone containing it), or null. */
-export function gradeZoneAt(zones, p) {
+export function gradeZoneAt(zones: readonly GradeZone[] | null | undefined, p: GradePoint): string | null {
+  if (!zones) return null;
   for (const z of zones) {
     if (p.x < z.minX || p.x > z.maxX || p.z < z.minZ || p.z > z.maxZ) continue;
     if (p.y < (z.minY ?? -Infinity) || p.y > (z.maxY ?? Infinity)) continue;
@@ -30,10 +115,17 @@ export function gradeZoneAt(zones, p) {
   return null;
 }
 
-/** @param {{ zones?: readonly unknown[]; grades: Record<string, unknown>; fallback: string; blendSeconds?: number }} options */
-export function createZoneGrading({ zones = [], grades, fallback, blendSeconds = 0.8 }) {
-  const full = (g) => ({ ...NEUTRAL_GRADE, ...g, tint: [...(g?.tint ?? NEUTRAL_GRADE.tint)], fogColor: rgbOf(g?.fogColor ?? NEUTRAL_GRADE.fogColor) });
-  const gradeFor = (id) => {
+export function createZoneGrading({ zones = [], grades, fallback, blendSeconds = 0.8 }: ZoneGradingOptions): ZoneGrading {
+  const full = (g?: ZoneGradeInput | null): ZoneGrade => ({
+    exposure: g?.exposure ?? NEUTRAL_GRADE.exposure,
+    saturation: g?.saturation ?? NEUTRAL_GRADE.saturation,
+    contrast: g?.contrast ?? NEUTRAL_GRADE.contrast,
+    vignette: g?.vignette ?? NEUTRAL_GRADE.vignette,
+    fog: g?.fog ?? NEUTRAL_GRADE.fog,
+    tint: [...(g?.tint ?? NEUTRAL_GRADE.tint)] as GradeRgb,
+    fogColor: rgbOf(g?.fogColor ?? NEUTRAL_GRADE.fogColor),
+  });
+  const gradeFor = (id: string | null): ZoneGrade => {
     const g = id != null ? grades[id] : null;
     if (id != null && !g) throw new Error(`zoneGrading: unknown grade "${id}"`);
     return full(g ?? grades[fallback] ?? NEUTRAL_GRADE);
@@ -41,7 +133,7 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
   for (const z of zones) gradeFor(z.grade); // (a typo in the map's zones fails at load, not on the first visit)
 
   const current = full(NEUTRAL_GRADE);
-  const copy = (from) => {
+  const copy = (from: ZoneGrade): void => {
     current.exposure = from.exposure;
     current.saturation = from.saturation;
     current.contrast = from.contrast;
@@ -49,7 +141,7 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
     current.fog = from.fog;
     for (let i = 0; i < 3; i++) { current.tint[i] = from.tint[i]; current.fogColor[i] = from.fogColor[i]; }
   };
-  const targetAt = (position, mood, overdrive) => {
+  const targetAt = (position: GradePoint, mood: ZoneGradingMood | null = null, overdrive = false): ZoneGrade => {
     const id = gradeZoneAt(zones, position) ?? fallback;
     const target = gradeFor(id);
     if (overdrive && id === 'cinemaScreen') {
@@ -62,7 +154,7 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
     const decay = mood?.decay ?? 0;
     if (decay > 0 && grades.lateHours) {
       const late = gradeFor('lateHours');
-      const toward = (value) => 1 + (value - 1) * decay;
+      const toward = (value: number): number => 1 + (value - 1) * decay;
       target.exposure *= toward(late.exposure);
       target.saturation *= toward(late.saturation);
       target.contrast *= toward(late.contrast);
@@ -110,16 +202,9 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
     get current() {
       return current;
     },
-    /**
-     * @param {number} dt
-     * @param {unknown} position
-     * @param {boolean} [enabled]
-     * @param {unknown} [mood]
-     * @param {boolean} [overdrive]
-     */
-    update(dt, position, enabled = true, mood = null, overdrive = false) {
+    update(dt: number, position: GradePoint, enabled = true, mood: ZoneGradingMood | null = null, overdrive = false) {
       const target = enabled ? targetAt(position, mood, overdrive) : NEUTRAL_GRADE;
-      const blend = mood?.cut?.level > 0 ? Math.min(blendSeconds, 0.08) : blendSeconds; // (a power cut is instant)
+      const blend = (mood?.cut?.level ?? 0) > 0 ? Math.min(blendSeconds, 0.08) : blendSeconds; // (a power cut is instant)
       const k = blend > 0 ? 1 - Math.exp(-Math.max(0, dt) / blend) : 1;
       current.exposure += (target.exposure - current.exposure) * k;
       current.saturation += (target.saturation - current.saturation) * k;
@@ -132,7 +217,7 @@ export function createZoneGrading({ zones = [], grades, fallback, blendSeconds =
       }
       return current;
     },
-    snap(position) {
+    snap(position: GradePoint) {
       copy(targetAt(position));
       return current;
     },

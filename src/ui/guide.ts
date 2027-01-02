@@ -11,7 +11,7 @@ import { lostFound } from '../config/lostFound.ts';
 import type { LostFoundItemConfig } from '../config/lostFound.ts';
 import { lostFoundProgress } from '../game/lostFound.ts';
 import { buildLostPropertyModel } from '../game/features/lostProperty.ts';
-import { buildIncentiveModel } from '../fx/powerUpView.js';
+import { buildIncentiveModel } from '../fx/powerUpView.ts';
 import { incentiveIconSvg } from './incentiveHud.ts';
 import { padBook } from './menuFocus.ts';
 import { hintHtml } from './glyphs.ts';

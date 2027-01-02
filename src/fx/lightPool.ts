@@ -15,37 +15,69 @@
 
 import * as THREE from 'three';
 
+export interface LightPoolSlot {
+  light: THREE.PointLight;
+  source: THREE.PointLight | null;
+  weight: number;
+  leaving?: boolean;
+  next?: THREE.PointLight | null;
+}
+
+export interface LightPoolOptions {
+  scene: THREE.Scene;
+  sources: readonly THREE.PointLight[];
+  fadeSeconds?: number;
+  reselectSeconds?: number;
+  floorHeight?: number;
+  floorPenalty?: number;
+}
+
+export interface LightPool {
+  setSize(n: number | 'all'): void;
+  update(position: THREE.Vector3, dt: number): void;
+  readonly size: number;
+  readonly slots: readonly LightPoolSlot[];
+  dispose(): void;
+}
+
 /** Every PointLight under these groups (the map's lamps). */
-export function collectPointLights(...groups) {
-  const lights = [];
-  for (const group of groups) group?.traverse((o) => { if (o.isPointLight) lights.push(o); });
+export function collectPointLights(...groups: (THREE.Object3D | null | undefined)[]): THREE.PointLight[] {
+  const lights: THREE.PointLight[] = [];
+  for (const group of groups) group?.traverse((o) => { if ((o as THREE.PointLight).isPointLight) lights.push(o as THREE.PointLight); });
   return lights;
 }
 
-export function createLightPool({ scene, sources, fadeSeconds = 0.25, reselectSeconds = 0.2, floorHeight = 4.2, floorPenalty = 18 }) {
+export function createLightPool({
+  scene,
+  sources,
+  fadeSeconds = 0.25,
+  reselectSeconds = 0.2,
+  floorHeight = 4.2,
+  floorPenalty = 18,
+}: LightPoolOptions): LightPool {
   const world = new THREE.Vector3();
-  const slots = []; // { light, source, weight }
+  const slots: LightPoolSlot[] = []; // { light, source, weight }
   let size = Infinity;
   let reselect = 0;
 
-  function sourcePosition(source) {
+  function sourcePosition(source: THREE.PointLight): THREE.Vector3 {
     return source.getWorldPosition(world);
   }
 
   // How much a source deserves a real light: near the camera on the same floor first; lamps that are switched off get nothing.
-  function score(source, position) {
+  function score(source: THREE.PointLight, position: THREE.Vector3): number {
     if (source.intensity <= 0) return Infinity;
     const pos = sourcePosition(source);
     const sameFloor = Math.abs(pos.y - position.y) <= floorHeight ? 0 : floorPenalty;
     return pos.distanceTo(position) + sameFloor - (source.distance || 0) * 0.25;
   }
 
-  function clearSlots() {
+  function clearSlots(): void {
     for (const slot of slots) slot.light.removeFromParent();
     slots.length = 0;
   }
 
-  function setSize(n) {
+  function setSize(n: number | 'all'): void {
     const next = n === 'all' ? Infinity : Math.max(0, Math.floor(n));
     if (next === size && (next === Infinity || slots.length === next)) return;
     size = next;
@@ -64,10 +96,10 @@ export function createLightPool({ scene, sources, fadeSeconds = 0.25, reselectSe
     reselect = 0;
   }
 
-  function update(position, dt) {
+  function update(position: THREE.Vector3, dt: number): void {
     if (!slots.length) return;
     reselect -= dt;
-    let wanted = null;
+    let wanted: THREE.PointLight[] | null = null;
     if (reselect <= 0) {
       reselect = reselectSeconds;
       wanted = sources
@@ -79,7 +111,7 @@ export function createLightPool({ scene, sources, fadeSeconds = 0.25, reselectSe
     }
     const fade = fadeSeconds > 0 ? dt / fadeSeconds : 1;
     if (wanted) {
-      const kept = new Set(slots.map((slot) => slot.source).filter((s) => wanted.includes(s)));
+      const kept = new Set(slots.map((slot) => slot.source).filter((s): s is THREE.PointLight => !!s && wanted!.includes(s)));
       const free = wanted.filter((s) => !kept.has(s));
       for (const slot of slots) {
         if (slot.source && wanted.includes(slot.source)) continue;

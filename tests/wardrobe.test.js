@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Raycaster, Vector3 } from 'three';
-import { createRoomCulling } from '../src/fx/roomCulling.js';
+import { createRoomCulling } from '../src/fx/roomCulling.ts';
 import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
 import { economy } from '../src/config/economy.ts';
 import { feel } from '../src/config/feel.ts';

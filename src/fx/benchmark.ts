@@ -1,6 +1,6 @@
 // =============================================================================
 // BENCHMARK: a fixed camera route through the map, timed, so every visual change can say what it costs.
-// Plays map.benchmarkShots (same shape as titleShots: from -> to, lookFrom -> lookTo) one after another while main.js
+// Plays map.benchmarkShots (same shape as titleShots: from -> to, lookFrom -> lookTo) one after another while main.ts
 // hands it each frame; it poses the camera, draws through `draw()`, and records two numbers per frame:
 //   frameMs   real time between frames (what the player feels; capped by the monitor's refresh rate)
 //   drawMs    CPU time spent issuing the draw (not capped by vsync: the better number for comparing settings)
@@ -9,27 +9,101 @@
 //
 //   const bench = createBenchmark({ camera, renderer, draw, now })
 //   bench.start(shots, { shotSeconds, warmupSeconds }) -> Promise<report>   (resolves when the route is done)
-//   bench.active                                           (main.js: while true, call bench.frame(dt) instead of render)
+//   bench.active                                           (main.ts: while true, call bench.frame(dt) instead of render)
 //   bench.frame(frameTime)                                 (one frame)
 //   bench.cancel()
 // No game state is touched here; the caller opens doors etc. around it.
 // =============================================================================
 
+import type * as THREE from 'three';
 import { createTitleCamera } from '../ui/titleCamera.ts';
+import type { TitleCamera, TitleShot } from '../ui/titleCamera.ts';
 
-const average = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
-const percentile = (list, p) => {
+export interface BenchmarkFrame {
+  shot: number;
+  frameMs: number;
+  drawMs: number;
+  calls: number;
+  triangles: number;
+}
+
+export interface BenchmarkShotSummary {
+  shot: string;
+  frameMs: number;
+  drawMs: number;
+  calls: number;
+}
+
+export interface BenchmarkTimingSummary {
+  avg: number;
+  p95: number;
+  worst: number;
+}
+
+export interface BenchmarkReport {
+  frames: number;
+  fps: number;
+  frameMs: BenchmarkTimingSummary;
+  drawMs: BenchmarkTimingSummary;
+  calls: number;
+  triangles: number;
+  perShot: BenchmarkShotSummary[];
+  slowestShot: string | null;
+  cancelled?: boolean;
+  settings?: Record<string, unknown>;
+}
+
+export interface BenchmarkRendererLike {
+  info?: {
+    autoReset: boolean;
+    reset(): void;
+    render?: { calls: number; triangles: number };
+  };
+}
+
+export interface BenchmarkOptions {
+  camera: THREE.Camera;
+  renderer?: BenchmarkRendererLike | null;
+  draw: () => void;
+  now?: () => number;
+}
+
+export interface BenchmarkStartOptions {
+  shotSeconds?: number;
+  warmupSeconds?: number;
+}
+
+export interface Benchmark {
+  readonly active: boolean;
+  start(shots: readonly TitleShot[], options?: BenchmarkStartOptions): Promise<BenchmarkReport>;
+  frame(frameTime: number): void;
+  cancel(): void;
+}
+
+interface BenchmarkRun {
+  flyover: TitleCamera;
+  shots: readonly TitleShot[];
+  frames: BenchmarkFrame[];
+  time: number;
+  warmup: number;
+  total: number;
+  resolve: (report: BenchmarkReport) => void;
+  autoReset: boolean;
+}
+
+const average = (list: readonly number[]): number => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
+const percentile = (list: readonly number[], p: number): number => {
   if (!list.length) return 0;
   const sorted = [...list].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
 };
-const round = (v) => Math.round(v * 10) / 10;
+const round = (v: number): number => Math.round(v * 10) / 10;
 
 /** Summarise recorded frames ({ shot, frameMs, drawMs, calls, triangles }) into the report. Pure (tested). */
-export function summarizeBenchmark(frames, shotNames = []) {
+export function summarizeBenchmark(frames: readonly BenchmarkFrame[], shotNames: readonly (string | undefined)[] = []): BenchmarkReport {
   const frameMs = frames.map((f) => f.frameMs);
   const drawMs = frames.map((f) => f.drawMs);
-  const perShot = [];
+  const perShot: BenchmarkShotSummary[] = [];
   for (const shot of [...new Set(frames.map((f) => f.shot))]) {
     const mine = frames.filter((f) => f.shot === shot);
     perShot.push({
@@ -48,15 +122,15 @@ export function summarizeBenchmark(frames, shotNames = []) {
     calls: Math.round(average(frames.map((f) => f.calls))),
     triangles: Math.round(average(frames.map((f) => f.triangles))),
     perShot,
-    slowestShot: perShot.reduce((a, b) => (b.drawMs > (a?.drawMs ?? -1) ? b : a), null)?.shot ?? null,
+    slowestShot: perShot.reduce<BenchmarkShotSummary | null>((a, b) => (b.drawMs > (a?.drawMs ?? -1) ? b : a), null)?.shot ?? null,
   };
 }
 
-export function createBenchmark({ camera, renderer, draw, now = () => performance.now() }) {
-  let run = null; // { flyover, shots, frames, time, warmup, total, resolve }
+export function createBenchmark({ camera, renderer, draw, now = () => performance.now() }: BenchmarkOptions): Benchmark {
+  let run: BenchmarkRun | null = null; // { flyover, shots, frames, time, warmup, total, resolve }
 
-  function finish(cancelled = false) {
-    const done = run;
+  function finish(cancelled = false): void {
+    const done = run!;
     run = null;
     if (renderer?.info) renderer.info.autoReset = done.autoReset;
     const report = summarizeBenchmark(done.frames, done.shots.map((s) => s.name));
@@ -69,7 +143,7 @@ export function createBenchmark({ camera, renderer, draw, now = () => performanc
       return run !== null;
     },
 
-    start(shots, { shotSeconds = 4, warmupSeconds = 0.5 } = {}) {
+    start(shots: readonly TitleShot[], { shotSeconds = 4, warmupSeconds = 0.5 }: BenchmarkStartOptions = {}) {
       if (run) return Promise.reject(new Error('benchmark already running'));
       return new Promise((resolve) => {
         run = {
@@ -82,7 +156,7 @@ export function createBenchmark({ camera, renderer, draw, now = () => performanc
       });
     },
 
-    frame(frameTime) {
+    frame(frameTime: number) {
       if (!run) return;
       run.time += frameTime;
       if (run.time > run.warmup) run.flyover.update(frameTime); // (held on the first pose while warming up)

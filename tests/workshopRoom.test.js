@@ -9,8 +9,8 @@ import { atriumDetails } from '../src/config/atrium.ts';
 import { parkingLot } from '../src/config/parkingLot.ts';
 import { feel } from '../src/config/feel.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
-import { areaAt, visibleAreas } from '../src/fx/roomCulling.js';
-import { gradeZoneAt } from '../src/fx/zoneGrading.js';
+import { areaAt, visibleAreas } from '../src/fx/roomCulling.ts';
+import { gradeZoneAt } from '../src/fx/zoneGrading.ts';
 
 const Y = LAYOUT.hallway.height + .3;
 const W = LAYOUT.level2.workshop, H = W.hall, I = H.island, T = LAYOUT.wallThickness;
@@ -123,7 +123,7 @@ test('the hall is its own culling room, seen through the storefront, and it grad
 });
 
 test('every hall mesh sits inside the culling room, so the room drops out when you are not looking at it', async () => {
-  const { createRoomCulling } = await import('../src/fx/roomCulling.js');
+  const { createRoomCulling } = await import('../src/fx/roomCulling.ts');
   const t = headlessGame(), { g } = t;
   const counts = createRoomCulling({ areas: g.map.cullAreas, portals: g.map.cullPortals, camera: new THREE.PerspectiveCamera() }).tag(g.map.group);
   assert.ok(counts.workshopHall > 30, `${counts.workshopHall} meshes in the hall room`);

@@ -1,8 +1,21 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, TorusGeometry } from 'three';
+import type { Scene, Vector3 } from 'three';
 import { closingTime } from '../config/closingTime.ts';
-import { createBeacon } from './beacon.js';
+import { createBeacon } from './beacon.ts';
+import type { Beacon } from './beacon.ts';
 
-export function createClosingKeyView(scene) {
+interface KeyPartSpec {
+  size: readonly number[];
+  at: readonly number[];
+}
+
+export interface ClosingKeyView {
+  drop(id: string, position: Vector3): void;
+  remove(id: string): void;
+  update(dt: number): void;
+}
+
+export function createClosingKeyView(scene: Scene): ClosingKeyView {
   const { visual } = closingTime;
   const root = new Group();
   root.name = 'closingKeys';
@@ -15,14 +28,14 @@ export function createClosingKeyView(scene) {
   const { radius, tube, radialSegments, tubularSegments } = visual.ring;
   const ring = new TorusGeometry(radius, tube, radialSegments, tubularSegments);
   const box = new BoxGeometry();
-  function part({ size, at }, material = gold) {
+  function part({ size, at }: KeyPartSpec, material: MeshStandardMaterial = gold): Mesh {
     const mesh = new Mesh(box, material);
-    mesh.scale.set(...size);
-    mesh.position.set(...at);
+    mesh.scale.set(size[0], size[1], size[2]);
+    mesh.position.set(at[0], at[1], at[2]);
     return mesh;
   }
-  const props = new Map();
-  const beacons = new Map(); // (a light column over each dropped key: fx/beacon.js)
+  const props = new Map<string, Group>();
+  const beacons = new Map<string, Beacon>(); // (a light column over each dropped key: fx/beacon.ts)
   let clock = 0;
   for (const id of Object.keys(closingTime.lines)) {
     const beacon = createBeacon({ color: visual.color });
@@ -42,21 +55,21 @@ export function createClosingKeyView(scene) {
   }
 
   return {
-    drop(id, position) {
-      const prop = props.get(id);
+    drop(id: string, position: Vector3) {
+      const prop = props.get(id)!;
       prop.position.copy(position);
       prop.position.y += visual.hover;
       prop.rotation.y = 0;
       prop.visible = true;
-      const beacon = beacons.get(id);
+      const beacon = beacons.get(id)!;
       beacon.root.position.copy(position);
       beacon.root.visible = true;
     },
-    remove(id) {
-      props.get(id).visible = false;
-      beacons.get(id).root.visible = false;
+    remove(id: string) {
+      props.get(id)!.visible = false;
+      beacons.get(id)!.root.visible = false;
     },
-    update(dt) {
+    update(dt: number) {
       clock += dt;
       for (const prop of props.values()) {
         if (prop.visible) prop.rotation.y += dt * visual.spinSpeed;

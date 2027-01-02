@@ -4,9 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createBeacon } from '../src/fx/beacon.js';
-import { createPowerUpView } from '../src/fx/powerUpView.js';
-import { createClosingKeyView } from '../src/fx/closingKeyView.js';
+import { createBeacon } from '../src/fx/beacon.ts';
+import { createPowerUpView } from '../src/fx/powerUpView.ts';
+import { createClosingKeyView } from '../src/fx/closingKeyView.ts';
 import { look } from '../src/config/look.ts';
 import { closingTime } from '../src/config/closingTime.ts';
 

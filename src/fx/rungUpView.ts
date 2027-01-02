@@ -8,7 +8,25 @@
 import * as THREE from 'three';
 import { weapons } from '../config/weapons.ts';
 
-export function createRungUpView(scene, zombies) {
+export interface RungUpZombieLike {
+  isRungUp: boolean;
+  rungUpTimer: number;
+  position: THREE.Vector3;
+  type: { height?: number };
+}
+
+export interface RungUpSource {
+  zombies: readonly RungUpZombieLike[];
+}
+
+export interface RungUpView {
+  group: THREE.Group;
+  update(dt: number): void;
+  clear(): void;
+  dispose(): void;
+}
+
+export function createRungUpView(scene: THREE.Scene, zombies: RungUpSource): RungUpView {
   const tag = weapons.barcodeScanner.rungUp.tag;
   const tagMat = new THREE.MeshBasicMaterial({ color: tag.color }); // (unlit: it reads in the darkest corner, like a marker should)
   const holeMat = new THREE.MeshBasicMaterial({ color: tag.holeColor });
@@ -18,9 +36,9 @@ export function createRungUpView(scene, zombies) {
   const group = new THREE.Group();
   group.name = 'rungUpTags';
   scene.add(group);
-  const pool = [];
+  const pool: THREE.Group[] = [];
 
-  function make() {
+  function make(): THREE.Group {
     const root = new THREE.Group();
     const body = new THREE.Mesh(card, tagMat);
     const punched = new THREE.Mesh(hole, holeMat);
@@ -36,7 +54,7 @@ export function createRungUpView(scene, zombies) {
   let clock = 0;
   return {
     group,
-    update(dt) {
+    update(dt: number) {
       clock += dt;
       const marked = zombies.zombies.filter((z) => z.isRungUp);
       while (pool.length < marked.length) pool.push(make());

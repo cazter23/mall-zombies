@@ -24,7 +24,7 @@ import * as THREE from 'three';
 import { bossComfort } from '../../config/bosses.ts';
 import { look } from '../../config/look.ts';
 import { powerUps } from '../../config/powerUps.ts';
-import { gradeZoneAt } from '../../fx/zoneGrading.js';
+import { gradeZoneAt } from '../../fx/zoneGrading.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { buildRetailUnease } from './retailUnease.ts';
 import type { EventBus } from '../events.ts';
