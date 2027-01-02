@@ -22,6 +22,7 @@ export interface VaultCollider extends THREE.Box3 {
 
 /** A walkable ramp stored on the collider list (world/collision.ts). */
 export interface VaultRamp {
+  id?: string;
   axis: 'x' | 'z';
   origin: number;
   dir: number;

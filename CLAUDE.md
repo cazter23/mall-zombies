@@ -39,7 +39,7 @@ tests/docs.test.js fails if a new src/ file or test file isn't described in the 
 ## Rules for working on this project
 - Game logic runs on a fixed 60Hz timestep; rendering is decoupled (render gets `alpha` to interpolate).
 - Every tunable number lives in `src/config/` (`feel.ts`, `economy.ts`, `weapons.ts`, `zombies.ts`, `controls.ts`,
-  `audio.js`, `debug.ts`, one file per area...), never hardcoded in logic.
+  `audio.ts`, `debug.ts`, one file per area...), never hardcoded in logic.
 - Guns: numbers only in `config/weapons.ts`; they are COMBINED only in `weapons/gunStats.ts` (hitDamage per hit,
   resolveGun for upgrades). Upgrades never edit config entries. After any weapon change run `npm run balance` and
   `npm test` (tests/balance.test.js checks each gun still does its job).
@@ -76,9 +76,9 @@ tests/docs.test.js fails if a new src/ file or test file isn't described in the 
 | work in an area or add a door/spawn/buy spot | its entry in docs/map.md (adding an area: its checklist at the top) |
 | want to know what is still open, or plan something new | docs/open-ideas.md (unbuilt ideas and balance proposals); docs/archive/ holds only the 4 reference plans linked from docs/open-ideas.md (README lists them) |
 | touch behaviour and want to know which test guards it | docs/tests.md |
-| add or restyle a sign, poster, neon or label (fonts, roles) | docs/typefaces.md (the type system; live role table in src/config/typefaces.js) |
+| add or restyle a sign, poster, neon or label (fonts, roles) | docs/typefaces.md (the type system; live role table in src/config/typefaces.ts) |
 | change a gun | `npm run balance`; the reasons behind today's numbers: docs/archive/balance-review.md |
-| change a gun's or a hit's sound | docs/gun-sounds.md (config/gunSounds.js; listen and measure: `npm run dev`, /tools/audition.html) |
+| change a gun's or a hit's sound | docs/gun-sounds.md (config/gunSounds.ts; listen and measure: `npm run dev`, /tools/audition.html) |
 | change a zombie's sound, or where sounds come from (3D, walls, the crowd) | docs/spatial-audio.md (config/spatialAudio.ts; the audition page's 3D card) |
 | change a price, a payout or how strong an upgrade is | `npm run sim:economy` (tools/economySim.mjs) |
 | write or change any line of game text | docs/voice.md |
@@ -89,7 +89,7 @@ tests/docs.test.js fails if a new src/ file or test file isn't described in the 
 src/main.ts     BROWSER SIDE ONLY: renderer, scene, camera, input + gamepad, HUD, sound, viewmodel, menus, pointer lock, loop, window.__mall
 src/game/       ALL gameplay wiring, DOM-free (runs headless): createGame.ts builds + ticks every system; features/ = map features by kind
 src/config/     EVERY tunable number (feel, economy, weapons, zombies, controls, audio, settings, debug, look, one file per area...)
-src/core/  src/player/  src/weapons/  src/zombies/  src/maps/ (index.js = THE MAP INTERFACE; mall/; testRange/ = debug only)
+src/core/  src/player/  src/weapons/  src/zombies/  src/maps/ (index.ts = THE MAP INTERFACE; mall/; testRange/ = debug only)
 src/world/ (shared building blocks)  src/fx/  src/audio/  src/ui/
 tests/          node:test files + helpers/headlessGame.js (the real game running headless)
 tools/          the test runner, the single-file build + play, the reports above
@@ -127,21 +127,21 @@ Nine area purchases total 9500; 15 physical barriers. Player spawn (0, 0, 12); z
 - **Decoration** is static and has no collision (`collide:false`); the static batcher merges it. Hang things >= 2 cm proud of a wall, never on its plane:
   two faces within 4 mm facing the same way z-fight (flicker). `tests/coplanar.test.js` checks every room; `departmentStore.test.js` checks that no
   other wall ends flush on the store's wall faces. Mark anything shown/hidden/moved at runtime `userData.dynamic`, on a parent group: tests/staticBatch.test.js takes every directly flagged mesh for an escalator part.
-  In the browser every other map object's matrix is frozen after batching (world/staticBatch.js `freezeStatic`): an unflagged thing that moves stands still there, with no error (`__mall.movedWhileFrozen()` lists them).
+  In the browser every other map object's matrix is frozen after batching (world/staticBatch.ts `freezeStatic`): an unflagged thing that moves stands still there, with no error (`__mall.movedWhileFrozen()` lists them).
 - **Anything standable must be**: a step (<= 0.35 m), a vaultable counter (<= 1.1 m, short side), or >= 2.1 m tall (a jump from a 0.95 m counter peaks ~2.0 m).
   The one way up or down besides stairs and escalators: balcony rails (`ledge`) can be climbed over to drop to the floor below (fall damage applies).
 - **Tests: never seed `Math.random` before building the map.** Three.js makes object ids with it, so the scenario then depends on the map's mesh
   count and flips whenever anyone adds a mesh. Build first, seed after.
-- **Adding an area or door** touches a dozen lists (mall.js, shutters, prices, mall.test.js counts, a coplanar region): follow the checklist at the top of docs/map.md.
+- **Adding an area or door** touches a dozen lists (mall.ts, shutters, prices, mall.test.js counts, a coplanar region): follow the checklist at the top of docs/map.md.
 - **Speed-ups must give the same result** (config/performance.ts). Collision reads a grid of nearby boxes
   (world/colliderGrid.ts): add / remove boxes and call `markCollidersChanged`, never move a box in place. A still prop a feature adds to the
   scene gets `userData.roomProp = true` so room culling can skip it. tests/drawBudget.test.js fails when a benchmark shot draws too much.
 - **Several tools edit this repo at once.** Each tool works in its OWN worktree + branch (`.claude/worktrees/<tool>`, reused, not one per task) and only
   MERGES into main. Never switch branches in the main folder (another tool's commit lands on your branch and is lost), and before any commit in main check
   `git branch --show-current` says main. Commit only your own changes, never run a bare `git stash`, never overwrite another tool's uncommitted files.
-  Say which shared files you changed (mall.js, economy.ts, shutters.ts, CLAUDE.md, tests).
+  Say which shared files you changed (mall.ts, economy.ts, shutters.ts, CLAUDE.md, tests).
   docs/tests.md and folder-structure.md merge with git's union driver (.gitattributes): a merge keeps both sides' lines and never conflicts there; after a merge, glance at the file for a doubled line.
-- **Canvas fonts:** every sign in the 3D world asks for a ROLE (config/typefaces.js) through `world/typeKit.js` (`fontFor`, `drawType`); never a raw
+- **Canvas fonts:** every sign in the 3D world asks for a ROLE (config/typefaces.ts) through `world/typeKit.ts` (`fontFor`, `drawType`); never a raw
   font string (tests/typefaces.test.js fails on one). Fonts are bundled locally (src/fonts/); adding a family: docs/typefaces.md. HUD/menu type (style.css) is separate.
 - **Browser checks:** build first (`npm run build`) and use `npm run preview`, opening the address with `?debug` (DEBUG MODE: without it there
   is no `window.__mall`, no debug keys and no test range); a hidden pane shows stale frames (take two), and its frame times mean nothing
@@ -160,7 +160,7 @@ Everything below is built. The skill tree and meta progression were decided agai
 - **Zombies** (intro round): Shopper (1), Shoplifter (4: a hit steals points, kill it to get them back), Cart Pusher (6, telegraphed charge),
   Mannequin (8, frozen while looked at), Mascot (10, 5x HP). The Mascot is ONE slot in five costumes (config/zombies.ts mascotVariants, each
   changing one beat: Sir Waffles, Captain Coupon, Poppy Corn, Scoops, Twisty the Pretzel), plus the rare gold Employee of the Month.
-  A new costume = a config entry + a head kind in zombies/mascotHeads.js.
+  A new costume = a config entry + a head kind in zombies/mascotHeads.ts.
 - **Bosses** (config/bosses.ts; one extra zombie on a normal round, a health bar, a voucher): Mopwater Murray, Officer Doug Kettle,
   Dennis Fairweather, Skylar Sparkle, encores from round 20; the Last Customer (Lorraine Pruitt) is Closing Time's final boss.
   **Boss Rush** (config/bossRush.ts) is a five-boss gauntlet in the sealed Grand Atrium with a secret Round 6 **The Anchor Tenant**

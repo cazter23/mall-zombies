@@ -803,7 +803,7 @@ export function createMallProps(kit: PropsMapKit) {
     // The walkable surface: the bottom plate, the slope, the top plate.
     [x0, x1] = span(0, length);
     const ramp = kit.ramp({
-      axis: 'x', origin: bottomX, dir,
+      id: 'escalator', axis: 'x', origin: bottomX, dir,
       minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: laneMin, maxZ: laneMax,
       points: [[0, plate], [landing, plate], [slopeEnd, upperY], [length, upperY]],
     });
