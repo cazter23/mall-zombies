@@ -11,7 +11,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { Zombie } from '../src/zombies/zombie.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { economy } from '../src/config/economy.ts';
-import { createPowerUpView } from '../src/fx/powerUpView.js';
+import { createPowerUpView } from '../src/fx/powerUpView.ts';
 import { bossComfort, bossVouchers } from '../src/config/bosses.ts';
 import { createBossFlashView } from '../src/ui/bossFlash.ts';
 import { createIncentiveHud } from '../src/ui/incentiveHud.ts';

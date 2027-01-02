@@ -27,7 +27,7 @@ import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.
 import type { ColliderList } from '../../world/collision.ts';
 import { overlapsSolid } from '../../world/collision.ts';
 import { boxesAtXZ, raycastColliders } from '../../world/colliderGrid.ts';
-import { testJumpableRingHit } from '../../fx/groundWave.js';
+import { testJumpableRingHit } from '../../fx/groundWave.ts';
 import type { Zombie, ZombieHitbox } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import {

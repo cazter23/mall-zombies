@@ -8,13 +8,133 @@
 
 import * as THREE from 'three';
 import { overlapsSolid, supportedFloorHeightAt } from '../world/collision.ts';
+import type { ColliderList } from '../world/collision.ts';
 
 const SEGMENTS = 36;
 const UP = new THREE.Vector3(0, 1, 0);
 const TWO_PI = Math.PI * 2;
 const samplePos = new THREE.Vector3();
 
-function marchRayRadius(x, y, z, cosA, sinA, maxRadius, colliders, floorTolerance) {
+export interface ClippedWaveSectorsOptions {
+  x: number;
+  y: number;
+  z: number;
+  maxRadius: number;
+  sectors?: number;
+  colliders?: ColliderList | null;
+  floorTolerance?: number;
+}
+
+export interface JumpableRingHitParams {
+  originX: number;
+  originY: number;
+  originZ: number;
+  targetX: number;
+  targetY: number;
+  targetZ: number;
+  innerRadius: number;
+  outerRadius: number;
+  jumpClearanceY: number;
+  floorTolerance?: number;
+  sectorRadii?: Float32Array | readonly number[] | null;
+  sectorCapMargin?: number;
+  sectorOuterOffset?: number;
+}
+
+export interface JumpableRingHit {
+  dx: number;
+  dz: number;
+  dist: number;
+}
+
+export interface GroundWaveSpawnOptions {
+  x: number;
+  y: number;
+  z: number;
+  startRadius?: number;
+  maxRadius?: number;
+  speed?: number;
+  ringWidth?: number;
+  crestHeight?: number;
+  jumpClearanceY?: number;
+  damage?: number;
+  color?: number;
+  rimColor?: number;
+  surfaceOffset?: number;
+  source?: unknown;
+  onHit?: ((wave?: GroundWave) => void) | null;
+  soundName?: string | null;
+  clipped?: boolean;
+  sectors?: number;
+  floorTolerance?: number;
+  waveColliders?: ColliderList | null;
+  wallTexture?: THREE.Texture | null;
+}
+
+export interface GroundWave {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  startRadius: number;
+  maxRadius: number;
+  effectiveMax: number;
+  speed: number;
+  ringWidth: number;
+  crestHeight: number;
+  jumpClearanceY: number;
+  damage: number;
+  source: unknown;
+  onHit: ((wave?: GroundWave) => void) | null;
+  hitPlayer: boolean;
+  clipped: boolean;
+  sectorRadii: Float32Array | null;
+  bodyGeo: THREE.BufferGeometry | null;
+  crestRingGeo: THREE.BufferGeometry | null;
+  wallGeo: THREE.BufferGeometry | null;
+  wallMat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial | null;
+  wallTexture: THREE.Texture | null;
+  ownedGeos: THREE.BufferGeometry[] | null;
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  crestMat: THREE.MeshBasicMaterial;
+}
+
+export interface GroundWavesOptions {
+  scene: THREE.Scene;
+  player: { position: THREE.Vector3; reviveGrace?: number | boolean };
+  health?: { dead?: boolean; takeDamage(amount: number): void } | null;
+  events?: { emit?(name: 'playerHit', payload: { damage: number; zombie: unknown }): void } | null;
+  sound?: { play?: (name: string, options?: Record<string, unknown>) => unknown } | null;
+  soundStage?: {
+    play(
+      name: string,
+      options?: { position: { x: number; y: number; z: number }; def: { profile: string; maxDistance: number } },
+    ): void;
+  } | null;
+  effects?: {
+    splat?(point: THREE.Vector3, normal: THREE.Vector3, colors: readonly number[], count: number): void;
+  } | null;
+  colliders?: ColliderList | null;
+}
+
+export interface GroundWaves {
+  readonly list: GroundWave[];
+  spawn(options: GroundWaveSpawnOptions): GroundWave;
+  update(dt: number): void;
+  dispose(): void;
+}
+
+function marchRayRadius(
+  x: number,
+  y: number,
+  z: number,
+  cosA: number,
+  sinA: number,
+  maxRadius: number,
+  colliders: ColliderList,
+  floorTolerance: number,
+): number {
   const step = 0.25;
   let safe = 0;
   for (let r = step; r <= maxRadius + 1e-4; r += step) {
@@ -31,7 +151,7 @@ function marchRayRadius(x, y, z, cosA, sinA, maxRadius, colliders, floorToleranc
 
 export function computeClippedWaveSectors({
   x, y, z, maxRadius, sectors = 48, colliders = null, floorTolerance = 0.28,
-}) {
+}: ClippedWaveSectorsOptions): Float32Array {
   const radii = new Float32Array(sectors);
   if (!colliders) {
     radii.fill(maxRadius);
@@ -56,22 +176,6 @@ export function computeClippedWaveSectors({
  * `jumpClearanceY` clears it cleanly.
  *
  * Returns `{ dx, dz, dist }` on hit, or `null` on miss (zero allocations on miss).
- *
- * @param {object} params
- * @param {number} params.originX
- * @param {number} params.originY
- * @param {number} params.originZ
- * @param {number} params.targetX
- * @param {number} params.targetY
- * @param {number} params.targetZ
- * @param {number} params.innerRadius
- * @param {number} params.outerRadius
- * @param {number} params.jumpClearanceY
- * @param {number} [params.floorTolerance]
- * @param {Float32Array | number[] | null} [params.sectorRadii]
- * @param {number} [params.sectorCapMargin]
- * @param {number} [params.sectorOuterOffset]
- * @returns {{ dx: number, dz: number, dist: number } | null}
  */
 export function testJumpableRingHit({
   originX, originY, originZ,
@@ -82,7 +186,7 @@ export function testJumpableRingHit({
   sectorRadii = null,
   sectorCapMargin = 0.05,
   sectorOuterOffset = 0.08,
-}) {
+}: JumpableRingHitParams): JumpableRingHit | null {
   const dy = targetY - originY;
   if (dy < -floorTolerance || dy >= jumpClearanceY) return null;
 
@@ -107,14 +211,14 @@ export function testJumpableRingHit({
   return { dx, dz, dist };
 }
 
-function createClippedRingGeometry(sectors) {
+function createClippedRingGeometry(sectors: number): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   const positions = new Float32Array(sectors * 6 * 3);
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   return geo;
 }
 
-function createClippedWallGeometry(sectors) {
+function createClippedWallGeometry(sectors: number): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   // Two sloped quads per sector (front face rising to crest, back face descending): 4 triangles = 12 vertices.
   const positions = new Float32Array(sectors * 12 * 3);
@@ -144,9 +248,15 @@ function createClippedWallGeometry(sectors) {
   return geo;
 }
 
-function updateClippedRingGeometry(geo, sectorRadii, radius, width, yOffset = 0) {
-  const attr = geo.attributes.position;
-  const arr = attr.array;
+function updateClippedRingGeometry(
+  geo: THREE.BufferGeometry,
+  sectorRadii: Float32Array,
+  radius: number,
+  width: number,
+  yOffset = 0,
+): void {
+  const attr = geo.attributes.position as THREE.BufferAttribute;
+  const arr = attr.array as Float32Array;
   const sectors = sectorRadii.length;
   const dTheta = TWO_PI / sectors;
   let ptr = 0;
@@ -178,9 +288,15 @@ function updateClippedRingGeometry(geo, sectorRadii, radius, width, yOffset = 0)
   attr.needsUpdate = true;
 }
 
-function updateClippedWallGeometry(geo, sectorRadii, radius, width, crestHeight) {
-  const attr = geo.attributes.position;
-  const arr = attr.array;
+function updateClippedWallGeometry(
+  geo: THREE.BufferGeometry,
+  sectorRadii: Float32Array,
+  radius: number,
+  width: number,
+  crestHeight: number,
+): void {
+  const attr = geo.attributes.position as THREE.BufferAttribute;
+  const arr = attr.array as Float32Array;
   const sectors = sectorRadii.length;
   const dTheta = TWO_PI / sectors;
   let ptr = 0;
@@ -227,18 +343,17 @@ function updateClippedWallGeometry(geo, sectorRadii, radius, width, crestHeight)
 /**
  * Create a lightweight ground-wave manager owned by a boss behavior.
  * Respects `player.reviveGrace` and jump height (`jumpClearanceY`).
- *
- * @param {object} options
- * @param {THREE.Scene} options.scene
- * @param {object} options.player
- * @param {object | null} [options.health]
- * @param {object | null} [options.events]
- * @param {object | null} [options.sound]
- * @param {object | null} [options.soundStage]
- * @param {object | null} [options.effects]
- * @param {import('../world/collision.ts').ColliderList | null} [options.colliders]
  */
-export function createGroundWaves({ scene, player, health = null, events = null, sound = null, soundStage = null, effects = null, colliders = null }) {
+export function createGroundWaves({
+  scene,
+  player,
+  health = null,
+  events = null,
+  sound = null,
+  soundStage = null,
+  effects = null,
+  colliders = null,
+}: GroundWavesOptions): GroundWaves {
   const group = new THREE.Group();
   group.name = 'bossGroundWaves';
   group.userData.dynamic = true;
@@ -247,9 +362,9 @@ export function createGroundWaves({ scene, player, health = null, events = null,
   // Unit ring (radius 1, scaled by wave.radius) for unclipped callers (Anchor Tenant).
   const outerGeo = new THREE.RingGeometry(0.84, 1.0, SEGMENTS);
   const crestGeo = new THREE.RingGeometry(0.95, 1.0, SEGMENTS);
-  const waves = [];
+  const waves: GroundWave[] = [];
 
-  function removeWave(i) {
+  function removeWave(i: number): void {
     const w = waves[i];
     w.mesh.removeFromParent();
     w.mat.dispose();
@@ -261,30 +376,6 @@ export function createGroundWaves({ scene, player, health = null, events = null,
 
   return {
     get list() { return waves; },
-    /**
-     * @param {object} waveOptions
-     * @param {number} waveOptions.x
-     * @param {number} waveOptions.y
-     * @param {number} waveOptions.z
-     * @param {number} [waveOptions.startRadius]
-     * @param {number} [waveOptions.maxRadius]
-     * @param {number} [waveOptions.speed]
-     * @param {number} [waveOptions.ringWidth]
-     * @param {number} [waveOptions.crestHeight]
-     * @param {number} [waveOptions.jumpClearanceY]
-     * @param {number} [waveOptions.damage]
-     * @param {number} [waveOptions.color]
-     * @param {number} [waveOptions.rimColor]
-     * @param {number} [waveOptions.surfaceOffset]
-     * @param {object | null} [waveOptions.source]
-     * @param {((wave: object) => void) | null} [waveOptions.onHit]
-     * @param {string | null} [waveOptions.soundName]
-     * @param {boolean} [waveOptions.clipped]
-     * @param {number} [waveOptions.sectors]
-     * @param {number} [waveOptions.floorTolerance]
-     * @param {import('../world/collision.ts').ColliderList | null} [waveOptions.waveColliders]
-     * @param {THREE.Texture | null} [waveOptions.wallTexture]
-     */
     spawn({
       x, y, z,
       startRadius = 1.0,
@@ -305,7 +396,7 @@ export function createGroundWaves({ scene, player, health = null, events = null,
       floorTolerance = 0.28,
       waveColliders = colliders,
       wallTexture = null,
-    }) {
+    }: GroundWaveSpawnOptions): GroundWave {
       const mat = new THREE.MeshBasicMaterial({
         color,
         opacity: 0.62,
@@ -327,13 +418,13 @@ export function createGroundWaves({ scene, player, health = null, events = null,
         polygonOffsetUnits: -5,
       });
 
-      let mesh;
-      let sectorRadii = null;
-      let ownedGeos = null;
-      let bodyGeo = null;
-      let crestRingGeo = null;
-      let wallGeo = null;
-      let wallMat = null;
+      let mesh: THREE.Mesh;
+      let sectorRadii: Float32Array | null = null;
+      let ownedGeos: THREE.BufferGeometry[] | null = null;
+      let bodyGeo: THREE.BufferGeometry | null = null;
+      let crestRingGeo: THREE.BufferGeometry | null = null;
+      let wallGeo: THREE.BufferGeometry | null = null;
+      let wallMat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial | null = null;
       let effectiveMax = maxRadius;
 
       if (clipped) {
@@ -392,7 +483,7 @@ export function createGroundWaves({ scene, player, health = null, events = null,
       }
       group.add(mesh);
 
-      const wave = {
+      const wave: GroundWave = {
         x, y, z,
         radius: startRadius,
         startRadius,
@@ -423,12 +514,12 @@ export function createGroundWaves({ scene, player, health = null, events = null,
         if (soundStage) {
           soundStage.play(soundName, { position: { x, y: y + 0.3, z }, def: { profile: 'boss', maxDistance: 42 } });
         } else if (sound) {
-          sound.play(soundName);
+          sound.play?.(soundName);
         }
       }
       return wave;
     },
-    update(dt) {
+    update(dt: number) {
       for (let i = waves.length - 1; i >= 0; i--) {
         const w = waves[i];
         const prevRadius = w.radius;
@@ -438,7 +529,7 @@ export function createGroundWaves({ scene, player, health = null, events = null,
           removeWave(i);
           continue;
         }
-        if (w.clipped) {
+        if (w.clipped && w.bodyGeo && w.crestRingGeo && w.sectorRadii) {
           updateClippedRingGeometry(w.bodyGeo, w.sectorRadii, w.radius, w.ringWidth, 0);
           const crestY = w.crestHeight > 0 ? w.crestHeight : 0.008;
           updateClippedRingGeometry(w.crestRingGeo, w.sectorRadii, w.radius - w.ringWidth * 0.22, Math.min(0.16, w.ringWidth * 0.38), crestY);

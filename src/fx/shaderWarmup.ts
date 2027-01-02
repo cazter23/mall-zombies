@@ -21,23 +21,96 @@
 //     holdOff()     true = not now (the first launch is measuring the frame rate)
 //   warmup.update()   each frame, BEFORE the real draw (it draws into one pixel of the same target)
 //   warmup.state      'waiting' | 'compiling' | 'drawing' | 'done';  warmup.left = objects still to draw
-// No game state is touched. Browser only (main.js); the logic is tested with a stand-in renderer (tests/shaderWarmup.test.js).
+// No game state is touched. Browser only (main.ts); the logic is tested with a stand-in renderer (tests/shaderWarmup.test.js).
 // =============================================================================
 
+import type * as THREE from 'three';
 import { perf } from '../config/performance.ts';
 
 export const WARM_LAYER = 31; // the camera layer used for a warm-up draw: only the batch's objects (and every light) are on it
 
-const drawable = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite;
+export interface WarmupProgramLike {
+  usedTimes: number;
+  destroy?(): void;
+}
+
+export interface WarmupRendererLike {
+  info?: {
+    programs?: WarmupProgramLike[] | null;
+  } | null;
+  getRenderTarget(): THREE.WebGLRenderTarget | null;
+  setRenderTarget(target: THREE.WebGLRenderTarget | null): void;
+  setScissorTest(enable: boolean): void;
+  setScissor(x: number, y: number, width: number, height: number): void;
+  render(scene: THREE.Scene, camera: THREE.Camera): void;
+  compileAsync(scene: THREE.Scene, camera: THREE.Camera): Promise<unknown>;
+}
+
+export interface WarmupView {
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+}
+
+export interface WarmupExtras {
+  roots?: readonly THREE.Object3D[];
+  dispose(): void;
+  step?(budgetMs: number, now: () => number): void;
+  readonly done?: boolean;
+}
+
+export interface FirstFrameGateOptions {
+  renderer: Pick<WarmupRendererLike, 'getRenderTarget' | 'setRenderTarget' | 'compileAsync'>;
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  target?: () => THREE.WebGLRenderTarget | null;
+  timeoutMs?: number;
+  now?: () => number;
+}
+
+export interface FirstFrameGate {
+  readonly ready: boolean;
+}
+
+export type ShaderWarmupState = 'waiting' | 'building' | 'compiling' | 'drawing' | 'done';
+
+export interface ShaderWarmupOptions {
+  renderer: WarmupRendererLike;
+  views: readonly WarmupView[];
+  target?: () => THREE.WebGLRenderTarget | null;
+  signature?: () => string;
+  extras?: (() => WarmupExtras | null) | null;
+  viewExtras?: readonly ((() => WarmupExtras | null) | null)[] | null;
+  holdOff?: () => boolean;
+  budgetMs?: number;
+  firstBatch?: number;
+  switchTimeoutMs?: number;
+  now?: () => number;
+}
+
+export interface ShaderWarmup {
+  readonly state: ShaderWarmupState;
+  readonly left: number;
+  readonly kept: number;
+  readonly gating: boolean;
+  update(): void;
+  dispose(): void;
+}
+
+const drawable = (o: THREE.Object3D): boolean => {
+  const anyObj = o as { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
+  return Boolean(anyObj.isMesh || anyObj.isPoints || anyObj.isLine || anyObj.isSprite);
+};
 
 /** Is this object shown, counting its parents? */
-function shown(object) {
-  for (let o = object; o; o = o.parent) if (!o.visible) return false;
+function shown(object: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = object; o; o = o.parent) if (!o.visible) return false;
   return true;
 }
 
-function isPinnableProgram(program) {
-  return Boolean(program && typeof program === 'object' && typeof program.usedTimes === 'number' && Number.isFinite(program.usedTimes));
+function isPinnableProgram(program: unknown): program is WarmupProgramLike {
+  if (!program || typeof program !== 'object') return false;
+  const usedTimes = (program as { usedTimes?: unknown }).usedTimes;
+  return typeof usedTimes === 'number' && Number.isFinite(usedTimes);
 }
 
 /**
@@ -45,7 +118,10 @@ function isPinnableProgram(program) {
  * material using it is disposed. Returns how many were newly kept. (renderer.info.programs is three's own live list;
  * feature-detected so future Three.js internals changes degrade cleanly instead of crashing.)
  */
-export function keepPrograms(renderer, kept) {
+export function keepPrograms(
+  renderer: Pick<WarmupRendererLike, 'info'> | null | undefined,
+  kept: Set<WarmupProgramLike>,
+): number {
   const programs = renderer?.info?.programs;
   if (!Array.isArray(programs)) return 0;
   let added = 0;
@@ -59,7 +135,10 @@ export function keepPrograms(renderer, kept) {
 }
 
 /** Give the kept shaders back: a program nothing else uses is destroyed, as three does when its last material goes. */
-export function releasePrograms(renderer, kept) {
+export function releasePrograms(
+  renderer: Pick<WarmupRendererLike, 'info'> | null | undefined,
+  kept: Set<WarmupProgramLike>,
+): void {
   const programs = Array.isArray(renderer?.info?.programs) ? renderer.info.programs : null;
   for (const program of kept) {
     if (!isPinnableProgram(program)) continue;
@@ -80,34 +159,40 @@ export function releasePrograms(renderer, kept) {
  * Draw `objects` (all under view.scene) once, into one pixel of `target`, and leave everything as it was: what is hidden is
  * shown only for this draw, lights that are off stay off (the number of lights is part of every shader).
  */
-export function drawOnce(renderer, view, objects, target) {
+export function drawOnce(
+  renderer: Omit<WarmupRendererLike, 'info' | 'compileAsync'>,
+  view: WarmupView,
+  objects: readonly THREE.Object3D[],
+  target: THREE.WebGLRenderTarget | null,
+): void {
   const { scene, camera } = view;
-  const undo = [];
-  const set = (object, key, value) => {
-    if (object[key] === value) return;
-    undo.push([object, key, object[key]]);
-    object[key] = value;
+  const undo: [Record<string, unknown>, string, unknown][] = [];
+  const set = (object: object, key: string, value: unknown): void => {
+    const rec = object as Record<string, unknown>;
+    if (rec[key] === value) return;
+    undo.push([rec, key, rec[key]]);
+    rec[key] = value;
   };
   // Lights that are not lit now: they must not be lit by a parent shown for this draw.
-  const dark = [];
-  scene.traverse((o) => { if (o.isLight && !shown(o)) dark.push(o); });
+  const dark: THREE.Object3D[] = [];
+  scene.traverse((o) => { if ((o as THREE.Light).isLight && !shown(o)) dark.push(o); });
   for (const o of objects) {
-    undo.push([o.layers, 'mask', o.layers.mask]);
+    undo.push([o.layers as unknown as Record<string, unknown>, 'mask', o.layers.mask]);
     o.layers.set(WARM_LAYER);
     set(o, 'frustumCulled', false);
-    for (let p = o; p && p !== scene; p = p.parent) set(p, 'visible', true);
+    for (let p: THREE.Object3D | null = o; p && p !== scene; p = p.parent) set(p, 'visible', true);
   }
   for (const light of dark) set(light, 'visible', false);
-  undo.push([camera.layers, 'mask', camera.layers.mask]);
+  undo.push([camera.layers as unknown as Record<string, unknown>, 'mask', camera.layers.mask]);
   camera.layers.set(WARM_LAYER);
 
   const before = renderer.getRenderTarget();
-  let savedScissor = null;
+  let savedScissor: [number, number, number, number] | null = null;
   let screenScissorOn = false;
   try {
     renderer.setRenderTarget(target);
     if (target) {
-      undo.push([target, 'scissorTest', target.scissorTest]);
+      undo.push([target as unknown as Record<string, unknown>, 'scissorTest', target.scissorTest]);
       const { x, y, z, w } = target.scissor;
       savedScissor = [x, y, z, w];
       target.scissorTest = true;
@@ -121,7 +206,7 @@ export function drawOnce(renderer, view, objects, target) {
       renderer.render(scene, camera);
     }
   } finally {
-    if (savedScissor) target.scissor.set(savedScissor[0], savedScissor[1], savedScissor[2], savedScissor[3]);
+    if (savedScissor && target) target.scissor.set(savedScissor[0], savedScissor[1], savedScissor[2], savedScissor[3]);
     for (let i = undo.length - 1; i >= 0; i--) undo[i][0][undo[i][1]] = undo[i][2];
     try {
       if (screenScissorOn) renderer.setScissorTest(false);
@@ -136,18 +221,24 @@ export function drawOnce(renderer, view, objects, target) {
  * page for ~2 s, nearly all of it the browser finishing the ~50 shaders it needed there and then (uploading every texture
  * took 0.4 s; a frame after that, ~50 ms). This starts compiling everything the view can show at once (three's compileAsync:
  * where the browser has KHR_parallel_shader_compile that happens off the page's thread), and `ready` turns true when it is
- * done. Until then main.js draws no 3D (the title's black fade covers it; the menu is up and usable). A compile that fails or
+ * done. Until then main.ts draws no 3D (the title's black fade covers it; the menu is up and usable). A compile that fails or
  * outlasts `timeoutMs` opens the gate anyway: the first draw then compiles what it needs, as it always did.
  *   const gate = createFirstFrameGate({ renderer, scene, camera, target, timeoutMs, now })
  *   gate.ready   (checked each frame; `now` is read then, so a timeout needs no timer)
  */
-/** @param {{ renderer: unknown; scene: unknown; camera: unknown; target?: () => unknown; timeoutMs?: number; now?: () => number }} options */
-export function createFirstFrameGate({ renderer, scene, camera, target = () => null, timeoutMs = perf.firstFrame.timeoutMs, now = () => performance.now() }) {
+export function createFirstFrameGate({
+  renderer,
+  scene,
+  camera,
+  target = () => null,
+  timeoutMs = perf.firstFrame.timeoutMs,
+  now = () => performance.now(),
+}: FirstFrameGateOptions): FirstFrameGate {
   let done = false;
   const started = now();
   const before = renderer.getRenderTarget();
   renderer.setRenderTarget(target()); // (which target the world is drawn into is part of each shader)
-  let compiling;
+  let compiling: Promise<unknown> | null;
   try {
     compiling = renderer.compileAsync(scene, camera);
   } catch {
@@ -165,12 +256,13 @@ export function createFirstFrameGate({ renderer, scene, camera, target = () => n
 }
 
 /** Release Three.js's cached material -> program bindings on scene materials so stale preset programs drop to 0 refs. */
-function releaseScenePrograms(views) {
-  const seen = new Set();
+function releaseScenePrograms(views: readonly WarmupView[]): void {
+  const seen = new Set<THREE.Material>();
   for (const { scene } of views) {
     scene.traverse((o) => {
-      if (!o.material) return;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const matField = (o as { material?: THREE.Material | THREE.Material[] }).material;
+      if (!matField) return;
+      const mats = Array.isArray(matField) ? matField : [matField];
       for (const m of mats) {
         if (!m || seen.has(m)) continue;
         seen.add(m);
@@ -180,38 +272,46 @@ function releaseScenePrograms(views) {
   }
 }
 
-/** @param {{ renderer: unknown; views: unknown[]; target?: () => unknown; signature?: () => string; extras?: (() => unknown) | null; viewExtras?: (((() => unknown) | null)[]) | null; holdOff?: () => boolean; budgetMs?: number; firstBatch?: number; switchTimeoutMs?: number; now?: () => number }} options */
 export function createShaderWarmup({
-  renderer, views, target = () => null, signature = () => '', extras = null, viewExtras = null, holdOff = () => false,
-  budgetMs = perf.warmup.budgetMs, firstBatch = perf.warmup.firstBatch, switchTimeoutMs = perf.warmup.switchTimeoutMs,
+  renderer,
+  views,
+  target = () => null,
+  signature = () => '',
+  extras = null,
+  viewExtras = null,
+  holdOff = () => false,
+  budgetMs = perf.warmup.budgetMs,
+  firstBatch = perf.warmup.firstBatch,
+  switchTimeoutMs = perf.warmup.switchTimeoutMs,
   now = () => performance.now(),
-}) {
-  const kept = new Set();
-  let state = 'waiting';
-  let builtFor = null; // the signature the current warm-up is for
+}: ShaderWarmupOptions): ShaderWarmup {
+  const kept = new Set<WarmupProgramLike>();
+  let state: ShaderWarmupState = 'waiting';
+  let builtFor: string | null = null; // the signature the current warm-up is for
   let run = 0; // (a compile that finishes after the settings changed again is ignored)
-  let queue = []; // [{ view, objects }] still to draw
+  let queue: { view: WarmupView; objects: THREE.Object3D[] }[] = []; // [{ view, objects }] still to draw
   let batch = firstBatch;
-  let made = null; // the extras of this warm-up (world scene)
-  let madeViews = []; // optional per-view extras (e.g., all unequipped viewmodel guns)
+  let made: WarmupExtras | null = null; // the extras of this warm-up (world scene)
+  let madeViews: WarmupExtras[] = []; // optional per-view extras (e.g., all unequipped viewmodel guns)
   let switchGatePending = false; // true while a settings-switch async compile is in flight (holds 3D redraws so the UI stays smooth)
   let switchGateStarted = 0;
 
-  function disposeExtras() {
+  function disposeExtras(): void {
     made?.dispose();
     made = null;
     for (const entry of madeViews) entry?.dispose?.();
     madeViews = [];
   }
 
-  function attachBuiltExtras() {
+  function attachBuiltExtras(): void {
     for (const root of made?.roots ?? []) {
       if (!root.parent) views[0].scene.add(root);
     }
     if (viewExtras) {
       for (let i = 0; i < viewExtras.length; i++) {
-        if (!viewExtras[i] || !views[i]) continue;
-        const extra = viewExtras[i]();
+        const factory = viewExtras[i];
+        if (!factory || !views[i]) continue;
+        const extra = factory();
         if (!extra) continue;
         madeViews.push(extra);
         for (const root of extra.roots ?? []) {
@@ -221,9 +321,9 @@ export function createShaderWarmup({
     }
   }
 
-  function buildDrawQueue() {
+  function buildDrawQueue(): void {
     queue = views.map((view) => {
-      const objects = [];
+      const objects: THREE.Object3D[] = [];
       view.scene.traverse((o) => { if (drawable(o)) objects.push(o); });
       return { view, objects };
     });
@@ -231,13 +331,13 @@ export function createShaderWarmup({
     state = 'drawing';
   }
 
-  function beginCompile(mine, includeExtras = true) {
+  function beginCompile(mine: number, includeExtras = true): void {
     if (includeExtras) attachBuiltExtras();
     // Every light answers the warm-up layer too, so a warm-up draw is lit by the same lights as a real one.
-    for (const { scene } of views) scene.traverse((o) => { if (o.isLight) o.layers.enable(WARM_LAYER); });
+    for (const { scene } of views) scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(WARM_LAYER); });
     state = 'compiling';
     const before = renderer.getRenderTarget();
-    let compiles;
+    let compiles: Promise<unknown>[] | null;
     try {
       renderer.setRenderTarget(target()); // (which target the world is drawn into is part of each shader)
       compiles = views.map(({ scene, camera }) => renderer.compileAsync(scene, camera));
@@ -246,7 +346,7 @@ export function createShaderWarmup({
     } finally {
       renderer.setRenderTarget(before);
     }
-    const done = () => {
+    const done = (): void => {
       if (mine !== run) return;
       switchGatePending = false;
       if (!includeExtras && (extras || viewExtras)) {
@@ -267,7 +367,7 @@ export function createShaderWarmup({
     Promise.all(compiles).catch(() => {}).then(done);
   }
 
-  function start(sig) {
+  function start(sig: string): void {
     const switching = builtFor !== null;
     run += 1;
     builtFor = sig;
@@ -292,7 +392,7 @@ export function createShaderWarmup({
     beginCompile(run, true);
   }
 
-  function finish() {
+  function finish(): void {
     disposeExtras(); // (their shaders stay: kept above)
     queue = [];
     state = 'done';
@@ -315,8 +415,8 @@ export function createShaderWarmup({
       const sig = signature();
       if (sig !== builtFor) start(sig);
       if (state === 'building') {
-        made.step(budgetMs, now);
-        if (made.done) beginCompile(run, true);
+        made?.step?.(budgetMs, now);
+        if (made?.done) beginCompile(run, true);
         return;
       }
       if (state !== 'drawing') return;

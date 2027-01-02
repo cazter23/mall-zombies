@@ -16,8 +16,121 @@ import { mascotFoamColors } from '../config/zombies.ts';
 import { makePoolTexture } from '../world/textures.ts';
 import { makeSoftFootprint } from '../world/atmosphereTextures.ts';
 import { rampHeightAt } from '../world/collision.ts';
+import type { ColliderList } from '../world/collision.ts';
 import { boxesAtXZ } from '../world/colliderGrid.ts';
-import { createImpactMarks } from './impactMarks.js';
+import { createImpactMarks } from './impactMarks.ts';
+import type { ImpactWorldHitLike } from './impactMarks.ts';
+
+type Vec3Like = { x: number; y: number; z: number };
+type FoamColorList = readonly number[] & { foam?: boolean };
+
+interface TracerSlot {
+  mesh: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
+  life: number;
+  length: number;
+  boltLength: number;
+  streak: boolean;
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  dir: THREE.Vector3;
+  width: number;
+  seconds: number;
+  flicker: number;
+}
+
+interface FlashSlot {
+  mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  life: number;
+  seconds: number;
+  size: number;
+  opacity: number;
+}
+
+interface SmokeSlot {
+  sprite: THREE.Sprite;
+  vel: THREE.Vector3;
+  life: number;
+  seconds: number;
+  size: number;
+  opacity: number;
+}
+
+interface PoolStore {
+  x: number[];
+  y: number[];
+  z: number[];
+  rot: number[];
+  size: number[];
+  variant: number[];
+  age: number[];
+  life: number[];
+}
+
+export interface EffectsOptions {
+  surfaces?: readonly unknown[];
+  colliders?: ColliderList;
+}
+
+export interface TracerOptions {
+  width?: number;
+  seconds?: number;
+  flicker?: number;
+}
+
+export interface FlashOptions {
+  size?: number;
+  seconds?: number;
+  opacity?: number;
+}
+
+export interface SmokeOptions {
+  size?: number;
+  seconds?: number;
+  opacity?: number;
+  speed?: number;
+}
+
+export interface SplatOptions {
+  flesh?: boolean;
+  speedScale?: number;
+  direction?: { x: number; y?: number; z: number } | null;
+}
+
+export interface ConfettiOptions {
+  colors: readonly number[];
+  count: number;
+  speed: number;
+  size: number;
+}
+
+export interface EffectsCounts {
+  particles: number;
+  pools: number;
+  marks: number;
+}
+
+export interface Effects {
+  prepare(renderer: THREE.WebGLRenderer, camera: THREE.Camera, opts?: { lazyGrids?: boolean }): void;
+  stepPrepare(budgetMs?: number): boolean;
+  impact(gunId: string, origin: THREE.Vector3, worldHit: ImpactWorldHitLike | null | undefined): boolean;
+  refreshSurfaces(): void;
+  tracer(from: THREE.Vector3, to: THREE.Vector3, hexColor: number, options?: TracerOptions): void;
+  flash(point: THREE.Vector3, hexColor: number, options?: FlashOptions): void;
+  smoke(point: THREE.Vector3, dir: Vec3Like | null | undefined, hexColor?: number, opts?: SmokeOptions): void;
+  splat(
+    point: THREE.Vector3,
+    normal: THREE.Vector3,
+    colors: FoamColorList | undefined,
+    count?: number,
+    options?: SplatOptions,
+  ): void;
+  confetti(point: THREE.Vector3, normal: THREE.Vector3, options: ConfettiOptions): void;
+  pool(x: number, z: number, y?: number): void;
+  readonly counts: EffectsCounts;
+  puff(point: THREE.Vector3, normal: THREE.Vector3): void;
+  clear(): void;
+  update(dt: number): void;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -44,14 +157,10 @@ const FLASH_FRAG = /* glsl */ `
   }
 `;
 
-/**
- * @param {unknown} scene
- * @param {{ surfaces?: unknown[]; colliders?: unknown[] }} [options]
- */
-export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
+export function createEffects(scene: THREE.Scene, { surfaces = [], colliders = [] }: EffectsOptions = {}): Effects {
   const fx = feel.effects;
 
-  function floorAt(x, y, z) {
+  function floorAt(x: number, y: number, z: number): number {
     if (!colliders.length && !(colliders.ramps?.length)) return 0;
     let best = -Infinity;
     const ceiling = y + 0.2;
@@ -72,7 +181,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   // --- Tracers: thin stretched cylinders that streak and fade out quickly --------
 
   const tracerGeometry = new THREE.CylinderGeometry(0.42, 1, 1, 6, 1, true);
-  const tracers = [];
+  const tracers: TracerSlot[] = [];
   for (let i = 0; i < fx.tracerPool; i++) {
     const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(tracerGeometry, material);
@@ -89,7 +198,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
 
   // --- Flashes: a few soft Fresnel additive balls of light (Build-A-Blaster proc), no real light needed ---
   const flashGeometry = new THREE.SphereGeometry(1, 16, 12);
-  const flashes = [];
+  const flashes: FlashSlot[] = [];
   for (let i = 0; i < 8; i++) {
     const material = new THREE.ShaderMaterial({
       uniforms: { color: { value: new THREE.Color(0xffffff) }, opacity: { value: 1 } },
@@ -109,8 +218,8 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   const tracerDir = new THREE.Vector3();
 
   // --- Soft smoke / dust wisps: a small sprite pool (separate from InstancedMesh particles) ---
-  let smokeTex = null;
-  const smokePool = [];
+  let smokeTex: THREE.Texture | null = null;
+  const smokePool: SmokeSlot[] = [];
   for (let i = 0; i < 20; i++) {
     const mat = new THREE.SpriteMaterial({ color: 0xdcd7d0, transparent: true, opacity: 0, depthWrite: false });
     const sprite = new THREE.Sprite(mat);
@@ -119,7 +228,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     scene.add(sprite);
     smokePool.push({ sprite, vel: new THREE.Vector3(), life: 0, seconds: 0.3, size: 0.25, opacity: 0.2 });
   }
-  function ensureSmokeTexture() {
+  function ensureSmokeTexture(): THREE.Texture | null {
     if (smokeTex || typeof document === 'undefined') return smokeTex;
     smokeTex = makeSoftFootprint();
     for (const s of smokePool) {
@@ -129,7 +238,12 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     return smokeTex;
   }
   let nextSmoke = 0;
-  function spawnSmoke(point, dir, hexColor = fx.puffColor, { size: sz = 0.28, seconds = 0.32, opacity = 0.22, speed = 0.7 } = {}) {
+  function spawnSmoke(
+    point: THREE.Vector3,
+    dir: Vec3Like | null | undefined,
+    hexColor = fx.puffColor,
+    { size: sz = 0.28, seconds = 0.32, opacity = 0.22, speed = 0.7 }: SmokeOptions = {},
+  ): void {
     if (!ensureSmokeTexture()) return;
     const s = smokePool[nextSmoke];
     nextSmoke = (nextSmoke + 1) % smokePool.length;
@@ -187,18 +301,17 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   const fleshMode = new Uint8Array(max);
   let alive = 0;
 
-
   const color = new THREE.Color();
   const dummy = new THREE.Object3D();
   const randomDir = new THREE.Vector3();
 
   // --- Pools: a flat pool of blood under each corpse (red mode), a ring buffer so the oldest are replaced -------------
-  // Each is a transparent plane drawn with a procedural pool texture (world/textures.js makePoolTexture), in a few
+  // Each is a transparent plane drawn with a procedural pool texture (world/textures.ts makePoolTexture), in a few
   // different shapes (one InstancedMesh per shape). Drawn the first time one is needed.
 
   const blood = fx.blood;
 
-  const poolMeshes = [];
+  const poolMeshes: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   for (let v = 0; v < blood.poolVariants; v++) {
     const mesh = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
@@ -225,7 +338,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     poolMeshes.push(mesh);
   }
   let texturesReady = false;
-  function ensurePoolTextures() {
+  function ensurePoolTextures(): void {
     if (texturesReady) return;
     texturesReady = true;
     poolMeshes.forEach((mesh, v) => {
@@ -233,11 +346,12 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
       mesh.material.needsUpdate = true;
     });
   }
-  const pool = { x: [], y: [], z: [], rot: [], size: [], variant: [], age: [], life: [] };
+  const pool: PoolStore = { x: [], y: [], z: [], rot: [], size: [], variant: [], age: [], life: [] };
+  const poolKeys: (keyof PoolStore)[] = ['x', 'y', 'z', 'rot', 'size', 'variant', 'age', 'life'];
   let poolCount = 0;
   let nextPool = 0;
 
-  function addPool(x, z, size, y = 0) {
+  function addPool(x: number, z: number, poolSize: number, y = 0): void {
     ensurePoolTextures();
     const i = poolCount < blood.maxPools ? poolCount++ : nextPool;
     nextPool = (nextPool + 1) % blood.maxPools;
@@ -245,13 +359,20 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     pool.y[i] = floorAt(x, y, z) + 0.004;
     pool.z[i] = z;
     pool.rot[i] = Math.random() * Math.PI * 2;
-    pool.size[i] = size;
+    pool.size[i] = poolSize;
     pool.variant[i] = Math.floor(Math.random() * blood.poolVariants);
     pool.age[i] = 0;
     pool.life[i] = blood.poolSeconds;
   }
 
-  function spawnParticle(point, velocity, hexColor, particleSize, flesh = 0, isPaper = false) {
+  function spawnParticle(
+    point: THREE.Vector3,
+    velocity: THREE.Vector3,
+    hexColor: number,
+    particleSize: number,
+    flesh = 0,
+    isPaper = false,
+  ): void {
     if (alive >= max) return; // pool full: skip (it's just decoration)
     const i = alive++;
     pos[i * 3] = point.x;
@@ -271,7 +392,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     col[i * 3 + 1] = color.g;
     col[i * 3 + 2] = color.b;
     maxLife[i] = fx.particleLife * (0.6 + Math.random() * 0.4) * (isPaper ? 2.1 : 1);
-    paper[i] = isPaper;
+    paper[i] = isPaper ? 1 : 0;
     life[i] = maxLife[i];
     size[i] = particleSize * (0.6 + Math.random() * 0.8);
     floor[i] = floorAt(point.x, point.y, point.z);
@@ -279,7 +400,18 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
   }
 
   // A burst flying mostly away from the surface (along `normal`), in random colors from `colors`.
-  function burst(point, normal, colors, count, speed, particleSize, flesh = 0, biasDir = null, isPaper = false) {
+  function burst(
+    point: THREE.Vector3,
+    normal: THREE.Vector3,
+    colors: readonly number[] | undefined,
+    count: number | undefined,
+    speed: number,
+    particleSize: number,
+    flesh = 0,
+    biasDir: { x: number; y?: number; z: number } | null = null,
+    isPaper = false,
+  ): void {
+    if (!colors?.length || !count) return;
     const velocity = new THREE.Vector3();
     for (let n = 0; n < count; n++) {
       randomDir.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();
@@ -298,13 +430,13 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     }
   }
 
-  const marks = createImpactMarks(scene, surfaces);
+  const marks = createImpactMarks(scene, surfaces.filter((s): s is THREE.Object3D => s instanceof THREE.Object3D));
   return {
     prepare(renderer, camera, opts) { marks.prepare(renderer, camera, opts); },
     stepPrepare(budgetMs) { return marks.stepPrepare(budgetMs); },
     // Persistent, gun-specific world aftermath. Pure decoration: no colliders or damage.
     impact(gunId, origin, worldHit) { return marks.add(gunId, origin, worldHit); },
-    // The map's meshes changed (a barrier opened, static batching ran): impact marks list their surfaces again (fx/impactMarks.js).
+    // The map's meshes changed (a barrier opened, static batching ran): impact marks list their surfaces again (fx/impactMarks.ts).
     refreshSurfaces() { marks.refresh(); },
     // Staple streak from `from` (gun muzzle) to `to` (where the shot landed).
     // `options` (all optional): width (metres), seconds (how long it stays) and flicker (flashes per second), for a fatter, longer arc than a bullet's streak.
@@ -333,7 +465,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
     },
 
     // A soft radial ball of light that swells and fades: where a Build-A-Blaster effect goes off.
-    flash(point, hexColor, { size = 1.2, seconds = .2, opacity = .8 } = {}) {
+    flash(point, hexColor, { size: flashSize = 1.2, seconds = .2, opacity = .8 } = {}) {
       const f = flashes[nextFlash];
       nextFlash = (nextFlash + 1) % flashes.length;
       f.mesh.position.copy(point);
@@ -341,7 +473,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
       f.mesh.material.uniforms.opacity.value = opacity;
       f.mesh.visible = true;
       f.life = f.seconds = seconds;
-      f.size = size;
+      f.size = flashSize;
       f.opacity = opacity;
     },
 
@@ -352,13 +484,6 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
 
     // Colored splatter when a shot hits something squishy. `flesh: true` = a zombie's body: it follows the Splatter
     // setting (see the header). Without it (dust, spawn puffs) the colors are used as given.
-    /**
-     * @param {unknown} point
-     * @param {unknown} normal
-     * @param {readonly number[] | undefined} colors
-     * @param {number} [count]
-     * @param {{ flesh?: boolean; speedScale?: number; direction?: { x: number; y: number; z: number } | null }} [options]
-     */
     splat(point, normal, colors, count, { flesh = false, speedScale = 1, direction = null } = {}) {
       const speed = fx.splatSpeed * speedScale;
       // Gun and melee impacts carry the shootable's palette. Foam keeps its
@@ -370,14 +495,14 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
       }
       if (blood.mode === 'off') return;
       if (blood.mode === 'red') {
-        burst(point, normal, blood.colors, Math.round(count * blood.countScale), speed, fx.particleSize, 2, direction);
+        burst(point, normal, blood.colors, Math.round((count ?? 0) * blood.countScale), speed, fx.particleSize, 2, direction);
         return;
       }
       burst(point, normal, colors, count, speed, fx.particleSize, 1, direction);
     },
 
-    confetti(point, normal, { colors, count, speed, size }) {
-      burst(point, normal, colors, count, speed, size, 0, null, true);
+    confetti(point, normal, { colors, count, speed, size: confettiSize }) {
+      burst(point, normal, colors, count, speed, confettiSize, 0, null, true);
     },
 
     // A corpse's pool of blood on the floor at (x, z), sampling the floor under `y`: spreads out, then fades (red mode only).
@@ -439,8 +564,8 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
         const w = t.width * (0.35 + 0.65 * ratio);
         const len = t.streak ? t.boltLength : t.length;
         if (t.streak) {
-          const travel = Math.max(0, t.length - t.boltLength);
-          t.mesh.position.copy(t.from).addScaledVector(t.dir, t.boltLength * 0.5 + travel * progress);
+          const travelDist = Math.max(0, t.length - t.boltLength);
+          t.mesh.position.copy(t.from).addScaledVector(t.dir, t.boltLength * 0.5 + travelDist * progress);
         }
         t.mesh.scale.set(w, len, w);
         if (t.life <= 0) t.mesh.visible = false;
@@ -484,7 +609,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
           continue; // re-check slot i (it now holds a different particle)
         }
 
-        const isConfetti = paper[i] || (fleshMode[i] === 1 && (i & 1) === 0);
+        const isConfetti = !!paper[i] || (fleshMode[i] === 1 && (i & 1) === 0);
         const gravScale = isConfetti ? 0.62 : fleshMode[i] === 2 ? 1.35 : 1;
         vel[i * 3 + 1] -= fx.particleGravity * gravScale * dt;
         if (isConfetti && pos[i * 3 + 1] > floor[i] + 0.02) {
@@ -546,17 +671,17 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
       for (const mesh of [particles, drops]) {
         if (!mesh.count) continue;
         mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
 
       // Pools: spread out under the body (fast at first, then slowing), darken and fade in place, free their slot when done.
-      const used = new Array(poolMeshes.length).fill(0);
+      const used = new Array<number>(poolMeshes.length).fill(0);
       let k = 0;
       while (k < poolCount) {
         pool.age[k] += dt;
         if (pool.age[k] >= pool.life[k]) {
           const last = --poolCount;
-          for (const key of Object.keys(pool)) pool[key][k] = pool[key][last];
+          for (const key of poolKeys) pool[key][k] = pool[key][last];
           if (nextPool >= poolCount) nextPool = 0;
           continue;
         }
@@ -570,7 +695,7 @@ export function createEffects(scene, { surfaces = [], colliders = [] } = {}) {
         dummy.scale.set(plane, 1, plane);
         dummy.updateMatrix();
         const shade = 1 - .46 * Math.min(1, pool.age[k] / 18);
-        poolMeshes[v].geometry.attributes.color.setXYZW(used[v], shade, shade, shade, fade);
+        (poolMeshes[v].geometry.attributes.color as THREE.InstancedBufferAttribute).setXYZW(used[v], shade, shade, shade, fade);
         poolMeshes[v].setMatrixAt(used[v]++, dummy.matrix);
         k++;
       }

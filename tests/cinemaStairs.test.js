@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { cinemaStairs as S } from '../src/config/cinemaStairs.ts';
 import { seededRandom } from '../src/world/textures.ts';
-import { areaAt, createRoomCulling, visibleAreas } from '../src/fx/roomCulling.js';
+import { areaAt, createRoomCulling, visibleAreas } from '../src/fx/roomCulling.ts';
 
 const Y = 6.3;
 function fixture(open = false) {

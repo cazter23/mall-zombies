@@ -1,6 +1,6 @@
 // =============================================================================
 // BOSS RUSH SHOW ("Main Event at the Galleria"): browser-side spectacle for
-// Boss Rush mode, modeled directly on fx/vanLights.js (no real Three.js lights
+// Boss Rush mode, modeled directly on fx/vanLights.ts (no real Three.js lights
 // added, zero shader rebuilds, purely visual/audio).
 //
 //   1. Entrance Spotlight Rig: up to 2 vertical skylight-to-floor additive cones
@@ -24,10 +24,152 @@ import { bossComfort } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
 import { look } from '../config/look.ts';
 import { fontFor } from '../world/typeKit.ts';
+import type { EventBus, BossSpawnEvent, BossPhaseEvent, BossEntranceLeadEvent, BossAmbushHijackEvent, RoundEvent } from '../game/events.ts';
+import type { ZoneGradingMoodStage } from './zoneGrading.ts';
+
+interface Disposable {
+  dispose(): void;
+}
+
+interface BossZombieLike {
+  isAlive: boolean;
+  position: THREE.Vector3;
+  type: { id: string; speechlessSeconds?: number };
+  introDuration?: number;
+  introTimer?: number;
+  phaseShiftTimer?: number;
+  enraged?: boolean;
+  eldritchPhase?: number;
+  state?: string;
+}
+
+interface StageLightPreset {
+  dusk: number;
+  skylightColor: number;
+  skylightEmissive: number;
+  skylightIntensity: number;
+  shaftColor: number;
+  shaftOpacity: number;
+  lampColor: number;
+  lampIntensity: number;
+  beamOpacity: number;
+  beams: readonly number[];
+}
+
+interface StageLightState {
+  dusk: number;
+  skylightColor: THREE.Color;
+  skylightEmissive: THREE.Color;
+  skylightIntensity: number;
+  shaftColor: THREE.Color;
+  shaftOpacity: number;
+  lampColor: THREE.Color;
+  lampIntensity: number;
+  beamOpacity: number;
+}
+
+interface BoutCard {
+  hex: number;
+}
+
+interface SpotlightSlot {
+  group: THREE.Group;
+  cone: THREE.Mesh;
+  ring: THREE.Mesh;
+  coneMat: THREE.MeshBasicMaterial;
+  ringMat: THREE.MeshBasicMaterial;
+  target: BossZombieLike | null;
+  remaining: number;
+  total: number;
+  fallbackPos: THREE.Vector3;
+}
+
+interface TrackerSlot {
+  group: THREE.Group;
+  cone: THREE.Mesh;
+  ring: THREE.Mesh;
+  coneMat: THREE.MeshBasicMaterial;
+  ringMat: THREE.MeshBasicMaterial;
+}
+
+export interface SearchlightSlot {
+  pivot: THREE.Group;
+  mat: THREE.MeshBasicMaterial;
+  index: number;
+}
+
+interface PulseSlot {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  age: number;
+  duration: number;
+  maxRadius: number;
+}
+
+interface LeadState {
+  id: string;
+  position: THREE.Vector3;
+  remaining: number;
+  sparkTimer: number;
+  ambush: boolean;
+  fakeout: boolean;
+}
+
+interface DeathHoldState {
+  presetKey: string;
+  stageMood: ZoneGradingMoodStage | null;
+  rimBoost: number;
+}
+
+interface BossRushRulesLike {
+  bossOrder?: readonly unknown[] | null;
+  victoryRound?: number | null;
+}
+
+export interface BossRushShowOptions {
+  scene: THREE.Scene;
+  map?: { group?: THREE.Object3D; setAtriumStageLight?: ((light: StageLightState | null) => void) | null } | null;
+  effects?: { splat(point: THREE.Vector3, normal: THREE.Vector3, colors: readonly number[], count: number): void } | null;
+  events?: Pick<EventBus, 'on'> | null;
+  state?: {
+    mode?: string;
+    over?: boolean;
+    running?: boolean;
+    winPending?: boolean;
+    machineLockdown?: boolean;
+  } | null;
+  sound?: { play?(name: string): void } | null;
+  rounds?: { round?: number } | null;
+  getRules?: (() => BossRushRulesLike | null | undefined) | null;
+  hud?: unknown;
+  doc?: Document | null;
+}
+
+export interface BossRushShow {
+  root: THREE.Group;
+  marqueeGroup: THREE.Group;
+  searchlights: SearchlightSlot[];
+  trackers: TrackerSlot[];
+  readonly celebrating: boolean;
+  readonly ambushPhase: string;
+  readonly finaleStage: string;
+  readonly openingPhase: string;
+  readonly inOpening: boolean;
+  readonly openingLitBulbs: number;
+  readonly clearedIds: Set<string>;
+  readonly overtime: boolean;
+  getStageMood(options?: { ignoreOver?: boolean }): ZoneGradingMoodStage | null;
+  getRimBoost(options?: { ignoreOver?: boolean }): number;
+  startVictory(onReceipt: (() => void) | null): void;
+  triggerSpotlight(zombie: BossZombieLike | null | undefined, duration?: number): void;
+  update(dt: number): void;
+  reset(): void;
+  dispose(): void;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-function verticalRamp(n = 16) {
+function verticalRamp(n = 16): THREE.DataTexture {
   const data = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
@@ -40,7 +182,7 @@ function verticalRamp(n = 16) {
   return texture;
 }
 
-function beamRamp(n = 16) {
+function beamRamp(n = 16): THREE.DataTexture {
   const data = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) {
     // v = 1 at apex (brightest), fading smoothly toward v = 0 at far end
@@ -54,7 +196,7 @@ function beamRamp(n = 16) {
   return texture;
 }
 
-function makeMarqueeCanvas(doc) {
+function makeMarqueeCanvas(doc: Document | null): HTMLCanvasElement | null {
   if (!doc) return null;
   const canvas = doc.createElement('canvas');
   canvas.width = 1024;
@@ -62,12 +204,24 @@ function makeMarqueeCanvas(doc) {
   return canvas;
 }
 
-/** @param {{ scene: unknown; map?: unknown; effects?: unknown; events?: unknown; state?: unknown; sound?: unknown; rounds?: unknown; getRules?: (() => unknown) | null; hud?: unknown; doc?: Document | null }} options */
-export function createBossRushShow({ scene, map = null, effects = null, events = null, state = null, sound = null, rounds = null, getRules = null, hud = null, doc = globalThis.document ?? null }) {
+export function createBossRushShow({
+  scene,
+  map = null,
+  effects = null,
+  events = null,
+  state = null,
+  sound = null,
+  rounds = null,
+  getRules = null,
+  doc = globalThis.document ?? null,
+}: BossRushShowOptions): BossRushShow {
   const cfg = bossRush.show;
   const mq = cfg.marquee;
-  const owned = [];
-  const keep = (thing) => (owned.push(thing), thing);
+  const boutCards = cfg.boutCards as Record<string, BoutCard | undefined>;
+  const worldLights = cfg.worldLights as Record<string, StageLightPreset | undefined>;
+  const stageGrades = cfg.stageGrades as Record<string, ZoneGradingMoodStage | undefined>;
+  const owned: Disposable[] = [];
+  const keep = <T extends Disposable>(thing: T): T => (owned.push(thing), thing);
 
   const root = new THREE.Group();
   root.name = 'bossRushShow';
@@ -82,7 +236,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
   const ringGeo = keep(new THREE.RingGeometry(spotCfg.ringInner, spotCfg.ringOuter, 28));
   ringGeo.rotateX(-Math.PI / 2);
 
-  const spotlights = [0, 1].map(() => {
+  const spotlights: SpotlightSlot[] = [0, 1].map(() => {
     const group = new THREE.Group();
     group.visible = false;
     const coneMat = keep(new THREE.MeshBasicMaterial({
@@ -106,7 +260,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
   const trkConeGeo = keep(new THREE.ConeGeometry(trkCfg.baseRadius, 1, 16, 1, true));
   const trkRingGeo = keep(new THREE.RingGeometry(trkCfg.ringInner, trkCfg.ringOuter, 26));
   trkRingGeo.rotateX(-Math.PI / 2);
-  const trackers = [0, 1].map(() => {
+  const trackers: TrackerSlot[] = [0, 1].map(() => {
     const group = new THREE.Group();
     group.visible = false;
     const coneMat = keep(new THREE.MeshBasicMaterial({
@@ -131,7 +285,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
   const slGeo = keep(new THREE.ConeGeometry(slCfg.radius, slCfg.length, 14, 1, true));
   slGeo.translate(0, -slCfg.length / 2, 0);
   slGeo.rotateX(-Math.PI / 2);
-  const searchlights = slCfg.corners.map((corner, index) => {
+  const searchlights: SearchlightSlot[] = slCfg.corners.map((corner, index) => {
     const pivot = new THREE.Group();
     pivot.position.set(corner[0], corner[1], corner[2]);
     pivot.visible = false;
@@ -149,7 +303,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
   // --- 3. Defeat & Phase-Shift expanding floor pulse rings (3 reusable slots) ---
   const pulseGeo = keep(new THREE.RingGeometry(0.78, 1.0, 28));
   pulseGeo.rotateX(-Math.PI / 2);
-  const pulses = [0, 1, 2].map(() => {
+  const pulses: PulseSlot[] = [0, 1, 2].map(() => {
     const mat = keep(new THREE.MeshBasicMaterial({
       color: 0xffd23f, transparent: true, opacity: 0, depthWrite: false,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
@@ -223,7 +377,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
 
   // --- Live 3D Atrium stage light interpolation state ---
   const initLight = cfg.worldLights.intermission;
-  const curLight = {
+  const curLight: StageLightState = {
     dusk: initLight.dusk,
     skylightColor: new THREE.Color(initLight.skylightColor),
     skylightEmissive: new THREE.Color(initLight.skylightEmissive),
@@ -242,36 +396,36 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
   let stageLightApplied = false;
 
   // --- Runtime state ---
-  const clearedIds = new Set();
-  const activeIds = new Set();
-  const activeZombies = new Map(); // id -> zombie ref
-  let leadState = null; // { id, position, remaining, sparkTimer, ambush?, fakeout? }
+  const clearedIds = new Set<string>();
+  const activeIds = new Set<string>();
+  const activeZombies = new Map<string, BossZombieLike>();
+  let leadState: LeadState | null = null;
   let ambushPhase = 'none'; // 'none' | 'fakeout' | 'hijack' | 'live' | 'cleared'
   let overtime = false;
   let clock = 0;
   let lastDrawKey = '';
   let victoryTimer = -1;
-  let victoryCallback = null;
+  let victoryCallback: (() => void) | null = null;
   let finaleStage = 'none'; // 'none' | 'collapse' | 'flash' | 'dawn'
   let nextCollapseIdx = 0;
   let nextBurstIdx = 0;
   let flashFired = false;
-  let lastFinalePos = new THREE.Vector3(cfg.fountainCenter[0], 2.35, cfg.fountainCenter[2]);
-  let deathHold = null; // { presetKey, stageMood, rimBoost } held after playerDeath until reset()
+  const lastFinalePos = new THREE.Vector3(cfg.fountainCenter[0], 2.35, cfg.fountainCenter[2]);
+  let deathHold: DeathHoldState | null = null; // { presetKey, stageMood, rimBoost } held after playerDeath until reset()
   let openingActive = false;
   let openingLightUpStarted = false;
   let openingTimer = -1;
   let openingLightUpTimer = 0;
   let openingLitBulbs = 0;
-  let fadeEl = null;
-  let flashEl = null;
+  let fadeEl: HTMLDivElement | null = null;
+  let flashEl: HTMLDivElement | null = null;
 
-  function openingPhase() {
+  function openingPhase(): string {
     if (!openingActive) return 'none';
     return openingLightUpStarted ? 'lightUp' : 'arrival';
   }
 
-  function snapLight(preset) {
+  function snapLight(preset: StageLightPreset | undefined): void {
     if (!preset) return;
     curLight.dusk = preset.dusk;
     curLight.skylightColor.setHex(preset.skylightColor);
@@ -284,7 +438,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     curLight.beamOpacity = preset.beamOpacity;
   }
 
-  function clearOpening() {
+  function clearOpening(): void {
     openingActive = false;
     openingLightUpStarted = false;
     openingTimer = -1;
@@ -292,7 +446,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     openingLitBulbs = 0;
   }
 
-  function fadeTo(opacity, seconds, bg = '#09060d') {
+  function fadeTo(opacity: number, seconds: number, bg = '#09060d'): void {
     if (!doc?.body) return;
     if (!fadeEl) {
       fadeEl = doc.createElement('div');
@@ -308,7 +462,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     fadeEl.style.opacity = String(opacity);
   }
 
-  function flashTo(opacity, seconds, bg = '#fff8e6') {
+  function flashTo(opacity: number, seconds: number, bg = '#fff8e6'): void {
     if (!doc?.body) return;
     if (!flashEl) {
       flashEl = doc.createElement('div');
@@ -324,8 +478,8 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     flashEl.style.opacity = String(opacity);
   }
 
-  function redrawMarquee() {
-    if (!ctx2d || !faceTex) return;
+  function redrawMarquee(): void {
+    if (!ctx2d || !faceTex || !canvas) return;
     const leadId = leadState?.id ?? '';
     const openState = openingActive ? `${openingPhase()}:${openingLitBulbs}` : '';
     const key = `${overtime ? 'OT' : 'G'}|${ambushPhase}|${openState}|${leadId}|${[...activeIds].sort().join(',')}|${[...clearedIds].sort().join(',')}`;
@@ -418,7 +572,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     faceTex.needsUpdate = true;
   }
 
-  function triggerPulse(position, hex, maxRadius = cfg.defeatBurst.ringRadius, duration = cfg.defeatBurst.ringSeconds) {
+  function triggerPulse(position: THREE.Vector3, hex: number, maxRadius = cfg.defeatBurst.ringRadius, duration = cfg.defeatBurst.ringSeconds): void {
     const pulse = pulses[nextPulse++ % pulses.length];
     pulse.age = 0;
     pulse.duration = duration;
@@ -429,10 +583,10 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     pulse.mesh.visible = true;
   }
 
-  function triggerSpotlight(zombie, duration = spotCfg.durationSeconds) {
+  function triggerSpotlight(zombie: BossZombieLike | null | undefined, duration = spotCfg.durationSeconds): void {
     if (!zombie) return;
     const slot = spotlights[nextSpot++ % spotlights.length];
-    const card = cfg.boutCards[zombie.type.id];
+    const card = boutCards[zombie.type.id];
     const hex = card?.hex ?? 0xffd23f;
     slot.target = zombie;
     slot.fallbackPos.copy(zombie.position);
@@ -443,10 +597,10 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     slot.group.visible = true;
   }
 
-  function triggerSpotAtPosition(position, bossId, duration) {
+  function triggerSpotAtPosition(position: THREE.Vector3 | null | undefined, bossId: string, duration: number): void {
     if (!position) return;
     const slot = spotlights[nextSpot++ % spotlights.length];
-    const card = cfg.boutCards[bossId];
+    const card = boutCards[bossId];
     const hex = card?.hex ?? 0xffd23f;
     slot.target = null;
     slot.fallbackPos.copy(position);
@@ -457,9 +611,9 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     slot.group.visible = true;
   }
 
-  function triggerDefeatBurst(zombie) {
+  function triggerDefeatBurst(zombie: BossZombieLike | null | undefined): void {
     if (!zombie) return;
-    const card = cfg.boutCards[zombie.type.id];
+    const card = boutCards[zombie.type.id];
     const hex = card?.hex ?? 0xffd23f;
     effects?.splat(
       zombie.position.clone().setY(zombie.position.y + 1.2),
@@ -470,7 +624,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     triggerPulse(zombie.position, hex, cfg.defeatBurst.ringRadius * 1.25, cfg.defeatBurst.ringSeconds);
   }
 
-  function reset() {
+  function reset(): void {
     clearedIds.clear();
     activeIds.clear();
     activeZombies.clear();
@@ -500,9 +654,9 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     redrawMarquee();
   }
 
-  const offs = [];
+  const offs: (() => void)[] = [];
   if (events) {
-    offs.push(events.on('roundStart', ({ round }) => {
+    offs.push(events.on('roundStart', ({ round }: RoundEvent) => {
       if (state?.mode !== 'bossRush') return;
       if (round === 1 && !overtime && clearedIds.size === 0) {
         openingActive = true;
@@ -527,89 +681,93 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
       openingLitBulbs = 1;
       redrawMarquee();
     }));
-    offs.push(events.on('bossEntranceLead', ({ id, overtime: isOt, ambush, leadSeconds, position }) => {
+    offs.push(events.on('bossEntranceLead', ({ id, overtime: isOt, ambush, leadSeconds, position }: BossEntranceLeadEvent) => {
       if (state?.mode !== 'bossRush') return;
       if (openingActive) clearOpening();
       if (isOt) overtime = true;
-      const pos = position ? position.clone() : new THREE.Vector3(...cfg.fountainCenter);
+      const pos = position ? position.clone() : new THREE.Vector3(cfg.fountainCenter[0], cfg.fountainCenter[1], cfg.fountainCenter[2]);
       const totalLead = leadSeconds ?? bossRush.rules.bossIntroLeadSeconds ?? 1.4;
       if (ambush) {
         // Fakeout Victory: light up golden dawn & fire celebratory fountain confetti before the hijack!
         ambushPhase = 'fakeout';
-        leadState = { id, position: pos, remaining: totalLead + 0.4, sparkTimer: 0.45, ambush: true, fakeout: true };
+        leadState = { id: id ?? '', position: pos, remaining: totalLead + 0.4, sparkTimer: 0.45, ambush: true, fakeout: true };
         const [fx, , fz] = cfg.fountainCenter;
         effects?.splat(new THREE.Vector3(fx, 1.8, fz), UP, cfg.victoryShow.burstColors, 85);
         redrawMarquee();
         return;
       }
-      leadState = { id, position: pos, remaining: totalLead + 0.3, sparkTimer: 0, ambush: false, fakeout: false };
-      triggerSpotAtPosition(pos, id, totalLead + 0.6);
-      const card = cfg.boutCards[id];
+      leadState = { id: id ?? '', position: pos, remaining: totalLead + 0.3, sparkTimer: 0, ambush: false, fakeout: false };
+      triggerSpotAtPosition(pos, id ?? '', totalLead + 0.6);
+      const card = boutCards[id ?? ''];
       effects?.splat(pos.clone().setY(pos.y + 2.4), UP, [card?.hex ?? 0xffd23f, 0xffffff], 36);
       redrawMarquee();
     }));
-    offs.push(events.on('bossAmbushHijack', ({ id, position }) => {
+    offs.push(events.on('bossAmbushHijack', ({ id, position }: BossAmbushHijackEvent) => {
       if (state?.mode !== 'bossRush') return;
       ambushPhase = 'hijack';
-      const pos = position ? position.clone() : new THREE.Vector3(...cfg.fountainCenter);
+      const pos = position ? position.clone() : new THREE.Vector3(cfg.fountainCenter[0], cfg.fountainCenter[1], cfg.fountainCenter[2]);
       if (leadState) {
         leadState.fakeout = false;
         leadState.position.copy(pos);
       } else {
-        leadState = { id, position: pos, remaining: 2.6, sparkTimer: 0, ambush: true, fakeout: false };
+        leadState = { id: id ?? '', position: pos, remaining: 2.6, sparkTimer: 0, ambush: true, fakeout: false };
       }
-      triggerSpotAtPosition(pos, id, 3.2);
+      triggerSpotAtPosition(pos, id ?? '', 3.2);
       triggerPulse(new THREE.Vector3(pos.x, 0, pos.z), 0xff2ea6, 5.2, 0.95);
       effects?.splat(pos.clone().setY(pos.y + 1.8), UP, [0xff2ea6, 0x3ef2ff, 0xb05cff, 0xffffff], 95);
       redrawMarquee();
     }));
-    offs.push(events.on('bossSpawn', ({ zombie, overtime: isOt }) => {
+    offs.push(events.on('bossSpawn', ({ zombie, overtime: isOt }: BossSpawnEvent) => {
       if (state?.mode !== 'bossRush') return;
+      const boss = zombie as unknown as BossZombieLike;
       if (openingActive) clearOpening();
       if (isOt) overtime = true;
       leadState = null;
-      if (zombie.type.id === 'anchorTenant') ambushPhase = 'live';
+      if (boss.type.id === 'anchorTenant') ambushPhase = 'live';
       else if (ambushPhase === 'fakeout' || ambushPhase === 'hijack') ambushPhase = 'none';
-      activeIds.add(zombie.type.id);
-      activeZombies.set(zombie.type.id, zombie);
-      const spotDuration = Math.max(spotCfg.durationSeconds, (zombie.introDuration ?? 0) + 1.2);
-      triggerSpotlight(zombie, spotDuration);
-      const card = cfg.boutCards[zombie.type.id];
-      triggerPulse(new THREE.Vector3(zombie.position.x, Math.min(zombie.position.y, 0.1), zombie.position.z), card?.hex ?? 0xffd23f, 3.6, 0.85);
+      activeIds.add(boss.type.id);
+      activeZombies.set(boss.type.id, boss);
+      const spotDuration = Math.max(spotCfg.durationSeconds, (boss.introDuration ?? 0) + 1.2);
+      triggerSpotlight(boss, spotDuration);
+      const card = boutCards[boss.type.id];
+      triggerPulse(new THREE.Vector3(boss.position.x, Math.min(boss.position.y, 0.1), boss.position.z), card?.hex ?? 0xffd23f, 3.6, 0.85);
       redrawMarquee();
     }));
-    offs.push(events.on('bossEntranceDone', ({ zombie }) => {
-      if (state?.mode !== 'bossRush' || !zombie) return;
-      const card = cfg.boutCards[zombie.type.id];
-      triggerPulse(new THREE.Vector3(zombie.position.x, Math.min(zombie.position.y, 0.1), zombie.position.z), card?.hex ?? 0xffd23f, 4.0, 0.8);
+    offs.push(events.on('bossEntranceDone', ({ zombie }: { zombie?: unknown }) => {
+      const boss = zombie as unknown as BossZombieLike | null | undefined;
+      if (state?.mode !== 'bossRush' || !boss) return;
+      const card = boutCards[boss.type.id];
+      triggerPulse(new THREE.Vector3(boss.position.x, Math.min(boss.position.y, 0.1), boss.position.z), card?.hex ?? 0xffd23f, 4.0, 0.8);
     }));
-    offs.push(events.on('bossPhase', ({ zombie, phase }) => {
-      if (state?.mode !== 'bossRush' || !zombie) return;
+    offs.push(events.on('bossPhase', ({ zombie, phase }: BossPhaseEvent) => {
+      const boss = zombie as unknown as BossZombieLike | null | undefined;
+      if (state?.mode !== 'bossRush' || !boss) return;
       if (phase === 'enrage' || phase === 'phase2') {
-        const card = cfg.boutCards[zombie.type.id];
-        triggerSpotlight(zombie, 2.4);
-        triggerPulse(new THREE.Vector3(zombie.position.x, Math.min(zombie.position.y, 0.1), zombie.position.z), card?.hex ?? 0xffd23f, 4.6, 0.9);
+        const card = boutCards[boss.type.id];
+        triggerSpotlight(boss, 2.4);
+        triggerPulse(new THREE.Vector3(boss.position.x, Math.min(boss.position.y, 0.1), boss.position.z), card?.hex ?? 0xffd23f, 4.6, 0.9);
       } else if (phase === 'speechless') {
-        triggerSpotlight(zombie, zombie.type.speechlessSeconds ?? 6);
+        triggerSpotlight(boss, boss.type.speechlessSeconds ?? 6);
       }
     }));
-    offs.push(events.on('bossDefeated', ({ zombie }) => {
+    offs.push(events.on('bossDefeated', ({ zombie }: { zombie: unknown }) => {
       if (state?.mode !== 'bossRush') return;
-      activeIds.delete(zombie.type.id);
-      activeZombies.delete(zombie.type.id);
-      clearedIds.add(zombie.type.id);
-      if (zombie.type.id === 'anchorTenant') {
-        lastFinalePos.copy(zombie.position);
+      const boss = zombie as unknown as BossZombieLike;
+      activeIds.delete(boss.type.id);
+      activeZombies.delete(boss.type.id);
+      clearedIds.add(boss.type.id);
+      if (boss.type.id === 'anchorTenant') {
+        lastFinalePos.copy(boss.position);
         // Keep marquee corrupted until the white-gold breaking-dawn flash shatters the curse (or immediately outside startVictory).
         if (victoryTimer < 0) ambushPhase = 'cleared';
       }
-      triggerDefeatBurst(zombie);
+      triggerDefeatBurst(boss);
       redrawMarquee();
     }));
-    offs.push(events.on('runLoaded', ({ round } = {}) => {
+    offs.push(events.on('runLoaded', (payload: { round?: number } = {}) => {
       if (state?.mode !== 'bossRush') return;
       const rules = getRules?.() ?? bossRush.rules;
-      const curRound = round ?? rounds?.round ?? 1;
+      const curRound = payload.round ?? rounds?.round ?? 1;
       const order = rules.bossOrder ?? bossRush.rules.bossOrder;
       const victoryRound = rules.victoryRound ?? bossRush.rules.victoryRound;
       clearedIds.clear();
@@ -621,7 +779,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
       for (let i = 0; i < Math.min(Math.max(0, curRound - 1), order.length); i++) {
         const entry = order[i];
         const ids = Array.isArray(entry) ? entry : [entry];
-        for (const id of ids) clearedIds.add(id);
+        for (const id of ids) if (typeof id === 'string') clearedIds.add(id);
       }
       overtime = curRound > victoryRound;
       ambushPhase = 'none';
@@ -663,14 +821,14 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     }));
   }
 
-  function activeBossObject() {
+  function activeBossObject(): BossZombieLike | null {
     for (const z of activeZombies.values()) {
       if (z?.isAlive) return z;
     }
     return null;
   }
 
-  function currentWorldPresetKey() {
+  function currentWorldPresetKey(): string {
     if (deathHold) return deathHold.presetKey;
     if (victoryTimer >= 0) {
       if (finaleStage === 'collapse') return 'anchorTenantPhase3';
@@ -681,7 +839,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     if (ambushPhase === 'hijack') return 'hijack';
     if (leadState) return 'blackout';
     const live = activeBossObject();
-    if (live?.introTimer > 0) return live.type.id === 'anchorTenant' ? 'hijack' : 'blackout';
+    if ((live?.introTimer ?? 0) > 0) return live?.type.id === 'anchorTenant' ? 'hijack' : 'blackout';
     if (state?.machineLockdown) return 'lockdown';
     if (activeIds.size === 0) return openingPhase() === 'arrival' ? 'arrival' : 'intermission';
     if (overtime && activeIds.size > 1) return 'overtime';
@@ -689,38 +847,46 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
       return (live?.eldritchPhase ?? 1) >= 3 ? 'anchorTenantPhase3' : 'anchorTenant';
     }
     const primary = [...activeIds][0];
-    return cfg.worldLights[primary] ? primary : 'overtime';
+    return worldLights[primary] ? primary : 'overtime';
   }
 
-  function getStageMood({ ignoreOver = false } = {}) {
+  function getStageMood({ ignoreOver = false } = {}): ZoneGradingMoodStage | null {
     if (state?.mode !== 'bossRush') return null;
     if (deathHold) return deathHold.stageMood;
     if (!ignoreOver && state?.over) return null;
     if (victoryTimer >= 0) {
-      return finaleStage === 'collapse' ? cfg.stageGrades.anchorTenantPhase3 : cfg.stageGrades.victory;
+      return (finaleStage === 'collapse' ? stageGrades.anchorTenantPhase3 : stageGrades.victory) ?? null;
     }
-    if (state?.winPending || ambushPhase === 'fakeout') return cfg.stageGrades.victory;
-    if (ambushPhase === 'hijack') return cfg.stageGrades.hijack;
+    if (state?.winPending || ambushPhase === 'fakeout') return stageGrades.victory ?? null;
+    if (ambushPhase === 'hijack') return stageGrades.hijack ?? null;
     const live = activeBossObject();
-    if (leadState || live?.introTimer > 0) return live?.type.id === 'anchorTenant' ? cfg.stageGrades.hijack : cfg.stageGrades.intro;
+    if (leadState || (live?.introTimer ?? 0) > 0) {
+      return (live?.type.id === 'anchorTenant' ? stageGrades.hijack : stageGrades.intro) ?? null;
+    }
     if (state?.machineLockdown) {
       const pulse = bossComfort.dimPhoneFlash ? 0.85 : (0.65 + 0.35 * Math.sin(clock * 8.5));
-      return { ...cfg.stageGrades.lockdown, level: cfg.stageGrades.lockdown.level * pulse };
+      const lock = cfg.stageGrades.lockdown;
+      return { ...lock, level: lock.level * pulse };
     }
-    if (activeIds.size === 0) return openingPhase() === 'arrival' ? cfg.stageGrades.arrival : cfg.stageGrades.intermission;
-    if (overtime && activeIds.size > 1) return cfg.stageGrades.overtime;
+    if (activeIds.size === 0) return (openingPhase() === 'arrival' ? stageGrades.arrival : stageGrades.intermission) ?? null;
+    if (overtime && activeIds.size > 1) return stageGrades.overtime ?? null;
     if (activeIds.has('anchorTenant')) {
-      return (live?.eldritchPhase ?? 1) >= 3 ? cfg.stageGrades.anchorTenantPhase3 : cfg.stageGrades.anchorTenant;
+      return ((live?.eldritchPhase ?? 1) >= 3 ? stageGrades.anchorTenantPhase3 : stageGrades.anchorTenant) ?? null;
     }
     const primary = [...activeIds][0];
-    const base = cfg.stageGrades[primary] ?? cfg.stageGrades.overtime;
+    const base = stageGrades[primary] ?? cfg.stageGrades.overtime;
     if (live?.enraged) {
-      return { ...base, exposure: base.exposure * 0.92, vignette: Math.min(0.42, base.vignette + 0.08), level: Math.min(1, base.level + 0.12) };
+      return {
+        ...base,
+        exposure: (base.exposure ?? 1) * 0.92,
+        vignette: Math.min(0.42, (base.vignette ?? 0) + 0.08),
+        level: Math.min(1, base.level + 0.12),
+      };
     }
     return base;
   }
 
-  function getRimBoost({ ignoreOver = false } = {}) {
+  function getRimBoost({ ignoreOver = false } = {}): number {
     if (state?.mode !== 'bossRush') return 1;
     if (deathHold) return deathHold.rimBoost;
     if (!ignoreOver && state?.over) return 1;
@@ -731,7 +897,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     return 1;
   }
 
-  function startVictory(onReceipt) {
+  function startVictory(onReceipt: (() => void) | null): void {
     victoryTimer = 0;
     victoryCallback = onReceipt;
     finaleStage = 'collapse';
@@ -743,13 +909,13 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     redrawMarquee();
   }
 
-  function updateWorldLightingAndSearchlights(dt) {
+  function updateWorldLightingAndSearchlights(dt: number): void {
     const presetKey = currentWorldPresetKey();
-    const target = cfg.worldLights[presetKey] ?? cfg.worldLights.intermission;
+    const target = worldLights[presetKey] ?? cfg.worldLights.intermission;
     const live = activeBossObject();
     const enraged = Boolean(live?.enraged);
-    const inIntro = Boolean(leadState || live?.introTimer > 0);
-    const inShift = Boolean(live?.phaseShiftTimer > 0);
+    const inIntro = Boolean(leadState || (live?.introTimer ?? 0) > 0);
+    const inShift = Boolean((live?.phaseShiftTimer ?? 0) > 0);
 
     // Faster snap into blackout/hijack/lockdown/victory; smooth theatrical sweep between fights and breaks.
     const rate = (presetKey === 'blackout' || presetKey === 'hijack' || presetKey === 'lockdown' || inShift) ? 8.5 : 2.8;
@@ -809,11 +975,12 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
       : (leadState && !leadState.fakeout)
         ? leadState.position
         : (inIntro && !leadState?.fakeout) || inShift || live?.state === 'speechless'
-          ? live?.position
+          ? live?.position ?? null
           : null;
     const [fx, , fz] = cfg.fountainCenter;
-    const beamColors = (inIntro && !leadState?.fakeout) && (leadState?.id || live?.type?.id)
-      ? [cfg.boutCards[leadState?.id ?? live?.type?.id]?.hex ?? 0xffd23f, leadState?.id === 'anchorTenant' || live?.type?.id === 'anchorTenant' ? 0x3ef2ff : 0xffffff]
+    const focusId = leadState?.id ?? live?.type?.id;
+    const beamColors = (inIntro && !leadState?.fakeout) && focusId
+      ? [boutCards[focusId]?.hex ?? 0xffd23f, focusId === 'anchorTenant' ? 0x3ef2ff : 0xffffff]
       : target.beams;
 
     for (let i = 0; i < searchlights.length; i++) {
@@ -838,7 +1005,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
     }
   }
 
-  function update(dt) {
+  function update(dt: number): void {
     const activeMode = state ? state.mode === 'bossRush' : true;
     root.visible = activeMode;
     if (!activeMode) {
@@ -883,7 +1050,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
           effects?.splat(new THREE.Vector3(fx, 1.8, fz), UP, cfg.victoryShow.burstColors, 60);
         } else {
           leadState.sparkTimer = 0.22;
-          const card = cfg.boutCards[leadState.id];
+          const card = boutCards[leadState.id];
           effects?.splat(
             leadState.position.clone().setY(leadState.position.y + 1.4),
             UP,
@@ -929,7 +1096,7 @@ export function createBossRushShow({ scene, map = null, effects = null, events =
         continue;
       }
       const hasBrightSpot = spotlights.some((s) => s.remaining > 0 && s.target === boss);
-      const card = cfg.boutCards[boss.type.id];
+      const card = boutCards[boss.type.id];
       const hex = card?.hex ?? 0xffd23f;
       const pos = boss.position;
       const floorY = pos.y > 4 ? 6.3 : 0;

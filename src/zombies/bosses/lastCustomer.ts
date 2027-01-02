@@ -25,7 +25,7 @@ import type {
 } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
 import { returnToSender } from '../../weapons/returnToSender.js';
-import { testJumpableRingHit } from '../../fx/groundWave.js';
+import { testJumpableRingHit } from '../../fx/groundWave.ts';
 import type { Zombie } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import { createBossCuePlayer } from './bossAudio.ts';

@@ -1,11 +1,91 @@
 // Reusable low-poly incentive models, shared across every pickup & view instance (userData.shared).
-// No dynamic lights or colliders; additive beacons (fx/beacon.js) make pickups read over crowds and in dark back halls.
+// No dynamic lights or colliders; additive beacons (fx/beacon.ts) make pickups read over crowds and in dark back halls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createBeacon } from './beacon.js';
+import { createBeacon } from './beacon.ts';
+import type { Beacon } from './beacon.ts';
 import { powerUps as config } from '../config/powerUps.ts';
 import { bossVouchers } from '../config/bosses.ts';
 import { rampHeightAt } from '../world/collision.ts';
+import type { ColliderList } from '../world/collision.ts';
+
+type Vec3Tuple = readonly [number, number, number];
+type BucketKey = 'accent' | 'cardboard' | 'cream' | 'dark' | 'gold';
+type GeometryBuckets = Record<BucketKey, THREE.BufferGeometry[]>;
+
+interface IncentiveDef {
+  color: number;
+  tier?: string;
+  radius?: number;
+  targets?: number;
+}
+
+interface SharedPart {
+  geometry: THREE.BufferGeometry;
+  material: THREE.MeshStandardMaterial;
+}
+
+interface SharedIncentiveAssets {
+  models: Record<string, SharedPart[]>;
+  haloGeo: THREE.TorusGeometry;
+  haloMat: THREE.MeshStandardMaterial;
+  markerGeo: THREE.OctahedronGeometry;
+  markerMat: THREE.MeshStandardMaterial;
+}
+
+interface PrimitiveSet {
+  box: THREE.BoxGeometry;
+  cylinder: THREE.CylinderGeometry;
+  frustum: THREE.CylinderGeometry;
+  bag: THREE.CylinderGeometry;
+  oct: THREE.OctahedronGeometry;
+  cone: THREE.ConeGeometry;
+  torus: THREE.TorusGeometry;
+  commonRing: THREE.TorusGeometry;
+  jackpotRing: THREE.TorusGeometry;
+}
+
+interface BenefitZoneState {
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  template: Float32Array;
+  position: THREE.Vector3 | null;
+}
+
+interface MarkerEntry {
+  id: string;
+  index: number;
+  mesh: THREE.Mesh<THREE.OctahedronGeometry, THREE.MeshStandardMaterial>;
+}
+
+export interface IncentivePickupLike {
+  id: string;
+  position: THREE.Vector3;
+  age: number;
+  remaining: number;
+}
+
+export interface IncentiveTargetLike {
+  isAlive: boolean;
+  position: THREE.Vector3;
+  type?: { height?: number; boss?: boolean; charge?: unknown; damageFloor?: number } | null;
+}
+
+export interface IncentiveEffectLike {
+  id: string;
+  position?: THREE.Vector3;
+  targets?: readonly IncentiveTargetLike[];
+}
+
+export interface IncentiveModelResult {
+  group: THREE.Group;
+  materials: THREE.MeshStandardMaterial[];
+}
+
+export interface PowerUpView {
+  root: THREE.Group;
+  update(pickup: IncentivePickupLike | null | undefined, dt?: number, effects?: readonly IncentiveEffectLike[]): void;
+  dispose(): void;
+}
 
 const _euler = new THREE.Euler();
 const _quat = new THREE.Quaternion();
@@ -13,17 +93,24 @@ const _pos = new THREE.Vector3();
 const _scale = new THREE.Vector3();
 const _mat = new THREE.Matrix4();
 
-function markShared(resource) {
+function markShared<T extends { userData: Record<string, unknown> }>(resource: T): T {
   resource.userData.shared = true;
   return resource;
 }
 
-function addPart(buckets, key, prim, size, pos = [0, 0, 0], rot = [0, 0, 0]) {
+function addPart(
+  buckets: GeometryBuckets,
+  key: BucketKey,
+  prim: THREE.BufferGeometry,
+  size: Vec3Tuple,
+  pos: Vec3Tuple = [0, 0, 0],
+  rot: Vec3Tuple = [0, 0, 0],
+): void {
   const geo = prim.clone();
-  _pos.set(...pos);
-  _euler.set(...rot);
+  _pos.set(pos[0], pos[1], pos[2]);
+  _euler.set(rot[0], rot[1], rot[2]);
   _quat.setFromEuler(_euler);
-  _scale.set(...size);
+  _scale.set(size[0], size[1], size[2]);
   _mat.compose(_pos, _quat, _scale);
   geo.applyMatrix4(_mat);
   const clean = geo.index ? geo.toNonIndexed() : geo;
@@ -37,10 +124,19 @@ const _tiltPos = new THREE.Vector3();
 const _partQ = new THREE.Quaternion();
 const _partEuler = new THREE.Euler();
 
-function addTilted(buckets, key, prim, size, pos, rot, tiltZ) {
+function addTilted(
+  buckets: GeometryBuckets,
+  key: BucketKey,
+  prim: THREE.BufferGeometry,
+  size: Vec3Tuple,
+  pos: Vec3Tuple,
+  rot: Vec3Tuple | null,
+  tiltZ: number,
+): void {
   _tiltQ.setFromAxisAngle(new THREE.Vector3(0, 0, 1), tiltZ);
-  _tiltPos.set(...pos).applyQuaternion(_tiltQ);
-  _partEuler.set(...(rot ?? [0, 0, 0]));
+  _tiltPos.set(pos[0], pos[1], pos[2]).applyQuaternion(_tiltQ);
+  const r = rot ?? [0, 0, 0];
+  _partEuler.set(r[0], r[1], r[2]);
   _partQ.setFromEuler(_partEuler);
   _partQ.premultiply(_tiltQ);
   _euler.setFromQuaternion(_partQ);
@@ -48,7 +144,13 @@ function addTilted(buckets, key, prim, size, pos, rot, tiltZ) {
 }
 
 // Per-type low-poly silhouettes matching the HUD icons (ui/incentiveHud.js) and readable from any angle at 10-15 m.
-function populateModel(id, def, prims, b, v) {
+function populateModel(
+  id: string,
+  def: IncentiveDef,
+  prims: PrimitiveSet,
+  b: GeometryBuckets,
+  v: typeof config.visual,
+): void {
   const isJackpot = def.tier === 'jackpot';
   const ringPrim = isJackpot ? prims.jackpotRing : prims.commonRing;
 
@@ -149,7 +251,7 @@ function populateModel(id, def, prims, b, v) {
       addPart(b, 'gold', prims.box, [0.06, 0.04, 0.19], [fx, -0.27, fz], [0, angle, 0]);
     }
   } else if (id === 'commissionDay') {
-    // Jackpot: minted '$'' coin medallion framed by an 8-tooth gold bezel, crisp dark '$' bars, and orbiting diamonds.
+    // Jackpot: minted '$' coin medallion framed by an 8-tooth gold bezel, crisp dark '$' bars, and orbiting diamonds.
     addPart(b, 'accent', prims.cylinder, [0.56, 0.13, 0.56], [0, 0.04, 0], [Math.PI / 2, 0, 0]);
     addPart(b, 'gold', prims.torus, [0.52, 0.52, 0.36], [0, 0.04, 0]);
     for (let i = 0; i < 8; i++) {
@@ -198,13 +300,18 @@ function populateModel(id, def, prims, b, v) {
   addPart(b, isJackpot ? 'gold' : 'accent', ringPrim, [1, 1, 1], [0, v.ringY, 0], [Math.PI / 2, 0, 0]);
 }
 
-let sharedAssets = null;
-function ensureSharedAssets() {
+const allDefs: Record<string, IncentiveDef> = {
+  ...(config.types as Record<string, IncentiveDef>),
+  ...(bossVouchers as Record<string, IncentiveDef>),
+};
+
+let sharedAssets: SharedIncentiveAssets | null = null;
+function ensureSharedAssets(): SharedIncentiveAssets {
   if (sharedAssets) return sharedAssets;
   const v = config.visual;
   const bagGeo = new THREE.CylinderGeometry(0.5, 0.34, 1, 4);
   bagGeo.rotateY(Math.PI / 4);
-  const prims = {
+  const prims: PrimitiveSet = {
     box: new THREE.BoxGeometry(1, 1, 1),
     cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
     frustum: new THREE.CylinderGeometry(0.5, 0.34, 1, 8),
@@ -216,7 +323,9 @@ function ensureSharedAssets() {
     jackpotRing: new THREE.TorusGeometry(v.jackpotRingRadius, v.jackpotRingTube, 5, 24),
   };
 
-  function makeMat({ color, emissive = 0, emissiveIntensity = 0, roughness = 0.55, metalness = 0.08 }) {
+  function makeMat({
+    color, emissive = 0, emissiveIntensity = 0, roughness = 0.55, metalness = 0.08,
+  }: { color: number; emissive?: number; emissiveIntensity?: number; roughness?: number; metalness?: number }): THREE.MeshStandardMaterial {
     return markShared(new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness, metalness }));
   }
 
@@ -227,28 +336,31 @@ function ensureSharedAssets() {
     gold: makeMat({ color: v.goldColor, emissive: v.goldEmissive, emissiveIntensity: v.goldEmissiveIntensity, roughness: 0.35, metalness: 0.15 }),
   };
 
-  const accents = new Map();
-  function accentMat(color, isJackpot) {
+  const accents = new Map<string, THREE.MeshStandardMaterial>();
+  function accentMat(color: number, isJackpot: boolean): THREE.MeshStandardMaterial {
     const key = `${color}:${isJackpot ? 1 : 0}`;
-    if (!accents.has(key)) {
-      accents.set(key, makeMat({
+    let existing = accents.get(key);
+    if (!existing) {
+      existing = makeMat({
         color,
         emissive: color,
         emissiveIntensity: isJackpot ? v.jackpotEmissive : v.commonEmissive,
         roughness: isJackpot ? 0.42 : 0.52,
-      }));
+      });
+      accents.set(key, existing);
     }
-    return accents.get(key);
+    return existing;
   }
 
-  const models = {};
-  for (const [id, def] of Object.entries({ ...config.types, ...bossVouchers })) {
+  const models: Record<string, SharedPart[]> = {};
+  for (const [id, def] of Object.entries(allDefs)) {
     const isJackpot = def.tier === 'jackpot';
-    const buckets = { accent: [], cardboard: [], cream: [], dark: [], gold: [] };
+    const buckets: GeometryBuckets = { accent: [], cardboard: [], cream: [], dark: [], gold: [] };
     populateModel(id, def, prims, buckets, v);
-    const mats = { ...baseMats, accent: accentMat(def.color, isJackpot) };
-    const parts = [];
-    for (const [matKey, list] of Object.entries(buckets)) {
+    const mats: Record<BucketKey, THREE.MeshStandardMaterial> = { ...baseMats, accent: accentMat(def.color, isJackpot) };
+    const parts: SharedPart[] = [];
+    for (const matKey of Object.keys(buckets) as BucketKey[]) {
+      const list = buckets[matKey];
       if (!list.length) continue;
       const merged = markShared(mergeGeometries(list, false));
       list.forEach((g) => g.dispose());
@@ -269,7 +381,7 @@ function ensureSharedAssets() {
   return sharedAssets;
 }
 
-function createPropGroup(id, def, shared, v) {
+function createPropGroup(id: string, def: IncentiveDef, shared: SharedIncentiveAssets, v: typeof config.visual): THREE.Group {
   const group = new THREE.Group();
   group.name = id;
   for (const { geometry, material } of shared.models[id]) group.add(new THREE.Mesh(geometry, material));
@@ -285,24 +397,24 @@ function createPropGroup(id, def, shared, v) {
 }
 
 /** Build a standalone display group for the Survival Guide preview using shared GPU assets. */
-export function buildIncentiveModel(id) {
-  const def = config.types[id] ?? bossVouchers[id];
+export function buildIncentiveModel(id: string): IncentiveModelResult | null {
+  const def = allDefs[id];
   if (!def) return null;
   const shared = ensureSharedAssets();
   return { group: createPropGroup(id, def, shared, config.visual), materials: [] };
 }
 
-export function createPowerUpView(scene, colliders) {
+export function createPowerUpView(scene: THREE.Scene, colliders: ColliderList): PowerUpView {
   const root = new THREE.Group();
   root.name = 'employeeIncentives';
   scene.add(root);
 
   const shared = ensureSharedAssets();
   const v = config.visual;
-  const props = {};
-  const beacons = {};
-  const isJackpotById = {};
-  for (const [id, def] of Object.entries({ ...config.types, ...bossVouchers })) {
+  const props: Record<string, THREE.Group> = {};
+  const beacons: Record<string, Beacon> = {};
+  const isJackpotById: Record<string, boolean> = {};
+  for (const [id, def] of Object.entries(allDefs)) {
     const isJackpot = def.tier === 'jackpot';
     isJackpotById[id] = isJackpot;
     const beacon = createBeacon({ color: def.color });
@@ -321,11 +433,11 @@ export function createPowerUpView(scene, colliders) {
   const hit = new THREE.Vector3();
   const vertex = new THREE.Vector3();
 
-  function floorAt(x, z, nearY) {
-    let best = null;
+  function floorAt(x: number, z: number, nearY: number): number | null {
+    let best: number | null = null;
     for (const b of colliders) {
       if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z
-          && Math.abs(b.max.y - nearY) <= config.floorTolerance) best = Math.max(best ?? -Infinity, b.max.y);
+        && Math.abs(b.max.y - nearY) <= config.floorTolerance) best = Math.max(best ?? -Infinity, b.max.y);
     }
     for (const ramp of colliders.ramps ?? []) {
       const height = rampHeightAt(ramp, x, z);
@@ -334,8 +446,8 @@ export function createPowerUpView(scene, colliders) {
     return best;
   }
 
-  function placeZone(position, mesh, template) {
-    const attribute = mesh.geometry.attributes.position;
+  function placeZone(position: THREE.Vector3, mesh: THREE.Mesh, template: Float32Array): void {
+    const attribute = mesh.geometry.attributes.position as THREE.BufferAttribute;
     for (let triangle = 0; triangle < attribute.count; triangle += 3) {
       let supported = true;
       for (let i = triangle; i < triangle + 3; i++) {
@@ -358,12 +470,13 @@ export function createPowerUpView(scene, colliders) {
     mesh.geometry.computeBoundingSphere();
   }
 
-  const ownedGeometries = [];
-  const ownedMaterials = [];
-  const benefitZones = {};
-  for (const id of ['paidBreak', 'spillCleanup']) {
+  const ownedGeometries: THREE.BufferGeometry[] = [];
+  const ownedMaterials: THREE.Material[] = [];
+  const benefitZones: Record<string, BenefitZoneState> = {};
+  for (const id of ['paidBreak', 'spillCleanup'] as const) {
     const def = config.types[id];
-    const source = new THREE.RingGeometry(def.radius - 0.12, def.radius, 48);
+    const radius = def.radius ?? 0;
+    const source = new THREE.RingGeometry(radius - 0.12, radius, 48);
     const geo = source.toNonIndexed();
     source.dispose();
     const mat = new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
@@ -373,12 +486,13 @@ export function createPowerUpView(scene, colliders) {
     root.add(mesh);
     ownedGeometries.push(geo);
     ownedMaterials.push(mat);
-    benefitZones[id] = { mesh, template: geo.attributes.position.array.slice(), position: null };
+    benefitZones[id] = { mesh, template: new Float32Array(geo.attributes.position.array as Float32Array), position: null };
   }
 
-  const markers = [];
-  for (const id of ['mysteryShopper']) {
-    for (let i = 0; i < (config.types[id].targets ?? 1); i++) {
+  const markers: MarkerEntry[] = [];
+  for (const id of ['mysteryShopper'] as const) {
+    const targetCount = (config.types[id] as IncentiveDef).targets ?? 1;
+    for (let i = 0; i < targetCount; i++) {
       const mesh = new THREE.Mesh(shared.markerGeo, shared.markerMat);
       mesh.name = `${id}Marker${i}`;
       mesh.visible = false;
@@ -389,7 +503,7 @@ export function createPowerUpView(scene, colliders) {
 
   return {
     root,
-    update(pickup, dt = 0, effects = []) {
+    update(pickup: IncentivePickupLike | null | undefined, dt = 0, effects: readonly IncentiveEffectLike[] = []) {
       for (const prop of Object.values(props)) prop.visible = false;
       for (const beacon of Object.values(beacons)) beacon.root.visible = false;
       if (pickup) {
@@ -404,7 +518,8 @@ export function createPowerUpView(scene, colliders) {
           prop.position.y += v.jackpotHover + Math.sin(pickup.age * v.jackpotBobSpeed) * v.jackpotBob;
           prop.rotation.y = pickup.age * v.jackpotSpinSpeed;
           prop.rotation.z = Math.sin(pickup.age * v.jackpotBobSpeed * 0.5) * v.jackpotTilt;
-          if (prop.userData.halo) prop.userData.halo.rotation.z = v.haloTiltZ + pickup.age * v.jackpotHaloSpinSpeed;
+          const halo = prop.userData.halo as THREE.Object3D | undefined;
+          if (halo) halo.rotation.z = v.haloTiltZ + pickup.age * v.jackpotHaloSpinSpeed;
         } else {
           prop.position.y += v.hover + Math.sin(pickup.age * v.bobSpeed) * v.bob;
           prop.rotation.y = pickup.age * v.spinSpeed;
@@ -412,19 +527,19 @@ export function createPowerUpView(scene, colliders) {
         }
       }
       for (const [id, visual] of Object.entries(benefitZones)) {
-        const effect = effects.find(e => e.id === id);
+        const effect = effects.find((e) => e.id === id);
         visual.mesh.visible = !!effect;
-        if (effect && visual.position !== effect.position) {
+        if (effect?.position && visual.position !== effect.position) {
           placeZone(effect.position, visual.mesh, visual.template);
           visual.position = effect.position;
         }
         if (!effect) visual.position = null;
       }
       for (const marker of markers) {
-        const target = effects.find(e => e.id === marker.id)?.targets?.[marker.index];
+        const target = effects.find((e) => e.id === marker.id)?.targets?.[marker.index];
         marker.mesh.visible = !!target?.isAlive;
         if (target) {
-          marker.mesh.position.copy(target.position).y += target.type.height + v.markerHoverAboveTarget;
+          marker.mesh.position.copy(target.position).y += (target.type?.height ?? 1.8) + v.markerHoverAboveTarget;
           marker.mesh.rotation.y += dt * v.spinSpeed;
         }
       }

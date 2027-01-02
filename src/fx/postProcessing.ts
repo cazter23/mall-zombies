@@ -29,6 +29,85 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { atmosphere } from '../config/environment.ts';
 import { look } from '../config/look.ts';
 
+export type PostProcessingQuality = 'high' | 'low' | 'off';
+
+export interface PostProcessingGrade {
+  exposure?: number;
+  tint: readonly [number, number, number];
+  saturation: number;
+  contrast: number;
+  vignette?: number;
+}
+
+export interface PostProcessingViewmodel {
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+}
+
+export interface PostProcessingOptions {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  viewmodel: PostProcessingViewmodel;
+}
+
+export interface PostProcessingRenderOptions {
+  showViewmodel?: boolean;
+  speedAmount?: number;
+  grade?: PostProcessingGrade | null;
+}
+
+export interface PassView<U extends Record<string, THREE.IUniform>> {
+  enabled: boolean;
+  uniforms: U;
+}
+
+export interface PostProcessingPipeline {
+  composer: EffectComposer;
+  sceneTarget: THREE.WebGLRenderTarget;
+  bloomPass: UnrealBloomPass;
+  finalPass: ShaderPass;
+  lensPass: PassView<{
+    aberration: THREE.IUniform<number>;
+    vignetteStrength: THREE.IUniform<number>;
+    vignetteSoftness: THREE.IUniform<number>;
+  }>;
+  gradePass: PassView<{
+    tint: THREE.IUniform<THREE.Vector3>;
+    saturation: THREE.IUniform<number>;
+    contrast: THREE.IUniform<number>;
+  }>;
+  vhsPass: PassView<{
+    time: THREE.IUniform<number>;
+    strength: THREE.IUniform<number>;
+    resolution: THREE.IUniform<THREE.Vector2>;
+    scanlines: THREE.IUniform<number>;
+    bleed: THREE.IUniform<number>;
+    wobble: THREE.IUniform<number>;
+    grain: THREE.IUniform<number>;
+    desaturate: THREE.IUniform<number>;
+    band: THREE.IUniform<THREE.Vector4>;
+  }>;
+  setQuality(next: PostProcessingQuality): void;
+  readonly quality: PostProcessingQuality;
+  readonly usesComposer: boolean;
+  readonly worldTarget: THREE.WebGLRenderTarget | null;
+  render(options?: PostProcessingRenderOptions): void;
+  dispose(): void;
+}
+
+interface PostProcessingConfig {
+  exposure: number;
+  bloomStrength: number;
+  bloomRadius: number;
+  bloomThreshold: number;
+  aberrationBase: number;
+  aberrationSprintBoost: number;
+  vignetteStrength: number;
+  vignetteSoftness: number;
+  msaaSamples?: number;
+}
+
 // Fused final post-processing shader: combines Zone Grade + VHS filter + Cinema Lens (edge chromatic aberration &
 // vignette) + ACES Filmic Tone Mapping + Linear-to-sRGB transfer into a single full-screen pass. Inactive stages
 // skip cleanly via uniform flags so nothing recompiles when crossing zones, sprinting, or toggling settings.
@@ -206,12 +285,12 @@ const FinalPostShader = {
 };
 
 /** How strong the VHS filter is for a setting value ('off' | 'subtle' | 'full'). */
-export function vhsStrength(mode = look.runtime.vhs) {
-  return look.vhs.strength[mode] ?? 0;
+export function vhsStrength(mode: string = look.runtime.vhs): number {
+  return (look.vhs.strength as Record<string, number | undefined>)[mode] ?? 0;
 }
 
-export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
-  const cfg = atmosphere.postProcessing ?? {
+export function createPostProcessing({ renderer, scene, camera, viewmodel }: PostProcessingOptions): PostProcessingPipeline {
+  const cfg: PostProcessingConfig = atmosphere.postProcessing ?? {
     exposure: 1.06,
     bloomStrength: 0.25,
     bloomRadius: 0.35,
@@ -266,10 +345,10 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
   });
   const resolveQuad = new FullScreenQuad(resolveMaterial);
 
-  let quality = 'high';
+  let quality: PostProcessingQuality = 'high';
 
   const worldPass = new RenderPass(scene, camera);
-  worldPass.render = (r, writeBuffer, readBuffer) => {
+  worldPass.render = (r: THREE.WebGLRenderer, _writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) => {
     const oldAutoClear = r.autoClear;
     r.autoClear = false;
     const useMsaa = quality === 'high' && sceneTarget.samples > 0 && !worldPass.renderToScreen;
@@ -302,7 +381,7 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
   // blooming that sprite turns a local burst into a full-screen white flash.
   const viewmodelPass = new RenderPass(viewmodel.scene, viewmodel.camera);
   viewmodelPass.clear = false;
-  viewmodelPass.render = (r, writeBuffer, readBuffer) => {
+  viewmodelPass.render = (r: THREE.WebGLRenderer, _writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) => {
     const oldAutoClear = r.autoClear;
     r.autoClear = false;
     r.setRenderTarget(viewmodelPass.renderToScreen ? null : readBuffer);
@@ -313,7 +392,27 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
   composer.addPass(viewmodelPass);
 
   const finalPass = new ShaderPass(FinalPostShader);
-  const fu = finalPass.uniforms;
+  const fu = finalPass.uniforms as {
+    uExposure: THREE.IUniform<number>;
+    uGradeEnabled: THREE.IUniform<number>;
+    uTint: THREE.IUniform<THREE.Vector3>;
+    uSaturation: THREE.IUniform<number>;
+    uContrast: THREE.IUniform<number>;
+    uVhsEnabled: THREE.IUniform<number>;
+    uVhsTime: THREE.IUniform<number>;
+    uVhsStrength: THREE.IUniform<number>;
+    uResolution: THREE.IUniform<THREE.Vector2>;
+    uVhsScanlines: THREE.IUniform<number>;
+    uVhsBleed: THREE.IUniform<number>;
+    uVhsWobble: THREE.IUniform<number>;
+    uVhsGrain: THREE.IUniform<number>;
+    uVhsDesaturate: THREE.IUniform<number>;
+    uVhsBand: THREE.IUniform<THREE.Vector4>;
+    uLensEnabled: THREE.IUniform<number>;
+    uAberration: THREE.IUniform<number>;
+    uVignetteStrength: THREE.IUniform<number>;
+    uVignetteSoftness: THREE.IUniform<number>;
+  };
   fu.uAberration.value = cfg.aberrationBase;
   fu.uVignetteStrength.value = cfg.vignetteStrength;
   fu.uVignetteSoftness.value = cfg.vignetteSoftness;
@@ -323,12 +422,12 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
   // vhsPass / lensPass keep working without paying extra full-screen passes.
   const gradePass = {
     get enabled() { return fu.uGradeEnabled.value > 0.5; },
-    set enabled(v) { fu.uGradeEnabled.value = v ? 1 : 0; },
+    set enabled(v: boolean) { fu.uGradeEnabled.value = v ? 1 : 0; },
     uniforms: { tint: fu.uTint, saturation: fu.uSaturation, contrast: fu.uContrast },
   };
   const vhsPass = {
     get enabled() { return fu.uVhsEnabled.value > 0.5; },
-    set enabled(v) { fu.uVhsEnabled.value = v ? 1 : 0; },
+    set enabled(v: boolean) { fu.uVhsEnabled.value = v ? 1 : 0; },
     uniforms: {
       time: fu.uVhsTime,
       strength: fu.uVhsStrength,
@@ -343,7 +442,7 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
   };
   const lensPass = {
     get enabled() { return fu.uLensEnabled.value > 0.5; },
-    set enabled(v) { fu.uLensEnabled.value = v ? 1 : 0; },
+    set enabled(v: boolean) { fu.uLensEnabled.value = v ? 1 : 0; },
     uniforms: {
       aberration: fu.uAberration,
       vignetteStrength: fu.uVignetteStrength,
@@ -358,7 +457,7 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
   composer.addPass(fxaaPass);
 
   // High / low / off (see the header). Switching only flips flags and sceneTarget's MSAA sample count, so it is safe mid-run.
-  function setQuality(next) {
+  function setQuality(next: PostProcessingQuality): void {
     if (!['high', 'low', 'off'].includes(next)) throw new Error(`postProcessing: unknown quality "${next}"`);
     if (next === quality) return;
     quality = next;
@@ -372,7 +471,7 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
     }
   }
 
-  function syncSize() {
+  function syncSize(): void {
     const width = Math.max(1, window.innerWidth);
     const height = Math.max(1, window.innerHeight);
     const dpr = renderer.getPixelRatio();
@@ -410,8 +509,8 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
     },
     gradePass,
     vhsPass,
-    /** grade: { exposure, tint, saturation, contrast } (fx/zoneGrading.js), or null for none. */
-    render({ showViewmodel = true, speedAmount = 0, grade = null } = {}) {
+    /** grade: { exposure, tint, saturation, contrast } (fx/zoneGrading.ts), or null for none. */
+    render({ showViewmodel = true, speedAmount = 0, grade = null }: PostProcessingRenderOptions = {}) {
       renderer.toneMappingExposure = cfg.exposure * (grade?.exposure ?? 1);
       const vhs = vhsStrength();
       if (quality === 'off' && vhs === 0) {

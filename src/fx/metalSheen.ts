@@ -2,9 +2,9 @@
 // METAL SHEEN: something for metal to reflect.
 // A PBR metal gets almost all of its colour from reflections, and the mall has no environment map, so steel, chrome and
 // brass (escalators, rails, shutter tracks, shelving) rendered nearly black. Lighting the whole scene with an environment
-// lifts every wall too, so instead a tiny gradient (ceiling above, horizon, floor below: config/look.js metalSheen) is
+// lifts every wall too, so instead a tiny gradient (ceiling above, horizon, floor below: config/look.ts metalSheen) is
 // baked ONCE and handed to metal materials only. No draw calls, no per-frame work; a 64 x 32 bake at load.
-// Browser side only (it needs the renderer): main.js calls it after static batching, so the merged materials get it too.
+// Browser side only (it needs the renderer): main.ts calls it after static batching, so the merged materials get it too.
 //
 //   const env = sheenEnvironment(renderer, look.metalSheen)
 //   applyMetalSheen(map.group, env, look.metalSheen)   -> how many materials got it
@@ -12,8 +12,23 @@
 
 import * as THREE from 'three';
 
+export interface SheenEnvironmentConfig {
+  ceiling: THREE.ColorRepresentation;
+  horizon: THREE.ColorRepresentation;
+  floor: THREE.ColorRepresentation;
+  size: number;
+}
+
+export interface MetalSheenConfig {
+  minMetalness: number;
+  intensity: number;
+}
+
 /** The gradient as a prefiltered environment texture (PMREM). `size` = the gradient's width in pixels (height = size / 2). */
-export function sheenEnvironment(renderer, { ceiling, horizon, floor, size }) {
+export function sheenEnvironment(
+  renderer: THREE.WebGLRenderer,
+  { ceiling, horizon, floor, size }: SheenEnvironmentConfig,
+): THREE.Texture {
   const width = size, height = size / 2;
   const data = new Uint8Array(width * height * 4);
   const low = new THREE.Color(floor), mid = new THREE.Color(horizon), high = new THREE.Color(ceiling), c = new THREE.Color();
@@ -39,19 +54,25 @@ export function sheenEnvironment(renderer, { ceiling, horizon, floor, size }) {
 }
 
 /** Every standard material under `root` metallic enough to need a reflection and without one already (each once). */
-export function metalMaterials(root, minMetalness) {
-  const found = new Set();
+export function metalMaterials(root: THREE.Object3D, minMetalness: number): THREE.MeshStandardMaterial[] {
+  const found = new Set<THREE.MeshStandardMaterial>();
   root.traverse((o) => {
-    if (!o.isMesh) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (m?.isMeshStandardMaterial && m.metalness >= minMetalness && !m.envMap) found.add(m);
+    if (!(o as THREE.Mesh).isMesh) return;
+    const mesh = o as THREE.Mesh;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const std = m as THREE.MeshStandardMaterial | null | undefined;
+      if (std?.isMeshStandardMaterial && std.metalness >= minMetalness && !std.envMap) found.add(std);
     }
   });
   return [...found];
 }
 
 /** Hands `envMap` to every metal material under `root`. Returns the materials updated (for dynamic attenuation). */
-export function applyMetalSheenTracked(root, envMap, { minMetalness, intensity }) {
+export function applyMetalSheenTracked(
+  root: THREE.Object3D,
+  envMap: THREE.Texture,
+  { minMetalness, intensity }: MetalSheenConfig,
+): THREE.MeshStandardMaterial[] {
   const materials = metalMaterials(root, minMetalness);
   for (const m of materials) {
     m.envMap = envMap;
@@ -62,12 +83,16 @@ export function applyMetalSheenTracked(root, envMap, { minMetalness, intensity }
 }
 
 /** Hands `envMap` to every metal material under `root`. Returns how many. */
-export function applyMetalSheen(root, envMap, cfg) {
+export function applyMetalSheen(root: THREE.Object3D, envMap: THREE.Texture, cfg: MetalSheenConfig): number {
   return applyMetalSheenTracked(root, envMap, cfg).length;
 }
 
 /** Scales every tracked metal material's envMapIntensity relative to `baseIntensity`. */
-export function scaleMetalSheen(materials, baseIntensity, scale) {
+export function scaleMetalSheen(
+  materials: readonly THREE.MeshStandardMaterial[],
+  baseIntensity: number,
+  scale: number,
+): void {
   const next = baseIntensity * scale;
   for (const m of materials) m.envMapIntensity = next;
 }

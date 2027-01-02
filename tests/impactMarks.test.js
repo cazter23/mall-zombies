@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { createImpactMarks } from '../src/fx/impactMarks.js';
+import { createImpactMarks } from '../src/fx/impactMarks.ts';
 import { impacts } from '../src/config/impacts.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
 import { seededRandom } from '../src/world/textures.ts';
 import { buildMall } from '../src/maps/mall/mall.js';
 import { batchStatic } from '../src/world/staticBatch.ts';
-import { canGrid, buildTriangleGrid, gridRaycast } from '../src/fx/triangleGrid.js';
+import { canGrid, buildTriangleGrid, gridRaycast } from '../src/fx/triangleGrid.ts';
 
 function fixture() {
   const scene = new THREE.Scene(), map = new THREE.Group(); scene.add(map);

@@ -6,7 +6,7 @@ import { look } from '../config/look.ts';
 import { weapons } from '../config/weapons.ts';
 import type { WeaponDefinition } from '../weapons/gunStats.ts';
 import { buildWeaponDisplay } from '../weapons/models/index.js';
-import { sheenEnvironment, applyMetalSheen } from '../fx/metalSheen.js';
+import { sheenEnvironment, applyMetalSheen } from '../fx/metalSheen.ts';
 import { drawPatternSample } from '../weapons/models/skinPattern.js';
 import { resolveGunColors } from '../weapons/skinPalette.js';
 import { getDefaultStorage } from '../core/storage.ts';
@@ -152,7 +152,7 @@ export function createLockerPreview(
   renderer.domElement.setAttribute('aria-label', cfg.previewLabel);
   host.append(renderer.domElement);
   const envMap: THREE.Texture | null = renderer.isWebGLRenderer
-    ? (sheenEnvironment(renderer, look.metalSheen) as THREE.Texture)
+    ? sheenEnvironment(renderer as unknown as THREE.WebGLRenderer, look.metalSheen)
     : null;
   let model: THREE.Group | null = null;
   let width = 0, height = 0;

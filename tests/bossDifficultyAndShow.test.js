@@ -6,9 +6,9 @@ import { bossRush } from '../src/config/bossRush.ts';
 import { bossComfort, bossTypes } from '../src/config/bosses.ts';
 import { bossTrackId, selectScoreTrack } from '../src/audio/scoreSelect.ts';
 import { createAnnouncements } from '../src/ui/announcements.ts';
-import { createBossRushShow } from '../src/fx/bossRushShow.js';
+import { createBossRushShow } from '../src/fx/bossRushShow.ts';
 import { wireRunIntro } from '../src/game/runIntro.ts';
-import { createZoneGrading } from '../src/fx/zoneGrading.js';
+import { createZoneGrading } from '../src/fx/zoneGrading.ts';
 import { look } from '../src/config/look.ts';
 import { rimShared, setRimBoost } from '../src/zombies/zombieRim.js';
 

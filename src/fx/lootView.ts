@@ -8,8 +8,27 @@
 import * as THREE from 'three';
 import { zombieTypes } from '../config/zombies.ts';
 
-export function createLootView(scene, zombies) {
-  const look = zombieTypes.shoplifter.lootMarker;
+export interface LootZombieLike {
+  loot?: number;
+  isAlive: boolean;
+  removed?: boolean;
+  position: THREE.Vector3;
+  type: { height?: number };
+}
+
+export interface LootSource {
+  zombies: readonly LootZombieLike[];
+}
+
+export interface LootView {
+  group: THREE.Group;
+  update(dt: number): void;
+  clear(): void;
+  dispose(): void;
+}
+
+export function createLootView(scene: THREE.Scene, zombies: LootSource): LootView {
+  const look = zombieTypes.shoplifter.lootMarker!;
   const face = new THREE.MeshBasicMaterial({ color: look.color });
   const rim = new THREE.MeshBasicMaterial({ color: look.rimColor });
   const coin = new THREE.CylinderGeometry(look.radius, look.radius, look.thickness, 18).rotateX(Math.PI / 2);
@@ -17,9 +36,9 @@ export function createLootView(scene, zombies) {
   const group = new THREE.Group();
   group.name = 'lootMarkers';
   scene.add(group);
-  const pool = [];
+  const pool: THREE.Group[] = [];
 
-  function make() {
+  function make(): THREE.Group {
     const root = new THREE.Group();
     root.add(new THREE.Mesh(coin, face), new THREE.Mesh(edge, rim));
     root.visible = false;
@@ -30,9 +49,9 @@ export function createLootView(scene, zombies) {
   let clock = 0;
   return {
     group,
-    update(dt) {
+    update(dt: number) {
       clock += dt;
-      const thieves = zombies.zombies.filter((z) => z.loot > 0 && z.isAlive && !z.removed);
+      const thieves = zombies.zombies.filter((z) => (z.loot ?? 0) > 0 && z.isAlive && !z.removed);
       while (pool.length < thieves.length) pool.push(make());
       for (let i = 0; i < pool.length; i++) {
         const mesh = pool[i];

@@ -8,7 +8,7 @@ import { createFlashSales, saleEligibility, doorbusterCandidates, nearOpenSpawnP
 import { attachmentFits } from '../src/weapons/upgrades.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createPricing } from '../src/game/pricing.ts';
-import { createSaleTagView } from '../src/fx/saleTagView.js';
+import { createSaleTagView } from '../src/fx/saleTagView.ts';
 import { economy, maxAliveForRound } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { headlessGame } from './helpers/headlessGame.js';

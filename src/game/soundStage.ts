@@ -26,7 +26,7 @@ import type {
   SpatialAudioProfileConfig,
   SpatialAudioSurfaceConfig,
 } from '../config/spatialAudio.ts';
-import { gradeZoneAt } from '../fx/zoneGrading.js';
+import { gradeZoneAt } from '../fx/zoneGrading.ts';
 import { toListener, distanceGain, occlusionOf, worseLevel, segmentHitsBox } from '../audio/spatial.ts';
 
 /** A point in world or listener space. */

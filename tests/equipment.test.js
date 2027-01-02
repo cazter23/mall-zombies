@@ -15,7 +15,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { zombieHealthForRound } from '../src/config/economy.ts';
 import { equipmentPower, blastFalloff } from '../src/game/equipment/equipmentDamage.ts';
 import { pointsForHit } from '../src/game/wallet.ts';
-import { createThrowableView } from '../src/fx/throwableView.js';
+import { createThrowableView } from '../src/fx/throwableView.ts';
 import { Input } from '../src/core/input.ts';
 
 const soda = kiosk.products.sodaBomb;

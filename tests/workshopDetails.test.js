@@ -6,8 +6,8 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { feel } from '../src/config/feel.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
-import { areaAt } from '../src/fx/roomCulling.js';
-import { collectPointLights } from '../src/fx/lightPool.js';
+import { areaAt } from '../src/fx/roomCulling.ts';
+import { collectPointLights } from '../src/fx/lightPool.ts';
 import { batchStatic } from '../src/world/staticBatch.ts';
 
 const Y = LAYOUT.hallway.height + .3;

@@ -1,5 +1,5 @@
 // =============================================================================
-// BEACONS (config/look.js beacons): a soft column of light rising from something you should go and get (a power-up, a
+// BEACONS (config/look.ts beacons): a soft column of light rising from something you should go and get (a power-up, a
 // Closing Time key, Kiosk Kevin's open cart), and a ring pulsing out across the floor under it, so it reads over a crowd
 // and across a bright room. Additive and unlit, so it glows in the dark late rounds too. Two draw calls (one without the
 // ring); geometry is shared by every beacon and materials by colour (flagged userData.shared: a beacon's dispose() frees
@@ -13,8 +13,32 @@
 import * as THREE from 'three';
 import { look } from '../config/look.ts';
 
-let shared = null;
-function sharedParts() {
+interface BeaconMaterials {
+  column: THREE.MeshBasicMaterial;
+  ring: THREE.MeshBasicMaterial;
+}
+
+interface SharedBeaconParts {
+  ramp: THREE.DataTexture;
+  column: THREE.CylinderGeometry;
+  ring: THREE.RingGeometry;
+  materials: Map<number, BeaconMaterials>;
+}
+
+export interface BeaconOptions {
+  color?: number;
+  ring?: boolean;
+  base?: number;
+}
+
+export interface Beacon {
+  root: THREE.Group;
+  update(time: number): void;
+  dispose(): void;
+}
+
+let shared: SharedBeaconParts | null = null;
+function sharedParts(): SharedBeaconParts {
   if (shared) return shared;
   const { height, radius, ringRadius } = look.beacons;
   // Bright at the foot, gone at the top: a 1 x 32 alpha ramp (a DataTexture, so no canvas is needed).
@@ -36,21 +60,26 @@ function sharedParts() {
   return shared;
 }
 
-function materialsFor(color) {
+function materialsFor(color: number): BeaconMaterials {
   const parts = sharedParts();
-  if (!parts.materials.has(color)) {
-    const common = { color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
-    parts.materials.set(color, {
+  let mats = parts.materials.get(color);
+  if (!mats) {
+    const common = {
+      color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    };
+    mats = {
       column: new THREE.MeshBasicMaterial({ ...common, map: parts.ramp, side: THREE.DoubleSide, opacity: look.beacons.opacity }),
       ring: new THREE.MeshBasicMaterial({ ...common, opacity: look.beacons.ringOpacity }),
-    });
-    for (const m of Object.values(parts.materials.get(color))) m.userData.shared = true;
+    };
+    mats.column.userData.shared = true;
+    mats.ring.userData.shared = true;
+    parts.materials.set(color, mats);
   }
-  return parts.materials.get(color);
+  return mats;
 }
 
-export function createBeacon({ color, ring = true, base = 0 } = {}) {
+export function createBeacon({ color = 0xffffff, ring = true, base = 0 }: BeaconOptions = {}): Beacon {
   const parts = sharedParts();
   const mats = materialsFor(color);
   const root = new THREE.Group();
@@ -59,7 +88,7 @@ export function createBeacon({ color, ring = true, base = 0 } = {}) {
   column.position.y = base;
   column.renderOrder = 2; // (after the opaque world, so the additive glow layers on top)
   root.add(column);
-  let pulse = null;
+  let pulse: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | null = null;
   if (ring) {
     pulse = new THREE.Mesh(parts.ring, mats.ring.clone()); // (its own copy: each ring fades on its own beat)
     pulse.material.userData.shared = false;
@@ -69,7 +98,7 @@ export function createBeacon({ color, ring = true, base = 0 } = {}) {
   }
   return {
     root,
-    update(time) {
+    update(time: number) {
       if (!pulse) return;
       const t = (time / look.beacons.pulseSeconds) % 1;
       const s = 0.7 + t * 0.9;

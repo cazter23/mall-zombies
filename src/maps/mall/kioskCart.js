@@ -20,7 +20,7 @@ import { cartArtwork, cartPrint, paintShutter, paintShutterSlats } from './kiosk
 import { kiosk, productOf } from '../../config/kiosk.ts';
 import { economy } from '../../config/economy.ts';
 import { look } from '../../config/look.ts';
-import { createBeacon } from '../../fx/beacon.js';
+import { createBeacon } from '../../fx/beacon.ts';
 import { drawType } from '../../world/typeKit.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
 import { buildProductDisplay } from '../../world/kioskProducts.ts';

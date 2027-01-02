@@ -7,7 +7,7 @@ import { createMapKit } from '../src/world/mapKit.ts';
 import { createLookKit } from '../src/maps/mall/lookKit.js';
 import { buildPromenadeDetails } from '../src/maps/mall/promenadeDetails.js';
 import { batchStatic } from '../src/world/staticBatch.ts';
-import { areaAt, visibleAreas } from '../src/fx/roomCulling.js';
+import { areaAt, visibleAreas } from '../src/fx/roomCulling.ts';
 import { headlessGame } from './helpers/headlessGame.js';
 
 const Y = LAYOUT.hallway.height + .3;

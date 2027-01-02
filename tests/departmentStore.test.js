@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { economy } from '../src/config/economy.ts';
-import { createRoomCulling } from '../src/fx/roomCulling.js';
-import { gradeZoneAt } from '../src/fx/zoneGrading.js';
+import { createRoomCulling } from '../src/fx/roomCulling.ts';
+import { gradeZoneAt } from '../src/fx/zoneGrading.ts';
 import { feel } from '../src/config/feel.ts';
 
 const DS = LAYOUT.departmentStore;

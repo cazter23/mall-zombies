@@ -5,10 +5,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../world/textures.ts';
 import { drawType } from '../world/typeKit.ts';
 
-export function buildImpactModel(kind, variant) {
+export interface ImpactModel {
+  geometry: THREE.BufferGeometry;
+  material: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
+}
+
+export function buildImpactModel(kind: string, variant: number): ImpactModel {
   if (kind === 'sticker') {
     const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 160;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, 256, 160);
     // Drop shadow & scuffed adhesive backing
     ctx.fillStyle = 'rgba(20, 18, 22, 0.55)'; ctx.fillRect(14, 18, 232, 130);
@@ -34,30 +39,44 @@ export function buildImpactModel(kind, variant) {
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
     return {
       geometry: new THREE.PlaneGeometry(0.12, 0.075),
-      material: new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      material: new THREE.MeshBasicMaterial({
+        map: texture, transparent: true, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      }),
     };
   }
-  const parts = [];
-  function part(geometry, color, x, y, z, rotation = [0, 0, 0]) {
+  const parts: THREE.BufferGeometry[] = [];
+  function part(
+    geometry: THREE.BufferGeometry,
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    rotation: readonly [number, number, number] = [0, 0, 0],
+  ): void {
     // Some Three.js primitives are indexed and some aren't; use non-indexed geometry throughout.
     if (geometry.index) { const source = geometry; geometry = source.toNonIndexed(); source.dispose(); }
-    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)), new THREE.Vector3(1, 1, 1));
+    const matrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0], rotation[1], rotation[2])),
+      new THREE.Vector3(1, 1, 1),
+    );
     geometry.applyMatrix4(matrix);
     const colors = new Float32Array(geometry.attributes.position.count * 3), c = new THREE.Color(color);
     for (let i = 0; i < colors.length; i += 3) { colors[i] = c.r; colors[i + 1] = c.g; colors[i + 2] = c.b; }
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3)); parts.push(geometry);
   }
-  const box = (w, h, d, color, x, y, z, rotation) => part(new THREE.BoxGeometry(w, h, d), color, x, y, z, rotation);
-  const pin = (radius, length, color, x, y, z) => part(new THREE.CylinderGeometry(radius, radius, length, 6), color, x, y, z, [Math.PI / 2, 0, 0]);
-  const hole = (x, y, radius) => {
+  const box = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, rotation?: readonly [number, number, number]): void =>
+    part(new THREE.BoxGeometry(w, h, d), color, x, y, z, rotation);
+  const pin = (radius: number, length: number, color: number, x: number, y: number, z: number): void =>
+    part(new THREE.CylinderGeometry(radius, radius, length, 6), color, x, y, z, [Math.PI / 2, 0, 0]);
+  const hole = (x: number, y: number, radius: number): void => {
     part(new THREE.CircleGeometry(radius * 1.38, 8), 0x6e675f, x, y, 0.0006);
     part(new THREE.CircleGeometry(radius, 8), 0x262320, x, y, 0.0012);
   };
   if (kind === 'staple') {
     for (const x of [-0.015, 0.015]) { hole(x, 0, 0.005); pin(0.0026, 0.013, 0xbecad2, x, 0, 0.0065); }
-    const tilt = [0, variant ? 0.12 : 0, variant ? 0.08 : 0];
+    const tilt = [0, variant ? 0.12 : 0, variant ? 0.08 : 0] as const;
     box(0.036, 0.0055, 0.005, 0xd4dde4, 0, 0, 0.0135, tilt);
     box(0.034, 0.0022, 0.002, 0xf2f7fa, 0, 0.0015, 0.016, tilt);
   } else if (kind === 'rivet') {
@@ -100,7 +119,7 @@ export function buildImpactModel(kind, variant) {
       -0.016 + Math.sin(i * 1.35) * 0.011, -0.042 + i * 0.014, 0.006, [0, 0, Math.cos(i * 1.35) * 0.55]);
   } else if (kind === 'returnStamp') {
     // A red rubber-stamp box (RETURNED), a little crooked, with a strip of brown packing tape across a corner.
-    const tilt = [0, 0, (variant ? 0.14 : -0.1)];
+    const tilt = [0, 0, (variant ? 0.14 : -0.1)] as const;
     const red = 0xd23a3a;
     for (const y of [-0.014, 0.014]) box(0.068, 0.004, 0.0012, red, 0, y, 0.0012, tilt);
     for (const x of [-0.034, 0.034]) box(0.004, 0.032, 0.0012, red, x, 0, 0.0012, tilt);
@@ -113,13 +132,18 @@ export function buildImpactModel(kind, variant) {
     for (let i = 0; i < 5; i++) box(0.0018, 0.03, 0.001, 0x3a342e, 0, 0, 0.0016, [0, 0, i * 1.26 + variant * 0.5]);
   } else if (kind === 'bogoTag') {
     // BOGO: a small white two-for-one label stuck on crooked, a red band across its top and two yellow dots (BUY 1, GET 1), as boxes.
-    const tilt = [0, 0, (variant - 1) * 0.35];
+    const tilt = [0, 0, (variant - 1) * 0.35] as const;
     box(0.046, 0.03, 0.0012, 0x3a3238, 0.002, -0.002, 0.0008, tilt); // its shadow
     box(0.044, 0.028, 0.0012, 0xfff6e0, 0, 0, 0.0016, tilt);
     box(0.044, 0.008, 0.0012, 0xe8344e, 0, 0.01, 0.0022, tilt);
     for (const x of [-0.009, 0.009]) box(0.008, 0.008, 0.0012, 0xffd23f, x, -0.004, 0.0022, tilt);
   } else throw new Error(`Unknown impact signature: ${kind}`);
   const geometry = mergeGeometries(parts); parts.forEach((g) => g.dispose());
-  return { geometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.22,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) };
+  return {
+    geometry,
+    material: new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.45, metalness: 0.22,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }),
+  };
 }

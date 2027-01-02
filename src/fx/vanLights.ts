@@ -20,8 +20,43 @@ import * as THREE from 'three';
 import { parkingLot } from '../config/parkingLot.ts';
 import { closingTime } from '../config/closingTime.ts';
 
+interface Disposable {
+  dispose(): void;
+}
+
+interface LensSpec {
+  color: number;
+  size: readonly number[];
+  x: number;
+  y: number;
+}
+
+export interface VanLightsSoundLike {
+  play(name: string, options?: { volume?: number }): void;
+}
+
+export interface VanLightsOptions {
+  scene: THREE.Scene;
+  sound?: VanLightsSoundLike | null;
+  doc?: Document | null;
+}
+
+export interface VanLightsUpdateOptions {
+  ready?: boolean;
+  won?: boolean;
+  listener?: { x: number; y: number; z: number } | null;
+}
+
+export interface VanLights {
+  root: THREE.Group;
+  update(dt: number, options?: VanLightsUpdateOptions): void;
+  readonly starting: boolean;
+  start(receipt: (() => void) | null): void;
+  dispose(): void;
+}
+
 // A 1 x n (or n x n) alpha ramp: bright where v = 1 (at the lamp), clear where v = 0; `across` adds a soft edge on u.
-function ramp(n, across = false) {
+function ramp(n: number, across = false): THREE.DataTexture {
   const width = across ? n : 1;
   const data = new Uint8Array(width * n * 4);
   for (let row = 0; row < n; row++) {
@@ -37,12 +72,11 @@ function ramp(n, across = false) {
   return texture;
 }
 
-/** @param {{ scene: unknown; sound?: unknown; doc?: Document | null }} options */
-export function createVanLights({ scene, sound = null, doc = globalThis.document ?? null }) {
+export function createVanLights({ scene, sound = null, doc = globalThis.document ?? null }: VanLightsOptions): VanLights {
   const cfg = closingTime.vanShow;
-  const van = parkingLot.vehicles.find(({ id }) => id === 'abandoned');
-  const owned = [];
-  const keep = (thing) => (owned.push(thing), thing);
+  const van = parkingLot.vehicles.find(({ id }) => id === 'abandoned')!;
+  const owned: Disposable[] = [];
+  const keep = <T extends Disposable>(thing: T): T => (owned.push(thing), thing);
 
   const root = new THREE.Group();
   root.name = 'vanLights';
@@ -53,11 +87,11 @@ export function createVanLights({ scene, sound = null, doc = globalThis.document
 
   const plane = keep(new THREE.PlaneGeometry(1, 1));
   const front = van.length / 2 + cfg.proud;
-  function lenses(spec, faces) {
+  function lenses(spec: LensSpec, faces: number): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] {
     return [-1, 1].map((side) => {
       const material = keep(new THREE.MeshBasicMaterial({ color: spec.color, toneMapped: false }));
       const mesh = new THREE.Mesh(plane, material);
-      mesh.scale.set(...spec.size, 1);
+      mesh.scale.set(spec.size[0], spec.size[1], 1);
       mesh.position.set(side * spec.x * van.width, spec.y, faces * front);
       if (faces < 0) mesh.rotation.y = Math.PI;
       mesh.userData.side = side;
@@ -70,7 +104,7 @@ export function createVanLights({ scene, sound = null, doc = globalThis.document
   const hazards = [...lenses(cfg.hazards, 1), ...lenses(cfg.hazards, -1)];
 
   // Beams: open cones from each headlight, additive and fading with distance. The pool: the light on the asphalt ahead.
-  const glow = (alphaMap, opacity) => keep(new THREE.MeshBasicMaterial({
+  const glow = (alphaMap: THREE.Texture, opacity: number): THREE.MeshBasicMaterial => keep(new THREE.MeshBasicMaterial({
     color: cfg.headlights.color, alphaMap, transparent: true, opacity, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
   }));
@@ -91,33 +125,36 @@ export function createVanLights({ scene, sound = null, doc = globalThis.document
   root.add(pool);
 
   // The fade to the receipt (a plain DOM layer; none in tests).
-  let fade = null;
-  function fadeTo(opacity, seconds) {
+  let fade: HTMLDivElement | null = null;
+  function fadeTo(opacity: number, seconds: number): void {
     if (!doc) return;
     if (!fade) {
       fade = doc.createElement('div');
       fade.className = 'van-fade';
-      Object.assign(fade.style, { position: 'fixed', inset: '0', background: cfg.fade.color, opacity: '0',
-        pointerEvents: 'none', zIndex: String(cfg.fade.zIndex) });
+      Object.assign(fade.style, {
+        position: 'fixed', inset: '0', background: cfg.fade.color, opacity: '0',
+        pointerEvents: 'none', zIndex: String(cfg.fade.zIndex),
+      });
       doc.body.append(fade);
     }
     fade.style.transition = `opacity ${seconds}s ease-in-out`;
     fade.style.opacity = String(opacity);
   }
 
-  let clock = 0, starting = -1, onReceipt = null, hazardOn = false;
+  let clock = 0, starting = -1, onReceipt: (() => void) | null = null, hazardOn = false;
   const colour = new THREE.Color();
   const toListener = new THREE.Vector3();
-  const show = (list, on, brightness = 1, color = null) => list.forEach((mesh) => {
+  const show = (
+    list: readonly THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[],
+    on: boolean,
+    brightness = 1,
+    color: number | null = null,
+  ): void => list.forEach((mesh) => {
     mesh.visible = on;
     if (color !== null) mesh.material.color.copy(colour.setHex(color).multiplyScalar(brightness));
   });
 
-  /**
-   * @param {number} dt
-   * @param {{ ready?: boolean; won?: boolean; listener?: { x: number; y: number; z: number } | null }} [options]
-   */
-  function update(dt, { ready = false, won = false, listener = null } = {}) {
+  function update(dt: number, { ready = false, won = false, listener = null }: VanLightsUpdateOptions = {}): void {
     clock += dt;
     if (starting >= 0) {
       const before = starting;
@@ -166,7 +203,7 @@ export function createVanLights({ scene, sound = null, doc = globalThis.document
     update,
     get starting() { return starting >= 0; },
     /** The drive-off: crank, catch, lights, fade; onReceipt() when the screen is black. */
-    start(receipt) {
+    start(receipt: (() => void) | null) {
       starting = 0;
       onReceipt = receipt;
       sound?.play(cfg.starter);

@@ -9,7 +9,7 @@ import { look } from '../src/config/look.ts';
 
 globalThis.window.innerWidth = 800;
 globalThis.window.innerHeight = 600;
-const { createPostProcessing, vhsStrength } = await import('../src/fx/postProcessing.js');
+const { createPostProcessing, vhsStrength } = await import('../src/fx/postProcessing.ts');
 
 function pipeline() {
   const calls = [];
