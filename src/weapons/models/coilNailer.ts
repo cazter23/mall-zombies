@@ -9,12 +9,38 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
+
+type Vec3 = readonly [number, number, number];
+type TimeWindow = readonly [number, number];
+
+interface CoilNailerFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+  nosePunch: number;
+  capHop?: number;
+}
+
+interface CoilNailerReloadConfig {
+  handKeys: readonly PoseKey[];
+  drumGone: TimeWindow;
+  oldDrumVisible: TimeWindow;
+  newDrumVisible: TimeWindow;
+}
+
+interface CoilNailerViewmodel {
+  fire: CoilNailerFireConfig;
+  reload: CoilNailerReloadConfig;
+}
 
 // Sculpted pneumatic receiver: bevelled outer edges with a subtle front step while keeping
 // the upper deck flat along mounts.top (x = -0.026) for build-seam stitching.
@@ -61,8 +87,8 @@ const airLineGeo = new THREE.TubeGeometry(
 );
 airLineGeo.userData.shared = true;
 
-let cachedCoilDecalTex = null;
-function getCoilDecalTexture() {
+let cachedCoilDecalTex: THREE.CanvasTexture | null = null;
+function getCoilDecalTexture(): THREE.CanvasTexture | null {
   if (cachedCoilDecalTex) return cachedCoilDecalTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -88,10 +114,10 @@ function getCoilDecalTexture() {
   return cachedCoilDecalTex;
 }
 
-function buildDrum(vm) {
+function buildDrum(vm: GunColors): THREE.Group {
   const drum = new THREE.Group();
   drum.name = 'coilDrum';
-  const mat = (color, roughness = 0.55, metalness = 0.2) =>
+  const mat = (color: number | undefined, roughness = 0.55, metalness = 0.2): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
   const drumMat = mat(vm.drumColor, 0.45, 0.18);
   const coilMat = mat(vm.coilColor, 0.3, 0.75);
@@ -139,10 +165,10 @@ function buildDrum(vm) {
   return drum;
 }
 
-function buildGun(vm) {
+function buildGun(vm: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (color) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (color: string): THREE.MeshStandardMaterial => {
     if (!materials.has(color)) {
       const isMetal = color === 'metalColor' || color === 'coilColor';
       const isSight = color === 'sightColor';
@@ -155,10 +181,10 @@ function buildGun(vm) {
         flatShading: true,
       }));
     }
-    return materials.get(color);
+    return materials.get(color)!;
   };
 
-  function box(name, size, at, color, parent = gun, geo = null) {
+  function box(name: string, size: Vec3, at: Vec3, color: string, parent: THREE.Object3D = gun, geo: THREE.BufferGeometry | null = null): THREE.Mesh {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(...size), mat(color));
     if (geo) mesh.scale.set(...size);
     mesh.name = name;
@@ -167,7 +193,7 @@ function buildGun(vm) {
     return mesh;
   }
 
-  function tube(name, radius, length, at, color, parent = gun, axis = 'z', segs = 12) {
+  function tube(name: string, radius: number, length: number, at: Vec3, color: string, parent: THREE.Object3D = gun, axis: 'x' | 'y' | 'z' = 'z', segs = 12): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, segs), mat(color));
     mesh.name = name;
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
@@ -265,7 +291,7 @@ function buildGun(vm) {
   muzzle.position.set(0, -0.002, -0.33);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { parent: nose, position: [0, 0, -0.081], radius: 0.022, size: { w: 0.044, h: 0.048 } },
     top: { position: [-0.026, 0.052, -0.12] },
     side: { position: [0.072, -0.006, -0.11] },
@@ -277,12 +303,12 @@ function buildGun(vm) {
   return { gun, muzzle, trigger, nose, pistonCap, drum, mounts };
 }
 
-export function buildCoilNailerDisplay(def) {
+export function buildCoilNailerDisplay(def: SkinColorWeaponDef): THREE.Group {
   return buildGun(resolveGunColors(def)).gun;
 }
 
-export function buildCoilNailerModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildCoilNailerModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as CoilNailerViewmodel;
   const colors = resolveGunColors(def, skinId);
   const { gun, muzzle, trigger, nose, pistonCap, drum, mounts } = buildGun(colors);
   const { leftArm } = buildPistolArms(gun, {
@@ -320,12 +346,12 @@ export function buildCoilNailerModel(def, skinId) {
         leftArm.rotation.y * reloadWeight,
         leftArm.rotation.z * reloadWeight,
       );
-      const during = ([a, b]) => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
+      const during = ([a, b]: TimeWindow): boolean => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
       drum.visible = !during(r.drumGone);
       if (reloadWeight > 0) heldDrum.position.set(-0.02, -0.058, -0.165);
       heldDrum.visible = during(r.oldDrumVisible) || during(r.newDrumVisible);
     },
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };

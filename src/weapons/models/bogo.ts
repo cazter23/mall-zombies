@@ -11,12 +11,62 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { createUpgradeVisuals } from './upgradeParts.ts';
+import type { UpgradeVisuals } from './upgradeParts.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
-const smooth = t => t * t * (3 - 2 * t);
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+type TimeWindow = readonly [number, number];
+
+interface BogoFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+  kickSeconds: number;
+  kickBack: number;
+  kickPitchDegrees: number;
+}
+
+interface BogoReloadConfig {
+  tipIn: number;
+  tipOut: number;
+  magazineDrop: TimeWindow;
+  magazineIn: TimeWindow;
+  dropMeters: number;
+  insertMeters: number;
+  slapLength: number;
+  flick: TimeWindow;
+  turns: readonly [TimeWindow, TimeWindow];
+  tipPitchDegrees: number;
+  waitDipDegrees: number;
+  flickDegrees: number;
+  slapDegrees: number;
+  rollDegrees: number;
+  tipYawDegrees: number;
+  tipInMeters: number;
+  tipUpMeters: number;
+  waitDropMeters: number;
+  slapMeters: number;
+  tipBackMeters: number;
+}
+
+interface BogoViewmodel {
+  gunYawDegrees: number;
+  gunRollDegrees: number;
+  gunSpacing: number;
+  adsGunSpacing?: number;
+  fire: BogoFireConfig;
+  reload: BogoReloadConfig;
+}
+
+interface BogoUpgradeVisuals extends UpgradeVisuals {
+  perGun: UpgradeVisuals[];
+}
 
 // Sculpted bevelled compact SMG receiver shell (flat top for bogoDeck & build seam).
 const bogoReceiverGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
@@ -58,11 +108,11 @@ const bogoTagCardGeo = buildDeformedBoxGeometry(1, 2, 2, (x, y, z) => {
 bogoTagCardGeo.userData.shared = true;
 
 /** One gun, pointing down -Z, the grip below its back end (where buildPistolArms puts the right hand). */
-function buildGun(colors) {
+function buildGun(colors: GunColors) {
   const gun = new THREE.Group();
   gun.name = 'bogoGun';
-  const materials = new Map();
-  const mat = (key) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (key: string): THREE.MeshStandardMaterial => {
     if (!materials.has(key)) {
       const metal = key === 'metalColor';
       const dark = key === 'darkColor' || key === 'gripColor';
@@ -75,9 +125,9 @@ function buildGun(colors) {
         ...(sight ? { emissive: colors[key], emissiveIntensity: 0.6 } : {}),
       }));
     }
-    return materials.get(key);
+    return materials.get(key)!;
   };
-  const box = (name, w, h, d, x, y, z, key, parent = gun, geo = null) => {
+  const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, key: string, parent: THREE.Object3D = gun, geo: THREE.BufferGeometry | null = null): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), mat(key));
     if (geo) mesh.scale.set(w, h, d);
     mesh.name = name;
@@ -85,7 +135,7 @@ function buildGun(colors) {
     parent.add(mesh);
     return mesh;
   };
-  const cylinder = (name, radius, length, x, y, z, key, axis = 'z', parent = gun, sides = 12, radiusFront = radius) => {
+  const cylinder = (name: string, radius: number, length: number, x: number, y: number, z: number, key: string, axis: 'x' | 'y' | 'z' = 'z', parent: THREE.Object3D = gun, sides = 12, radiusFront = radius): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radiusFront, length, sides), mat(key));
     mesh.name = name;
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
@@ -155,7 +205,7 @@ function buildGun(colors) {
   muzzle.position.set(0, 0.004, -0.266);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, 0.004, -0.264], radius: 0.02, size: { w: 0.04, h: 0.04 } },
     top: { position: [0, 0.048, -0.09] },
     side: { position: [0.03, -0.004, -0.12] },
@@ -167,7 +217,7 @@ function buildGun(colors) {
 }
 
 /** The pair for the claw machine's chute: side by side, no hands. */
-export function buildBogoDisplay(def) {
+export function buildBogoDisplay(def: SkinColorWeaponDef): THREE.Group {
   const colors = resolveGunColors(def);
   const pair = new THREE.Group();
   const right = buildGun(colors);
@@ -182,14 +232,14 @@ export function buildBogoDisplay(def) {
   return pair;
 }
 
-export function buildBogoModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildBogoModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as BogoViewmodel;
   const colors = resolveGunColors(def, skinId);
   const root = new THREE.Group();
   root.name = 'bogoPair';
 
   // One side: pivot (placed and turned in) > kick (its own recoil and the reload roll) > the gun with its hand.
-  const makeSide = (parent) => {
+  const makeSide = (parent: THREE.Object3D) => {
     const built = buildGun(colors);
     const { leftArm } = buildPistolArms(built.gun);
     built.gun.remove(leftArm); // one hand per gun: no support hand
@@ -209,7 +259,7 @@ export function buildBogoModel(def, skinId) {
   let current = 1; // the gun that fired last (the first shot comes from the right)
 
   const magazineRest = sides[0].magazine.position.y;
-  let lastTime = null;
+  let lastTime: number | null = null;
 
   return {
     root,
@@ -217,19 +267,15 @@ export function buildBogoModel(def, skinId) {
     mounts: sides[0].mounts,
     skinTargets: sides.map(s => ({ root: s.gun, mounts: s.mounts })),
 
-    /**
-     * A gun fires ('left' / 'right'; none: the next one): it becomes the muzzle and takes the flash (Object3D.add moves it off the other gun).
-     * @param {import('three').Object3D} flashObject
-     * @param {'left' | 'right' | null} [side]
-     */
-    onFire(flashObject, side = null) {
+    /** A gun fires ('left' / 'right'; none: the next one): it becomes the muzzle and takes the flash (Object3D.add moves it off the other gun). */
+    onFire(flashObject: THREE.Object3D, side: 'left' | 'right' | null = null) {
       current = side === 'right' ? 0 : side === 'left' ? 1 : 1 - current;
       sides[current].since = 0;
       if (flashObject) sides[current].muzzle.add(flashObject);
     },
 
     /** Attachments, tier trim and stickers on both guns; show() fits the same on each. */
-    createUpgradeVisuals() {
+    createUpgradeVisuals(): BogoUpgradeVisuals {
       const each = sides.map(s => createUpgradeVisuals({ root: s.gun, muzzle: s.muzzle, mounts: s.mounts }, s.gun));
       return {
         parts: each[0].parts,
@@ -246,10 +292,10 @@ export function buildBogoModel(def, skinId) {
       const spacing = vm.gunSpacing + ((vm.adsGunSpacing ?? vm.gunSpacing) - vm.gunSpacing) * aimAmount;
       const reloading = reloadWeight > 0;
       const p = Math.min(1, Math.max(0, reloadProgress ?? 0));
-      const ramp = (u, a, b) => smooth(Math.min(1, Math.max(0, (u - a) / (b - a))));
+      const ramp = (u: number, a: number, b: number): number => smooth(Math.min(1, Math.max(0, (u - a) / (b - a))));
 
       // One gun's turn of the reload, u 0..1 through it: how far it is tipped in (0..1), its magazine, and the slap.
-      const turnOf = (u) => {
+      const turnOf = (u: number) => {
         if (u <= 0 || u >= 1) return { tip: 0, magOffset: 0, magVisible: true, slap: 0 };
         const tip = ramp(u, 0, r.tipIn) * (1 - ramp(u, r.tipOut, 1));
         const [d0, d1] = r.magazineDrop;
@@ -307,6 +353,6 @@ export function buildBogoModel(def, skinId) {
       });
     },
 
-    set leftHandVisible(visible) { mirror.visible = visible; },
+    set leftHandVisible(visible: boolean) { mirror.visible = visible; },
   };
 }

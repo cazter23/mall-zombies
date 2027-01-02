@@ -9,12 +9,35 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
+
+type TimeWindow = readonly [number, number];
+
+interface FoamDartBlasterFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+}
+
+interface FoamDartBlasterReloadConfig {
+  handKeys: readonly PoseKey[];
+  drumGone: TimeWindow;
+  oldDrumVisible: TimeWindow;
+  newDrumVisible: TimeWindow;
+}
+
+interface FoamDartBlasterViewmodel {
+  fire: FoamDartBlasterFireConfig;
+  reload: FoamDartBlasterReloadConfig;
+}
 
 // Faceted clamshell toy receiver: angled upper cheek planes and sloped front shroud.
 const blasterShellGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
@@ -33,8 +56,8 @@ const blasterShellGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
 });
 blasterShellGeo.userData.shared = true;
 
-let cachedToyBrandTex = null;
-function getToyBrandTexture() {
+let cachedToyBrandTex: THREE.CanvasTexture | null = null;
+function getToyBrandTexture(): THREE.CanvasTexture | null {
   if (cachedToyBrandTex) return cachedToyBrandTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -56,10 +79,10 @@ function getToyBrandTexture() {
   return cachedToyBrandTex;
 }
 
-function buildGun(vm) {
+function buildGun(vm: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (color) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (color: string): THREE.MeshStandardMaterial => {
     if (!materials.has(color)) {
       const isDark = color === 'darkColor' || color === 'gripColor';
       const isSight = color === 'sightColor' || color === 'accentColor';
@@ -71,16 +94,16 @@ function buildGun(vm) {
         flatShading: true,
       }));
     }
-    return materials.get(color);
+    return materials.get(color)!;
   };
-  const box = (w, h, d, x, y, z, color, parent = gun, geo = null) => {
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, parent: THREE.Object3D = gun, geo: THREE.BufferGeometry | null = null): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), mat(color));
     if (geo) mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
     parent.add(mesh);
     return mesh;
   };
-  const cylinder = (radius, length, x, y, z, color, parent, axis = 'z') => {
+  const cylinder = (radius: number, length: number, x: number, y: number, z: number, color: string, parent: THREE.Object3D, axis: 'x' | 'z' = 'z'): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 12), mat(color));
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
     else mesh.rotation.z = Math.PI / 2;
@@ -170,7 +193,7 @@ function buildGun(vm) {
   gun.add(muzzle);
 
   // Where upgrade parts go (models/upgradeParts.js).
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, 0.006, -0.289], radius: 0.028, size: { w: 0.064, h: 0.064 } },
     top: { position: [-0.028, 0.0475, 0.03] },
     side: { position: [0.05, -0.02, -0.15] },
@@ -182,12 +205,12 @@ function buildGun(vm) {
   return { gun, muzzle, trigger, drum, mounts };
 }
 
-export function buildFoamDartBlasterDisplay(def) {
+export function buildFoamDartBlasterDisplay(def: SkinColorWeaponDef): THREE.Group {
   return buildGun(resolveGunColors(def)).gun;
 }
 
-export function buildFoamDartBlasterModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildFoamDartBlasterModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as FoamDartBlasterViewmodel;
   const { gun, muzzle, trigger, drum, mounts } = buildGun(resolveGunColors(def, skinId));
   // Left hand braces the ribbed foregrip below and ahead of the side-mounted dart drum
   const { leftArm } = buildPistolArms(gun, {
@@ -213,12 +236,12 @@ export function buildFoamDartBlasterModel(def, skinId) {
       samplePose(r.handKeys, reloadProgress, leftArm.position, leftArm.rotation);
       leftArm.position.multiplyScalar(reloadWeight);
       leftArm.rotation.set(leftArm.rotation.x * reloadWeight, leftArm.rotation.y * reloadWeight, leftArm.rotation.z * reloadWeight);
-      const inWindow = ([a, b]) => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
+      const inWindow = ([a, b]: TimeWindow): boolean => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
       drum.visible = !inWindow(r.drumGone);
       if (reloadWeight > 0) heldDrum.position.set(-.045, -.04, -.09);
       heldDrum.visible = inWindow(r.oldDrumVisible) || inWindow(r.newDrumVisible);
     },
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };

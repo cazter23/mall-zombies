@@ -10,11 +10,23 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
+
+interface LeafBlowerFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+}
+
+interface LeafBlowerViewmodel {
+  fire: LeafBlowerFireConfig;
+}
 
 // Sculpted motor cowling: rounded bevelled edges and a gentle upper front taper toward the bellows.
 // Keep the bottom flat so it seats cleanly onto the green lower skirt without coplanar z-fighting.
@@ -83,8 +95,8 @@ outerGrilleGeo.userData.shared = true;
 const innerGrilleGeo = new THREE.TorusGeometry(0.018, 0.0022, 5, 10);
 innerGrilleGeo.userData.shared = true;
 
-let cachedBlowerDecalTex = null;
-function getBlowerDecalTexture() {
+let cachedBlowerDecalTex: THREE.CanvasTexture | null = null;
+function getBlowerDecalTexture(): THREE.CanvasTexture | null {
   if (cachedBlowerDecalTex) return cachedBlowerDecalTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -110,10 +122,10 @@ function getBlowerDecalTexture() {
   return cachedBlowerDecalTex;
 }
 
-function buildGun(vm) {
+function buildGun(vm: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (color) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (color: string): THREE.MeshStandardMaterial => {
     if (!materials.has(color)) {
       const isMetal = color === 'metalColor';
       const isDark = color === 'darkColor' || color === 'gripColor';
@@ -126,10 +138,10 @@ function buildGun(vm) {
         flatShading: true,
       }));
     }
-    return materials.get(color);
+    return materials.get(color)!;
   };
 
-  const box = (w, h, d, x, y, z, color, parent = gun, geo = null) => {
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, parent: THREE.Object3D = gun, geo: THREE.BufferGeometry | null = null): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), mat(color));
     if (geo) mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
@@ -138,7 +150,7 @@ function buildGun(vm) {
   };
 
   // A cylinder (or cone, with two radii) lying along Z (or axis).
-  const tube = (radiusFront, radiusBack, length, x, y, z, color, parent = gun, axis = 'z', segs = 14) => {
+  const tube = (radiusFront: number, radiusBack: number, length: number, x: number, y: number, z: number, color: string, parent: THREE.Object3D = gun, axis: 'x' | 'y' | 'z' = 'z', segs = 14): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusBack, radiusFront, length, segs, 1, false), mat(color));
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
     else if (axis === 'x') mesh.rotation.z = Math.PI / 2;
@@ -251,7 +263,7 @@ function buildGun(vm) {
   gun.add(muzzle);
 
   // Where upgrade parts go (models/upgradeParts.js).
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, -0.004, -0.316], radius: 0.05, size: { w: 0.1, h: 0.1 } },
     top: { position: [-0.026, 0.103, 0.05] }, // on the tank's cap plate, left of the filler cap
     side: { position: [0.052, -0.004, -0.02] },
@@ -263,12 +275,12 @@ function buildGun(vm) {
   return { gun, muzzle, trigger, mounts };
 }
 
-export function buildLeafBlowerDisplay(def) {
+export function buildLeafBlowerDisplay(def: SkinColorWeaponDef): THREE.Group {
   return buildGun(resolveGunColors(def)).gun;
 }
 
-export function buildLeafBlowerModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildLeafBlowerModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as LeafBlowerViewmodel;
   const { gun, muzzle, trigger, mounts } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun, {
     leftOffset: new THREE.Vector3(-0.028, -0.027, 0),
@@ -288,7 +300,7 @@ export function buildLeafBlowerModel(def, skinId) {
         : Math.max(0, 1 - (sinceFire - f.pressSeconds) / f.releaseSeconds);
       trigger.rotation.x = pull * f.triggerDegrees * DEG_TO_RAD;
     },
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };
