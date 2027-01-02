@@ -7,7 +7,7 @@ import { createParkingDetailKit } from './parkingDetailKit.js';
 import { paintAccessible, paintCampaign } from '../../world/paintedInteriors.ts';
 import { concourse } from '../../config/concourse.ts';
 import { zombieTypes } from '../../config/zombies.ts';
-import { buildCart } from '../../zombies/cartModel.js';
+import { buildCart } from '../../zombies/cartModel.ts';
 
 export function buildParkingDetails({ kit, looks }) {
   const d = createParkingDetailKit(kit), { box, rod, sign, plane, mat } = d;

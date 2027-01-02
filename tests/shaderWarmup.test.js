@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (the canvas stand-in zombie models need)
 import { createShaderWarmup, createFirstFrameGate, keepPrograms, releasePrograms, drawOnce, WARM_LAYER } from '../src/fx/shaderWarmup.js';
-import { buildWarmupZombies, warmupTypes } from '../src/zombies/warmupModels.js';
+import { buildWarmupZombies, warmupTypes } from '../src/zombies/warmupModels.ts';
 import { zombieTypes, mascotTypes, mascotGoldTypes } from '../src/config/zombies.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 

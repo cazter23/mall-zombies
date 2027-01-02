@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { dt, headlessGame } from './helpers/headlessGame.js';
 import { mascotGoldTypes, mascotTypes, mascotVariants } from '../src/config/zombies.ts';
 import { createSaltTrail } from '../src/game/saltTrail.ts';
-import { createMascotModel } from '../src/zombies/mascotModel.js';
+import { createMascotModel } from '../src/zombies/mascotModel.ts';
 import { mascotDebutIn, pickMascotVariant } from '../src/zombies/mascotVariants.ts';
 
 const type = mascotTypes.twisty;

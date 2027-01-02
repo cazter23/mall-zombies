@@ -12,47 +12,89 @@ import {
   createReceiptBannerTexture,
   createSaleBoxTexture,
   createStampReturnedTexture,
-} from './lastCustomerArt.js';
+} from './lastCustomerArt.ts';
+import type { PaintMarker } from '../shopperBake.ts';
+import type { ArmJoints, ModelBlockFn } from '../zombieModel.ts';
+import type { Zombie } from '../zombie.ts';
 
-let _receiptTex = undefined;
-let _stampTex = undefined;
-let _saleBoxTexA = undefined;
-let _saleBoxTexB = undefined;
+let _receiptTex: THREE.CanvasTexture | null | undefined = undefined;
+let _stampTex: THREE.CanvasTexture | null | undefined = undefined;
+let _saleBoxTexA: THREE.CanvasTexture | null | undefined = undefined;
+let _saleBoxTexB: THREE.CanvasTexture | null | undefined = undefined;
 
-function getReceiptTex() {
+function getReceiptTex(): THREE.CanvasTexture | null {
   if (_receiptTex === undefined) _receiptTex = createReceiptBannerTexture();
   return _receiptTex;
 }
-function getStampTex() {
+function getStampTex(): THREE.CanvasTexture | null {
   if (_stampTex === undefined) _stampTex = createStampReturnedTexture();
   return _stampTex;
 }
-function getSaleBoxTexA() {
+function getSaleBoxTexA(): THREE.CanvasTexture | null {
   if (_saleBoxTexA === undefined) _saleBoxTexA = createSaleBoxTexture('50% OFF', '#d92d3a');
   return _saleBoxTexA;
 }
-function getSaleBoxTexB() {
+function getSaleBoxTexB(): THREE.CanvasTexture | null {
   if (_saleBoxTexB === undefined) _saleBoxTexB = createSaleBoxTexture('FINAL SALE', '#b02a72');
   return _saleBoxTexB;
 }
 
+const colorTable = lastCustomerLook.colors as Record<string, number>;
+
+type MakeMatOpts =
+  | { basic: true; params: THREE.MeshBasicMaterialParameters }
+  | { basic?: false; params: THREE.MeshStandardMaterialParameters };
+
+export interface LastCustomerRig {
+  mouth: THREE.Mesh;
+  speechless: number;
+  clock: number;
+  purseGroup: THREE.Group;
+  purseGlowMat: THREE.Material | PaintMarker;
+  receiptBanner: THREE.Group;
+  receiptSegments: THREE.Group[];
+  cartArmorPlate: THREE.Mesh | null;
+  returnBeacon: THREE.Group;
+  beaconHalo: THREE.Mesh;
+}
+
+interface LastCustomerZombieState {
+  state: string;
+  stateTime: number;
+  isAlive: boolean;
+  horizontalSpeed?: number;
+  type?: { speed?: number };
+  lorrainePoseState?: string | null;
+  lorrainePurseProgress?: number;
+  lorraineCartArmored?: boolean;
+}
+
 export function dressLastCustomer({
   upper, neck, arms, mat, block, ownedGeometry, materials = null, cart = null,
-}) {
+}: {
+  upper: THREE.Group;
+  neck: THREE.Group;
+  arms: readonly ArmJoints[];
+  mat: (color: number) => THREE.Material | PaintMarker;
+  block: ModelBlockFn;
+  ownedGeometry: THREE.BufferGeometry[];
+  materials?: THREE.Material[] | null;
+  cart?: THREE.Group | null;
+}): LastCustomerRig {
   const cfg = lastCustomerLook;
-  const bones = {
+  const bones: Record<string, THREE.Object3D> = {
     upper, head: neck, leftArm: arms[0].shoulder, rightArm: arms[1].shoulder,
     leftForearm: arms[0].elbow, rightForearm: arms[1].elbow,
   };
 
-  const trackGeo = (geo) => {
+  const trackGeo = <T extends THREE.BufferGeometry>(geo: T): T => {
     ownedGeometry.push(geo);
     return geo;
   };
 
   // When zombieModel.js passes `materials`, create bespoke metallic/emissive/textured materials;
   // otherwise fall back cleanly to `mat(fallbackColor)` so every material is still disposed.
-  const makeMat = (opts, fallbackColor) => {
+  const makeMat = (opts: MakeMatOpts, fallbackColor: number): THREE.Material | PaintMarker => {
     if (!materials) return mat(fallbackColor);
     const m = opts.basic
       ? new THREE.MeshBasicMaterial(opts.params)
@@ -64,8 +106,10 @@ export function dressLastCustomer({
   // Base twinset, pearls, glasses, and perm from lastCustomerLook
   const sphere = trackGeo(new THREE.SphereGeometry(...cfg.primitives.sphere));
   for (const part of cfg.parts) {
-    const mesh = block(mat(cfg.colors[part.color]), ...part.size, ...part.at, bones[part.bone], part.shape === 'sphere' ? sphere : undefined);
-    if (part.rotation) mesh.rotation.set(...part.rotation);
+    const [pw, ph, pd] = part.size;
+    const [px, py, pz] = part.at;
+    const mesh = block(mat(colorTable[part.color]), pw, ph, pd, px, py, pz, bones[part.bone], part.shape === 'sphere' ? sphere : undefined);
+    if (part.rotation) mesh.rotation.set(part.rotation[0], part.rotation[1], part.rotation[2]);
   }
 
   // Towering 1986 salon-permed bouffant crown + gold hair comb accent on `neck`
@@ -78,7 +122,7 @@ export function dressLastCustomer({
   }, cfg.colors.gold);
 
   const curlGeo = trackGeo(new THREE.SphereGeometry(0.11, 8, 6));
-  const crownPuffs = [
+  const crownPuffs: [number, number, number, number, number, number, THREE.Material | PaintMarker][] = [
     [0, 0.52, -0.02, 1.35, 1.15, 1.25, permMat],
     [-0.13, 0.49, -0.04, 1.05, 1.0, 1.05, permMat],
     [0.13, 0.49, -0.04, 1.05, 1.0, 1.05, permMat],
@@ -87,12 +131,12 @@ export function dressLastCustomer({
     [0, 0.56, 0.05, 1.15, 0.95, 1.1, permMat],
   ];
   for (const [x, y, z, sx, sy, sz, m] of crownPuffs) {
-    const puff = new THREE.Mesh(curlGeo, m);
+    const puff = new THREE.Mesh(curlGeo, m as THREE.Material);
     puff.position.set(x, y, z);
     puff.scale.set(sx, sy, sz);
     permCrownGroup.add(puff);
   }
-  const hairComb = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 0.032, 0.035)), goldMat);
+  const hairComb = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 0.032, 0.035)), goldMat as THREE.Material);
   hairComb.position.set(0.11, 0.46, -0.11);
   hairComb.rotation.set(0.15, -0.35, -0.25);
   permCrownGroup.add(hairComb);
@@ -100,7 +144,7 @@ export function dressLastCustomer({
 
   // Agape mouth (shown while Speechless)
   const { color, size, at } = cfg.mouth;
-  const mouth = block(mat(cfg.colors[color]), ...size, ...at, neck);
+  const mouth = block(mat(colorTable[color]), size[0], size[1], size[2], at[0], at[1], at[2], neck);
   mouth.name = 'lorraineMouth';
   mouth.visible = false;
 
@@ -111,13 +155,13 @@ export function dressLastCustomer({
 
   const purseLeatherMat = makeMat({
     params: { color: 0x73264a, roughness: 0.48, flatShading: true },
-  }, 0x73264a);
+  }, 0x73264a) as THREE.Material;
   const purseGlowMat = makeMat({
     params: { color: 0xffd23f, emissive: 0xffb82e, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.65 },
-  }, cfg.colors.gold);
+  }, cfg.colors.gold) as THREE.Material;
   const saleTagMat = makeMat({
     params: { color: 0xd92d3a, roughness: 0.45 },
-  }, 0xd92d3a);
+  }, 0xd92d3a) as THREE.Material;
 
   const strap = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.10, 0.018, 6, 12, Math.PI)), purseLeatherMat);
   strap.position.set(0, -0.02, 0);
@@ -148,13 +192,13 @@ export function dressLastCustomer({
       roughness: 0.72,
       side: THREE.DoubleSide,
     },
-  }, 0xfbf6ea);
+  }, 0xfbf6ea) as THREE.Material;
 
   const segCount = 5;
   const segLen = 0.60; // 5 * 0.60m = 3.0m (~10 feet)
   const segWidth = 0.24;
-  const receiptSegments = [];
-  let parentNode = receiptBanner;
+  const receiptSegments: THREE.Group[] = [];
+  let parentNode: THREE.Group = receiptBanner;
   for (let i = 0; i < segCount; i++) {
     const pivot = new THREE.Group();
     pivot.position.set(0, i === 0 ? 0 : 0, i === 0 ? 0 : segLen);
@@ -180,22 +224,22 @@ export function dressLastCustomer({
   upper.add(receiptBanner);
 
   // Chrome Shopping Cart upgrades + overflowing painted sale boxes (when `cart` is supplied)
-  let cartArmorPlate = null;
+  let cartArmorPlate: THREE.Mesh | null = null;
   if (cart) {
     const chromeMat = makeMat({
       params: { color: 0xe6ecf2, roughness: 0.18, metalness: 0.88 },
-    }, 0xdce2e8);
+    }, 0xdce2e8) as THREE.Material;
     const boxTexA = getSaleBoxTexA();
     const boxTexB = getSaleBoxTexB();
     const saleBoxMatA = makeMat({
       params: { color: boxTexA ? 0xffffff : 0xd92d3a, map: boxTexA ?? null, roughness: 0.55 },
-    }, 0xd92d3a);
+    }, 0xd92d3a) as THREE.Material;
     const saleBoxMatB = makeMat({
       params: { color: boxTexB ? 0xffffff : 0xf284ca, map: boxTexB ?? null, roughness: 0.55 },
-    }, 0xf284ca);
+    }, 0xf284ca) as THREE.Material;
     const armorGlowMat = makeMat({
       params: { color: 0xffd23f, emissive: 0xff9f2e, emissiveIntensity: 0.25, roughness: 0.28, metalness: 0.72 },
-    }, cfg.colors.gold);
+    }, cfg.colors.gold) as THREE.Material;
 
     const noseZ = cart.userData.noseZ ?? -1.18;
     // Polished chrome cow-catcher bumper bar (kept flush with noseZ so bounds.min.z stays intact)
@@ -233,7 +277,7 @@ export function dressLastCustomer({
       side: THREE.DoubleSide,
       toneMapped: false,
     },
-  }, cfg.colors.gold);
+  }, cfg.colors.gold) as THREE.Material;
   const beaconHaloMat = makeMat({
     basic: true,
     params: {
@@ -244,7 +288,7 @@ export function dressLastCustomer({
       side: THREE.DoubleSide,
       toneMapped: false,
     },
-  }, cfg.colors.gold);
+  }, cfg.colors.gold) as THREE.Material;
   const beaconBeamMat = makeMat({
     basic: true,
     params: {
@@ -255,7 +299,7 @@ export function dressLastCustomer({
       side: THREE.DoubleSide,
       toneMapped: false,
     },
-  }, cfg.colors.gold);
+  }, cfg.colors.gold) as THREE.Material;
 
   const signGeo = trackGeo(new THREE.PlaneGeometry(0.84, 0.42));
   const signFront = new THREE.Mesh(signGeo, beaconSignMat);
@@ -284,19 +328,31 @@ export function dressLastCustomer({
   };
 }
 
-const ease = (t) => t * t * (3 - 2 * t);
+const ease = (t: number): number => t * t * (3 - 2 * t);
 
 // Called every frame while she is alive and not mid-swing, after the trolley pose has put her hands on the handle.
 // Preserves the exact Speechless easing, adds trailing receipt flutter, giant purse slam, wall-crash flail,
 // and the pulsing golden "STAMP RETURNED" beacon.
-export function poseLastCustomer(zombie, rig, { upper, neck, arms, cart = null }, frameTime, clock = 0) {
+export function poseLastCustomer(
+  zombie: Zombie | LastCustomerZombieState,
+  rig: LastCustomerRig,
+  { upper, neck, arms, cart = null }: {
+    upper: THREE.Group;
+    neck: THREE.Group;
+    arms: readonly ArmJoints[];
+    cart?: THREE.Group | null;
+  },
+  frameTime: number,
+  clock = 0,
+): void {
+  const z = zombie as LastCustomerZombieState;
   rig.clock += frameTime;
   const t = clock || rig.clock;
   const cfg = lastCustomerLook.speechless;
-  const poseState = zombie.lorrainePoseState ?? zombie.state ?? 'chasing';
+  const poseState = z.lorrainePoseState ?? z.state ?? 'chasing';
 
   // 1) Speechless easing (exact arm/neck/mouth targets preserved for closing-time tests)
-  const target = zombie.state === 'speechless' ? 1 : 0;
+  const target = z.state === 'speechless' ? 1 : 0;
   const step = frameTime / cfg.easeSeconds;
   rig.speechless = target ? Math.min(1, rig.speechless + step) : Math.max(0, rig.speechless - step);
   rig.mouth.visible = rig.speechless > 0.5;
@@ -304,7 +360,11 @@ export function poseLastCustomer(zombie, rig, { upper, neck, arms, cart = null }
 
   if (w > 0) {
     const lerp = THREE.MathUtils.lerp;
-    for (const [arm, pose, elbow] of [[arms[0], cfg.leftArm, cfg.leftElbow], [arms[1], cfg.rightArm, cfg.rightElbow]]) {
+    const armPairs: [ArmJoints, readonly number[], number][] = [
+      [arms[0], cfg.leftArm, cfg.leftElbow],
+      [arms[1], cfg.rightArm, cfg.rightElbow],
+    ];
+    for (const [arm, pose, elbow] of armPairs) {
       arm.shoulder.rotation.set(
         lerp(arm.shoulder.rotation.x, pose[0], w),
         lerp(arm.shoulder.rotation.y, pose[1], w),
@@ -313,10 +373,10 @@ export function poseLastCustomer(zombie, rig, { upper, neck, arms, cart = null }
       arm.elbow.rotation.x = lerp(arm.elbow.rotation.x, elbow, w);
     }
     neck.rotation.x = lerp(neck.rotation.x, -cfg.chinUp, w);
-    upper.rotation.z += Math.sin(zombie.stateTime * cfg.trembleRate) * cfg.tremble * w;
+    upper.rotation.z += Math.sin(z.stateTime * cfg.trembleRate) * cfg.tremble * w;
   } else if (poseState === 'purseWindup') {
     // Overhead giant-purse windup for "Price Check" Purse Slam
-    const prog = Math.max(0, Math.min(1, zombie.lorrainePurseProgress ?? 0.5));
+    const prog = Math.max(0, Math.min(1, z.lorrainePurseProgress ?? 0.5));
     const lift = ease(prog);
     upper.rotation.x = 0.14 * lift;
     upper.rotation.y = -0.22 * lift;
@@ -358,18 +418,19 @@ export function poseLastCustomer(zombie, rig, { upper, neck, arms, cart = null }
     const winding = poseState === 'purseWindup';
     const slamming = poseState === 'purseSlam';
     const pulse = 0.5 + 0.5 * Math.sin(t * 24);
-    const scale = winding ? 1.18 + 0.24 * (zombie.lorrainePurseProgress ?? 0.5) + 0.08 * pulse : (slamming ? 1.25 : 1.0);
+    const scale = winding ? 1.18 + 0.24 * (z.lorrainePurseProgress ?? 0.5) + 0.08 * pulse : (slamming ? 1.25 : 1.0);
     rig.purseGroup.scale.setScalar(scale);
     rig.purseGroup.rotation.x = winding ? -0.35 : (slamming ? 0.55 : Math.sin(t * 5.2) * 0.16);
-    if (rig.purseGlowMat?.emissive) {
-      rig.purseGlowMat.emissiveIntensity = winding ? 1.1 + pulse * 0.9 : (slamming ? 1.4 : 0.3);
+    const glowMat = rig.purseGlowMat as THREE.MeshStandardMaterial;
+    if (glowMat?.emissive) {
+      glowMat.emissiveIntensity = winding ? 1.1 + pulse * 0.9 : (slamming ? 1.4 : 0.3);
     }
   }
 
   // 3) Trailing 10-foot procedural receipt banner wave physics
   if (rig.receiptSegments?.length) {
-    const charging = zombie.state === 'charging';
-    const speedRatio = Math.min(1.5, (zombie.horizontalSpeed ?? 0) / Math.max(0.5, zombie.type?.speed ?? 3.5));
+    const charging = z.state === 'charging';
+    const speedRatio = Math.min(1.5, (z.horizontalSpeed ?? 0) / Math.max(0.5, z.type?.speed ?? 3.5));
     const waveSpeed = charging ? 16 : (5.5 + speedRatio * 4.5);
     const waveAmp = charging ? 0.10 : (0.14 + speedRatio * 0.08);
     // Droop down when standing still; stream horizontally behind her when charging!
@@ -383,15 +444,16 @@ export function poseLastCustomer(zombie, rig, { upper, neck, arms, cart = null }
   }
 
   // 4) Cart frontal armor glow during Express Lane bull-rush
-  if (rig.cartArmorPlate?.material?.emissive) {
-    const armored = Boolean(zombie.lorraineCartArmored);
+  const armorMat = rig.cartArmorPlate?.material as THREE.MeshStandardMaterial | undefined;
+  if (armorMat?.emissive) {
+    const armored = Boolean(z.lorraineCartArmored);
     const pulse = 0.5 + 0.5 * Math.sin(t * 18);
-    rig.cartArmorPlate.material.emissiveIntensity = armored ? (0.9 + pulse * 0.8) : 0.2;
+    armorMat.emissiveIntensity = armored ? (0.9 + pulse * 0.8) : 0.2;
   }
 
   // 5) Glowing golden "STAMP RETURNED" beacon pulsing above her kneeling Speechless pose
   if (rig.returnBeacon) {
-    const showBeacon = zombie.state === 'speechless' && zombie.isAlive;
+    const showBeacon = z.state === 'speechless' && z.isAlive;
     rig.returnBeacon.visible = showBeacon;
     if (showBeacon) {
       const pulse = 0.5 + 0.5 * Math.sin(t * 9.5);

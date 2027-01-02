@@ -36,7 +36,7 @@ import { seededRandom } from '../../world/textures.ts';
 import { buildServiceBooth } from './serviceDesk.js';
 import { stallThemes } from './stallThemes.js';
 import { buildAttachmentPart } from '../../weapons/models/upgradeParts.js';
-import { buildClerkFigure } from '../../zombies/zombieModel.js';
+import { buildClerkFigure } from '../../zombies/zombieModel.ts';
 
 const METAL_COLORS = new Set([
   COLORS.metal, COLORS.tableLeg, COLORS.stainless, COLORS.elevatorSteel, COLORS.elevatorFrame,

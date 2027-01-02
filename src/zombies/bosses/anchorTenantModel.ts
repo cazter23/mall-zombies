@@ -8,17 +8,32 @@
 
 import * as THREE from 'three';
 import { anchorTenantLook } from '../../config/anchorTenantLook.ts';
-import { statusGlow } from '../statusTint.js';
+import { statusGlow } from '../statusTint.ts';
+import type { Zombie, ZombieModel, ZombieType } from '../zombie.ts';
 import {
   createSmpteBarsTexture,
   createCrtStaticTexture,
   createRelayOverloadTexture,
-} from './anchorTenantArt.js';
+} from './anchorTenantArt.ts';
 
-const easeOutCubic = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+interface AnchorRelayViewState {
+  localPos: THREE.Vector3;
+  angle: number;
+  state: 'idle' | 'active' | 'shattered';
+}
+
+interface AnchorTenantZombie extends Zombie {
+  eldritchPhase?: number;
+  eldritchCast?: unknown;
+  anchorBacklash?: boolean;
+  anchorRelays?: AnchorRelayViewState[];
+}
+
+const easeOutCubic = (t: number): number => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 const RELAY_COUNT = 3;
+const colorTable = anchorTenantLook.colors as Record<string, number>;
 
-export function createAnchorTenantModel(type) {
+export function createAnchorTenantModel(type: ZombieType): ZombieModel {
   const cfg = anchorTenantLook;
   const col = cfg.colors;
 
@@ -29,12 +44,12 @@ export function createAnchorTenantModel(type) {
   body.position.y = cfg.hoverY;
   root.add(body);
 
-  const ownedGeos = [];
-  const ownedMats = [];
-  const ownedTexs = [];
-  const keepGeo = (g) => (ownedGeos.push(g), g);
-  const keepMat = (m) => (ownedMats.push(m), m);
-  const keepTex = (t) => (t ? (ownedTexs.push(t), t) : null);
+  const ownedGeos: THREE.BufferGeometry[] = [];
+  const ownedMats: THREE.Material[] = [];
+  const ownedTexs: THREE.Texture[] = [];
+  const keepGeo = <T extends THREE.BufferGeometry>(g: T): T => (ownedGeos.push(g), g);
+  const keepMat = <T extends THREE.Material>(m: T): T => (ownedMats.push(m), m);
+  const keepTex = <T extends THREE.Texture>(t: T | null): T | null => (t ? (ownedTexs.push(t), t) : null);
 
   // Procedural 1986 Broadcast Art textures (headless-safe: null in Node)
   const smpteTex = keepTex(createSmpteBarsTexture({ label: 'CH. 86', sublabel: 'SIGNAL OVERRIDE' }));
@@ -93,14 +108,14 @@ export function createAnchorTenantModel(type) {
   body.add(coreGroup);
 
   const prism = new THREE.Mesh(octaGeo, obsidianMat);
-  prism.scale.set(...cfg.core.prismScale);
+  prism.scale.set(cfg.core.prismScale[0], cfg.core.prismScale[1], cfg.core.prismScale[2]);
   coreGroup.add(prism);
 
   const exposedCore = new THREE.Mesh(exposedCoreGeo, exposedCoreMat);
   exposedCore.visible = false;
   coreGroup.add(exposedCore);
 
-  const brassRibs = [];
+  const brassRibs: { mesh: THREE.Mesh; angle: number }[] = [];
   for (let i = 0; i < cfg.core.brassRibs; i++) {
     const angle = (i / cfg.core.brassRibs) * Math.PI * 2 + Math.PI / 4;
     const rib = new THREE.Mesh(boxGeo, brassMat);
@@ -127,7 +142,7 @@ export function createAnchorTenantModel(type) {
   body.add(eyeGroup);
 
   const bezel = new THREE.Mesh(boxGeo, crtShellMat);
-  bezel.scale.set(...cfg.crtEye.bezel);
+  bezel.scale.set(cfg.crtEye.bezel[0], cfg.crtEye.bezel[1], cfg.crtEye.bezel[2]);
   eyeGroup.add(bezel);
 
   // Brass bezel trim strips
@@ -165,10 +180,10 @@ export function createAnchorTenantModel(type) {
   // --- 3. Three Counter-Rotating Concentric Neon Ophanim Rings ---
   const ringNodes = cfg.rings.map((r) => {
     const group = new THREE.Group();
-    group.rotation.set(...r.tilt);
+    group.rotation.set(r.tilt[0], r.tilt[1], r.tilt[2]);
     const torusGeo = keepGeo(new THREE.TorusGeometry(r.radius, r.tube, 8, 28));
     const mat = keepMat(new THREE.MeshBasicMaterial({
-      color: col[r.colorKey], transparent: true, opacity: 0.92, toneMapped: false,
+      color: colorTable[r.colorKey], transparent: true, opacity: 0.92, toneMapped: false,
     }));
     const ring = new THREE.Mesh(torusGeo, mat);
     group.add(ring);
@@ -181,7 +196,7 @@ export function createAnchorTenantModel(type) {
       group.add(node);
     }
     body.add(group);
-    return { group, mat, cfg: r, baseColor: new THREE.Color(col[r.colorKey]) };
+    return { group, mat, cfg: r, baseColor: new THREE.Color(colorTable[r.colorKey]) };
   });
 
   // --- 4. Three Orbiting 1986 "Channel Relay" CRT TVs (Shootable Weakpoints in Phase 2+) ---
@@ -263,8 +278,8 @@ export function createAnchorTenantModel(type) {
     anchor.rotation.y = -angle;
     body.add(anchor);
 
-    const segments = [];
-    let parent = anchor;
+    const segments: THREE.Group[] = [];
+    let parent: THREE.Group = anchor;
     for (let s = 0; s < tendrilCfg.segments; s++) {
       const seg = new THREE.Group();
       seg.position.y = s === 0 ? 0 : -tendrilCfg.segmentHeight;
@@ -291,7 +306,8 @@ export function createAnchorTenantModel(type) {
 
   return {
     root,
-    update(dt, z, alpha) {
+    update(dt: number, zRaw: Zombie, alpha: number): void {
+      const z = zRaw as AnchorTenantZombie;
       clock += dt;
       root.position.lerpVectors(z.prevPosition, z.position, alpha);
       root.rotation.y = z.prevYaw + Math.atan2(Math.sin(z.yaw - z.prevYaw), Math.cos(z.yaw - z.prevYaw)) * alpha;
@@ -338,7 +354,7 @@ export function createAnchorTenantModel(type) {
         eyeGroup.scale.setScalar(1);
         body.rotation.y = 0;
         if (entering) {
-          const t = 1 - z.introTimer / z.introDuration;
+          const t = 1 - (z.introTimer ?? 0) / (z.introDuration || 1);
           const eased = easeOutCubic(t);
           hoverOffset += (1 - eased) * cfg.descentHeight;
           unfold = 0.25 + 0.75 * eased;

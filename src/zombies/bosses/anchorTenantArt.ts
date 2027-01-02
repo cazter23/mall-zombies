@@ -8,7 +8,12 @@
 import * as THREE from 'three';
 import { fontFor } from '../../world/typeKit.ts';
 
-function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
+function createCanvasTex(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  { repeatX = false, repeatY = false }: { repeatX?: boolean; repeatY?: boolean } = {},
+): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -25,14 +30,14 @@ function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) 
   return tex;
 }
 
-function drawScanlines(ctx, w, h, step = 4, alpha = 0.24) {
+function drawScanlines(ctx: CanvasRenderingContext2D, w: number, h: number, step = 4, alpha = 0.24): void {
   ctx.fillStyle = `rgba(10, 6, 18, ${alpha})`;
   for (let y = 0; y < h; y += step) {
     ctx.fillRect(0, y, w, Math.max(1, Math.floor(step * 0.45)));
   }
 }
 
-function drawCrtVignette(ctx, w, h, strength = 0.55) {
+function drawCrtVignette(ctx: CanvasRenderingContext2D, w: number, h: number, strength = 0.55): void {
   const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.22, w * 0.5, h * 0.5, w * 0.68);
   grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
   grad.addColorStop(1, `rgba(10, 4, 20, ${strength})`);
@@ -44,7 +49,7 @@ function drawCrtVignette(ctx, w, h, strength = 0.55) {
  * 1986 SMPTE color bars + CRT scanlines + "CH. 86 · SIGNAL OVERRIDE" plate.
  * Used on the central CRT eye backdrop and idle orbiting Channel Relay TVs.
  */
-export function createSmpteBarsTexture({ label = 'CH. 86', sublabel = 'SIGNAL OVERRIDE' } = {}) {
+export function createSmpteBarsTexture({ label = 'CH. 86', sublabel = 'SIGNAL OVERRIDE' }: { label?: string; sublabel?: string } = {}): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     const mainBars = ['#dcdcdc', '#e6df3c', '#3ef2ff', '#38d962', '#ff2ea6', '#e63244', '#2c4cff'];
     const castBars = ['#2c4cff', '#14111c', '#ff2ea6', '#14111c', '#3ef2ff', '#14111c', '#dcdcdc'];
@@ -104,7 +109,7 @@ export function createSmpteBarsTexture({ label = 'CH. 86', sublabel = 'SIGNAL OV
  * Deterministic CRT static snow + scanlines + "OFF AIR" watermark.
  * Used for shattered Channel Relays and Dead-Air Backlash screen flicker.
  */
-export function createCrtStaticTexture() {
+export function createCrtStaticTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#120c1c';
     ctx.fillRect(0, 0, w, h);
@@ -158,7 +163,7 @@ export function createCrtStaticTexture() {
 /**
  * Hot-magenta & white Channel Relay overload screen texture (active weakpoint).
  */
-export function createRelayOverloadTexture() {
+export function createRelayOverloadTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -222,7 +227,7 @@ export function createRelayOverloadTexture() {
  * Radial 1986 broadcast test-pattern sigil for Clearance Rift floor cores.
  * SMPTE rim ticks, concentric calibration circles, and "CH. 86 · SIGNAL OVERRIDE".
  */
-export function createRiftSigilTexture() {
+export function createRiftSigilTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -292,7 +297,7 @@ export function createRiftSigilTexture() {
 /**
  * Broadcast Beam aperture halo texture (muzzle reticle & pillar-block flare).
  */
-export function createBeamHaloTexture() {
+export function createBeamHaloTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -334,7 +339,7 @@ export function createBeamHaloTexture() {
 /**
  * Jumpable Signal Nova expanding static-wave ring texture.
  */
-export function createNovaRingTexture() {
+export function createNovaRingTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;

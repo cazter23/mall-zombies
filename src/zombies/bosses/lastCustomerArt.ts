@@ -9,7 +9,12 @@
 import * as THREE from 'three';
 import { fontFor } from '../../world/typeKit.ts';
 
-function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
+function createCanvasTex(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  { repeatX = false, repeatY = false }: { repeatX?: boolean; repeatY?: boolean } = {},
+): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -30,7 +35,7 @@ function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) 
  * 10-foot trailing 1986 Sunset Galleria thermal receipt banner:
  * itemized return list + bold crimson "FINAL SALE · NO REFUNDS · 1986" stamp.
  */
-export function createReceiptBannerTexture() {
+export function createReceiptBannerTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 1024, (ctx, w, h) => {
     // Warm off-white thermal paper base
     const paper = ctx.createLinearGradient(0, 0, w, 0);
@@ -127,7 +132,7 @@ export function createReceiptBannerTexture() {
  * Red & gold "EXPRESS LANE" matador bull-rush floor corridor telegraph
  * (tileable along Y for UV scrolling).
  */
-export function createExpressLaneTexture() {
+export function createExpressLaneTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 512, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
 
@@ -144,7 +149,7 @@ export function createExpressLaneTexture() {
     // Red-and-gold diagonal checkout border stripes
     const borderW = 24;
     const stripeStep = 64;
-    const drawEdge = (x0) => {
+    const drawEdge = (x0: number): void => {
       ctx.save();
       ctx.beginPath();
       ctx.rect(x0, 0, borderW, h);
@@ -198,7 +203,7 @@ export function createExpressLaneTexture() {
  * Expanding golden procedural "CLEARANCE" floor shockwave ring texture
  * for Lorraine's jumpable "Price Check" Purse Slam.
  */
-export function createClearanceRingTexture() {
+export function createClearanceRingTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(512, 512, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -253,7 +258,7 @@ export function createClearanceRingTexture() {
  * Painted 1986 retail sale box texture for overflowing cart boxes and
  * wall-crash spilled merchandise.
  */
-export function createSaleBoxTexture(label = '50% OFF', accentHex = '#d92d3a') {
+export function createSaleBoxTexture(label = '50% OFF', accentHex = '#d92d3a'): THREE.CanvasTexture | null {
   return createCanvasTex(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#f2e5cc';
     ctx.fillRect(0, 0, w, h);
@@ -295,7 +300,7 @@ export function createSaleBoxTexture(label = '50% OFF', accentHex = '#d92d3a') {
  * Glowing golden-and-crimson "STAMP RETURNED" beacon sign pulsing above
  * Lorraine's kneeling Speechless pose.
  */
-export function createStampReturnedTexture() {
+export function createStampReturnedTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
 

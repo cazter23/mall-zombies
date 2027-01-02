@@ -1,19 +1,21 @@
 import * as THREE from 'three';
-import { statusGlow } from './statusTint.js';
+import { statusGlow } from './statusTint.ts';
 import { workshopStuffings } from '../config/workshop.ts';
+import type { Zombie, ZombieModel, ZombieType } from './zombie.ts';
 
 const SLIP_ANGLE = workshopStuffings.popcornButter.puddle.slipAngle;
 
 // Separate plastic display body; the same root/update/dispose contract as shoppers.
-export function createMannequinModel(type) {
+export function createMannequinModel(type: ZombieType): ZombieModel {
+  const plasticCfg = type.plastic!;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   root.name = 'mannequin';
-  const plastic = new THREE.MeshStandardMaterial({ color: type.plastic.color, roughness: type.plastic.roughness, flatShading: true });
-  const joint = new THREE.MeshStandardMaterial({ color: type.plastic.jointColor, roughness: .65 });
-  const tag = new THREE.MeshStandardMaterial({ color: type.plastic.tagColor });
+  const plastic = new THREE.MeshStandardMaterial({ color: plasticCfg.color, roughness: plasticCfg.roughness, flatShading: true });
+  const joint = new THREE.MeshStandardMaterial({ color: plasticCfg.jointColor, roughness: .65 });
+  const tag = new THREE.MeshStandardMaterial({ color: plasticCfg.tagColor });
   const materials = [plastic, joint, tag];
   const geometry = new THREE.BoxGeometry(1, 1, 1);
-  function block(parent, mat, size, at) {
+  function block(parent: THREE.Object3D, mat: THREE.Material, size: [number, number, number], at: [number, number, number]): THREE.Mesh {
     const m = new THREE.Mesh(geometry, mat); m.scale.set(...size); m.position.set(...at); parent.add(m); return m;
   }
   block(body, plastic, [.45, .55, .25], [0, 1.12, 0]);
@@ -24,7 +26,7 @@ export function createMannequinModel(type) {
   block(body, joint, [.21, .012, .012], [0, 1.61, .138]); // mould seam on back of faceless head
   block(body, tag, [.11, .14, .02], [.13, 1.25, -.14]);
   for (let i = 0; i < 4; i++) block(body, joint, [.008, .07, .012], [.096 + i * .02, 1.25, -.156]);
-  const legs = [], arms = [];
+  const legs: THREE.Group[] = [], arms: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const leg = new THREE.Group(); leg.position.set(side * .105, .72, 0); body.add(leg); legs.push(leg);
     block(leg, plastic, [.15, .31, .16], [0, -.16, 0]);
@@ -46,7 +48,7 @@ export function createMannequinModel(type) {
   const glowColor = new THREE.Color();
   return {
     root,
-    update(dt, z, alpha) {
+    update(dt: number, z: Zombie, alpha: number): void {
       root.position.lerpVectors(z.prevPosition, z.position, alpha);
       root.rotation.y = z.prevYaw + Math.atan2(Math.sin(z.yaw - z.prevYaw), Math.cos(z.yaw - z.prevYaw)) * alpha;
       // Preserve the exact limb pose when watched. Death always animates.
@@ -99,8 +101,8 @@ export function createMannequinModel(type) {
       } else if (z.state === 'spawning') {
         const t = Math.min(1, z.stateTime / type.spawnSeconds);
         const left = 1 - t * t * (3 - 2 * t);
-        root.position.y += z.dropHeight > 0 ? z.dropHeight * left : -type.height * left;
-        if (z.dropHeight > 0) body.rotation.x = left * 2.4;
+        root.position.y += (z.dropHeight ?? 0) > 0 ? (z.dropHeight ?? 0) * left : -type.height * left;
+        if ((z.dropHeight ?? 0) > 0) body.rotation.x = left * 2.4;
       } else {
         // Popcorn Butter: flat on its back (hitboxes follow: zombie.slipPose and updateHitboxes).
         body.rotation.x = (z.slipPose ?? 0) * SLIP_ANGLE + flinchPose;

@@ -19,7 +19,7 @@ import {
   createRiftSigilTexture,
   createBeamHaloTexture,
   createNovaRingTexture,
-} from '../src/zombies/bosses/anchorTenantArt.js';
+} from '../src/zombies/bosses/anchorTenantArt.ts';
 
 function memoryStorage() {
   const items = new Map();

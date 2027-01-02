@@ -10,7 +10,9 @@ import {
   createLapelPinTexture,
   createClipboardTexture,
   createMemoTexture,
-} from './managerArt.js';
+} from './managerArt.ts';
+import type { ArmJoints } from '../zombieModel.ts';
+import type { Zombie } from '../zombie.ts';
 
 const HIP_Y = 0.8; // matches SHAPE.hipY in zombieModel.js
 
@@ -24,24 +26,71 @@ const _pos = new THREE.Vector3();
 const _scale = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
-let _lapelTex = undefined;
-let _clipboardTex = undefined;
-let _memoTex = undefined;
-function getLapelTex() {
+let _lapelTex: THREE.CanvasTexture | null | undefined = undefined;
+let _clipboardTex: THREE.CanvasTexture | null | undefined = undefined;
+let _memoTex: THREE.CanvasTexture | null | undefined = undefined;
+function getLapelTex(): THREE.CanvasTexture | null {
   if (_lapelTex === undefined) _lapelTex = createLapelPinTexture();
   return _lapelTex;
 }
-function getClipboardTex() {
+function getClipboardTex(): THREE.CanvasTexture | null {
   if (_clipboardTex === undefined) _clipboardTex = createClipboardTexture();
   return _clipboardTex;
 }
-function getMemoTex() {
+function getMemoTex(): THREE.CanvasTexture | null {
   if (_memoTex === undefined) _memoTex = createMemoTexture();
   return _memoTex;
 }
 
+export interface ManagerPoseState {
+  state: string;
+  upperRotX: number;
+  upperRotY: number;
+  upperRotZ: number;
+}
+
+export interface ManagerPoseTarget {
+  managerPoseState?: string | null;
+  state?: string | null;
+  managerTetherCount?: number;
+  yaw: number;
+  position: { x: number; y: number; z: number };
+  type: { modelScale?: { width: number; height: number } };
+}
+
+export interface ManagerRig {
+  headsetGroup: THREE.Group;
+  headsetLedMat: THREE.MeshStandardMaterial;
+  clipboardGroup: THREE.Group;
+  clipboardBeacon: THREE.Mesh;
+  clipboardBeaconMat: THREE.MeshStandardMaterial;
+  memoFan: THREE.Group;
+}
+
+export interface RollingWhiteboardHinge {
+  group: THREE.Group;
+  ring: THREE.Mesh;
+  coreMat: THREE.MeshStandardMaterial;
+  ringMat: THREE.MeshBasicMaterial;
+  offset: readonly [number, number, number];
+  alive: boolean;
+}
+
+export interface RollingWhiteboardHandle {
+  root: THREE.Group;
+  hinges: RollingWhiteboardHinge[];
+  readonly visible: boolean;
+  show(position: THREE.Vector3, yaw: number, activeMask?: readonly boolean[]): void;
+  sync(position: THREE.Vector3, yaw: number, dt: number, clock?: number, activeMask?: readonly boolean[] | null): void;
+  setHingeAlive(index: number, alive: boolean): void;
+  getHingeWorldMatrix(index: number, outMat: THREE.Matrix4): THREE.Matrix4;
+  shatter(): void;
+  hide(): void;
+  dispose(): void;
+}
+
 /** Local offsets of the 3 shootable red KPI magnet / easel-hinge weakpoints on the rolling whiteboard. */
-export const WHITEBOARD_HINGE_OFFSETS = [
+export const WHITEBOARD_HINGE_OFFSETS: readonly [number, number, number][] = [
   [-0.64, 1.72, -0.07], // top-left easel clamp hinge
   [0.64, 1.72, -0.07],  // top-right easel clamp hinge
   [0.0, 1.02, -0.07],   // bottom-center KPI magnet lock
@@ -51,7 +100,7 @@ export const WHITEBOARD_HINGE_OFFSETS = [
  * Deterministic pose summary shared by BOTH rendered bones (`poseManager`) and
  * world-space attachment transforms (`computeManagerUpperPartMatrix`).
  */
-export function computeManagerPose(zombie) {
+export function computeManagerPose(zombie: Pick<ManagerPoseTarget, 'managerPoseState' | 'state'>): ManagerPoseState {
   const state = zombie.managerPoseState ?? zombie.state ?? 'chasing';
   let upperRotX = -0.05;
   let upperRotY = 0;
@@ -76,7 +125,12 @@ export function computeManagerPose(zombie) {
  * Compute world matrix of a part mounted on Dennis's `upper` bone (e.g. his
  * clipboard tether beacon) matching `zombieModel.js` + `poseManager`.
  */
-export function computeManagerUpperPartMatrix(zombie, baseY, offset, outWorld) {
+export function computeManagerUpperPartMatrix(
+  zombie: ManagerPoseTarget,
+  baseY: number,
+  offset: readonly [number, number, number],
+  outWorld: THREE.Matrix4,
+): THREE.Matrix4 {
   const pose = computeManagerPose(zombie);
   const ms = zombie.type.modelScale ?? { width: 1, height: 1 };
   const [ox, oy, oz] = offset;
@@ -105,7 +159,15 @@ export function computeManagerUpperPartMatrix(zombie, baseY, offset, outWorld) {
  * shoulder pads, crimson power-tie, gold GENERAL MANAGER lapel pin, wired PA
  * headset with glowing mic LED, and mahogany clipboard with tether beacon.
  */
-export function dressManager(type, { upper, neck, arms, materials = null }) {
+export function dressManager(
+  type: unknown,
+  { upper, neck, arms, materials = null }: {
+    upper: THREE.Group;
+    neck: THREE.Group;
+    arms: readonly ArmJoints[];
+    materials?: THREE.Material[] | null;
+  },
+): ManagerRig {
   const suitMat = new THREE.MeshStandardMaterial({ color: 0x3b3852, roughness: 0.62, flatShading: true });
   const lapelMat = new THREE.MeshStandardMaterial({ color: 0x2a273d, roughness: 0.56, flatShading: true });
   const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf7f0dc, roughness: 0.72, flatShading: true });
@@ -302,8 +364,15 @@ export function dressManager(type, { upper, neck, arms, materials = null }) {
 /**
  * Pose Dennis Fairweather every rendered frame from his deterministic boss state.
  */
-export function poseManager(zombie, rig, { upper, neck, arms }, walkPhase, clock = 0) {
-  const pose = computeManagerPose(zombie);
+export function poseManager(
+  zombie: Zombie | ManagerPoseTarget,
+  rig: ManagerRig | null | undefined,
+  { upper, neck, arms }: { upper: THREE.Group; neck: THREE.Group; arms: readonly ArmJoints[] },
+  walkPhase: number,
+  clock = 0,
+): void {
+  const z = zombie as ManagerPoseTarget;
+  const pose = computeManagerPose(z);
   const { state, upperRotX, upperRotY, upperRotZ } = pose;
 
   upper.rotation.set(upperRotX, upperRotY, upperRotZ);
@@ -377,7 +446,7 @@ export function poseManager(zombie, rig, { upper, neck, arms }, walkPhase, clock
   }
 
   if (rig?.clipboardBeacon && rig?.clipboardBeaconMat) {
-    const linked = (zombie.managerTetherCount ?? 0) > 0;
+    const linked = (z.managerTetherCount ?? 0) > 0;
     const pulse = 0.5 + 0.5 * Math.sin(clock * (linked ? 12 : 4));
     rig.clipboardBeacon.rotation.y = clock * (linked ? 5.5 : 1.5);
     const s = linked ? 1.15 + 0.3 * pulse : 0.72;
@@ -391,7 +460,7 @@ export function poseManager(zombie, rig, { upper, neck, arms }, walkPhase, clock
  * Dennis during Mandatory Meeting, fitted with 3 glowing red shootable KPI
  * magnet / easel-hinge weakpoints.
  */
-export function createRollingWhiteboard(scene, cfg = {}) {
+export function createRollingWhiteboard(scene: THREE.Scene | null | undefined, cfg: { frontDistance?: number } = {}): RollingWhiteboardHandle {
   const frontDistance = cfg.frontDistance ?? 1.08;
   const root = new THREE.Group();
   root.name = 'managerWhiteboard';
@@ -402,10 +471,10 @@ export function createRollingWhiteboard(scene, cfg = {}) {
   pivot.name = 'managerWhiteboardPivot';
   root.add(pivot);
 
-  const ownedGeometries = [];
-  const ownedMaterials = [];
-  const trackGeo = (g) => { ownedGeometries.push(g); return g; };
-  const trackMat = (m) => { ownedMaterials.push(m); return m; };
+  const ownedGeometries: THREE.BufferGeometry[] = [];
+  const ownedMaterials: THREE.Material[] = [];
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => { ownedGeometries.push(g); return g; };
+  const trackMat = <T extends THREE.Material>(m: T): T => { ownedMaterials.push(m); return m; };
 
   const boardTex = createWhiteboardTexture();
   const frameMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6c7785, roughness: 0.38, metalness: 0.65 }));
@@ -503,7 +572,7 @@ export function createRollingWhiteboard(scene, cfg = {}) {
   const _off = new THREE.Vector3();
   const _hMat = new THREE.Matrix4();
 
-  function placeInFront(position, yaw) {
+  function placeInFront(position: THREE.Vector3, yaw: number): void {
     _off.set(0, 0, -frontDistance).applyAxisAngle(_up, yaw);
     root.position.copy(position).add(_off);
     root.rotation.y = yaw;
@@ -513,7 +582,7 @@ export function createRollingWhiteboard(scene, cfg = {}) {
     root,
     hinges,
     get visible() { return root.visible; },
-    show(position, yaw, activeMask = [true, true, true]) {
+    show(position: THREE.Vector3, yaw: number, activeMask: readonly boolean[] = [true, true, true]): void {
       shatterTimer = 0;
       pivot.rotation.set(0, 0, 0);
       pivot.position.set(0, 0, 0);
@@ -524,7 +593,7 @@ export function createRollingWhiteboard(scene, cfg = {}) {
       });
       root.visible = true;
     },
-    sync(position, yaw, dt, clock = 0, activeMask = null) {
+    sync(position: THREE.Vector3, yaw: number, dt: number, clock = 0, activeMask: readonly boolean[] | null = null): void {
       if (shatterTimer > 0) {
         shatterTimer = Math.max(0, shatterTimer - dt);
         const t = 1 - shatterTimer / shatterDuration;
@@ -552,13 +621,13 @@ export function createRollingWhiteboard(scene, cfg = {}) {
         h.coreMat.emissiveIntensity = 1.0 + 1.2 * pulse;
       }
     },
-    setHingeAlive(index, alive) {
+    setHingeAlive(index: number, alive: boolean): void {
       const h = hinges[index];
       if (!h) return;
       h.alive = Boolean(alive);
       h.group.visible = h.alive;
     },
-    getHingeWorldMatrix(index, outMat) {
+    getHingeWorldMatrix(index: number, outMat: THREE.Matrix4): THREE.Matrix4 {
       const h = hinges[index];
       if (!h) return outMat.identity();
       _euler.set(0, root.rotation.y, 0, 'XYZ');

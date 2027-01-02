@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { fontFor } from '../../world/typeKit.ts';
 
-function makeRng(seed = 1986) {
+function makeRng(seed = 1986): () => number {
   let s = seed >>> 0;
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
@@ -15,7 +15,12 @@ function makeRng(seed = 1986) {
   };
 }
 
-function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
+function createCanvasTex(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  { repeatX = false, repeatY = false }: { repeatX?: boolean; repeatY?: boolean } = {},
+): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -36,7 +41,7 @@ function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) 
  * Organic multi-lobed soapy puddle with glossy tile-glint highlights and frothy
  * white bubbles clustered along the edges.
  */
-export function createWetPuddleTexture() {
+export function createWetPuddleTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(512, 512, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -45,7 +50,7 @@ export function createWetPuddleTexture() {
     ctx.clearRect(0, 0, w, h);
 
     // Build an organic multi-lobed silhouette path.
-    const drawOrganicPath = (scale, phase) => {
+    const drawOrganicPath = (scale: number, phase: number): void => {
       ctx.beginPath();
       const steps = 96;
       for (let i = 0; i <= steps; i++) {
@@ -150,7 +155,7 @@ export function createWetPuddleTexture() {
  * Classic 1986 molded yellow A-frame "CAUTION / WET FLOOR" sign with black
  * triangle, slipping-person pictogram, and handle cutout.
  */
-export function createWetFloorSignTexture() {
+export function createWetFloorSignTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 384, (ctx, w, h) => {
     // Molded safety-yellow plastic gradient
     const bg = ctx.createLinearGradient(0, 0, w, h);
@@ -248,7 +253,7 @@ export function createWetFloorSignTexture() {
  * borders + soapy floor streaks + bold forward chevrons (tileable along Y for
  * smooth UV scrolling).
  */
-export function createRushLaneTexture() {
+export function createRushLaneTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 512, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
 
@@ -265,7 +270,7 @@ export function createRushLaneTexture() {
     // Left & right industrial hazard caution-tape borders (seamless 64px repeat)
     const borderW = 28;
     const stripeStep = 64;
-    const drawHazardEdge = (x0) => {
+    const drawHazardEdge = (x0: number): void => {
       ctx.save();
       ctx.beginPath();
       ctx.rect(x0, 0, borderW, h);
@@ -323,7 +328,7 @@ export function createRushLaneTexture() {
  * Painted dashed caution landing ring + soapy concentric splash ripples for
  * Murray's Bucket Toss target zone.
  */
-export function createLandingRingTexture() {
+export function createLandingRingTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -366,7 +371,7 @@ export function createLandingRingTexture() {
  * Feathered soapy crescent arc with sweeping brush-motion trails for Murray's
  * close-range mop sweep.
  */
-export function createSweepArcTexture() {
+export function createSweepArcTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -399,7 +404,7 @@ export function createSweepArcTexture() {
  * around the ring, rising from translucent aqua water at bottom to thick white
  * soap suds at the top crest).
  */
-export function createSudsWaveTexture() {
+export function createSudsWaveTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(512, 256, (ctx, w, h) => {
     const rng = makeRng(8642);
 
@@ -448,7 +453,7 @@ export function createSudsWaveTexture() {
 /**
  * 1986 Sunset Galleria custodial chest name badge ("MURRAY / NIGHT CREW").
  */
-export function createNameBadgeTexture() {
+export function createNameBadgeTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 64, (ctx, w, h) => {
     ctx.fillStyle = '#f8e9b8';
     ctx.fillRect(0, 0, w, h);
@@ -471,7 +476,7 @@ export function createNameBadgeTexture() {
 /**
  * Circular brass-rimmed pressure gauge dial for Murray's backpack bleach tank.
  */
-export function createPressureGaugeTexture() {
+export function createPressureGaugeTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 128, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -481,7 +486,7 @@ export function createPressureGaugeTexture() {
     ctx.fill();
 
     // Colored pressure zones: green -> yellow -> red danger
-    const arcZone = (a0, a1, color) => {
+    const arcZone = (a0: number, a1: number, color: string): void => {
       ctx.beginPath();
       ctx.arc(cx, cy, 44, a0, a1);
       ctx.strokeStyle = color;

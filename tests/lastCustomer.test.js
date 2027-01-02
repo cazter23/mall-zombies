@@ -11,7 +11,7 @@ import {
   createClearanceRingTexture,
   createSaleBoxTexture,
   createStampReturnedTexture,
-} from '../src/zombies/bosses/lastCustomerArt.js';
+} from '../src/zombies/bosses/lastCustomerArt.ts';
 
 function fixture(t) {
   const scene = new THREE.Scene();

@@ -22,12 +22,12 @@ import type { ManagerBossConfig } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
 import { createBossCuePlayer } from './bossAudio.ts';
 import { createBossEnrage } from './enrage.ts';
-import { createMemoTexture, createEmployeeBadgeTexture } from './managerArt.js';
+import { createMemoTexture, createEmployeeBadgeTexture } from './managerArt.ts';
 import {
   createRollingWhiteboard,
   computeManagerUpperPartMatrix,
   WHITEBOARD_HINGE_OFFSETS,
-} from './managerModel.js';
+} from './managerModel.ts';
 import type { Zombie, ZombieHitbox } from '../zombie.ts';
 
 interface ManagerZombie extends Zombie {

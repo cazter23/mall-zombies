@@ -28,7 +28,7 @@ import {
   createDroneRingTexture,
   createShutterIrisTexture,
   createVaporTrailTexture,
-} from './influencerArt.js';
+} from './influencerArt.ts';
 import type { Zombie, ZombieHitbox } from '../zombie.ts';
 import type { NavigationPoint3 } from '../navigation.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';

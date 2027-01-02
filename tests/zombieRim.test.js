@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { applyZombieRim, rimColorFor, rimDaylightFor, rimShared, setRimDaylight, setStragglerPulse } from '../src/zombies/zombieRim.js';
+import { applyZombieRim, rimColorFor, rimDaylightFor, rimShared, setRimDaylight, setStragglerPulse } from '../src/zombies/zombieRim.ts';
 import { look } from '../src/config/look.ts';
 
 test('each kind gets its colour: bosses, every mascot costume, mannequins, the rest by id or the default', () => {

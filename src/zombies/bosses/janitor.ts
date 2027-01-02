@@ -9,7 +9,7 @@ import { createGroundWaves } from '../../fx/groundWave.js';
 import type { Zombie, ZombieHitbox, ZombieUpdateContext } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
 import { createBossCuePlayer } from './bossAudio.ts';
-import { computeJanitorTankWorldMatrix } from './janitorModel.js';
+import { computeJanitorTankWorldMatrix } from './janitorModel.ts';
 import {
   createWetPuddleTexture,
   createWetFloorSignTexture,
@@ -17,7 +17,7 @@ import {
   createLandingRingTexture,
   createSweepArcTexture,
   createSudsWaveTexture,
-} from './janitorArt.js';
+} from './janitorArt.ts';
 
 export type JanitorAttackState =
   | 'approach'

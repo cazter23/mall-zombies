@@ -34,7 +34,7 @@ import {
   createRiftSigilTexture,
   createBeamHaloTexture,
   createNovaRingTexture,
-} from './anchorTenantArt.js';
+} from './anchorTenantArt.ts';
 
 export type AnchorRelayState = 'idle' | 'active' | 'shattered';
 
