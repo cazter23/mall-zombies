@@ -18,32 +18,113 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { workshopStuffings, workshopNames } from '../../config/workshop.ts';
 import { seededRandom } from '../../world/textures.ts';
+import type { createMapKit, MapSignOptions } from '../../world/mapKit.ts';
+import type { WorkshopRoomLayout } from './workshopRoom.ts';
 
-export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
+interface WorkshopDetailPlacement {
+  x: number;
+  h: number;
+  z: number;
+  rx?: number;
+  ry?: number;
+  rz?: number;
+  s?: [number, number, number];
+}
+
+interface WorkshopDetailsLooks {
+  bands(options: Record<string, unknown>): unknown;
+  neon(zone: string): { text(content: string, options: Record<string, unknown>): unknown };
+  poster(kind: string, options: Record<string, unknown>, x: number, y: number, z: number, w: number, h: number, facing: MapSignOptions['facing']): unknown;
+}
+
+interface WorkshopDetailsSpec {
+  seed: number;
+  colors: Record<string, number> & { fabric: number[] };
+  skins: { bottom: number; top: number; z0: number; z1: number; rows: number[]; perRow: number };
+  heartShelf: { depth: number; height: number; z0: number; z1: number; accessories: number };
+  till: { x0: number; x1: number; z0: number; z1: number };
+  footprints: { start: number; endX: number; stopShort: number; count: number };
+  balloons: [number, number, number][];
+  mascotZ: [number, number];
+  ceilingGrid: number;
+  sprinklers: { storefront: [number, number][]; hall: [number, number][] };
+  hoppers: { width: number; depth: number; bottom: number; top: number; firstX: number; spacing: number; pipeY: number; dropOffset: number };
+  beams: number[];
+  neonText: string;
+  neonY: number;
+  qc: { x0: number; x1: number; z0: number; z1: number };
+  portraits: { bottom: number; z0: number; z1: number };
+  safetyBoardX: number;
+  extinguisherZ: number;
+  returnsPolicyZ: number;
+  wallPosters: { wall: 'west' | 'east'; kind: string; options: Record<string, unknown>; y: number; z: number; width: number; height: number }[];
+  lockers: { depth: number; height: number; z1: number };
+  timeClockZ: number;
+  bales: { x1: number; z1: number; height: number };
+  cart: { z0: number; x1: number; height: number };
+  tufts: number;
+  returnsBin: { x0: number; x1: number; depth: number; height: number };
+  plushPile: [number, number, number, number][];
+  pegboards: { wall: 'north' | 'west'; from: number; to: number; bottom: number; top: number }[];
+  trays: { z: number[]; drop: number; width: number };
+  hoists: { at: [number, number][]; hookHeight: number };
+}
+
+export interface WorkshopDetailsLayout extends WorkshopRoomLayout {
+  workshop: WorkshopRoomLayout['workshop'] & { details: WorkshopDetailsSpec };
+}
+
+export interface BuildWorkshopDetailsOptions {
+  kit: ReturnType<typeof createMapKit>;
+  looks: WorkshopDetailsLooks;
+  layout: WorkshopDetailsLayout;
+  floorY: number;
+}
+
+export function buildWorkshopDetails({ kit, looks, layout, floorY }: BuildWorkshopDetailsOptions): { meshes: THREE.Object3D[] } {
   const shop = layout.workshop, d = shop.details, c = d.colors, H = shop.hall, I = H.island, T = layout.wallThickness;
   const { from, to } = shop;
   const front = layout.rect.maxZ + T; // the storefront's inside face of its front wall
   const ceiling = layout.height, hallTop = H.height;
   const benchFront = layout.rect.maxZ + shop.bench.offsetZ, benchTop = shop.bench.height;
-  const y = (h) => floorY + h;
-  const made = [];
-  const tag = (mesh) => { mesh.userData.workshopDetail = true; made.push(mesh); return mesh; };
-  const box = (name, x0, h0, z0, x1, h1, z1, color, options = {}) => tag(kit.box(x0, y(h0), z0, x1, y(h1), z1, kit.mat(color, options),
-    { collide: false, name: `workshop_detail_${name}` }));
-  const solid = (x0, h0, z0, x1, h1, z1, { vaultable = false } = {}) => {
-    const collider = kit.addCollider(x0, y(h0), z0, x1, y(h1), z1);
+  const y = (h: number) => floorY + h;
+  const made: THREE.Object3D[] = [];
+  const tag = <T extends THREE.Object3D>(mesh: T): T => { mesh.userData.workshopDetail = true; made.push(mesh); return mesh; };
+  const box = (name: string, x0: number, h0: number, z0: number, x1: number, h1: number, z1: number, color: number, options: THREE.MeshStandardMaterialParameters = {}) =>
+    tag(kit.box(x0, y(h0), z0, x1, y(h1), z1, kit.mat(color, options),
+      { collide: false, name: `workshop_detail_${name}` }));
+  const solid = (x0: number, h0: number, z0: number, x1: number, h1: number, z1: number, { vaultable = false } = {}) => {
+    const collider: { workshopDetail?: boolean; vaultable?: boolean } = kit.addCollider(x0, y(h0), z0, x1, y(h1), z1);
     collider.workshopDetail = true;
     if (vaultable) collider.vaultable = true;
     return collider;
   };
-  const sign = (name, text, x, h, z, width, height, facing, background, color, font = 'toyBody') => {
+  const sign = (
+    name: string,
+    text: string,
+    x: number,
+    h: number,
+    z: number,
+    width: number,
+    height: number,
+    facing: MapSignOptions['facing'],
+    background: string,
+    color: string,
+    font: MapSignOptions['font'] = 'toyBody',
+  ) => {
     const mesh = kit.sign(text, { x, y: y(h), z, width, height, facing, background, color, ...(font ? { font } : {}) });
     mesh.name = `workshop_detail_${name}`;
     return tag(mesh);
   };
   const form = new THREE.Object3D();
   /** One draw for many copies: placements [{ x, h, z, rx, ry, rz, s: [sx, sy, sz] }]. */
-  const instanced = (name, geometry, color, placements, options = {}) => {
+  const instanced = (
+    name: string,
+    geometry: THREE.BufferGeometry,
+    color: number,
+    placements: WorkshopDetailPlacement[],
+    options: THREE.MeshStandardMaterialParameters = {},
+  ) => {
     const mesh = new THREE.InstancedMesh(geometry, kit.mat(color, options), placements.length);
     placements.forEach((p, i) => {
       form.position.set(p.x, y(p.h), p.z);
@@ -132,14 +213,14 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   });
 
   // Plush mascots sitting on the cubby tops (out of reach of everything), each clutching a toy blaster.
-  const plush = (name, x, h, z, turn, color) => {
-    const parts = [
+  const plush = (name: string, x: number, h: number, z: number, turn: number, color: number) => {
+    const parts: [number, number, number, number, [number, number, number]][] = [
       [0, .17, 0, .17, [1, 1.05, .9]], [0, .42, -.02, .13, [1, 1, 1]], [-.1, .53, -.02, .05, [1, 1, .8]], [.1, .53, -.02, .05, [1, 1, .8]],
       [-.14, .2, -.08, .06, [1, 1.4, 1]], [.14, .2, -.08, .06, [1, 1.4, 1]], [-.08, 0, -.12, .07, [1, .8, 1.3]], [.08, 0, -.12, .07, [1, .8, 1.3]],
     ];
     const cos = Math.cos(turn), sin = Math.sin(turn);
     instanced(name, new THREE.IcosahedronGeometry(1, 1), color, parts.map(([px, ph, pz, r, s]) => ({
-      x: x + px * cos - pz * sin, h: h + ph, z: z + px * sin + pz * cos, ry: turn, s: s.map((v) => v * r),
+      x: x + px * cos - pz * sin, h: h + ph, z: z + px * sin + pz * cos, ry: turn, s: s.map((v) => v * r) as [number, number, number],
     })), { roughness: .9 });
     box(`${name}_blaster`, x - .05, h + .14, z - .2, x + .05, h + .22, z - .08, c.toy);
   };
@@ -186,12 +267,12 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   looks.bands({ along: 'x', from: west, to: east, wallAt: south, facing: 1, gaps: [[from - .02, to + .02]], ...wainscot });
 
   // The stuffing hoppers: tapered CylinderGeometry frustums + recessed sight-glass bays with visible colored fluff behind glass.
-  const hp = d.hoppers, ids = Object.keys(workshopStuffings);
+  const hp = d.hoppers, ids = Object.keys(workshopStuffings) as (keyof typeof workshopStuffings)[];
   const funnelGeo = new THREE.CylinderGeometry(hp.width * .43, .085, .36, 12);
   const funnelCollarGeo = new THREE.CylinderGeometry(hp.width * .46, hp.width * .46, .03, 12);
   const funnelNozzleGeo = new THREE.CylinderGeometry(.10, .10, .04, 10);
   const puffGeo = new THREE.IcosahedronGeometry(.052, 0);
-  const hopperGlassGeos = [];
+  const hopperGlassGeos: THREE.BufferGeometry[] = [];
   ids.forEach((id, i) => {
     const x = hp.firstX + i * hp.spacing, half = hp.width / 2, color = workshopStuffings[id].color;
     const zFront = north - hp.depth, zRecess = zFront + .13, wy0 = hp.bottom + .16, wy1 = hp.top - .28;
@@ -270,7 +351,7 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   // Rollers on the belt's outer faces.
   const belt = H.conveyor, bx0 = I.minX + belt.inset, bx1 = I.maxX - belt.inset, bz0 = I.minZ + belt.inset, bz1 = I.maxZ - belt.inset;
   const roller = new THREE.CylinderGeometry(.06, .06, .02, 10);
-  const rollers = [];
+  const rollers: WorkshopDetailPlacement[] = [];
   for (let x = bx0 + .3; x < bx1 - .2; x += .55) {
     rollers.push({ x, h: belt.height - .14, z: bz0 - .011, rx: Math.PI / 2 }, { x, h: belt.height - .14, z: bz1 + .011, rx: Math.PI / 2 });
   }
@@ -391,7 +472,7 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   // Corners: bales of stuffing (south-west), a laundry cart of fluff (north-west), a returns bin under the hoppers, a plush pile (north-east).
   const bales = d.bales;
   solid(west, 0, south, bales.x1, bales.height, bales.z1);
-  [[west + .03, 0, south + .03, bales.x1 - .03, .55, bales.z1 - .03], [west + .06, .55, south + .08, bales.x1 - .08, 1.1, bales.z1 - .3]].forEach((b, i) => {
+  ([[west + .03, 0, south + .03, bales.x1 - .03, .55, bales.z1 - .03], [west + .06, .55, south + .08, bales.x1 - .08, 1.1, bales.z1 - .3]] as [number, number, number, number, number, number][]).forEach((b, i) => {
     box('stuffing_bale', ...b, i ? c.cream : c.paper);
     box('bale_strap', b[0] - .005, b[1], (b[2] + b[5]) / 2 - .03, b[3] + .005, b[4] + .005, (b[2] + b[5]) / 2 + .03, c.strap);
   });
@@ -399,9 +480,9 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   solid(west, 0, cart.z0, cart.x1, cart.height, north);
   box('cart_body', west + .05, .25, cart.z0 + .05, cart.x1 - .05, .85, north - .05, c.cart);
   box('cart_base', west + .08, .08, cart.z0 + .08, cart.x1 - .08, .25, north - .08, c.metal);
-  const fluff = [];
+  const fluff: WorkshopDetailPlacement[] = [];
   for (let i = 0; i < 14; i++) fluff.push({ x: west + .15 + rand() * (cart.x1 - west - .3), h: .8 + rand() * .2, z: cart.z0 + .15 + rand() * (north - cart.z0 - .3),
-    rx: rand() * 3, rz: rand() * 3, s: [.13, .1, .12].map((v) => v * (.8 + rand() * .5)) });
+    rx: rand() * 3, rz: rand() * 3, s: [.13, .1, .12].map((v) => v * (.8 + rand() * .5)) as [number, number, number] });
   // Stray tufts across the floor, close to the walls.
   for (let i = 0; i < d.tufts; i++) {
     const side = i % 4, along = rand();
@@ -409,7 +490,7 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
       : side === 1 ? [east - .2 - rand() * .6, south + 1.6 + along * (B.minZ - south - 2)]
       : side === 2 ? [west + 1 + along * (east - west - 2), north - .2 - rand() * .5]
       : [west + .6 + along * 4.5, south + .2 + rand() * .5];
-    fluff.push({ x, h: .03, z, rx: rand() * 3, rz: rand() * 3, s: [.06, .035, .05].map((v) => v * (.7 + rand() * .8)) });
+    fluff.push({ x, h: .03, z, rx: rand() * 3, rz: rand() * 3, s: [.06, .035, .05].map((v) => v * (.7 + rand() * .8)) as [number, number, number] });
   }
   instanced('fluff', new THREE.IcosahedronGeometry(1, 1), c.fluff, fluff, { roughness: .95 });
   const bin = d.returnsBin;
@@ -437,11 +518,11 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
 
   // The factory floor: pegboard tool walls with painted shadow outlines, cable trays under the roof, chain hoists in two corners.
   // Plain colours only, flat on the walls or above head height: the batcher merges them (no new draws worth counting).
-  const wallFrame = {
+  const wallFrame: Record<'north' | 'west', (u0: number, u1: number, depth0: number, depth1: number) => [number, number, number, number]> = {
     north: (u0, u1, depth0, depth1) => [u0, north - depth1, u1, north - depth0],
     west: (u0, u1, depth0, depth1) => [west + depth0, u0, west + depth1, u1],
   };
-  const flat = (name, wall, u0, h0, u1, h1, depth0, depth1, color) => {
+  const flat = (name: string, wall: 'north' | 'west', u0: number, h0: number, u1: number, h1: number, depth0: number, depth1: number, color: number) => {
     const [a, b, cc, dd] = wallFrame[wall](u0, u1, depth0, depth1);
     return box(name, a, h0, b, cc, h1, dd, color);
   };
@@ -450,7 +531,7 @@ export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
     flat('pegboard', board.wall, board.from, board.bottom, board.to, board.top, .006, .03, COLOR_PEGBOARD);
     flat('pegboard_trim', board.wall, board.from - .04, board.top, board.to + .04, board.top + .05, .006, .04, c.safety);
     // Tools in a row, each over its painted outline (the shadow board: you'd see at once which one is missing).
-    const tools = [
+    const tools: [number, number, number, number, keyof typeof toolColors][][] = [
       [[.0, .1, .035, .42, 'wood'], [-.05, .38, .085, .47, 'metal']], // hammer
       [[.0, .12, .03, .4, 'metal'], [-.025, .38, .055, .44, 'metal'], [-.02, .08, .05, .13, 'metal']], // wrench
       [[.0, .24, .04, .34, 'grip'], [.012, .08, .028, .24, 'metal']], // screwdriver

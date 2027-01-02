@@ -1,5 +1,45 @@
 // Wardrobe scenery uses a local frame facing the aisle. Prompts are built separately.
 import { BoxGeometry, CylinderGeometry, Group, Mesh, Vector3 } from 'three';
+import type { BufferGeometry, MeshStandardMaterialParameters } from 'three';
+import type { createMapKit, MapSignOptions } from '../../world/mapKit.ts';
+
+interface DisplayMount {
+  height: number;
+  depth: number;
+  lateral?: number;
+  supportY?: number;
+  post?: boolean;
+}
+
+interface DisplayPartOptions extends MeshStandardMaterialParameters {
+  tilt?: number;
+  roll?: number;
+}
+
+interface DisplayFrameOptions {
+  border?: number;
+  proud?: number;
+  options?: DisplayPartOptions;
+}
+
+interface DisplayTools {
+  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: number, options?: DisplayPartOptions): Mesh;
+  drum(x: number, y: number, z: number, radius: number, depth: number, color: number, options?: DisplayPartOptions): Mesh;
+  frame(x: number, y: number, z: number, width: number, height: number, depth: number, color: number, opts?: DisplayFrameOptions): void;
+  sign(label: string, x: number, y: number, z: number, width: number, height: number, background: string, color?: string): Mesh;
+  ticket(label: string, z?: number): Mesh;
+}
+
+export type WardrobeDisplayId = keyof typeof mounts;
+
+export interface WardrobeDisplaySpot {
+  item: WardrobeDisplayId;
+  name: string;
+  position: Vector3;
+  normal: Vector3;
+}
+
+type WardrobeDisplayKit = Pick<ReturnType<typeof createMapKit>, 'group' | 'mat' | 'sign'>;
 
 const ink = 0x2e2332;
 const cream = 0xffedca;
@@ -22,7 +62,15 @@ const mounts = {
   goldCard: { height: 1.48, depth: -0.23, post: true },
 };
 
-function displayTools(kit, name, anchor, facing, normal, floorY, mount) {
+function displayTools(
+  kit: WardrobeDisplayKit,
+  name: string,
+  anchor: Vector3,
+  facing: MapSignOptions['facing'],
+  normal: Vector3,
+  floorY: number,
+  mount: DisplayMount,
+): DisplayTools {
   const root = new Group();
   root.name = name;
   kit.group.add(root);
@@ -30,8 +78,8 @@ function displayTools(kit, name, anchor, facing, normal, floorY, mount) {
   const right = new Vector3(normal.z, 0, -normal.x);
   const origin = anchor.clone().setY(floorY + mount.height)
     .addScaledVector(normal, mount.depth).addScaledVector(right, mount.lateral ?? 0);
-  const at = (x, y, z) => origin.clone().addScaledVector(right, x).addScaledVector(normal, z).add(new Vector3(0, y, 0));
-  const add = (geometry, color, x, y, z, options = {}) => {
+  const at = (x: number, y: number, z: number) => origin.clone().addScaledVector(right, x).addScaledVector(normal, z).add(new Vector3(0, y, 0));
+  const add = (geometry: BufferGeometry, color: number, x: number, y: number, z: number, options: DisplayPartOptions = {}) => {
     const { tilt = 0, roll = 0, ...material } = options;
     const mesh = new Mesh(geometry, kit.mat(color, material));
     mesh.name = name + '_detail';
@@ -40,25 +88,25 @@ function displayTools(kit, name, anchor, facing, normal, floorY, mount) {
     root.add(mesh);
     return mesh;
   };
-  const box = (x, y, z, width, height, depth, color, options) =>
+  const box = (x: number, y: number, z: number, width: number, height: number, depth: number, color: number, options?: DisplayPartOptions) =>
     add(new BoxGeometry(width, height, depth), color, x, y, z, options);
-  const drum = (x, y, z, radius, depth, color, options = {}) =>
+  const drum = (x: number, y: number, z: number, radius: number, depth: number, color: number, options: DisplayPartOptions = {}) =>
     add(new CylinderGeometry(radius, radius, depth, 10), color, x, y, z, { tilt: Math.PI / 2, ...options });
-  const sign = (label, x, y, z, width, height, background, color = '#ffedca') => {
+  const sign = (label: string, x: number, y: number, z: number, width: number, height: number, background: string, color = '#ffedca') => {
     const position = at(x, y, z);
-    const face = kit.sign(label, { ...position, facing, width, height, background, color });
+    const face = kit.sign(label, { x: position.x, y: position.y, z: position.z, facing, width, height, background, color });
     face.name = name + '_sign';
     root.add(face);
     return face;
   };
-  const frame = (x, y, z, width, height, depth, color, { border = 0.032, proud = 0.018, options = {} } = {}) => {
+  const frame = (x: number, y: number, z: number, width: number, height: number, depth: number, color: number, { border = 0.032, proud = 0.018, options = {} }: DisplayFrameOptions = {}) => {
     const fz = z + depth / 2 + proud / 2;
     box(x, y + height / 2 - border / 2, fz, width, border, proud, color, options);
     box(x, y - height / 2 + border / 2, fz, width, border, proud, color, options);
     box(x - width / 2 + border / 2, y, fz, border, height - border * 2, proud, color, options);
     box(x + width / 2 - border / 2, y, fz, border, height - border * 2, proud, color, options);
   };
-  const ticket = (label, z = 0.20) => {
+  const ticket = (label: string, z = 0.20) => {
     box(0, 0, (z - 0.05) / 2, 0.15, 0.11, z - 0.032, steel);
     box(0, 0, z - 0.032, 0.79, 0.19, 0.045, ink);
     frame(0, 0, z - 0.032, 0.79, 0.19, 0.045, gold, { border: 0.018, proud: 0.016, options: chrome });
@@ -72,10 +120,10 @@ function displayTools(kit, name, anchor, facing, normal, floorY, mount) {
   return { box, drum, frame, sign, ticket };
 }
 
-const glow = color => ({ emissive: color, emissiveIntensity: 0.65 });
-const chrome = { metalness: 0.65, roughness: 0.28 };
+const glow = (color: number): DisplayPartOptions => ({ emissive: color, emissiveIntensity: 0.65 });
+const chrome: DisplayPartOptions = { metalness: 0.65, roughness: 0.28 };
 
-function shoe({ box }, color, sole, { roll = 0, y = 0.43 } = {}) {
+function shoe({ box }: DisplayTools, color: number, sole: number, { roll = 0, y = 0.43 }: { roll?: number; y?: number } = {}) {
   // Sculpted sneaker: treaded sole, foxing stripe, main upper, angled toe box, padded heel collar & tongue.
   box(0, y - 0.10, 0.06, 0.80, 0.10, 0.27, sole, { roll });
   box(0, y - 0.042, 0.06, 0.78, 0.024, 0.255, cream, { roll });
@@ -87,7 +135,7 @@ function shoe({ box }, color, sole, { roll = 0, y = 0.43 } = {}) {
   for (const x of [-0.21, -0.12, -0.03]) box(x, y + 0.105, 0.172, 0.035, 0.095, 0.024, cream, { roll: -0.24 + roll });
 }
 
-const displays = {
+const displays: Record<WardrobeDisplayId, (d: DisplayTools) => void> = {
   paperHat({ box, frame, sign }) {
     box(0, 0.18, 0, 1.02, 0.54, 0.30, 0xb83239);
     frame(0, 0.18, 0, 1.02, 0.54, 0.30, gold, { border: 0.032, proud: 0.016 });
@@ -213,7 +261,13 @@ const displays = {
   },
 };
 
-export function buildWardrobeDisplay(kit, { item, name, position, normal }, facing, floorY, title) {
+export function buildWardrobeDisplay(
+  kit: WardrobeDisplayKit,
+  { item, name, position, normal }: WardrobeDisplaySpot,
+  facing: MapSignOptions['facing'],
+  floorY: number,
+  title: string,
+): void {
   const d = displayTools(kit, name, position, facing, normal, floorY, mounts[item]);
   displays[item](d);
   d.ticket(title, item === 'fannyPack' ? 0.27 : 0.22);

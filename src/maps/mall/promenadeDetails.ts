@@ -5,23 +5,80 @@ import { mascot } from './windowPrints.ts';
 import { paintTenantSign } from '../../world/tenantSigns.ts';
 import { atlasQuad, createCanvasAtlas } from '../../world/canvasAtlas.ts';
 import { drawType } from '../../world/typeKit.ts';
-import { printedMaterial } from '../../world/mapKit.ts';
+import { printedMaterial, type createMapKit, type MapRect, type MapSignOptions } from '../../world/mapKit.ts';
+import type { PromenadeShopLayout } from './promenadeShop.ts';
 
-export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
+interface PromenadeLookKit {
+  pool(x: number, y: number, z: number, w: number, d: number, facing: string, color: string, opacity: number): unknown;
+}
+
+export interface PromenadeDetailsLayout extends PromenadeShopLayout {
+  details: {
+    colors: Record<string, number>;
+    directory: { x: number; width: number; height: number };
+    phones: { z: number[]; y: number };
+    magazineRack: { x: number; width: number };
+    skylight: MapRect;
+    hangingSigns: { x: number; z: number; width: number; text: string; color: string }[];
+    pretzel: { colors: number[]; menu: string; notice: string };
+    shoe: { tickets: string[]; boxColors: number[] };
+  };
+  seating: {
+    planterX: number;
+    planterZ: number;
+    landmark: { height: number; halfDepth: number };
+    loungeBenches: [number, number, number, number][];
+    wallBenches: [number, number][];
+  };
+  voids: MapRect[];
+  shops: { id: string; from: number; to: number }[];
+  workshop: { from: number; to: number; colors: { plum: number } };
+}
+
+export interface BuildPromenadeDetailsOptions {
+  kit: ReturnType<typeof createMapKit>;
+  looks: PromenadeLookKit;
+  layout: PromenadeDetailsLayout;
+  floorY: number;
+}
+
+export function buildPromenadeDetails({ kit, looks, layout, floorY }: BuildPromenadeDetailsOptions): THREE.Object3D[] {
   const d = layout.details, c = d.colors, r = layout.rect;
-  const y = h => floorY + h;
-  const made = [];
-  function tag(mesh) { mesh.userData.promenadeDetail = true; made.push(mesh); return mesh; }
-  function box(name, x, h, z, w, height, depth, color, options = {}) {
+  const y = (h: number) => floorY + h;
+  const made: THREE.Object3D[] = [];
+  function tag<T extends THREE.Object3D>(mesh: T): T { mesh.userData.promenadeDetail = true; made.push(mesh); return mesh; }
+  function box(
+    name: string,
+    x: number,
+    h: number,
+    z: number,
+    w: number,
+    height: number,
+    depth: number,
+    color: number,
+    options: THREE.MeshStandardMaterialParameters = {},
+  ): THREE.Mesh {
     return tag(kit.box(x - w / 2, y(h), z - depth / 2, x + w / 2, y(h + height), z + depth / 2,
       kit.mat(color, options), { name: `promenade_detail_${name}`, collide: false }));
   }
-  function sign(name, text, x, h, z, width, height, facing = -1, background = '#56415d', color = '#f2e6ce', font = 'wayfinding') {
+  function sign(
+    name: string,
+    text: string,
+    x: number,
+    h: number,
+    z: number,
+    width: number,
+    height: number,
+    facing: MapSignOptions['facing'] = -1,
+    background = '#56415d',
+    color = '#f2e6ce',
+    font: MapSignOptions['font'] = 'wayfinding',
+  ): THREE.Mesh {
     const mesh = kit.sign(text, { x, y: y(h), z, width, height, facing, background, color, font,
       tenant: name === 'pretzel_header' || name === 'workshop_wordmark' });
     mesh.name = `promenade_detail_${name}`; return tag(mesh);
   }
-  function disc(name, radius, thickness, x, h, z, color, upright = false) {
+  function disc(name: string, radius: number, thickness: number, x: number, h: number, z: number, color: number, upright = false): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, thickness, 12),
       kit.mat(color, { roughness: .4, metalness: .45 }));
     mesh.position.set(x, y(h), z); if (upright) mesh.rotation.x = Math.PI / 2;
@@ -34,7 +91,7 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
     { aspect: 1, draw: (ctx, w, h) => paintTenantSign(ctx, w, h, 'SHOE-PER SALE', true) },
   ], { width: 1024, rowHeight: 240 });
   const stockPrint = printedMaterial(prints.texture);
-  function decal(name, cell, size, x, h, z, yaw = 0) {
+  function decal(name: string, cell: number, size: number, x: number, h: number, z: number, yaw = 0): THREE.Mesh {
     const m = new THREE.Mesh(atlasQuad(size, size, prints.uv(cell)), stockPrint);
     m.position.set(x, y(h), z); m.rotation.y = yaw;
     m.name = 'promenade_detail_' + name; kit.group.add(m); return tag(m);
@@ -85,13 +142,13 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
 
   // Directory artwork uses the actual footprint and connection positions.
   const directory = document.createElement('canvas'); directory.width = 512; directory.height = 640;
-  const ctx = directory.getContext('2d');
+  const ctx = directory.getContext('2d')!;
   ctx.fillStyle = '#e6d7bd'; ctx.fillRect(0, 0, 512, 640);
   ctx.fillStyle = '#56415d'; ctx.fillRect(0, 0, 512, 95);
   drawType(ctx, 'Sunset Promenade', 256, 42, { role: 'hoffmanSerif', size: 36, maxWidth: 470, fill: '#f2e6ce', baseline: 'alphabetic' });
   drawType(ctx, 'Level Two · Directory', 256, 74, { role: 'hoffmanSub', size: 21, maxWidth: 470, fill: '#f2e6ce', baseline: 'alphabetic' });
-  const mx = x => 32 + (x - r.minX) / (r.maxX - r.minX) * 448;
-  const mz = z => 340 - (z - r.minZ) / (r.maxZ - r.minZ) * 170;
+  const mx = (x: number) => 32 + (x - r.minX) / (r.maxX - r.minX) * 448;
+  const mz = (z: number) => 340 - (z - r.minZ) / (r.maxZ - r.minZ) * 170;
   ctx.fillStyle = '#c4adbe'; ctx.fillRect(32, 170, 448, 170);
   for (const v of layout.voids) { ctx.fillStyle = '#f2e6ce'; ctx.fillRect(mx(v.minX), mz(v.maxZ), mx(v.maxX) - mx(v.minX), mz(v.minZ) - mz(v.maxZ)); }
   ctx.fillStyle = '#638e90'; ctx.fillRect(mx(layout.shoeStore.from), 140, mx(layout.shoeStore.to) - mx(layout.shoeStore.from), 30);
@@ -146,7 +203,7 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
       const pocket = box('magazine_pocket', x, baseH + .02, rackZ + .095, .26, .12, .016, c.glass,
         { transparent: true, opacity: .28, roughness: .2, depthWrite: false });
       pocket.rotation.x = -0.08;
-      sign('magazine_title', ['SOLE', 'MALL LIFE', 'AFTER HOURS'][i], x, baseH + .24, rackZ + .065, .22, .07, 1, '#56415d', '#f2e6ce', ['chrome', 'hoffmanSerif', 'marquee'][i]);
+      sign('magazine_title', ['SOLE', 'MALL LIFE', 'AFTER HOURS'][i], x, baseH + .24, rackZ + .065, .22, .07, 1, '#56415d', '#f2e6ce', (['chrome', 'hoffmanSerif', 'marquee'] as const)[i]);
     }
     for (const dx of [-.155, .155]) box('magazine_divider', rackX + dx, baseH + .02, rackZ + .055, .016, .16, .09, c.brass);
     box('magazine_lip', rackX, baseH + .12, rackZ + .10, rackW + .02, .022, .024, c.brass);
@@ -172,7 +229,7 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   // Hanging signs are readable from both sides and above jumping/vault headroom.
   for (const s of d.hangingSigns) {
     box('hanging_back', s.x, 3.05, s.z, s.width + .08, .36, .04, c.brass);
-    for (const facing of [-1, 1]) sign('hanging_sign', facing === 1 ? s.text.replace('→', '←') : s.text,
+    for (const facing of [-1, 1] as const) sign('hanging_sign', facing === 1 ? s.text.replace('→', '←') : s.text,
       s.x, 3.23, s.z + facing * .032, s.width, .30, facing, '#56415d', s.color);
     for (const side of [-1, 1]) box('sign_drop', s.x + side * (s.width / 2 - .16), 3.41, s.z, .018, layout.height - 3.41, .018, c.brass);
   }
@@ -187,7 +244,7 @@ export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   // PRETZEL PALACE: real recessed 3D storefront & kitchen behind sealed glass + half-lowered security grille.
   // West bay (x: 4.22..7.55) recesses 2.15 m north behind level2_wall_north (clear of Grand Atrium at x >= 7.7);
   // east bay (x: 7.80..9.78) recesses 0.50 m inside the storefront + wall thickness in front of the Atrium south wall.
-  const pretzel = layout.shops.find(s => s.id === 'pretzel'), pc = (pretzel.from + pretzel.to) / 2;
+  const pretzel = layout.shops.find(s => s.id === 'pretzel')!, pc = (pretzel.from + pretzel.to) / 2;
   const pW = pretzel.to - pretzel.from;
   const terra = 0x946c57, warmCream = 0xf0dec0, tileDark = 0x5c3626, steel = steelCol;
   const steelMatOpts = steelOpts;

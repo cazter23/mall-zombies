@@ -8,14 +8,50 @@ import { paintAccessible, paintCampaign } from '../../world/paintedInteriors.ts'
 import { concourse } from '../../config/concourse.ts';
 import { zombieTypes } from '../../config/zombies.ts';
 import { buildCart } from '../../zombies/cartModel.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { ParkingDetailFacing } from './parkingDetailKit.ts';
 
-export function buildParkingDetails({ kit, looks }) {
+type ParkingVehicle = (typeof P.vehicles)[number];
+
+interface ParkingLooks {
+  pool(x: number, y: number, z: number, w: number, h: number, facing: ParkingDetailFacing, color: number, opacity: number): unknown;
+  neon(zone: string): {
+    sign(options: Record<string, unknown>): unknown;
+    shape(kind: string, options: Record<string, unknown>): unknown;
+  };
+  poster(kind: string, content: Record<string, unknown>, x: number, y: number, z: number, w: number, h: number, facing: ParkingDetailFacing): unknown;
+}
+
+export interface BuildParkingDetailsOptions {
+  kit: ReturnType<typeof createMapKit>;
+  looks: ParkingLooks;
+}
+
+export interface ParkingDetailsHandle {
+  update(dt: number): void;
+  reset(): void;
+}
+
+export function buildParkingDetails({ kit, looks }: BuildParkingDetailsOptions): ParkingDetailsHandle {
   const d = createParkingDetailKit(kit), { box, rod, sign, plane, mat } = d;
   const metal = mat(0x8f989e, { roughness: .55, metalness: .4 }), dark = mat(0x343741);
   const cream = mat(0xd5c4a7), rust = mat(0x806354), paper = mat(0xdacdb6), teal = mat(0x739c96);
   const rubber = mat(0x24232c), chrome = mat(0xa5afb4, { roughness: .4, metalness: .65 });
   const rimSteel = mat(0x3a3d46);
-  const cyl = (name, rt, rb, h, segs, x, y, z, material, rx = 0, ry = 0, rz = 0) => {
+  const cyl = (
+    name: string,
+    rt: number,
+    rb: number,
+    h: number,
+    segs: number,
+    x: number,
+    y: number,
+    z: number,
+    material: THREE.Material,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), material);
     m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.name = `parking_detail_${name}`; kit.group.add(m); return m;
   };
@@ -31,7 +67,7 @@ export function buildParkingDetails({ kit, looks }) {
 
   const haze = new THREE.Group(); haze.name = 'parking_distant_haze'; haze.userData.dynamic = true; kit.group.add(haze);
   const hazeCanvas = document.createElement('canvas'); hazeCanvas.width = 4; hazeCanvas.height = 128;
-  const hc = hazeCanvas.getContext('2d'), fade = hc.createLinearGradient(0, 0, 0, 128);
+  const hc = hazeCanvas.getContext('2d')!, fade = hc.createLinearGradient(0, 0, 0, 128);
   fade.addColorStop(0, 'rgba(255,255,255,0)'); fade.addColorStop(.5, 'rgba(255,255,255,.8)');
   fade.addColorStop(1, 'rgba(255,255,255,0)'); hc.fillStyle = fade; hc.fillRect(0, 0, 4, 128);
   const hazeTexture = new THREE.CanvasTexture(hazeCanvas);
@@ -96,7 +132,7 @@ export function buildParkingDetails({ kit, looks }) {
       cone.add(body, band, foot);
       cone.position.set(x, 0, z);
       if (over) { cone.rotation.z = Math.PI / 2; cone.position.y = .18; cone.rotation.y = random() * Math.PI; }
-      cone.traverse((o) => { if (o.isMesh) o.name = 'parking_detail_cone'; });
+      cone.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.name = 'parking_detail_cone'; });
       kit.group.add(cone);
     }
     // The box truck: cab and box, cylindrical wheels, cab doors, side windows, grille, lights, bumpers, mirrors & rear roll-up door.
@@ -158,7 +194,7 @@ export function buildParkingDetails({ kit, looks }) {
         cyl('truck_hubcap', .13, .14, .28, 10, x, .40, wz + side * .012, chrome, Math.PI / 2, 0, 0);
       }
     }
-    for (const [z, facing] of [[T.z1 + .012, 1], [T.z0 - .012, -1]]) {
+    for (const [z, facing] of [[T.z1 + .012, 1], [T.z0 - .012, -1]] as [number, 1 | -1][]) {
       sign('truck_logo', T.logo, { x: (bodyX0 + T.x1) / 2, y: 1.75, z, width: Math.min(4.2, T.x1 - bodyX0 - .4), height: .5,
         facing, background: '#d9d2c4', color: '#7a2f45', font: 'mallBrand' });
     }
@@ -169,8 +205,8 @@ export function buildParkingDetails({ kit, looks }) {
   function surfaceWear() {
     const R = P.rect, size = D.textureSize, width = R.maxX - R.minX, depth = R.maxZ - R.minZ;
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-    const c = canvas.getContext('2d'), sx = size / width, sz = size / depth;
-    const point = (x, z) => [(x - R.minX) * sx, (z - R.minZ) * sz];
+    const c = canvas.getContext('2d')!, sx = size / width, sz = size / depth;
+    const point = (x: number, z: number): [number, number] => [(x - R.minX) * sx, (z - R.minZ) * sz];
     // Broad repairs, gritty edges and fine branching cracks share a single decal draw.
     for (const [x, z, w, h] of D.wear.patches) {
       const [u, v] = point(x, z); c.fillStyle = 'rgba(24,27,33,.40)';
@@ -233,7 +269,7 @@ export function buildParkingDetails({ kit, looks }) {
       rod('pipe_elbow', [wallX + .1, .12, z], [wallX + .38, .12, z], .055, metal);
     }
     const weather = document.createElement('canvas'); weather.width = 256; weather.height = 256;
-    const c = weather.getContext('2d');
+    const c = weather.getContext('2d')!;
     for (let i = 0; i < 85; i++) {
       c.fillStyle = `rgba(61,54,51,${.015 + random() * .05})`;
       c.fillRect(random() * 256, random() * 70, 1 + random() * 3, 15 + random() * 180);
@@ -275,7 +311,7 @@ export function buildParkingDetails({ kit, looks }) {
     }
   }
 
-  function vehicleDetails(v, index) {
+  function vehicleDetails(v: ParkingVehicle, index: number): void {
     const { x, z, width: w, length: length, height: h } = v, front = z + length / 2, back = z - length / 2;
     const curtain = mat(D.vehicle.curtain[index]);
     for (const side of [-1, 1]) {
@@ -290,7 +326,7 @@ export function buildParkingDetails({ kit, looks }) {
       const mirror = box('rv_mirror', x + side * (w / 2 + .24), h - .7, front - .25, .09, .25, .17, dark);
       if (index === 2 && side === 1) mirror.rotation.z = -.45;
       sign('rv_plate', D.vehicle.plates[index], { x, y: .62, z: side > 0 ? front + .345 : back - .11,
-        width: .55, height: .14, facing: side, background: '#c6bda3', color: '#494451', font: 'wayfinding' });
+        width: .55, height: .14, facing: side as -1 | 1, background: '#c6bda3', color: '#494451', font: 'wayfinding' });
       for (const dx of [-.4, .4]) box('rv_wiper', x + dx, h - .72, side > 0 ? front + .125 : back - .047,
         .55, .024, .018, dark, [0, 0, dx > 0 ? .24 : -.24]);
     }
@@ -301,7 +337,7 @@ export function buildParkingDetails({ kit, looks }) {
     sign('rv_travel_sticker', D.vehicle.stickers[index], { x: x - .65, y: 1.18, z: back - .05,
       width: .7, height: .19, facing: -1, background: '#aa8f71', color: '#e5d7b5', font: 'marker' });
     const dirt = document.createElement('canvas'); dirt.width = 256; dirt.height = 64;
-    const c = dirt.getContext('2d');
+    const c = dirt.getContext('2d')!;
     for (let i = 0; i < 150; i++) {
       c.fillStyle = `rgba(59,48,40,${random() * .35})`;
       c.fillRect(random() * 256, 36 + random() * 27, 1 + random() * 6, 1 + random() * 3);
@@ -367,7 +403,7 @@ export function buildParkingDetails({ kit, looks }) {
     box('suitcase_strap', wx + .65, .31, wz - .01, .06, .5, .018, cream);
     box('drink_carton', wx + .08, .57, wz, .12, .18, .12, cream);
     rod('drink_straw', [wx + .1, .66, wz], [wx + .12, .82, wz], .008, mat(0xa16875));
-    function bag(bx, bottom, bz) {
+    function bag(bx: number, bottom: number, bz: number): void {
       box('shopping_bag', bx, bottom + .18, bz, .3, .36, .2, paper);
       for (const dx of [-.08, .08]) rod('bag_handle', [bx + dx, bottom + .36, bz], [bx + dx, bottom + .47, bz], .01, rust);
       rod('bag_handle', [bx - .08, bottom + .47, bz], [bx + .08, bottom + .47, bz], .01, rust);
@@ -376,11 +412,11 @@ export function buildParkingDetails({ kit, looks }) {
   // What makes it a real mall car park (config/parkingDetails.js realism).
   function realism() {
     const Rz = D.realism, bays = P.bays;
-    const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-    const textureOf = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const canvasOf = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const textureOf = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
     // The accessible bay nearest the door: painted blue, the symbol at the aisle end (canvas top = the south end).
     const bx0 = bays.fromX + Rz.accessibleBay * bays.spacing + .15, bx1 = bx0 + bays.spacing - .3;
-    const bayCanvas = canvasOf(128, 300), bc = bayCanvas.getContext('2d');
+    const bayCanvas = canvasOf(128, 300), bc = bayCanvas.getContext('2d')!;
     bc.fillStyle = '#2f62b0'; bc.fillRect(0, 0, 128, 300);
     bc.save(); bc.translate(14, 190); paintAccessible(bc, 100); bc.restore();
     plane('accessible_bay', (bx0 + bx1) / 2, Rz.accessibleY, (bays.minZ + bays.maxZ) / 2, bx1 - bx0, bays.maxZ - bays.minZ - .1,
@@ -399,7 +435,7 @@ export function buildParkingDetails({ kit, looks }) {
     kit.addCollider(cx0 - .04, 0, cz0 - .04, cx1 + .04, K.height, cz1 + .04).vaultable = true;
     const cartRandom = seededRandom(D.seed + 7);
     for (const [x, z, yaw] of K.carts) {
-      const cart = buildCart(zombieTypes.cartPusher.cart, (color) => mat(color), cartRandom);
+      const cart = buildCart(zombieTypes.cartPusher.cart!, (color) => mat(color), cartRandom);
       cart.position.set(x, 0, z);
       cart.rotation.y = yaw;
       cart.name = 'parking_cart';
@@ -409,11 +445,11 @@ export function buildParkingDetails({ kit, looks }) {
     }
     // Row letters and campaign banners on the light poles.
     const campaignCanvas = canvasOf(256, 512);
-    paintCampaign(campaignCanvas.getContext('2d'), 256, 512, concourse.campaign);
+    paintCampaign(campaignCanvas.getContext('2d')!, 256, 512, concourse.campaign);
     const bannerMaterial = new THREE.MeshStandardMaterial({ map: textureOf(campaignCanvas), roughness: 0.65 });
     const B = Rz.poleBanner;
     P.lamps.forEach((l, i) => {
-      for (const facing of ['x+', 'x-']) {
+      for (const facing of ['x+', 'x-'] as const) {
         const side = facing === 'x+' ? 1 : -1;
         box('row_letter_back', l.x + side * .118, 2.6, l.z, .022, .54, .54, dark);
         sign('row_letter', `ROW ${Rz.rowLetters[i] ?? 'A'}`, { x: l.x + side * .134, y: 2.6, z: l.z, width: .5, height: .5, facing,
@@ -424,8 +460,8 @@ export function buildParkingDetails({ kit, looks }) {
         rod('banner_arm', [l.x - .11, y, l.z], [bx - B.width / 2 - .04, y, l.z], .02, metal);
         box('banner_arm_clamp', l.x - .12, y, l.z, .06, .08, .12, dark);
       }
-      plane('pole_banner', bx, B.y, l.z + .006, B.width, B.height, bannerMaterial, 'z'); // (two faces, back to back: no mirrored text)
-      plane('pole_banner', bx, B.y, l.z - .006, B.width, B.height, bannerMaterial, 'z').rotation.y = Math.PI;
+      plane('pole_banner', bx, B.y, l.z + .006, B.width, B.height, bannerMaterial, 'z+'); // (two faces, back to back: no mirrored text)
+      plane('pole_banner', bx, B.y, l.z - .006, B.width, B.height, bannerMaterial, 'z+').rotation.y = Math.PI;
     });
     // A planted kerb island at the west end of the row (a 0.15 m step), with a young tree.
     const I = Rz.island;

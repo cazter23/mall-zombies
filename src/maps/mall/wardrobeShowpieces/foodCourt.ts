@@ -18,17 +18,22 @@ import * as THREE from 'three';
 import { makeSignTexture } from '../../../world/textures.ts';
 import { printedMaterial, signPixels } from '../../../world/mapKit.ts';
 import { wardrobeItems } from '../../../config/wardrobe.ts';
-import { createShowpiece } from './showpiece.ts';
+import {
+  createShowpiece,
+  type ShowpieceHandle,
+  type ShowpieceMapKit,
+  type ShowpieceSpot,
+} from './showpiece.ts';
 
 const ink = 0x2e2332;
 const cream = 0xffedca;
-const ease = (p) => p * p;
+const ease = (p: number) => p * p;
 
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const drum = (r, h, segments = 14) => new THREE.CylinderGeometry(r, r, h, segments);
-const wheel = (r, width) => new THREE.CylinderGeometry(r, r, width, 12).rotateZ(Math.PI / 2); // (axis along X: rotation.x spins it)
+const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+const drum = (r: number, h: number, segments = 14) => new THREE.CylinderGeometry(r, r, h, segments);
+const wheel = (r: number, width: number) => new THREE.CylinderGeometry(r, r, width, 12).rotateZ(Math.PI / 2); // (axis along X: rotation.x spins it)
 
-function begin(kit, spot, floorY) {
+function begin(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number) {
   if (spot.normal.z !== 1) throw new Error(`showpiece ${spot.name}: the Food Court showpieces face +Z`);
   const item = wardrobeItems[spot.item];
   const position = new THREE.Vector3(spot.position.x, floorY, spot.position.z);
@@ -37,7 +42,7 @@ function begin(kit, spot, floorY) {
 
 // ---------------------------------------------------------------------------- Paper Hat
 // Local z 0 = the counter's front rim; the stall's facade is at z -1.2 and its wall at -1.33, the counter top is y 1.2.
-function buildPaperHat(kit, spot, floorY) {
+function buildPaperHat(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const { s, item } = begin(kit, spot, floorY);
   const roofY = 4.8;
   const burgerZ = -0.72;
@@ -103,7 +108,7 @@ function buildPaperHat(kit, spot, floorY) {
 
 // ---------------------------------------------------------------------------- Wheelie Sneakers
 // Local z 0 = the ramp's low edge on the court floor; it rises toward -Z (the shop's windows), 1.3 m deep and 0.9 m high.
-function buildWheelies(kit, spot, floorY) {
+function buildWheelies(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const { s, item, origin } = begin(kit, spot, floorY);
   const depth = 1.3;
   const rise = 0.9;
@@ -141,7 +146,7 @@ function buildWheelies(kit, spot, floorY) {
   rig.position.copy(shoe.position);
   rig.rotation.x = slope;
   s.live.add(rig);
-  const wheels = [];
+  const wheels: THREE.Mesh[] = [];
   for (const [x, z] of [[-0.27, -0.38], [0.27, -0.38], [-0.27, 0.34], [0.27, 0.34]]) {
     wheels.push(s.moving(wheel(0.1, 0.08), ink, [x, -0.2, z], undefined, { parent: rig }));
   }
@@ -165,7 +170,7 @@ function buildWheelies(kit, spot, floorY) {
 
 // ---------------------------------------------------------------------------- Giant Foam Finger
 // Local z 0 = the bin's front face; the bin is 0.9 wide and 0.7 deep, the finger's pivot sits in its middle.
-function buildFoamFinger(kit, spot, floorY) {
+function buildFoamFinger(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const { s, item, origin } = begin(kit, spot, floorY);
   const binDepth = 0.8;
   const binHeight = 0.65;

@@ -6,31 +6,80 @@ import { atriumDetails as cfg } from '../../config/atrium.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { drawType } from '../../world/typeKit.ts';
-import { printedMaterial } from '../../world/mapKit.ts';
-import { buildAtriumStorefronts } from './atriumStorefronts.ts';
+import { printedMaterial, type createMapKit } from '../../world/mapKit.ts';
+import { buildAtriumStorefronts, type AtriumLayout, type AtriumWall } from './atriumStorefronts.ts';
 
-export function buildAtriumDetails(kit, layout, upperY) {
+type Vec3 = [number, number, number];
+
+export interface AtriumDetailsLayout extends AtriumLayout {
+  kiosks: { x: number; z: number }[];
+  fountain: { x?: number; z?: number; half: number };
+  gate: { from: number; to: number };
+  martLink?: { from: number; to: number };
+  upperHeight: number;
+  ringDepth: number;
+  benches: [number, number, number, number][];
+  planters: [number, number][];
+}
+
+export interface AtriumDetailsHandle {
+  root: THREE.Group;
+  update(dt: number): void;
+  reset(): void;
+}
+
+export function buildAtriumDetails(
+  kit: ReturnType<typeof createMapKit>,
+  layout: AtriumDetailsLayout,
+  upperY: number,
+): AtriumDetailsHandle {
   const root = new THREE.Group(); root.name = 'atrium_details'; kit.group.add(root);
   const A = layout.rect, P = cfg.palette;
   const cx = (A.minX + A.maxX) / 2, cz = (A.minZ + A.maxZ) / 2;
   const fx = layout.fountain.x ?? cx, fz = layout.fountain.z ?? cz, fr = layout.fountain.half;
-  const material = (color, options) => kit.mat(color, options);
+  const material = (color: THREE.ColorRepresentation, options?: THREE.MeshStandardMaterialParameters) => kit.mat(color, options);
   const cream = material(P.cream), plum = material(P.plum), mint = material(P.mint), coral = material(P.coral);
   const gold = material(P.gold, { metalness: .45, roughness: .4 }), dark = material(P.ink);
   const chrome = material(P.chrome, { metalness: .65, roughness: .3 }), paper = material(P.paper);
-  function mesh(name, geometry, mat, at, parent = root, rotation = [0, 0, 0]) {
+  function mesh(
+    name: string,
+    geometry: THREE.BufferGeometry,
+    mat: THREE.Material,
+    at: Vec3,
+    parent: THREE.Object3D = root,
+    rotation: Vec3 = [0, 0, 0],
+  ): THREE.Mesh {
     const m = new THREE.Mesh(geometry, mat); m.name = name; m.position.set(...at); m.rotation.set(...rotation); parent.add(m); return m;
   }
-  const box = (name, size, at, mat, parent, rotation) => mesh(name, new THREE.BoxGeometry(...size), mat, at, parent, rotation);
-  const cyl = (name, radius, height, at, mat, parent, rotation, top = radius, sides = 8) =>
-    mesh(name, new THREE.CylinderGeometry(top, radius, height, sides), mat, at, parent, rotation);
-  function label(name, text, at, w, h, bg, color = '#f9ebd1', parent = root) {
+  const box = (name: string, size: Vec3, at: Vec3, mat: THREE.Material, parent?: THREE.Object3D, rotation?: Vec3) =>
+    mesh(name, new THREE.BoxGeometry(...size), mat, at, parent, rotation);
+  const cyl = (
+    name: string,
+    radius: number,
+    height: number,
+    at: Vec3,
+    mat: THREE.Material,
+    parent?: THREE.Object3D,
+    rotation?: Vec3,
+    top = radius,
+    sides = 8,
+  ) => mesh(name, new THREE.CylinderGeometry(top, radius, height, sides), mat, at, parent, rotation);
+  function label(
+    name: string,
+    text: string,
+    at: Vec3,
+    w: number,
+    h: number,
+    bg: string,
+    color = '#f9ebd1',
+    parent: THREE.Object3D = root,
+  ): THREE.Mesh {
     // The ordinary sign renderer fits one line. Boards and hanging fabric need real multiline layouts.
-    let m;
+    let m: THREE.Mesh;
     if (text.includes('\n')) {
       const canvas = document.createElement('canvas');
       canvas.width = h / w > 2 ? 256 : 512; canvas.height = Math.round(canvas.width * h / w);
-      const c = canvas.getContext('2d'), tall = h / w > 2;
+      const c = canvas.getContext('2d')!, tall = h / w > 2;
       c.fillStyle = bg; c.fillRect(0, 0, canvas.width, canvas.height);
       c.strokeStyle = color; c.lineWidth = tall ? 5 : 2; c.strokeRect(9, 9, canvas.width - 18, canvas.height - 18);
       // typewritten memos, the engraved directory title, the mall's own voice on banners, wayfinding for the rest
@@ -46,7 +95,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
     } else m = kit.sign(text, { x: 0, y: 0, z: 0, width: w, height: h, facing: 1, background: bg, color });
     m.name = name; m.position.set(...at); parent.add(m); return m;
   }
-  function wallGroup(spec) {
+  function wallGroup(spec: { name?: string; wall: AtriumWall; at: number; upper?: boolean }): THREE.Group {
     const g = new THREE.Group(); g.name = spec.name ? `display_${spec.name}` : 'wall_detail';
     const alongZ = spec.wall === 'west' || spec.wall === 'east';
     g.position.set(alongZ ? (spec.wall === 'west' ? A.minX : A.maxX) : A.minX + spec.at,
@@ -56,7 +105,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
   buildAtriumStorefronts(kit, layout, upperY, root);
 
   // Kiosk stock is on the original counter, inside its existing solid footprint.
-  function register(g, x) {
+  function register(g: THREE.Group, x: number): void {
     box('kiosk_register', [.29, .18, .24], [x, 1.22, .25], cream, g);
     box('kiosk_screen', [.19, .09, .02], [x, 1.25, .383], dark, g);
     for (let i = 0; i < 4; i++) box('kiosk_key', [.028, .014, .03], [x - .07 + i * .045, 1.32, .25], chrome, g);
@@ -119,23 +168,25 @@ export function buildAtriumDetails(kit, layout, upperY) {
     m.rotation.y = dx ? Math.PI / 2 : 0;
   }
   const motion = new THREE.Group(); motion.name = 'atrium_gentle_motion'; motion.userData.dynamic = true; root.add(motion);
-  const ripples = [];
+  const ripples: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   for (let i = 0; i < cfg.fountain.rippleCount; i++) {
     const m = mesh('water_highlight', new THREE.RingGeometry(.24, .255, 16), material(0xc7ebdf, { transparent: true, opacity: cfg.fountain.rippleOpacity, depthWrite: false }).clone(),
-      [fx + [-1.1, 1.15, .2][i % 3], .992 + i * .006, fz + [.6, -.8, 1.45][i % 3]], motion, [-Math.PI / 2, 0, 0]);
+      [fx + [-1.1, 1.15, .2][i % 3], .992 + i * .006, fz + [.6, -.8, 1.45][i % 3]], motion, [-Math.PI / 2, 0, 0]) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     ripples.push(m);
   }
 
   // One floor overlay: coloured tile bands, a tessellated sunset medallion and traffic wear.
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = cfg.floor.textureSize;
-  const c = canvas.getContext('2d'), size = canvas.width, sx = size / (A.maxX - A.minX), sz = size / (A.maxZ - A.minZ);
-  const px = x => (x - A.minX) * sx, pz = z => (z - A.minZ) * sz;
+  const c = canvas.getContext('2d')!, size = canvas.width, sx = size / (A.maxX - A.minX), sz = size / (A.maxZ - A.minZ);
+  const px = (x: number) => (x - A.minX) * sx, pz = (z: number) => (z - A.minZ) * sz;
   c.clearRect(0, 0, size, size);
   c.lineWidth = .16 * sx; c.strokeStyle = '#a49478';
   c.strokeRect(.4 * sx, .4 * sz, size - .8 * sx, size - .8 * sz);
   for (const [index, path] of [
     [[(layout.gate.from + layout.gate.to) / 2, A.minZ], [A.minX + 7.5, A.minZ + 5.6], [A.minX + 7.5, A.minZ + 8.6]],
-    [[(layout.martLink.from + layout.martLink.to) / 2, A.minZ], [A.minX + 15, A.minZ + 5], [A.minX + 17.4, A.minZ + 8.6]],
+    ...(layout.martLink
+      ? [[[(layout.martLink.from + layout.martLink.to) / 2, A.minZ], [A.minX + 15, A.minZ + 5], [A.minX + 17.4, A.minZ + 8.6]]]
+      : []),
   ].entries()) {
     c.strokeStyle = cfg.floor.colors[index]; c.lineWidth = .24 * sx; c.beginPath();
     path.forEach(([x, z], i) => i ? c.lineTo(px(x), pz(z)) : c.moveTo(px(x), pz(z))); c.stroke();
@@ -188,7 +239,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
   const mobile = new THREE.Group(); mobile.name = 'sunset_mobile'; mobile.position.set(fx, cfg.overhead.mobileY, fz); motion.add(mobile);
   mesh('mobile_sun', new THREE.CylinderGeometry(.80, .80, .06, 14), material(0xe9b96d), [0, .12, 0], mobile, [Math.PI / 2, 0, 0]);
   mesh('mobile_sun_rim', new THREE.TorusGeometry(.81, .038, 4, 14), gold, [0, .12, 0], mobile);
-  const coralBands = [], plumBands = [];
+  const coralBands: THREE.BufferGeometry[] = [], plumBands: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {
     const bandY = -.05 - i * .18;
     const chord = Math.sqrt(Math.max(0.08, 0.78 * 0.78 - (bandY - 0.12) ** 2)) * 2;
@@ -198,7 +249,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
   mesh('mobile_sunset_stripe', mergeGeometries(coralBands, false), coral, [0, 0, 0], mobile);
   mesh('mobile_sunset_stripe', mergeGeometries(plumBands, false), plum, [0, 0, 0], mobile);
   [...coralBands, ...plumBands].forEach(g => g.dispose());
-  const mobileStrings = [];
+  const mobileStrings: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     const diamond = box('mobile_diamond', [.45, .45, .05], [side * 1.65, -.4 + side * .25, 0], side < 0 ? mint : coral, mobile, [0, 0, Math.PI / 4]);
     mobileStrings.push(new THREE.CylinderGeometry(.007, .007, 1.55, 6).translate(diamond.position.x, .55, 0));
@@ -214,7 +265,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
   }
 
   // Small scenes sit on benches, on the fountain's wide stone coping rim, or flat on existing walls.
-  function bag(x, y, z, color = coral) {
+  function bag(x: number, y: number, z: number, color = coral): void {
     box('abandoned_shopping_bag', [.22, .28, .14], [x, y + .14, z], color);
     for (const dx of [-.07, .07]) box('bag_handle', [.015, .1, .015], [x + dx, y + .32, z], gold);
     box('bag_handle', [.155, .015, .015], [x, y + .37, z], gold);
@@ -241,7 +292,7 @@ export function buildAtriumDetails(kit, layout, upperY) {
   for (const [mx, my, mw, mh, rot, col] of [
     [-.58, 1.98, .21, .24, .08, cream], [.59, 1.94, .22, .22, -.11, paper],
     [-.60, 1.44, .19, .21, -.06, paper], [.58, 1.42, .23, .20, .09, cream],
-  ]) {
+  ] as [number, number, number, number, number, THREE.Material][]) {
     box('pinned_memo', [mw, mh, .010], [mx, my, .076], col, notice, [0, 0, rot]);
     box('memo_pin', [.018, .018, .016], [mx, my + mh * .36, .088], coral, notice);
   }
@@ -280,5 +331,5 @@ export function buildAtriumDetails(kit, layout, upperY) {
     });
   }
   pose();
-  return { root, update(dt) { if (atmosphere.ambient.enabled) time += dt; pose(); }, reset() { time = 0; pose(); } };
+  return { root, update(dt: number) { if (atmosphere.ambient.enabled) time += dt; pose(); }, reset() { time = 0; pose(); } };
 }

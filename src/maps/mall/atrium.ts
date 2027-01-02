@@ -18,13 +18,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { slabPiecesWithHoles } from '../../world/mapKit.ts';
 import { COLORS } from './palette.ts';
-import { buildAtriumDetails } from './atriumDetails.js';
-import { buildAtriumMurals } from './atriumMurals.js';
+import { buildAtriumDetails, type AtriumDetailsLayout } from './atriumDetails.ts';
+import { buildAtriumMurals } from './atriumMurals.ts';
+import type { createMapKit, MapRect } from '../../world/mapKit.ts';
 import { atriumDetails as ATRIUM_DRESSING } from '../../config/atrium.ts';
 import { atriumShopOpenings } from './atriumStorefronts.ts';
 import { atriumDetails } from '../../config/atrium.ts';
 import { wayfinding } from '../../config/concourse.ts';
-import { shutters } from '../../config/shutters.ts';
 import { retailUnease } from '../../config/retailUnease.ts';
 
 const WALL = 0xf6e7d2; // warm cream
@@ -33,7 +33,44 @@ const TRIM = 0x6b3f5e; // dusk purple
 const STONE = 0xd8cbb6;
 const WATER = 0x58b7d9;
 
-export function buildAtrium({ kit, props, layout, upperY }) {
+interface AtriumOpening {
+  from: number;
+  to: number;
+  height: number;
+}
+
+interface AtriumProps {
+  escalator(options: Record<string, unknown>): {
+    hole: MapRect;
+    link: unknown;
+    ramp: unknown;
+  };
+  railing(x0: number, z0: number, x1: number, z1: number, floorY: number): unknown;
+  lightPanel(x0: number, z0: number, x1: number, z1: number, y: number): unknown;
+  planter(x0: number, z0: number, x1: number, z1: number, options?: Record<string, unknown>): unknown;
+  bench(x0: number, z0: number, x1: number, z1: number): unknown;
+  boardedVent(options: { along: 'x' | 'z'; center: number; wallAt: number; facing: 1 | -1 }): unknown;
+}
+
+export interface AtriumFullLayout extends AtriumDetailsLayout {
+  gate: AtriumOpening;
+  link: AtriumOpening;
+  martLink?: AtriumOpening;
+  upperHeight: number;
+  ringDepth: number;
+  escalator: { bottomX: number; minZ: number; maxZ: number };
+  kiosks: { x: number; z: number; color: number; name: string; signColor: string }[];
+  vents: { id: string; wall: 'north' | 'south' | 'west' | 'east'; at: number; upper?: boolean }[];
+}
+
+export interface BuildAtriumOptions {
+  kit: ReturnType<typeof createMapKit>;
+  props: AtriumProps;
+  layout: AtriumFullLayout;
+  upperY: number;
+}
+
+export function buildAtrium({ kit, props, layout, upperY }: BuildAtriumOptions) {
   const { box, mat, sign } = kit;
   const A = layout.rect;
   const T = 0.3;
@@ -67,7 +104,7 @@ export function buildAtrium({ kit, props, layout, upperY }) {
   }
   const e = 0.12; // the rails stand on the ring, just outside the court
   const H = escalator.hole;
-  const rail = (x0, z0, x1, z1) => props.railing(x0, z0, x1, z1, upperY);
+  const rail = (x0: number, z0: number, x1: number, z1: number) => props.railing(x0, z0, x1, z1, upperY);
   rail(V.minX - e, V.minZ - e, V.maxX + e, V.minZ); // south
   rail(V.minX - e, V.maxZ, V.maxX + e, V.maxZ + e); // north
   rail(V.minX - e, V.minZ, V.minX, V.maxZ); // west
@@ -78,13 +115,13 @@ export function buildAtrium({ kit, props, layout, upperY }) {
 
   // --- Walls and roof -------------------------------------------------------------------------------------------------------------
   const wallMat = mat(WALL);
-  const along = { along: 'x', from: A.minX - T, to: A.maxX + T, at0: A.minZ - T, at1: A.minZ };
+  const along = { along: 'x' as const, from: A.minX - T, to: A.maxX + T, at0: A.minZ - T, at1: A.minZ };
   kit.wall({ ...along, height: upperY, openings: groundOpenings.map((o) => ({ from: o.from, to: o.to, top: o.height })) }, wallMat, { name: 'atrium_wall_south' });
   kit.wall({ ...along, bottom: upperY, height: roofY - upperY, openings: [{ from: link.from, to: link.to, top: link.height }] }, wallMat, { name: 'atrium_wall_south_upper' });
   // Cut actual shop openings on both floors (plus recessed upper-north display niches).
   // A continuous barrier seals every opening: scenery has real depth without adding navigation space.
   const upperNorthNiches = ATRIUM_DRESSING.upperNorth.niches;
-  for (const side of ['north', 'west', 'east']) {
+  for (const side of ['north', 'west', 'east'] as const) {
     const alongX = side === 'north', wallAt = { north: A.maxZ, west: A.minX, east: A.maxX }[side];
     const at0 = side === 'west' ? wallAt - T : wallAt;
     const at1 = side === 'west' ? wallAt : wallAt + T;
@@ -99,13 +136,13 @@ export function buildAtrium({ kit, props, layout, upperY }) {
         to: alongX ? A.maxX + T : A.maxZ, at0, at1, bottom, height, openings }, wallMat, { name: `atrium_wall_${side}` });
       for (const o of shopOpenings) {
         const [a, b] = [wallAt, wallAt + (side === 'west' ? .18 : -.18)].sort((a, b) => a - b);
-        const barrier = alongX
+        const barrier: { name?: string; vaultable?: boolean } = alongX
           ? kit.addCollider(o.from, bottom, a, o.to, bottom + o.top, b)
           : kit.addCollider(a, bottom, o.from, b, bottom + o.top, o.to);
         barrier.name = 'atrium_sealed_shop';
       }
       for (const o of nicheOpenings) {
-        const barrier = kit.addCollider(o.from, bottom, wallAt - .18, o.to, bottom + o.top, wallAt);
+        const barrier: { name?: string; vaultable?: boolean } = kit.addCollider(o.from, bottom, wallAt - .18, o.to, bottom + o.top, wallAt);
         barrier.name = 'atrium_north_niche_barrier';
       }
     }
@@ -137,11 +174,11 @@ export function buildAtrium({ kit, props, layout, upperY }) {
   // Stepped cornice moulding above the cyan ring neon tube (y = upperY + 3.2 = 9.5; roofY = 9.9).
   box(A.minX + 0.05, roofY - 0.26, A.maxZ - 0.14, A.maxX - 0.05, roofY - 0.17, A.maxZ, brass, { collide: false, name: 'atrium_north_cornice' });
   box(A.minX + 0.05, roofY - 0.17, A.maxZ - 0.22, A.maxX - 0.05, roofY - 0.02, A.maxZ, creamMat, { collide: false, name: 'atrium_north_cornice_crown' });
-  const nicheGlassGeos = [];
+  const nicheGlassGeos: THREE.BufferGeometry[] = [];
   // Return the gallery cornice down the side walls. Break at the transverse roof beam.
   for (const side of [-1, 1]) {
     const wall = side < 0 ? A.minX : A.maxX;
-    const edge = (depth, lo, hi, z0, z1, finish, name) => {
+    const edge = (depth: number, lo: number, hi: number, z0: number, z1: number, finish: THREE.Material, name: string) => {
       const inner = wall - side * depth;
       box(Math.min(inner, wall), roofY - lo, z0, Math.max(inner, wall), roofY - hi, z1,
         finish, { collide: false, name });
@@ -225,9 +262,9 @@ export function buildAtrium({ kit, props, layout, upperY }) {
   // Coral stripe + purple skirting on both floors (2 cm proud of the walls), split round openings & pilasters
   const stripe = mat(STRIPE);
   const skirting = mat(TRIM);
-  const trims = (floorY, gaps) => {
-    const pieces = (start, end, openings) => {
-      const runs = []; let from = start;
+  const trims = (floorY: number, gaps: { from: number; to: number }[]) => {
+    const pieces = (start: number, end: number, openings: { from: number; to: number }[]): [number, number][] => {
+      const runs: [number, number][] = []; let from = start;
       for (const g of [...openings].sort((a, b) => a.from - b.from)) {
         if (g.from > from) runs.push([from, g.from]); from = Math.max(from, g.to);
       }
@@ -278,7 +315,7 @@ export function buildAtrium({ kit, props, layout, upperY }) {
   glow.userData.animated = true; // (the dusk recolours it: maps/mall/mall.js setDusk; batching must keep this material)
   const skyY0 = roofY + 0.16, skyY1 = roofY + 0.22; // 0.61 m above the coffer cornice lip at roofY - 0.39
   box(skylightHole.minX, skyY0, skylightHole.minZ, skylightHole.maxX, skyY1, skylightHole.maxZ, glow, { collide: false, name: 'atrium_skylight' });
-  const cofferRing = (in0, in1, y0, y1, material, name) => {
+  const cofferRing = (in0: number, in1: number, y0: number, y1: number, material: THREE.Material, name: string) => {
     const x0 = V.minX + in0, x1 = V.maxX - in0, z0 = V.minZ + in0, z1 = V.maxZ - in0;
     const ix0 = V.minX + in1, ix1 = V.maxX - in1, iz0 = V.minZ + in1, iz1 = V.maxZ - in1;
     box(x0, y0, z0, x1, y1, iz0, material, { collide: false, name });
@@ -382,7 +419,7 @@ export function buildAtrium({ kit, props, layout, upperY }) {
     }
   }
   // Stepped bullnose coping rim (4 hollow perimeter bars — center stays open!)
-  const copingBars = (outR, inR, y0, y1, material, name) => {
+  const copingBars = (outR: number, inR: number, y0: number, y1: number, material: THREE.Material, name: string) => {
     box(fx - outR, y0, fz - outR, fx + outR, y1, fz - inR, material, { collide: false, name });
     box(fx - outR, y0, fz + inR, fx + outR, y1, fz + outR, material, { collide: false, name });
     box(fx - outR, y0, fz - inR, fx - inR, y1, fz + inR, material, { collide: false, name });
@@ -408,13 +445,13 @@ export function buildAtrium({ kit, props, layout, upperY }) {
   const water = mat(WATER, { emissive: 0x1d5f7a, emissiveIntensity: 0.4, roughness: 0.1, metalness: 0.2,
     transparent: true, opacity: atriumDetails.fountain.waterOpacity, depthWrite: false });
   box(fx - ir + 0.025, 0.96, fz - ir + 0.025, fx + ir - 0.025, 0.98, fz + ir - 0.025, water, { collide: false, name: 'atrium_water' });
-  const tier = (radius, y0, y1, material, topRadius = radius) => {
+  const tier = (radius: number, y0: number, y1: number, material: THREE.Material, topRadius = radius) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(topRadius, radius, y1 - y0, 12), material);
     m.position.set(fx, (y0 + y1) / 2, fz);
     kit.group.add(m);
     return m;
   };
-  const hollowBowl = (points, yBase, material, name) => {
+  const hollowBowl = (points: [number, number][], yBase: number, material: THREE.Material, name: string) => {
     const lathe = new THREE.LatheGeometry(points.map(([px, py]) => new THREE.Vector2(px, py)), 14);
     const m = new THREE.Mesh(lathe, material);
     m.position.set(fx, yBase, fz);
@@ -441,7 +478,7 @@ export function buildAtrium({ kit, props, layout, upperY }) {
   tier(0.11, 3.18, 3.32, brass, 0.07);
   // Curved/layered falling water curtains + central jet (merged into one shared spray mesh!)
   const spray = mat(0xbfe9ff, { transparent: true, opacity: 0.45, depthWrite: false, emissive: 0x4aa8d0, emissiveIntensity: 0.3, side: THREE.DoubleSide });
-  const sprayGeos = [];
+  const sprayGeos: THREE.BufferGeometry[] = [];
   const jetGeo = new THREE.CylinderGeometry(0.06, 0.13, 0.52, 8);
   jetGeo.translate(fx, 3.52, fz);
   sprayGeos.push(jetGeo);
@@ -474,7 +511,7 @@ export function buildAtrium({ kit, props, layout, upperY }) {
   kit.group.add(sprayMesh);
   // Splash foam rings at the base of both water curtains (merged into one mesh)
   const foamMat = mat(0xeaf8ff, { transparent: true, opacity: 0.62, depthWrite: false, emissive: 0x8ad8f0, emissiveIntensity: 0.35 });
-  const foamGeos = [];
+  const foamGeos: THREE.BufferGeometry[] = [];
   for (const [rad, yPos, tube] of [[1.68, 0.988, 0.055], [0.92, 2.415, 0.038]]) {
     const ring = new THREE.TorusGeometry(rad, tube, 5, 18);
     ring.rotateX(Math.PI / 2);
@@ -563,7 +600,7 @@ export function buildAtrium({ kit, props, layout, upperY }) {
       const lx0 = sx < 0 ? k.x - 1.00 : k.x + 0.95, lx1 = sx < 0 ? k.x - 0.95 : k.x + 1.00;
       box(lx0, 2.60, k.z - 0.088, lx1, 2.94, k.z + 0.088, brass, { collide: false, name: 'atrium_kiosk_lightbox_trim' });
     }
-    for (const facing of [1, -1]) {
+    for (const facing of [1, -1] as const) {
       sign(k.name, {
         x: k.x, y: 2.77, z: k.z + facing * 0.078, width: 1.88, height: 0.34, facing, background: '#1f1a24', color: k.signColor,
       });
@@ -619,14 +656,14 @@ export function buildAtrium({ kit, props, layout, upperY }) {
     const S = atriumDetails.sunShafts;
     const canvas = document.createElement('canvas');
     canvas.width = 4; canvas.height = 128;
-    const c = canvas.getContext('2d');
+    const c = canvas.getContext('2d')!;
     const fade = c.createLinearGradient(0, 0, 0, 128); // bright under the skylight, gone by the floor
     fade.addColorStop(0, 'rgba(255,255,255,0.9)'); fade.addColorStop(0.6, 'rgba(255,255,255,0.35)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = fade; c.fillRect(0, 0, 4, 128);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const height = roofY - 0.3;
-    const planes = [];
+    const planes: THREE.BufferGeometry[] = [];
     for (const [x, z] of S.at) for (const turn of [0, Math.PI / 2]) { // two crossed planes per shaft: a volume from any side
       const p = new THREE.PlaneGeometry(S.width, height);
       p.rotateY(turn);

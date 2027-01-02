@@ -2,29 +2,34 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { showpieces } from '../../../config/wardrobe.ts';
-import { createFloorShowpiece } from './showpiece.ts';
+import {
+  createFloorShowpiece,
+  type ShowpieceHandle,
+  type ShowpieceMapKit,
+  type ShowpieceSpot,
+} from './showpiece.ts';
 
 const ink = 0x302536;
 const cream = 0xffedca;
 const brass = 0xd5a252;
 const velvet = 0x84182c;
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const drum = (r, h, sides = 12) => new THREE.CylinderGeometry(r, r, h, sides);
-const ball = (r) => new THREE.SphereGeometry(r, 12, 8);
-const at = (geometry, x, y, z) => geometry.translate(x, y, z);
+const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+const drum = (r: number, h: number, sides = 12) => new THREE.CylinderGeometry(r, r, h, sides);
+const ball = (r: number) => new THREE.SphereGeometry(r, 12, 8);
+const at = <G extends THREE.BufferGeometry>(geometry: G, x: number, y: number, z: number): G => geometry.translate(x, y, z) as G;
 
 // Bake parts that share a material into one draw, particularly on the moving displays.
-function joined(...parts) {
+function joined(...parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const geometry = mergeGeometries(parts);
   for (const part of parts) part.dispose();
   return geometry;
 }
 
-function begin(kit, spot, floorY) {
+function begin(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number) {
   const s = createFloorShowpiece(kit, spot, floorY);
   return {
     ...s,
-    rope(width, z) {
+    rope(width: number, z: number): void {
       for (const x of [-width / 2, width / 2]) {
         s.solid(drum(0.092, 0.035), ink, [x, 0.018, z]);
         s.solid(drum(0.023, 0.57), brass, [x, 0.3, z]);
@@ -40,7 +45,7 @@ function begin(kit, spot, floorY) {
   };
 }
 
-function goldCard(kit, spot, floorY) {
+function goldCard(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = begin(kit, spot, floorY);
   s.base(0.84, 0.86, 0.6, 0x513124, -0.43);
   s.solid(box(1.12, 0.024, 0.77), velvet, [0, 0.021, -0.385]);
@@ -57,7 +62,7 @@ function goldCard(kit, spot, floorY) {
   return s.handle;
 }
 
-function sandwichBoard(kit, spot, floorY) {
+function sandwichBoard(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = begin(kit, spot, floorY);
   s.base(0.86, 0.33, 0.72, 0x443649);
   s.solid(joined(
@@ -91,12 +96,12 @@ function packBelt() {
   return new THREE.TorusGeometry(0.24, 0.022, 6, 14).rotateX(Math.PI / 2).scale(1, 1, 0.64);
 }
 
-function fannyPack(kit, spot, floorY) {
+function fannyPack(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = begin(kit, spot, floorY);
   s.base(1.03, 0.74, 0.7, 0x265b59);
   s.solid(box(1.02, 0.115, 0.67), ink, [0, 0.744, -0.35]);
   s.solid(joined(...[-0.36, -0.18, 0, 0.18, 0.36].map((x) => at(box(0.026, 0.44, 0.032), x, 0.39, 0.018))), 0x519c8e, [0, 0, 0]);
-  const packs = [
+  const packs: [number, number, number, number, number][] = [
     [-0.24, 0.85, -0.2, 0.21, 0xff658d], [0.22, 0.84, -0.19, -0.36, 0xf8ad44],
     [-0.25, 0.83, -0.49, -0.48, 0x7b59c4], [0.2, 0.9, -0.49, 0.38, 0x2684b6],
     [0.02, 0.97, -0.32, -0.19, 0xcf3764],
@@ -118,7 +123,7 @@ function fannyPack(kit, spot, floorY) {
   return s.handle;
 }
 
-function hiVisVest(kit, spot, floorY) {
+function hiVisVest(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = begin(kit, spot, floorY);
   s.base(0.69, 2.11, 0.4, 0x4a6773);
   // The recessed-looking panel and angled door use the existing locker palette.
@@ -144,7 +149,7 @@ function hiVisVest(kit, spot, floorY) {
   return s.handle;
 }
 
-function cardigan(kit, spot, floorY) {
+function cardigan(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = begin(kit, spot, floorY);
   const z = -0.46;
   s.base(1.1, 0.26, 0.79, velvet, z);
@@ -176,7 +181,7 @@ function cardigan(kit, spot, floorY) {
   return s.handle;
 }
 
-function aviators(kit, spot, floorY) {
+function aviators(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = begin(kit, spot, floorY);
   s.base(0.34, 2.11, 0.28, 0x374858, -0.35);
   s.solid(drum(0.31, 0.09), ink, [0, 0.052, -0.35]);
@@ -184,7 +189,7 @@ function aviators(kit, spot, floorY) {
   s.header('MIRRORED AVIATORS', 1.1, 2.25, -0.35);
   const glasses = s.group(1.77, -0.35);
   // Chunky teardrops with a double bridge and a bright reflected stripe baked into each lens.
-  const lens = (x, y, scale, tilt) => at(ball(1).scale(0.27 * scale, 0.2 * scale, 0.051).rotateZ(tilt), x, y, 0);
+  const lens = (x: number, y: number, scale: number, tilt: number) => at(ball(1).scale(0.27 * scale, 0.2 * scale, 0.051).rotateZ(tilt), x, y, 0);
   s.moving(joined(
     lens(-0.28, 0, 1, 0.27), lens(0.28, 0, 1, -0.27),
     at(box(0.31, 0.026, 0.055), 0, 0.105, 0),
@@ -196,7 +201,7 @@ function aviators(kit, spot, floorY) {
     at(box(0.3, 0.026, 0.012).rotateZ(0.32), 0.28, 0.022, 0.072),
   ), 0xe4f4ff, [0, 0, 0], undefined, { parent: glasses });
   const spots = s.group(0.033, -0.2);
-  const ellipse = (x, z) => at(new THREE.CircleGeometry(0.23, 12).scale(1, 0.62, 1).rotateX(-Math.PI / 2), x, 0, z);
+  const ellipse = (x: number, z: number) => at(new THREE.CircleGeometry(0.23, 12).scale(1, 0.62, 1).rotateX(-Math.PI / 2), x, 0, z);
   s.glow(joined(ellipse(-0.48, 0.29), ellipse(0.48, -0.29)), s.color, [0, 0, 0], undefined, { parent: spots, intensity: 0.58 });
   s.animate((t, pose) => {
     glasses.rotation.y = t * showpieces.groundFloorIdle.spin * (1 - pose);

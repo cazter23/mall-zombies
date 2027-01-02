@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createMapKit } from '../src/world/mapKit.ts';
-import { buildAtriumDetails } from '../src/maps/mall/atriumDetails.js';
+import { buildAtriumDetails } from '../src/maps/mall/atriumDetails.ts';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { atriumDetails } from '../src/config/atrium.ts';
 import { atmosphere } from '../src/config/environment.ts';

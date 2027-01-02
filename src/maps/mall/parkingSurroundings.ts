@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parkingLot } from '../../config/parkingLot.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { MapSignOptions, createMapKit } from '../../world/mapKit.ts';
+
+type ParkingSurroundingsKit = Pick<ReturnType<typeof createMapKit>, 'box' | 'sign' | 'mat' | 'group'>;
 
 // Scenic streets and businesses sit beyond the fenced play space. No colliders
 // or real lights: distance, batching and the existing lighting keep this inexpensive.
-export function buildParkingSurroundings(kit) {
+export function buildParkingSurroundings(kit: ParkingSurroundingsKit): void {
   const S = parkingLot.scenery, R = S.road, C = S.crossStreet;
   const { mat, group } = kit;
   const concrete = mat(0xada4a3), asphalt = mat(0x484551), grass = mat(0x646e66);
@@ -13,17 +16,40 @@ export function buildParkingSurroundings(kit) {
   const wood = mat(0x786968), leaf = mat(0x4a635c), darkLeaf = mat(0x405651);
   const dark = mat(0x303740), chrome = mat(0xa5afb4);
   const rubber = mat(0x24232c), rimSteel = mat(0x3a3d46);
-  function box(name, x, y, z, w, h, d, material, rotation = null) {
+  function box(
+    name: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    material: THREE.Material,
+    rotation: [number, number, number] | null = null,
+  ): THREE.Mesh {
     const mesh = kit.box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2,
       material, { name: `parking_scenery_${name}`, collide: false });
     if (rotation) mesh.rotation.set(...rotation);
     return mesh;
   }
-  function cyl(name, rt, rb, h, segs, x, y, z, material, rx = 0, ry = 0, rz = 0) {
+  function cyl(
+    name: string,
+    rt: number,
+    rb: number,
+    h: number,
+    segs: number,
+    x: number,
+    y: number,
+    z: number,
+    material: THREE.Material,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), material);
     m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.name = `parking_scenery_${name}`; group.add(m); return m;
   }
-  function label(name, text, options) {
+  function label(name: string, text: string, options: MapSignOptions): THREE.Mesh {
     const mesh = kit.sign(text, options); mesh.name = `parking_scenery_${name}`; return mesh;
   }
   const G = S.ground;
@@ -116,8 +142,8 @@ export function buildParkingSurroundings(kit) {
     }
   }
   // Merge distant rooftop parapets, coping & HVAC boxes into one vertex-colored mesh so wide distant roofs never split across cells.
-  const distantRooftopGeos = [];
-  const addDistantRoofPart = (x, y, z, w, h, d, hex) => {
+  const distantRooftopGeos: THREE.BufferGeometry[] = [];
+  const addDistantRoofPart = (x: number, y: number, z: number, w: number, h: number, d: number, hex: number): void => {
     const g = new THREE.BoxGeometry(w, h, d);
     g.translate(x, y, z);
     const col = new THREE.Color(hex), n = g.attributes.position.count, arr = new Float32Array(n * 3);
@@ -208,8 +234,8 @@ export function buildParkingSurroundings(kit) {
   stopBack.name = 'parking_scenery_stop_sign_back';
   group.add(stopBack);
   const stopCanvas = document.createElement('canvas'); stopCanvas.width = stopCanvas.height = 256;
-  const sc = stopCanvas.getContext('2d');
-  const drawOct = (r, fill, stroke, lw) => {
+  const sc = stopCanvas.getContext('2d')!;
+  const drawOct = (r: number, fill: string | null, stroke?: string, lw?: number): void => {
     sc.beginPath();
     for (let i = 0; i < 8; i++) {
       const a = Math.PI / 8 + (i * Math.PI) / 4;
@@ -218,7 +244,7 @@ export function buildParkingSurroundings(kit) {
     }
     sc.closePath();
     if (fill) { sc.fillStyle = fill; sc.fill(); }
-    if (stroke) { sc.strokeStyle = stroke; sc.lineWidth = lw; sc.stroke(); }
+    if (stroke) { sc.strokeStyle = stroke; if (lw !== undefined) sc.lineWidth = lw; sc.stroke(); }
   };
   drawOct(124, '#954f61');
   drawOct(111, null, '#f7e4d7', 8);

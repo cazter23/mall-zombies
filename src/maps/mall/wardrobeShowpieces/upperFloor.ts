@@ -1,20 +1,25 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { showpieces } from '../../../config/wardrobe.ts';
-import { createFloorShowpiece } from './showpiece.ts';
+import {
+  createFloorShowpiece,
+  type ShowpieceHandle,
+  type ShowpieceMapKit,
+  type ShowpieceSpot,
+} from './showpiece.ts';
 
 const ink = 0x272133;
 const paper = 0xf4e1bd;
 const idle = showpieces.upperFloorIdle;
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const sphere = (r) => new THREE.SphereGeometry(r, 10, 7);
+const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+const sphere = (r: number) => new THREE.SphereGeometry(r, 10, 7);
 
-function silhouette(points, depth = 0.06) {
+function silhouette(points: [number, number][], depth = 0.06): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
   return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
 }
 
-function glasses(kit, spot, floorY) {
+function glasses(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = createFloorShowpiece(kit, spot, floorY);
   s.base(1.2, 0.3, 0.62, ink);
   s.solid(box(1.22, 1.98, 0.085), 0xab7353, [0, 1.28, -0.52]);
@@ -40,7 +45,7 @@ function glasses(kit, spot, floorY) {
   return s.handle;
 }
 
-function lightUpSneakers(kit, spot, floorY) {
+function lightUpSneakers(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = createFloorShowpiece(kit, spot, floorY);
   s.base(.72, .33, .73, ink);
   s.solid(box(.11, 1.81, .11), ink, [0, 1.24, -.64]);
@@ -62,7 +67,7 @@ function lightUpSneakers(kit, spot, floorY) {
   return s.handle;
 }
 
-function orthopedicWalkers(kit, spot, floorY) {
+function orthopedicWalkers(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): ShowpieceHandle {
   const s = createFloorShowpiece(kit, spot, floorY);
   // A compact depth leaves the existing east entrance's walk-through lane at x -5.25.
   s.still.scale.z = .64;
