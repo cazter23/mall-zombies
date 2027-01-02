@@ -401,7 +401,7 @@ export function createMapKit(group: THREE.Group, colliders: ColliderList) {
     const geometries = new Set<THREE.BufferGeometry>();
     const mats = new Set<THREE.Material>();
     group.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
+      if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Sprite || o instanceof THREE.Line) {
         if (o.geometry) geometries.add(o.geometry);
         for (const m of [o.material].flat()) if (m) mats.add(m);
       }
