@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { settingDefs, settingPresets } from '../src/config/settings.ts';
-import { look } from '../src/config/look.js';
+import { look } from '../src/config/look.ts';
 
 globalThis.window.innerWidth = 800;
 globalThis.window.innerHeight = 600;

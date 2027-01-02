@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { bossComfort } from '../config/bosses.ts';
 import { bossRush } from '../config/bossRush.ts';
-import { look } from '../config/look.js';
+import { look } from '../config/look.ts';
 import { fontFor } from '../world/typeKit.js';
 
 const UP = new THREE.Vector3(0, 1, 0);

@@ -12,7 +12,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { atmosphere, perchCap } from '../../config/environment.js';
+import { atmosphere, perchCap } from '../../config/environment.ts';
 import { seededRandom } from '../../world/textures.js';
 import { drawType } from '../../world/typeKit.js';
 

@@ -9,7 +9,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { atriumDetails } from '../../config/atrium.js';
+import { atriumDetails } from '../../config/atrium.ts';
 import { printedMaterial } from '../../world/mapKit.js';
 import { seededRandom } from '../../world/textures.js';
 import { drawType } from '../../world/typeKit.js';

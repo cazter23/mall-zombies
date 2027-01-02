@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createDecorKit, DECOR_KINDS, DECOR_MATERIALS } from '../src/world/decor.js';
 import { scatter, DENSITY_TIERS } from '../src/world/scatter.js';
-import { decor } from '../src/config/decor.js';
+import { decor } from '../src/config/decor.ts';
 
 const box = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
 

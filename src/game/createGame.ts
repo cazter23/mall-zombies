@@ -28,7 +28,7 @@
 import type * as THREE from 'three';
 import { Vector3 } from 'three';
 import { feel } from '../config/feel.ts';
-import { audio } from '../config/audio.js';
+import { audio } from '../config/audio.ts';
 import { checkColliderGrid } from '../world/colliderGrid.ts';
 import type { ColliderList } from '../world/collision.ts';
 import { powerUps as incentiveConfig } from '../config/powerUps.ts';

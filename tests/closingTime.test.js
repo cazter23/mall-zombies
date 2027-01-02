@@ -18,7 +18,7 @@ import { withTier } from '../src/weapons/upgrades.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual } from '../src/config/workshop.ts';
 import { powerUps as pickupConfig } from '../src/config/powerUps.ts';
-import { parkingLot } from '../src/config/parkingLot.js';
+import { parkingLot } from '../src/config/parkingLot.ts';
 import { overlapsSolid, rampHeightAt } from '../src/world/collision.ts';
 import { createHud } from '../src/ui/hud.ts';
 import { menuDom } from './helpers/menuDom.js';

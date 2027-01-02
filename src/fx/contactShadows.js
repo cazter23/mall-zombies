@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { atmosphere } from '../config/environment.js';
+import { atmosphere } from '../config/environment.ts';
 import { makeSoftFootprint } from '../world/atmosphereTextures.js';
 import { rampHeightAt, colliderSignature } from '../world/collision.ts';
 import { cellFor } from '../world/colliderGrid.ts';

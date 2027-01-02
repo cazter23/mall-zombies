@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { metalMaterials, applyMetalSheen } from '../src/fx/metalSheen.js';
-import { look } from '../src/config/look.js';
+import { look } from '../src/config/look.ts';
 
 function scene() {
   const root = new THREE.Group();

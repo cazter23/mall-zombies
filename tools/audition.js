@@ -9,12 +9,12 @@
 // =============================================================================
 
 import { createSound } from '../src/audio/sound.js';
-import { audio } from '../src/config/audio.js';
+import { audio } from '../src/config/audio.ts';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { workshopStuffings } from '../src/config/workshop.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { legacySounds } from './auditionLegacy.js';
-import { gunSounds as gunSoundsTable } from '../src/config/gunSounds.js';
+import { gunSounds as gunSoundsTable } from '../src/config/gunSounds.ts';
 import { mountSpatialAudition } from './auditionSpatial.js';
 // The new engine's table (a page-only recipe can be added here to compare by ear, as the punch takes were).
 const newTable = { ...audio.sounds };

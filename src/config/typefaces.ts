@@ -9,8 +9,15 @@
 // The HUD and menus (style.css) are outside this system, but share some of the same families.
 // =============================================================================
 
+export interface TypefaceFamily {
+  weights: number[];
+  italic?: number[];
+  license: string;
+  fallback: string;
+}
+
 // licence: OFL = SIL Open Font License 1.1, Apache = Apache License 2.0 (both allow bundling and redistribution).
-export const families = {
+export const families: Record<string, TypefaceFamily> = {
   'Abril Fatface':     { weights: [400], license: 'OFL', fallback: 'Georgia, "Times New Roman", serif' },
   'Alfa Slab One':     { weights: [400], license: 'OFL', fallback: 'Georgia, "Times New Roman", serif' },
   Anton:               { weights: [400], license: 'OFL', fallback: 'Impact, "Arial Narrow", sans-serif' },

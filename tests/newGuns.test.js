@@ -7,7 +7,7 @@ import { withTier } from '../src/weapons/upgrades.ts';
 import { damageFalloff as pelletDamageFalloff } from '../src/weapons/gunStats.ts';
 import { pelletSpreadDegrees } from '../src/weapons/aim.ts';
 import { weapons, gunWeights } from '../src/config/weapons.ts';
-import { audio } from '../src/config/audio.js';
+import { audio } from '../src/config/audio.ts';
 import { feel } from '../src/config/feel.ts';
 import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { createPlayerStats } from '../src/player/stats.ts';

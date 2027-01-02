@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { bossTypes } from '../src/config/bosses.ts';
-import { parkingLot } from '../src/config/parkingLot.js';
+import { parkingLot } from '../src/config/parkingLot.ts';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import {
   createReceiptBannerTexture,

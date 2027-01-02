@@ -6,7 +6,7 @@ import { createSkinSave } from '../src/game/skinSave.ts';
 import { skins, skinStorage, skinContrast, locker } from '../src/config/skins.ts';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
-import { gunStyle } from '../src/config/gunStyle.js';
+import { gunStyle } from '../src/config/gunStyle.ts';
 import { workshopStuffings, workshopRitual } from '../src/config/workshop.ts';
 import { createViewmodel } from '../src/weapons/viewmodel.js';
 import { buildWeaponDisplay } from '../src/weapons/models/index.js';

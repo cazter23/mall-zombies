@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { shoppers, colors } from '../src/config/shoppers.js';
+import { shoppers, colors } from '../src/config/shoppers.ts';
 import { chooseShopperAppearance, appearanceForSeed, lookRandom, fitsPresentation } from '../src/zombies/shopperAppearance.js';
 import { bakedGeometryStats } from '../src/zombies/shopperBake.js';
 import { seededRandom } from '../src/world/textures.js';

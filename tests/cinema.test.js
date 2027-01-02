@@ -7,7 +7,7 @@ import { economy } from '../src/config/economy.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
 import { feel } from '../src/config/feel.ts';
 import { markCollidersChanged } from '../src/world/collision.ts';
-import { atmosphere } from '../src/config/environment.js';
+import { atmosphere } from '../src/config/environment.ts';
 
 const Y = LAYOUT.hallway.height + .3, C = LAYOUT.cinema;
 function fixture(open = false) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeAmbientPulse } from '../src/audio/ambientPulse.js';
-import { atmosphere } from '../src/config/environment.js';
+import { atmosphere } from '../src/config/environment.ts';
 
 test('the projector relay is a quiet, bounded tick with silence between clicks and no random draws', context => {
   context.mock.method(Math, 'random', () => { throw Error('no random draws for ambience'); });

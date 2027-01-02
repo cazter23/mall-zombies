@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { atriumDetails } from '../../config/atrium.js';
-import { parkingLot } from '../../config/parkingLot.js';
+import { atriumDetails } from '../../config/atrium.ts';
+import { parkingLot } from '../../config/parkingLot.ts';
 
 // An opaque outer shell closes the Atrium's shop backs and upper floor when viewed
 // from customer parking. Interior room culling can then hide the contents safely.

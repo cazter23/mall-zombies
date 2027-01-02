@@ -19,7 +19,7 @@ import { mascotGold, mascotTypes, zombieTypes } from '../config/zombies.ts';
 import type { ResolvedMascotTypeConfig, ZombieTypeConfig } from '../config/zombies.ts';
 import { save as saveConfig } from '../config/save.ts';
 import { shutters } from '../config/shutters.ts';
-import { audio } from '../config/audio.js';
+import { audio } from '../config/audio.ts';
 import { EVENT_ORDER } from './events.ts';
 import type { EventBus, GameEventMap, GameEventName, PaAnnouncement, ShoplifterEvent } from './events.ts';
 

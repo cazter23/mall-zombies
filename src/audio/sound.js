@@ -25,18 +25,18 @@
 // that are silently skipped.
 // =============================================================================
 
-import { audio } from '../config/audio.js';
+import { audio } from '../config/audio.ts';
 import { spatialAudio } from '../config/spatialAudio.ts';
 import { voiceScore, lowestVoice } from './spatial.js';
 import { crowdBedPcm } from './crowdBed.js';
-import { soundUpgrades } from '../config/gunSounds.js';
+import { soundUpgrades } from '../config/gunSounds.ts';
 import { normalizeRecipe, resolveVariant, variantKey, driveCurve, driveMakeup, softClipCurve } from './recipes.js';
 import { roomImpulse } from './roomImpulse.js';
-import { atmosphere } from '../config/environment.js';
-import { radio } from '../config/music.js';
-import { radioTracks } from '../config/radioTracks.js';
-import { deathMusic } from '../config/deathMusic.js';
-import { closingMusic } from '../config/closingMusic.js';
+import { atmosphere } from '../config/environment.ts';
+import { radio } from '../config/music.ts';
+import { radioTracks } from '../config/radioTracks.ts';
+import { deathMusic } from '../config/deathMusic.ts';
+import { closingMusic } from '../config/closingMusic.ts';
 import { noteNumber } from './mallMusic.js';
 import { makeAmbientPulse } from './ambientPulse.js';
 

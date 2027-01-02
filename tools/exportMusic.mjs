@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderTrack, trackById } from '../src/audio/mallMusic.js';
-import { radioTracks } from '../src/config/radioTracks.js';
+import { radioTracks } from '../src/config/radioTracks.ts';
 
 const [folder, ...ids] = process.argv.slice(2);
 if (!folder) throw new Error('Supply a destination folder (and optionally track ids).');

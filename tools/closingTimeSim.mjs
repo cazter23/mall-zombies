@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { closingTimeSim as cfg } from '../src/config/closingTimeSim.js';
+import { closingTimeSim as cfg } from '../src/config/closingTimeSim.ts';
 import { economy } from '../src/config/economy.ts';
 
 const here = fileURLToPath(import.meta.url), root = resolve(dirname(here), '..');

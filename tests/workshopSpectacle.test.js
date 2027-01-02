@@ -8,7 +8,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual as cfg, workshopStuffings } from '../src/config/workshop.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { buildModifiers } from '../src/weapons/upgrades.ts';
-import { audio } from '../src/config/audio.js';
+import { audio } from '../src/config/audio.ts';
 import { collectPointLights } from '../src/fx/lightPool.js';
 import { batchStatic } from '../src/world/staticBatch.js';
 

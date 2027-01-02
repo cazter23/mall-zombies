@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { retailUnease as cfg } from '../../config/retailUnease.js';
-import { look } from '../../config/look.js';
-import { atmosphere } from '../../config/environment.js';
+import { retailUnease as cfg } from '../../config/retailUnease.ts';
+import { look } from '../../config/look.ts';
+import { atmosphere } from '../../config/environment.ts';
 import { feel } from '../../config/feel.ts';
 import { drawType } from '../../world/typeKit.js';
 

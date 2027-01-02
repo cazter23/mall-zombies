@@ -5,9 +5,9 @@
 // Front of house is bright and cheerful; back of house (the Service Corridor, stockrooms) is where it gets dark.
 // =============================================================================
 
-import { look } from '../../config/look.js';
-import { promenade } from '../../config/promenade.js';
-import { concourse } from '../../config/concourse.js';
+import { look } from '../../config/look.ts';
+import { promenade } from '../../config/promenade.ts';
+import { concourse } from '../../config/concourse.ts';
 
 // A 1 cm paint panel over the face of a wall the area shares with a neighbour (whose paint is on both faces), with holes for
 // its openings. along 'x': a wall at z = wallAt; 'z': a wall at x = wallAt. holes: [{ from, to, top }] (top = the opening's height).

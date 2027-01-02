@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createMapKit } from '../src/world/mapKit.js';
 import { createNeon } from '../src/world/neon.js';
 import { buildNeonSampleWall } from '../src/world/neonDemo.js';
-import { atmosphere } from '../src/config/environment.js';
+import { atmosphere } from '../src/config/environment.ts';
 
 const post = atmosphere.postProcessing;
 const renderer = new THREE.WebGLRenderer({ antialias: true });

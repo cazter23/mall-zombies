@@ -2,7 +2,7 @@
 // negative Z is inside each shop. The shell owns the continuous, non-vaultable glass barriers.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { atriumDetails as cfg } from '../../config/atrium.js';
+import { atriumDetails as cfg } from '../../config/atrium.ts';
 import { makeSignTexture } from '../../world/textures.js';
 import { developing, skincare } from './windowPrints.js';
 import { printedMaterial, signPixels } from '../../world/mapKit.js';

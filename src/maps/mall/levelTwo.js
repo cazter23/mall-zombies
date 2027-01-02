@@ -17,7 +17,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { concourse } from '../../config/concourse.js';
+import { concourse } from '../../config/concourse.ts';
 import { slabPiecesWithHoles } from '../../world/mapKit.js';
 import { COLORS } from './palette.js';
 import { buildPromenadeShop } from './promenadeShop.js';

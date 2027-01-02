@@ -22,7 +22,7 @@
 
 import * as THREE from 'three';
 import { bossComfort } from '../../config/bosses.ts';
-import { look } from '../../config/look.js';
+import { look } from '../../config/look.ts';
 import { powerUps } from '../../config/powerUps.ts';
 import { gradeZoneAt } from '../../fx/zoneGrading.js';
 import { seededRandom } from '../../world/textures.js';

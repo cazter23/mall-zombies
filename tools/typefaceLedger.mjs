@@ -4,7 +4,7 @@
 // Rows are unique (area, text, module:line); `Was` is the font drawn before, `Now` the role and family drawn after.
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { roles, families, signKinds } from '../src/config/typefaces.js';
+import { roles, families, signKinds } from '../src/config/typefaces.ts';
 
 const [beforePath, afterPath, outPath = 'docs/typefaces-ledger.md'] = process.argv.slice(2);
 const before = JSON.parse(readFileSync(beforePath, 'utf8'));

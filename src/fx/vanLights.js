@@ -17,7 +17,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { parkingLot } from '../config/parkingLot.js';
+import { parkingLot } from '../config/parkingLot.ts';
 import { closingTime } from '../config/closingTime.ts';
 
 // A 1 x n (or n x n) alpha ramp: bright where v = 1 (at the lamp), clear where v = 0; `across` adds a soft edge on u.

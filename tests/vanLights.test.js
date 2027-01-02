@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createVanLights } from '../src/fx/vanLights.js';
 import { closingTime } from '../src/config/closingTime.ts';
-import { parkingLot } from '../src/config/parkingLot.js';
-import { audio } from '../src/config/audio.js';
+import { parkingLot } from '../src/config/parkingLot.ts';
+import { audio } from '../src/config/audio.ts';
 
 const cfg = closingTime.vanShow;
 const van = parkingLot.vehicles.find(({ id }) => id === 'abandoned');

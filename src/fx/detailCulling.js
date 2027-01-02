@@ -13,7 +13,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { look } from '../config/look.js';
+import { look } from '../config/look.ts';
 
 const box = new THREE.Box3();
 const size = new THREE.Vector3();

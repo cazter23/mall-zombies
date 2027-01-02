@@ -6,7 +6,7 @@
 // Decoration only (no extra colliders or real lights); uses kit.mat() so static batching merges the geometry.
 // =============================================================================
 import * as THREE from 'three';
-import { concourse as C } from '../../config/concourse.js';
+import { concourse as C } from '../../config/concourse.ts';
 
 const S = C.shopfronts;
 

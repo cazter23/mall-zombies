@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { bossRush } from '../../config/bossRush.ts';
 import type { AnchorTenantBossConfig, AnchorTenantRelaysConfig } from '../../config/bosses.ts';
-import { anchorTenantLook } from '../../config/anchorTenantLook.js';
+import { anchorTenantLook } from '../../config/anchorTenantLook.ts';
 import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
 import type { ColliderList } from '../../world/collision.ts';
 import { overlapsSolid } from '../../world/collision.ts';

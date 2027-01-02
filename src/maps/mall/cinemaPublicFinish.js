@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { cinemaFinish } from '../../config/cinemaFinish.js';
-import { cinemaDetails } from '../../config/cinemaDetails.js';
+import { cinemaFinish } from '../../config/cinemaFinish.ts';
+import { cinemaDetails } from '../../config/cinemaDetails.ts';
 import { cinemaPrint } from './cinemaPrint.js';
 import { drawType } from '../../world/typeKit.js';
 

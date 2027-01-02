@@ -5,8 +5,8 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { createMapKit } from '../src/world/mapKit.js';
 import { buildAtriumDetails } from '../src/maps/mall/atriumDetails.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { atriumDetails } from '../src/config/atrium.js';
-import { atmosphere } from '../src/config/environment.js';
+import { atriumDetails } from '../src/config/atrium.ts';
+import { atmosphere } from '../src/config/environment.ts';
 import { batchStatic } from '../src/world/staticBatch.js';
 
 const U = LAYOUT.hallway.height + .3, AT = LAYOUT.atrium, A = AT.rect;

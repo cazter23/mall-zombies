@@ -27,7 +27,7 @@ import { buildOf } from '../src/config/workshop.ts';
 import { productOf } from '../src/config/kiosk.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { sustainedDps } from './balance.js';
-import { closingTimeSim } from '../src/config/closingTimeSim.js';
+import { closingTimeSim } from '../src/config/closingTimeSim.ts';
 
 const DEG = Math.PI / 180;
 const UPPER_Y = 6.3; // the upper floor (docs/map.md)

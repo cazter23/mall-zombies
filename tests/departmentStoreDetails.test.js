@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { departmentStoreDetails as D } from '../src/config/departmentStoreDetails.js';
+import { departmentStoreDetails as D } from '../src/config/departmentStoreDetails.ts';
 
 const S = LAYOUT.departmentStore;
 const UPPER_Y = LAYOUT.hallway.height + 0.3;

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from './textures.js';
-import { decor } from '../config/decor.js';
+import { decor } from '../config/decor.ts';
 
 const P = decor.palette;
 const TAU = Math.PI * 2;

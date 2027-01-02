@@ -20,12 +20,12 @@ import { slabPiecesWithHoles } from '../../world/mapKit.js';
 import { COLORS } from './palette.js';
 import { buildAtriumDetails } from './atriumDetails.js';
 import { buildAtriumMurals } from './atriumMurals.js';
-import { atriumDetails as ATRIUM_DRESSING } from '../../config/atrium.js';
+import { atriumDetails as ATRIUM_DRESSING } from '../../config/atrium.ts';
 import { atriumShopOpenings } from './atriumStorefronts.js';
-import { atriumDetails } from '../../config/atrium.js';
-import { wayfinding } from '../../config/concourse.js';
+import { atriumDetails } from '../../config/atrium.ts';
+import { wayfinding } from '../../config/concourse.ts';
 import { shutters } from '../../config/shutters.ts';
-import { retailUnease } from '../../config/retailUnease.js';
+import { retailUnease } from '../../config/retailUnease.ts';
 
 const WALL = 0xf6e7d2; // warm cream
 const STRIPE = 0xff8a5c; // sunset coral (as on the Promenade)

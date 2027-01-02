@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../../world/textures.js';
-import { megaMartLighting, atmosphere } from '../../config/environment.js';
+import { megaMartLighting, atmosphere } from '../../config/environment.ts';
 import { martPrint, wrapPrint } from './martPrint.js';
 import { buildMartProduct, MART_PRODUCTS } from './martProducts.js';
 

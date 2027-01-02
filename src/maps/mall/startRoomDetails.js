@@ -5,7 +5,7 @@
 // compact 1024x768 CanvasAtlas (1 draw call), and static boxes merge by shared material for performance neutrality.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { startRoomLighting } from '../../config/environment.js';
+import { startRoomLighting } from '../../config/environment.ts';
 import { drawType } from '../../world/typeKit.js';
 import { atlasQuad } from '../../world/canvasAtlas.js';
 import { printedMaterial } from '../../world/mapKit.js';

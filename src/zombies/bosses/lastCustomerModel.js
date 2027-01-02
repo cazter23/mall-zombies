@@ -7,7 +7,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { lastCustomerLook } from '../../config/lastCustomerLook.js';
+import { lastCustomerLook } from '../../config/lastCustomerLook.ts';
 import {
   createReceiptBannerTexture,
   createSaleBoxTexture,

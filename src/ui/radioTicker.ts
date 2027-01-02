@@ -3,7 +3,7 @@
 // song starts from its top where you can hear it; main.js shows it here. It slides in, stays a few seconds, slides out.
 // =============================================================================
 
-import { radio } from '../config/music.js';
+import { radio } from '../config/music.ts';
 
 export interface RadioTickerTrack {
   title: string;

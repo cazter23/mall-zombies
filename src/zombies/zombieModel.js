@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { shoppers } from '../config/shoppers.js';
+import { shoppers } from '../config/shoppers.ts';
 import { chooseShopperAppearance, lookRandom } from './shopperAppearance.js';
 import { createShopperDresser } from './shopperModel.js';
 import { paint, bakeShopper, createShopperMaterial } from './shopperBake.js';

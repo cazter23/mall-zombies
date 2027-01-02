@@ -11,7 +11,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { posterTypography } from '../config/typefaces.js';
+import { posterTypography } from '../config/typefaces.ts';
 import { drawType, fontFor } from './typeKit.js';
 
 // Type roles (config/typefaces.js): the mall's own voice is Bungee ('mallBrand'), Sunny talks in Fredoka ('toyBody'), printed

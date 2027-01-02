@@ -432,5 +432,5 @@ test('each floor showpiece has its own motif that sounds nearby until bought', (
   }
 });
 
-import { audio } from '../src/config/audio.js';
+import { audio } from '../src/config/audio.ts';
 const audioHas = (name) => Array.isArray(audio.sounds[name]?.layers) && audio.sounds[name].layers.length >= 2;

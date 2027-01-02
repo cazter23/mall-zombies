@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (stubs <canvas>)
-import { audio } from '../src/config/audio.js';
-import { gunSounds, soundUpgrades } from '../src/config/gunSounds.js';
+import { audio } from '../src/config/audio.ts';
+import { gunSounds, soundUpgrades } from '../src/config/gunSounds.ts';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { kiosk } from '../src/config/kiosk.ts';
 import { upgrades } from '../src/config/upgrades.ts';

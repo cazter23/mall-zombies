@@ -1,4 +1,4 @@
-import { cinemaDetails as d } from '../../config/cinemaDetails.js';
+import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
 import { cinemaDecorKit } from './cinemaDecorKit.js';
 
 export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }) {

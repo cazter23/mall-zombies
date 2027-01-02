@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { spatialAudio } from '../src/config/spatialAudio.ts';
 import { zombieTypes, zombieSoundCues } from '../src/config/zombies.ts';
-import { audio } from '../src/config/audio.js';
+import { audio } from '../src/config/audio.ts';
 import { toListener, distanceGain, segmentHitsBox } from '../src/audio/spatial.js';
 import { crowdBedPcm } from '../src/audio/crowdBed.js';
 import { createSound } from '../src/audio/sound.js';

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { parkingDetails as D } from '../../config/parkingDetails.js';
-import { parkingLot as P } from '../../config/parkingLot.js';
-import { atmosphere, perchCap } from '../../config/environment.js';
+import { parkingDetails as D } from '../../config/parkingDetails.ts';
+import { parkingLot as P } from '../../config/parkingLot.ts';
+import { atmosphere, perchCap } from '../../config/environment.ts';
 import { seededRandom } from '../../world/textures.js';
 import { createParkingDetailKit } from './parkingDetailKit.js';
 import { paintAccessible, paintCampaign } from '../../world/paintedInteriors.js';
-import { concourse } from '../../config/concourse.js';
+import { concourse } from '../../config/concourse.ts';
 import { zombieTypes } from '../../config/zombies.ts';
 import { buildCart } from '../../zombies/cartModel.js';
 

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { upgrades } from '../../config/upgrades.ts';
-import { gunStyle } from '../../config/gunStyle.js';
+import { gunStyle } from '../../config/gunStyle.ts';
 
 const materials = new Map();
 function material(color, { basic = false, metal = false } = {}) {

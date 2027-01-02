@@ -19,7 +19,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { cartArtwork, cartPrint, paintShutter, paintShutterSlats } from './kioskArt.js';
 import { kiosk, productOf } from '../../config/kiosk.ts';
 import { economy } from '../../config/economy.ts';
-import { look } from '../../config/look.js';
+import { look } from '../../config/look.ts';
 import { createBeacon } from '../../fx/beacon.js';
 import { drawType } from '../../world/typeKit.js';
 import { printedMaterial } from '../../world/mapKit.js';

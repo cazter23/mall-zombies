@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { cinemaDetails } from '../../config/cinemaDetails.js';
-import { cinemaFinish } from '../../config/cinemaFinish.js';
+import { cinemaDetails } from '../../config/cinemaDetails.ts';
+import { cinemaFinish } from '../../config/cinemaFinish.ts';
 import { cinemaPrint } from './cinemaPrint.js';
 
 // Continuous surfaces and purposeful landmarks for all three service spaces.

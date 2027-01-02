@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
 import { createDetailCulling, isSmallDetail } from '../src/fx/detailCulling.js';
 import { signPixels } from '../src/world/mapKit.js';
-import { look } from '../src/config/look.js';
+import { look } from '../src/config/look.ts';
 import { settingPresets } from '../src/config/settings.ts';
 
 const map = new THREE.Texture();

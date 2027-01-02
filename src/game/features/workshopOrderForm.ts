@@ -18,7 +18,7 @@
 // =============================================================================
 
 import { workshopHearts, stuffingById, stuffingBlurb, orderForm as cfg } from '../../config/workshop.ts';
-import { gunStyle } from '../../config/gunStyle.js';
+import { gunStyle } from '../../config/gunStyle.ts';
 import { createMenuNav, GAME_MENU_ACTIONS } from '../../core/menuNav.ts';
 import type { InputController } from '../../core/input.ts';
 import type { EventBus } from '../events.ts';

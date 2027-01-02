@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { runBot, stepLabel } from './economyBot.js';
 import { SENSIBLE } from './economyPlans.js';
-import { closingTimeSim as cfg } from '../src/config/closingTimeSim.js';
+import { closingTimeSim as cfg } from '../src/config/closingTimeSim.ts';
 import { hazards } from '../src/config/hazards.ts';
 
 // Keep the established early loadout, including an early build; do a paid

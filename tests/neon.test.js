@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createMapKit } from '../src/world/mapKit.js';
 import { createNeon, NEON_FONT, NEON_SHAPES, NEON_COLORS, measureText, layoutText } from '../src/world/neon.js';
-import { neon as cfg } from '../src/config/neon.js';
+import { neon as cfg } from '../src/config/neon.ts';
 
 const freshKit = () => createMapKit(new THREE.Group(), []);
 const meshes = (group, role) => {

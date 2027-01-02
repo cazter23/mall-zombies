@@ -9,8 +9,8 @@ import type {
   ZombieTypeConfig,
   ZombieTypeId,
 } from './zombies.ts';
-import { influencerLook } from './influencerLook.js';
-import { lastCustomerLook } from './lastCustomerLook.js';
+import { influencerLook } from './influencerLook.ts';
+import { lastCustomerLook } from './lastCustomerLook.ts';
 
 export type BossId = 'janitor' | 'guard' | 'manager' | 'influencer' | 'lastCustomer' | 'anchorTenant';
 

@@ -28,11 +28,11 @@
 // =============================================================================
 
 import { feel } from './feel.ts';
-import { audio } from './audio.js';
+import { audio } from './audio.ts';
 import { haptics } from './haptics.ts';
 import { gamepad, aimAssist } from './controls.ts';
-import { atmosphere } from './environment.js';
-import { look } from './look.js';
+import { atmosphere } from './environment.ts';
+import { look } from './look.ts';
 import { bossComfort } from './bosses.ts';
 import { idle } from './idle.ts';
 import { closingTime } from './closingTime.ts';

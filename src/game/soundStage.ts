@@ -16,7 +16,7 @@
 // The listener is the player's eye (position + eyeHeight, yaw), exactly what the camera shows.
 // =============================================================================
 
-import { audio } from '../config/audio.js';
+import { audio } from '../config/audio.ts';
 import { spatialAudio } from '../config/spatialAudio.ts';
 import type {
   SpatialAudioConfig,

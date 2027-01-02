@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cinemaDetails as d } from '../../config/cinemaDetails.js';
+import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
 import { cinemaPrint } from './cinemaPrint.js';
 import { drawType } from '../../world/typeKit.js';
 

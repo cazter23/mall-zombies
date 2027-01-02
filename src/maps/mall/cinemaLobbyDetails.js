@@ -1,4 +1,4 @@
-import { cinemaDetails as d } from '../../config/cinemaDetails.js';
+import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
 import { cinemaDecorKit } from './cinemaDecorKit.js';
 import { seededRandom } from '../../world/textures.js';
 import { drawType } from '../../world/typeKit.js';

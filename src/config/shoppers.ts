@@ -22,11 +22,23 @@
 // on the left limb.
 // =============================================================================
 
-const p = (role, size, position, rz = 0, opts = {}) => ({ role, size, position, rz, ...opts });
-const palette = (id, top, accent, inner, pants, shoes) => ({ id, top, accent, inner, pants, shoes });
+interface ShopperPartOpts {
+  rx?: number;
+  ry?: number;
+  geo?: string;
+  mirror?: boolean;
+}
+interface ShopperPart extends ShopperPartOpts {
+  role: string;
+  size: [number, number, number];
+  position: [number, number, number];
+  rz: number;
+}
+const p = (role: string, size: [number, number, number], position: [number, number, number], rz = 0, opts: ShopperPartOpts = {}): ShopperPart => ({ role, size, position, rz, ...opts });
+const palette = (id: string, top: string, accent: string, inner: string, pants: string, shoes: string) => ({ id, top, accent, inner, pants, shoes });
 /** { a: 3, b: 1 } -> [{ id: 'a', weight: 3 }, { id: 'b', weight: 1 }] (insertion order, so picks are repeatable). */
-const weights = (table) => Object.entries(table).map(([id, weight]) => ({ id, weight }));
-const both = (part) => [part, { ...part, position: [-part.position[0], ...part.position.slice(1)], rz: -part.rz, ry: -(part.ry ?? 0) }];
+const weights = (table: Record<string, number>) => Object.entries(table).map(([id, weight]) => ({ id, weight }));
+const both = (part: ShopperPart): ShopperPart[] => [part, { ...part, position: [-part.position[0], part.position[1], part.position[2]], rz: -part.rz, ry: -(part.ry ?? 0) }];
 
 // The palette (sRGB). Brights for the teens and tracksuits, office neutrals, denim washes, food-court brand colours.
 export const colors = {

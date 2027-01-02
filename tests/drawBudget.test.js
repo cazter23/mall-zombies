@@ -11,7 +11,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { createRoomCulling } from '../src/fx/roomCulling.js';
 import { createDetailCulling } from '../src/fx/detailCulling.js';
 import { batchStatic, freezeStatic } from '../src/world/staticBatch.js';
-import { look } from '../src/config/look.js';
+import { look } from '../src/config/look.ts';
 import { perf } from '../src/config/performance.ts';
 import { feel } from '../src/config/feel.ts';
 

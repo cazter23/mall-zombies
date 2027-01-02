@@ -12,7 +12,7 @@
 // Combat never reads a look. zombies/shopperModel.js dresses the skeleton with it.
 // =============================================================================
 
-import { shoppers, colors } from '../config/shoppers.js';
+import { shoppers, colors } from '../config/shoppers.ts';
 
 /** A seeded random in [0, 1) (mulberry32 over a scrambled seed: neighbouring seeds give unrelated Shoppers). */
 export function lookRandom(seed) {

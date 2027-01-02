@@ -65,6 +65,17 @@ const lastCall = {
   form: ['A', 'B', 'break', 'up'],
 };
 
+type ResolveLayer =
+  | { type: 'tone'; wave: string; freq: number; gain: number; attack: number; decay: number; delay: number }
+  | { type: 'noise'; filter: string; freq: number; q: number; gain: number; attack: number; decay: number; delay: number };
+
+const resolveLayers: ResolveLayer[] = [62, 66, 69, 74, 78].map((midi, i): ResolveLayer => ({
+  type: 'tone', wave: 'triangle', freq: 440 * 2 ** ((midi - 69) / 12), gain: 0.09, attack: 0.01, decay: 2.6, delay: 0.25 + i * 0.05,
+})).concat([
+  { type: 'tone', wave: 'sine', freq: 73.4, gain: 0.25, attack: 0.01, decay: 2.2, delay: 0.25 },
+  { type: 'noise', filter: 'highpass', freq: 6000, q: 0.7, gain: 0.05, attack: 0.005, decay: 1.4, delay: 0.25 },
+]);
+
 export const closingMusic = {
   track: lastCall,
   volume: 0.38, // x the music volume setting (Classic synth: ~1.9x Galleria FM instead of 4.5x)
@@ -77,10 +88,5 @@ export const closingMusic = {
   radioReturnFadeSeconds: 2.2,
   // Returned: the loop fades fast and a bright D major chord (the minor key, resolved) rings out on the same bus.
   resolveFadeSeconds: 0.35,
-  resolve: [62, 66, 69, 74, 78].map((midi, i) => ({
-    type: 'tone', wave: 'triangle', freq: 440 * 2 ** ((midi - 69) / 12), gain: 0.09, attack: 0.01, decay: 2.6, delay: 0.25 + i * 0.05,
-  })).concat([
-    { type: 'tone', wave: 'sine', freq: 73.4, gain: 0.25, attack: 0.01, decay: 2.2, delay: 0.25 },
-    { type: 'noise', filter: 'highpass', freq: 6000, q: 0.7, gain: 0.05, attack: 0.005, decay: 1.4, delay: 0.25 },
-  ]),
+  resolve: resolveLayers,
 };

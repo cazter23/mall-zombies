@@ -2,8 +2,8 @@
 // Shop interiors extend behind the arcade walls; other shapes stay inside existing fixture silhouettes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { atriumDetails as cfg } from '../../config/atrium.js';
-import { atmosphere } from '../../config/environment.js';
+import { atriumDetails as cfg } from '../../config/atrium.ts';
+import { atmosphere } from '../../config/environment.ts';
 import { seededRandom } from '../../world/textures.js';
 import { drawType } from '../../world/typeKit.js';
 import { printedMaterial } from '../../world/mapKit.js';

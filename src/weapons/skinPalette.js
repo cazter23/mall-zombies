@@ -1,5 +1,5 @@
 import { gunSkin } from '../config/skins.ts';
-import { gunPaletteKeys, gunPaletteDefaults } from '../config/gunPalettes.js';
+import { gunPaletteKeys, gunPaletteDefaults } from '../config/gunPalettes.ts';
 
 /** Resolve the model's colour keys from its defaults and a gun-specific base coat. */
 export function resolveGunColors(def, skinId) {

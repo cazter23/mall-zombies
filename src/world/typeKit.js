@@ -7,7 +7,7 @@
 // Treatments (case, tracking, slant, outline, hard shadow, glow, gradient) are options here, defaulting to the role's own,
 // so a sign never copy-pastes its own stroke/shadow code. Text always shrinks to fit; it is never clipped.
 // =============================================================================
-import { families, roles } from '../config/typefaces.js';
+import { families, roles } from '../config/typefaces.ts';
 
 /** The role's definition; an unknown role is a typo, so it throws (tests/typefaces.test.js also scans for them). */
 export function roleOf(role) {

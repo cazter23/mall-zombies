@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { workshopStuffings, qualityById } from '../../config/workshop.ts';
-import { gunStyle } from '../../config/gunStyle.js';
+import { gunStyle } from '../../config/gunStyle.ts';
 
 const PATCH = { height: .03, length: .05, thickness: .002 };
 const STITCH = { count: 5, spacing: .0115, length: .012, width: .0016, offsetY: .02, proud: .0018 };

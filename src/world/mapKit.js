@@ -22,8 +22,8 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { atmosphere } from '../config/environment.js';
-import { look } from '../config/look.js';
+import { atmosphere } from '../config/environment.ts';
+import { look } from '../config/look.ts';
 import { makeTileRoughness, makeTileBump } from './atmosphereTextures.js';
 import { makeTileTexture, makeSignTexture, makeShutterTexture } from './textures.js';
 import { createShutter } from './shutter.js';

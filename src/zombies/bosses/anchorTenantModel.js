@@ -7,7 +7,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { anchorTenantLook } from '../../config/anchorTenantLook.js';
+import { anchorTenantLook } from '../../config/anchorTenantLook.ts';
 import { statusGlow } from '../statusTint.js';
 import {
   createSmpteBarsTexture,

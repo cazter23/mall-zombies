@@ -1,11 +1,11 @@
 // "End of Shift": a seven-second original closing-time sting.
 // A minor -> F -> E7 -> Am(add9). Quiet electric piano, sagging pad,
 // one register bell anchored to the receipt, then filtered ventilation.
-const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-const piano = (midi, delay, gain = 0.12, decay = 1.2) => ({
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+const piano = (midi: number, delay: number, gain = 0.12, decay = 1.2) => ({
   type: 'tone', wave: 'sine', freq: hz(midi), gain, attack: 0.008, decay, delay,
 });
-const pad = (notes, delay, decay, gain) => notes.map((midi) => ({
+const pad = (notes: number[], delay: number, decay: number, gain: number) => notes.map((midi) => ({
   type: 'tone', wave: 'triangle', freq: hz(midi), freqEnd: hz(midi) * 0.993,
   gain, attack: 0.25, decay, delay,
 }));

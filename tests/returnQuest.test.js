@@ -9,7 +9,7 @@ import { closingTime } from '../src/config/closingTime.ts';
 import { clawMachine } from '../src/config/clawMachine.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.ts';
-import { audio } from '../src/config/audio.js';
+import { audio } from '../src/config/audio.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createReturnQuest } from '../src/game/returnQuest.ts';
 import { returnToSender } from '../src/weapons/returnToSender.js';

@@ -40,7 +40,7 @@ import { findInBlast, selfBlastDamage } from './blast.ts';
 import { impacts } from '../config/impacts.ts';
 import { soundVariantOf } from './upgrades.ts';
 import type { UpgradeMod } from './upgrades.ts';
-import { soundUpgrades } from '../config/gunSounds.js';
+import { soundUpgrades } from '../config/gunSounds.ts';
 import type { ActionName, InputController } from '../core/input.ts';
 import type { PlayerStats } from '../player/stats.ts';
 import type { PlayerStance } from '../player/controller.ts';

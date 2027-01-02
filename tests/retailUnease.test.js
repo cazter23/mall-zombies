@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import './helpers/headlessGame.js';
 import * as THREE from 'three';
 import { buildRetailUnease } from '../src/game/features/retailUnease.ts';
-import { retailUnease as cfg } from '../src/config/retailUnease.js';
-import { look } from '../src/config/look.js';
-import { atmosphere } from '../src/config/environment.js';
+import { retailUnease as cfg } from '../src/config/retailUnease.ts';
+import { look } from '../src/config/look.ts';
+import { atmosphere } from '../src/config/environment.ts';
 import { createAmbience } from '../src/game/ambience.ts';
 import { batchStatic } from '../src/world/staticBatch.js';
 

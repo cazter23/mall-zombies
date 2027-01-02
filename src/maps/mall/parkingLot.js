@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { parkingLot as config } from '../../config/parkingLot.js';
+import { parkingLot as config } from '../../config/parkingLot.ts';
 import { closingTime } from '../../config/closingTime.ts';
 import { economy } from '../../config/economy.ts';
 import { seededRandom } from '../../world/textures.js';

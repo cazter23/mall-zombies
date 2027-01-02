@@ -1,7 +1,7 @@
 // Cosmetic map dressing. Boxes are batched by material; none enter the collider list.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { atmosphere } from '../../config/environment.js';
+import { atmosphere } from '../../config/environment.ts';
 import { makeSoftFootprint, makeDustMoteTexture } from '../../world/atmosphereTextures.js';
 import { seededRandom } from '../../world/textures.js';
 import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.js';

@@ -14,7 +14,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { shoppers, colors } from '../config/shoppers.js';
+import { shoppers, colors } from '../config/shoppers.ts';
 import { paint } from './shopperBake.js';
 
 const PALETTE_ROLES = new Set(['top', 'accent', 'inner', 'pants', 'shoes']);

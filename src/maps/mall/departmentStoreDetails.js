@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { seededRandom } from '../../world/textures.js';
-import { departmentStoreDetails as D } from '../../config/departmentStoreDetails.js';
+import { departmentStoreDetails as D } from '../../config/departmentStoreDetails.ts';
 
 export function buildDepartmentStoreDetails({ kit, layout: S }) {
   const { mat, addCollider, group } = kit;

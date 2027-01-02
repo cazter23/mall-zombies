@@ -18,20 +18,39 @@
 // =============================================================================
 
 // ---- Small builders (they only fill in a layer's fields) ---------------------------------------------------------
-const crack = (freq, gain, o = {}) => ({ type: 'click', shape: 'noise', ms: 2, filter: 'bandpass', freq, q: 0.8, gain, ...o });
+interface LayerOptions {
+  shape?: string;
+  ms?: number;
+  filter?: string;
+  q?: number;
+  attack?: number;
+  delay?: number;
+  freqEnd?: number;
+  freqTime?: number;
+  indexEnd?: number;
+  partialDecay?: number;
+  wave?: string;
+  vary?: Record<string, number>;
+  gain?: number;
+  drive?: number;
+  detune?: number;
+}
+type SoundLayer = Record<string, unknown> & { delay?: number };
+
+const crack = (freq: number, gain: number, o: LayerOptions = {}) => ({ type: 'click', shape: 'noise', ms: 2, filter: 'bandpass', freq, q: 0.8, gain, ...o });
 // (an impulse carries very little energy, so a tick's gain is x TICK_LEVEL: then its gain reads like the other layers')
 const TICK_LEVEL = 10;
-const tick = (freq, gain, o = {}) => ({ type: 'click', shape: 'impulse', ms: 1, filter: 'bandpass', freq, q: 5, ...o, gain: gain * TICK_LEVEL });
-const thump = (freq, freqEnd, gain, decay, o = {}) => ({ type: 'tone', wave: 'sine', freq, freqEnd, gain, attack: 0.001, decay, ...o });
-const air = (filter, freq, gain, decay, o = {}) => ({ type: 'noise', filter, freq, q: 0.8, gain, attack: 0.001, decay, ...o });
-const metal = (freq, ratios, gain, decay, o = {}) => ({ type: 'metal', freq, ratios, gain, attack: 0.0005, decay, partialDecay: 0.75, ...o });
-const fm = (freq, ratio, index, gain, decay, o = {}) => ({ type: 'fm', freq, ratio, index, gain, attack: 0.001, decay, ...o });
-const at = (delay, layer) => ({ ...layer, delay });
+const tick = (freq: number, gain: number, o: LayerOptions = {}) => ({ type: 'click', shape: 'impulse', ms: 1, filter: 'bandpass', freq, q: 5, ...o, gain: gain * TICK_LEVEL });
+const thump = (freq: number, freqEnd: number, gain: number, decay: number, o: LayerOptions = {}) => ({ type: 'tone', wave: 'sine', freq, freqEnd, gain, attack: 0.001, decay, ...o });
+const air = (filter: string, freq: number, gain: number, decay: number, o: LayerOptions = {}) => ({ type: 'noise', filter, freq, q: 0.8, gain, attack: 0.001, decay, ...o });
+const metal = (freq: number, ratios: number[], gain: number, decay: number, o: LayerOptions = {}) => ({ type: 'metal', freq, ratios, gain, attack: 0.0005, decay, partialDecay: 0.75, ...o });
+const fm = (freq: number, ratio: number, index: number, gain: number, decay: number, o: LayerOptions = {}) => ({ type: 'fm', freq, ratio, index, gain, attack: 0.001, decay, ...o });
+const at = <T extends SoundLayer>(delay: number, layer: T): T & { delay: number } => ({ ...layer, delay });
 // PUNCH (round three): a kick = a sine that DROPS fast (in `drop` s) from `from` to `to` and then holds there, the thud you feel;
 // a slap = a short band of noise in the low mids (200-700 Hz), the "smack" between the crack and the kick. Tuned for desktop
 // speakers: the kick holds at 58-95 Hz, and its part's drive adds the overtones (x2, x3) small speakers can actually play.
-const kick = (from, to, gain, decay, drop, o = {}) => ({ type: 'tone', wave: 'sine', freq: from, freqEnd: to, freqTime: drop, gain, attack: 0.001, decay, ...o });
-const slap = (freq, gain, decay, o = {}) => ({ type: 'noise', filter: 'bandpass', freq, q: 1.2, gain, attack: 0.001, decay, ...o });
+const kick = (from: number, to: number, gain: number, decay: number, drop: number, o: LayerOptions = {}) => ({ type: 'tone', wave: 'sine', freq: from, freqEnd: to, freqTime: drop, gain, attack: 0.001, decay, ...o });
+const slap = (freq: number, gain: number, decay: number, o: LayerOptions = {}) => ({ type: 'noise', filter: 'bandpass', freq, q: 1.2, gain, attack: 0.001, decay, ...o });
 
 // Inharmonic partial sets (ratios to the fundamental).
 const BAR = [1, 2.76, 5.4];          // a struck steel bar / rivet: a hard TANG
@@ -432,7 +451,7 @@ export const gunSounds = {
 // ---- What upgrades do to a shot (audio/recipes.js resolveVariant) ---------------------------------------------------
 // A modifier: { volume: x, drive: +x, send: +x, scale: { <part>: { gain, pitch, decay } }, add: { <part>: [layers] } }.
 // Added layers are scaled by the recipe's volume like the rest, and stuffings' by its `flavourGain` (lower on automatic guns).
-const sheen = (freq, gain, decay) => [metal(freq, [1, 1.5], gain, decay, { attack: 0.002 })];
+const sheen = (freq: number, gain: number, decay: number) => [metal(freq, [1, 1.5], gain, decay, { attack: 0.002 })];
 export const soundUpgrades = {
   tiers: {
     // Each tier sounds a step heavier: a deeper, fuller body, a little more crunch and room; Premium adds a bright steel

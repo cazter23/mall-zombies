@@ -14,7 +14,7 @@
 // atmosphere.ambient.enabled), so a change applies at once without rebuilding anything.
 // =============================================================================
 
-import { NEON_COLORS } from './neon.js';
+import { NEON_COLORS } from './neon.ts';
 
 export const look = {
   runtime: {

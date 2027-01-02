@@ -9,7 +9,7 @@ import { createAnnouncements } from '../src/ui/announcements.ts';
 import { createBossRushShow } from '../src/fx/bossRushShow.js';
 import { wireRunIntro } from '../src/game/runIntro.ts';
 import { createZoneGrading } from '../src/fx/zoneGrading.js';
-import { look } from '../src/config/look.js';
+import { look } from '../src/config/look.ts';
 import { rimShared, setRimBoost } from '../src/zombies/zombieRim.js';
 
 function fixture(t, { mode = 'standard' } = {}) {

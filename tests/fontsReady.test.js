@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fonts } from '../src/config/fonts.js';
+import { fonts } from '../src/config/fonts.ts';
 import { waitForFonts } from '../src/core/fontsReady.ts';
 
 const fakeDoc = (load) => ({ fonts: { load } });

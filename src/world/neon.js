@@ -26,8 +26,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { neon as cfg, NEON_COLORS } from '../config/neon.js';
-import { neonStyles } from '../config/typefaces.js';
+import { neon as cfg, NEON_COLORS } from '../config/neon.ts';
+import { neonStyles } from '../config/typefaces.ts';
 import { seededRandom } from './textures.js';
 
 export { NEON_COLORS };

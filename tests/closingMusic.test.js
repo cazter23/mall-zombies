@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/headlessGame.js'; // (a window for the sound service)
 import { renderTrack, songEvents, trackById } from '../src/audio/mallMusic.js';
-import { closingMusic } from '../src/config/closingMusic.js';
-import { radioTracks } from '../src/config/radioTracks.js';
-import { radio } from '../src/config/music.js';
-import { audio } from '../src/config/audio.js';
+import { closingMusic } from '../src/config/closingMusic.ts';
+import { radioTracks } from '../src/config/radioTracks.ts';
+import { radio } from '../src/config/music.ts';
+import { audio } from '../src/config/audio.ts';
 import { createSound } from '../src/audio/sound.js';
 
 const track = closingMusic.track;

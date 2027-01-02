@@ -14,7 +14,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { look } from '../config/look.js';
+import { look } from '../config/look.ts';
 
 /** The rim colour of a zombie kind: bosses share one, kinds can have their own, everyone else the default. */
 export function rimColorFor(type) {

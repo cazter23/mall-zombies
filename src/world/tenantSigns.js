@@ -1,6 +1,6 @@
 // Painted once into the existing shop atlases or individual sign canvases.
 // Marks use a square local coordinate system, independent of the fascia aspect.
-import { tenantSigns } from '../config/typefaces.js';
+import { tenantSigns } from '../config/typefaces.ts';
 import { drawType, fitSize, fontFor, roleOf } from './typeKit.js';
 
 function emblem(c, mark, bg, ink, accent) {

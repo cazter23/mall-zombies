@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headlessGame, snapshot } from './helpers/headlessGame.js';
-import { look } from '../src/config/look.js';
+import { look } from '../src/config/look.ts';
 import { powerUps } from '../src/config/powerUps.ts';
 import { bossComfort } from '../src/config/bosses.ts';
 

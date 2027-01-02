@@ -14,7 +14,7 @@ import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } fr
 import { createRounds } from '../src/game/rounds.ts';
 import { pointsForHit } from '../src/game/wallet.ts';
 import { feel } from '../src/config/feel.ts';
-import { audio } from '../src/config/audio.js';
+import { audio } from '../src/config/audio.ts';
 
 const dt = 1 / feel.simulation.tickRate;
 const TYPE = zombieTypes.cartPusher;

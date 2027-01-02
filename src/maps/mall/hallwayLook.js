@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { look } from '../../config/look.js';
+import { look } from '../../config/look.ts';
 import { atlasQuad } from '../../world/canvasAtlas.js';
 import { printedMaterial } from '../../world/mapKit.js';
 import { drawType } from '../../world/typeKit.js';

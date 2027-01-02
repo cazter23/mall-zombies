@@ -11,7 +11,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { look } from '../config/look.js';
+import { look } from '../config/look.ts';
 
 let shared = null;
 function sharedParts() {

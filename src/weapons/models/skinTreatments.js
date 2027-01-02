@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { gunSkin } from '../../config/skins.ts';
-import { gunPaletteKeys } from '../../config/gunPalettes.js';
+import { gunPaletteKeys } from '../../config/gunPalettes.ts';
 import { resolveGunColors } from '../skinPalette.js';
 
 // The model keys every gun has, by role (a gun's extra keys and their roles: config/gunPalettes.js).

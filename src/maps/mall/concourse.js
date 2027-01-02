@@ -21,11 +21,11 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { concourse as C, wayfinding } from '../../config/concourse.js';
+import { concourse as C, wayfinding } from '../../config/concourse.ts';
 import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.js';
 import { paintTenantSign } from '../../world/tenantSigns.js';
 import { paintShopSign, paintCampaign, paintMedallion } from '../../world/paintedInteriors.js';
-import { atmosphere } from '../../config/environment.js';
+import { atmosphere } from '../../config/environment.ts';
 import { printedMaterial } from '../../world/mapKit.js';
 import { proofs } from './windowPrints.js';
 import { buildPromenadeStorefronts } from './promenadeStorefronts.js';

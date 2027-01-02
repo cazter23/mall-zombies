@@ -6,7 +6,7 @@
 // background/color/accent are the caller's overrides (a landmark sign passes its own palette); every painter has
 // its own defaults when they are missing.
 // =============================================================================
-import { signKinds } from '../config/typefaces.js';
+import { signKinds } from '../config/typefaces.ts';
 import { drawType, fitSize } from './typeKit.js';
 import {
   ramp, bevel, rivet, bulbs, stripes, awning, checker, ornament, burst, roundedRect,

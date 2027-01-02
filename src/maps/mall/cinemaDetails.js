@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drawType } from '../../world/typeKit.js';
-import { atmosphere } from '../../config/environment.js';
+import { atmosphere } from '../../config/environment.ts';
 import { buildCinemaArchitecture } from './cinemaArchitecture.js';
 import { makeTileTexture } from '../../world/textures.js';
 import { buildCinemaLobbyDetails } from './cinemaLobbyDetails.js';
 import { buildCinemaAuditoriumDetails } from './cinemaAuditoriumDetails.js';
 import { buildCinemaStoryDetails } from './cinemaStoryDetails.js';
-import { cinemaDetails as detailConfig } from '../../config/cinemaDetails.js';
+import { cinemaDetails as detailConfig } from '../../config/cinemaDetails.ts';
 import { makeDustMoteTexture } from '../../world/atmosphereTextures.js';
 import { buildCinemaPublicFinish } from './cinemaPublicFinish.js';
 

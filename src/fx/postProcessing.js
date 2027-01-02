@@ -26,8 +26,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
-import { atmosphere } from '../config/environment.js';
-import { look } from '../config/look.js';
+import { atmosphere } from '../config/environment.ts';
+import { look } from '../config/look.ts';
 
 // Fused final post-processing shader: combines Zone Grade + VHS filter + Cinema Lens (edge chromatic aberration &
 // vignette) + ACES Filmic Tone Mapping + Linear-to-sRGB transfer into a single full-screen pass. Inactive stages

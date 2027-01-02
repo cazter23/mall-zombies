@@ -42,7 +42,7 @@
 // (config/zombies.js -> sounds) and the PA chime.
 // =============================================================================
 
-import { gunSounds } from './gunSounds.js';
+import { gunSounds } from './gunSounds.ts';
 
 export const audio = {
   masterVolume: 0.55,

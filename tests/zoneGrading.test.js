@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (stubs <canvas>)
 import { createZoneGrading, gradeZoneAt, NEUTRAL_GRADE } from '../src/fx/zoneGrading.js';
-import { look } from '../src/config/look.js';
+import { look } from '../src/config/look.ts';
 
 test('the real mall gives every area its grade (small areas before the big ones they sit in)', async () => {
   const { buildMall } = await import('../src/maps/mall/mall.js');

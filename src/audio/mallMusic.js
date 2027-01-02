@@ -6,9 +6,9 @@
 // Every song opens with the station chime, so the chime plays between songs when one crossfades into the next.
 // =============================================================================
 
-import { radio } from '../config/music.js';
-import { radioTracks } from '../config/radioTracks.js';
-import { closingMusic } from '../config/closingMusic.js';
+import { radio } from '../config/music.ts';
+import { radioTracks } from '../config/radioTracks.ts';
+import { closingMusic } from '../config/closingMusic.ts';
 
 // The radio's songs, and Last Call (the Closing Time round's music: config/closingMusic.js), which is never on the radio.
 const allTracks = [...radioTracks, closingMusic.track];

@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../../world/textures.js';
-import { departmentStoreDetails } from '../../config/departmentStoreDetails.js';
+import { departmentStoreDetails } from '../../config/departmentStoreDetails.ts';
 import { COLORS } from './palette.js';
 
 export function buildSeamDetails({ kit, looks, props, floorY }) {
