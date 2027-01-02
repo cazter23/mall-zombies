@@ -32,8 +32,8 @@ import { zombieConfusion, zombieCrowd, zombieSoundCues } from '../config/zombies
 import type { ZombieSoundConfig, ZombieTypeConfig } from '../config/zombies.ts';
 import { workshopStuffings } from '../config/workshop.ts';
 import { moveAndCollide } from '../world/collision.ts';
-import { createZombieModel } from './zombieModel.js';
-import { applyZombieRim } from './zombieRim.js';
+import { createZombieModel } from './zombieModel.ts';
+import { applyZombieRim } from './zombieRim.ts';
 import { isObserved } from './observation.ts';
 import { applyCartHitboxes } from './cartPose.ts';
 import { updateConfusion } from './confusion.ts';

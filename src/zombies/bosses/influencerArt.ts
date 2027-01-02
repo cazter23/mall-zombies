@@ -8,7 +8,12 @@
 import * as THREE from 'three';
 import { fontFor } from '../../world/typeKit.ts';
 
-function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
+function createCanvasTex(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  { repeatX = false, repeatY = false }: { repeatX?: boolean; repeatY?: boolean } = {},
+): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -28,7 +33,7 @@ function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) 
 /**
  * Floating holographic "● LIVE" vaporwave stream ticker & heart chat overlay.
  */
-export function createStreamOverlayTexture() {
+export function createStreamOverlayTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 160, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
 
@@ -97,7 +102,7 @@ export function createStreamOverlayTexture() {
 /**
  * Retro SMPTE color-bar "SIGNAL LOST" glitch card shown during Feed Drop stagger.
  */
-export function createSignalLostTexture() {
+export function createSignalLostTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 160, (ctx, w, h) => {
     const bars = ['#e6e6e6', '#ffe64d', '#58f0ff', '#58ff8a', '#ff4fd8', '#ff3b4d', '#3a6bff'];
     const bw = w / bars.length;
@@ -128,7 +133,7 @@ export function createSignalLostTexture() {
 /**
  * Glowing neon ring-light bezel graphic for hovering Camera Drones.
  */
-export function createDroneRingTexture() {
+export function createDroneRingTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 128, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -164,7 +169,7 @@ export function createDroneRingTexture() {
  * Expanding white-pink camera shutter-iris aperture blades for the 3D gaze-dodge
  * flash telegraph.
  */
-export function createShutterIrisTexture() {
+export function createShutterIrisTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 256, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -222,7 +227,7 @@ export function createShutterIrisTexture() {
  * Bright magenta-to-cyan vaporwave ribbon/chevron texture for Skylar's
  * Upper Ring <-> Court movement trail.
  */
-export function createVaporTrailTexture() {
+export function createVaporTrailTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 256, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
 

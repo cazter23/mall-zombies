@@ -9,23 +9,101 @@ import {
   createStreamOverlayTexture,
   createSignalLostTexture,
   createShutterIrisTexture,
-} from './influencerArt.js';
+} from './influencerArt.ts';
+import type { PaintMarker } from '../shopperBake.ts';
+import type { ArmJoints, ModelBlockFn } from '../zombieModel.ts';
+import type { Zombie } from '../zombie.ts';
 
-let _liveTex = undefined;
-let _signalLostTex = undefined;
-let _shutterIrisTex = undefined;
+let _liveTex: THREE.CanvasTexture | null | undefined = undefined;
+let _signalLostTex: THREE.CanvasTexture | null | undefined = undefined;
+let _shutterIrisTex: THREE.CanvasTexture | null | undefined = undefined;
 
-function getLiveTex() {
+function getLiveTex(): THREE.CanvasTexture | null {
   if (_liveTex === undefined) _liveTex = createStreamOverlayTexture();
   return _liveTex;
 }
-function getSignalLostTex() {
+function getSignalLostTex(): THREE.CanvasTexture | null {
   if (_signalLostTex === undefined) _signalLostTex = createSignalLostTexture();
   return _signalLostTex;
 }
-function getShutterIrisTex() {
+function getShutterIrisTex(): THREE.CanvasTexture | null {
   if (_shutterIrisTex === undefined) _shutterIrisTex = createShutterIrisTexture();
   return _shutterIrisTex;
+}
+
+interface InfluencerPartSpec {
+  color: string;
+  bone: string;
+  size: [number, number, number];
+  at: [number, number, number];
+  shape?: string;
+  rotation?: [number, number, number];
+}
+
+interface InfluencerRingSpec {
+  color: string;
+  bone: string;
+  args: [number, number, number, number, number?];
+  at: [number, number, number];
+}
+
+interface InfluencerPoseConfig {
+  glanceRate: number;
+  hipLean: number;
+  shoulderTwist: number;
+  glanceAmount: number;
+  idleHeadTilt: number;
+  leftArm: [number, number, number];
+  leftElbow: number;
+  filmingArm: [number, number, number];
+  flashArm: [number, number, number];
+  filmingElbow: number;
+  flashElbow: number;
+  phoneTilt: [number, number, number];
+  flashTilt: [number, number, number];
+  tailSwing: number;
+  tailSway: number;
+}
+
+export interface InfluencerAppearanceConfig {
+  mounts: { ponytail: [number, number, number]; phoneRig: [number, number, number] };
+  primitives: { sphere: [number, number, number] };
+  colors: Record<string, number>;
+  parts: readonly InfluencerPartSpec[];
+  rings: readonly InfluencerRingSpec[];
+  pose: InfluencerPoseConfig;
+}
+
+export interface InfluencerModelType {
+  speed: number;
+  flash?: { windupSeconds?: number };
+  appearance: InfluencerAppearanceConfig;
+}
+
+export interface InfluencerRig {
+  ponytail: THREE.Group;
+  phoneRig: THREE.Group;
+  ringLightGroup: THREE.Group;
+  ledRing: THREE.Mesh;
+  ringLightMat: THREE.MeshStandardMaterial;
+  shutterIrisGroup: THREE.Group;
+  irisDisc: THREE.Mesh;
+  irisOuter: THREE.Mesh;
+  irisMat: THREE.MeshBasicMaterial;
+  irisRingMat: THREE.MeshBasicMaterial;
+  streamOverlayGroup: THREE.Group;
+  overlayMat: THREE.MeshBasicMaterial;
+  neonPinkMat: THREE.MeshStandardMaterial;
+  neonCyanMat: THREE.MeshStandardMaterial;
+  overlayShowingLost: boolean;
+}
+
+interface InfluencerZombieState {
+  stateTime?: number;
+  horizontalSpeed: number;
+  influencerSignalLost?: boolean;
+  phoneFlashWindup?: number | null;
+  enraged?: boolean;
 }
 
 // Shares the normal zombie skeleton and material batching. Base costume parts
@@ -33,8 +111,20 @@ function getShutterIrisTex() {
 // accents, 3D ring-light selfie rig, shutter-iris telegraph, and holographic
 // LIVE stream overlay are attached inside dedicated named groups so animated
 // pieces remain independent of static bone batching.
-export function dressInfluencer(type, { upper, neck, arms, legs, mat, block, ownedGeometry, materials = null }) {
-  const cfg = type.appearance;
+export function dressInfluencer(
+  type: { appearance?: unknown },
+  { upper, neck, arms, legs, mat, block, ownedGeometry, materials = null }: {
+    upper: THREE.Group;
+    neck: THREE.Group;
+    arms: readonly ArmJoints[];
+    legs: readonly THREE.Group[];
+    mat: (color: number) => THREE.Material | PaintMarker;
+    block: ModelBlockFn;
+    ownedGeometry: THREE.BufferGeometry[];
+    materials?: THREE.Material[] | null;
+  },
+): InfluencerRig {
+  const cfg = type.appearance as InfluencerAppearanceConfig;
   const ponytail = new THREE.Group();
   ponytail.name = 'skylarPonytail';
   ponytail.position.set(...cfg.mounts.ponytail);
@@ -45,7 +135,7 @@ export function dressInfluencer(type, { upper, neck, arms, legs, mat, block, own
   phoneRig.position.set(...cfg.mounts.phoneRig);
   arms[1].elbow.add(phoneRig);
 
-  const bones = {
+  const bones: Record<string, THREE.Object3D> = {
     upper, head: neck, ponytail, phoneRig,
     leftArm: arms[0].shoulder, rightArm: arms[1].shoulder,
     leftForearm: arms[0].elbow, rightForearm: arms[1].elbow,
@@ -201,16 +291,24 @@ export function dressInfluencer(type, { upper, neck, arms, legs, mat, block, own
   };
 }
 
-export function poseInfluencer(type, zombie, rig, { upper, neck, arms }, walkPhase, clock = zombie.stateTime ?? 0) {
-  const cfg = type.appearance.pose;
-  const moving = Math.min(1, zombie.horizontalSpeed / Math.max(0.1, type.speed));
+export function poseInfluencer(
+  type: { speed: number; flash?: { windupSeconds?: number }; appearance?: unknown },
+  zombie: Zombie | InfluencerZombieState,
+  rig: InfluencerRig | null | undefined,
+  { upper, neck, arms }: { upper: THREE.Group; neck: THREE.Group; arms: readonly ArmJoints[] },
+  walkPhase: number,
+  clock = zombie.stateTime ?? 0,
+): void {
+  const z = zombie as InfluencerZombieState;
+  const cfg = (type.appearance as InfluencerAppearanceConfig).pose;
+  const moving = Math.min(1, z.horizontalSpeed / Math.max(0.1, type.speed));
   const idle = 1 - moving;
-  const signalLost = Boolean(zombie.influencerSignalLost);
-  const flashWindup = zombie.phoneFlashWindup;
+  const signalLost = Boolean(z.influencerSignalLost);
+  const flashWindup = z.phoneFlashWindup;
   const flashDuration = Math.max(0.05, type.flash?.windupSeconds ?? 1.1);
   const flash = flashWindup === null || flashWindup === undefined
     ? 0 : 1 - THREE.MathUtils.clamp(flashWindup / flashDuration, 0, 1);
-  const enraged = Boolean(zombie.enraged);
+  const enraged = Boolean(z.enraged);
 
   if (signalLost) {
     // "Signal Lost" stagger: hunched over her phone, furiously tapping the screen!

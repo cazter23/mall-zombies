@@ -19,29 +19,56 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const paints = new Map(); // hex -> marker
-/** A colour marker for a part's mesh. Never drawn: bakeShopper replaces every painted mesh before the first frame. */
-export function paint(hex) {
-  if (!paints.has(hex)) paints.set(hex, Object.freeze({ isPaint: true, hex }));
-  return paints.get(hex);
+export interface PaintMarker {
+  readonly isPaint: true;
+  readonly hex: number;
 }
 
-export function createShopperMaterial() {
+interface PaintedMesh extends THREE.Mesh {
+  material: PaintMarker & THREE.Material;
+}
+
+interface CacheEntry {
+  geometry: THREE.BufferGeometry;
+  refs: number;
+}
+
+function isPaintedMesh(node: THREE.Object3D): node is PaintedMesh {
+  return (node as THREE.Mesh).isMesh === true
+    && ((node as THREE.Mesh).material as Partial<PaintMarker> | undefined)?.isPaint === true;
+}
+
+const paints = new Map<number, PaintMarker>(); // hex -> marker
+/** A colour marker for a part's mesh. Never drawn: bakeShopper replaces every painted mesh before the first frame. */
+export function paint(hex: number): PaintMarker {
+  let marker = paints.get(hex);
+  if (!marker) {
+    marker = Object.freeze({ isPaint: true, hex });
+    paints.set(hex, marker);
+  }
+  return marker;
+}
+
+export function createShopperMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
 }
 
-const cache = new Map(); // signature -> { geometry, refs } (Map insertion order tracks LRU for zero-ref entries)
+const cache = new Map<string, CacheEntry>(); // signature -> { geometry, refs } (Map insertion order tracks LRU for zero-ref entries)
 let lruLimit = 0; // 0 = dispose immediately on last ref (default for standalone tests); zombieManager enables LRU mid-run
-const geometryIds = new WeakMap();
+const geometryIds = new WeakMap<THREE.BufferGeometry, number>();
 let nextGeometryId = 1;
-const idOf = (geometry) => {
-  if (!geometryIds.has(geometry)) geometryIds.set(geometry, nextGeometryId++);
-  return geometryIds.get(geometry);
+const idOf = (geometry: THREE.BufferGeometry): number => {
+  let id = geometryIds.get(geometry);
+  if (id === undefined) {
+    id = nextGeometryId++;
+    geometryIds.set(geometry, id);
+  }
+  return id;
 };
 const color = new THREE.Color();
 
 // What makes two bones look the same: each piece's shape, placement and colour, in order.
-function signatureOf(meshes) {
+function signatureOf(meshes: PaintedMesh[]): string {
   return meshes.map((mesh) => {
     mesh.updateMatrix();
     const m = mesh.matrix.elements;
@@ -52,7 +79,7 @@ function signatureOf(meshes) {
 }
 
 // One geometry for the bone: positions and normals moved into place, colours baked (linear, like material colours).
-function buildGeometry(meshes) {
+function buildGeometry(meshes: PaintedMesh[]): THREE.BufferGeometry {
   const pieces = meshes.map((mesh) => {
     const source = mesh.geometry;
     const piece = new THREE.BufferGeometry();
@@ -84,15 +111,15 @@ function buildGeometry(meshes) {
  * Bakes every bone under `root` that holds painted meshes into one shared mesh drawn with `material`.
  * `skip`: a subtree to leave alone (the Cart Pusher's cart has real materials of its own).
  */
-export function bakeShopper(root, material, skip = null) {
-  const bones = [];
+export function bakeShopper(root: THREE.Object3D, material: THREE.Material, skip: THREE.Object3D | null = null): () => void {
+  const bones: THREE.Object3D[] = [];
   root.traverse((node) => {
     if (node === skip || isUnder(node, skip)) return;
-    if (node.children.some((child) => child.isMesh && child.material?.isPaint)) bones.push(node);
+    if (node.children.some(isPaintedMesh)) bones.push(node);
   });
-  const used = [];
+  const used: string[] = [];
   for (const bone of bones) {
-    const meshes = bone.children.filter((child) => child.isMesh && child.material?.isPaint);
+    const meshes = bone.children.filter(isPaintedMesh);
     const key = signatureOf(meshes);
     let entry = cache.get(key);
     if (entry) {
@@ -131,7 +158,7 @@ export function bakeShopper(root, material, skip = null) {
   };
 }
 
-function evictIdle(limit) {
+function evictIdle(limit: number): void {
   let idle = 0;
   for (const entry of cache.values()) if (entry.refs === 0) idle++;
   if (idle <= limit) return;
@@ -146,23 +173,23 @@ function evictIdle(limit) {
 }
 
 /** Configure how many zero-ref baked bone geometries stay cached between zombie respawns (0 = none). */
-export function setBakedGeometryCacheLimit(limit) {
+export function setBakedGeometryCacheLimit(limit: number): void {
   lruLimit = Math.max(0, limit | 0);
   evictIdle(lruLimit);
 }
 
 /** Dispose every zero-ref cached bone geometry (called on zombieManager.clear() / run reset). */
-export function flushBakedGeometryCache() {
+export function flushBakedGeometryCache(): void {
   evictIdle(0);
 }
 
-function isUnder(node, ancestor) {
+function isUnder(node: THREE.Object3D, ancestor: THREE.Object3D | null): boolean {
   if (!ancestor) return false;
   for (let n = node.parent; n; n = n.parent) if (n === ancestor) return true;
   return false;
 }
 
-export function bakedGeometryStats() {
+export function bakedGeometryStats(): { entries: number; refs: number } {
   let refs = 0;
   for (const entry of cache.values()) refs += entry.refs;
   return { entries: cache.size, refs };

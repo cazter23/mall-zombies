@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { feel } from '../src/config/feel.ts';
 import { createStragglers } from '../src/game/stragglers.ts';
 import { createEvents } from '../src/game/events.ts';
-import { applyZombieRim, syncStragglerHighlights } from '../src/zombies/zombieRim.js';
+import { applyZombieRim, syncStragglerHighlights } from '../src/zombies/zombieRim.ts';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 
 function killZombie(zombie) {

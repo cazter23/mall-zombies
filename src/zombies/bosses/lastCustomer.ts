@@ -34,7 +34,7 @@ import {
   createClearanceRingTexture,
   createExpressLaneTexture,
   createSaleBoxTexture,
-} from './lastCustomerArt.js';
+} from './lastCustomerArt.ts';
 
 interface LastCustomerZombie extends Zombie {
   type: LastCustomerBossConfig;

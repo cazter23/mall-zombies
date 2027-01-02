@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { bossTypes, bossVouchers } from '../src/config/bosses.ts';
 import { tierOf, withTier } from '../src/weapons/upgrades.ts';
-import { dressManager, poseManager } from '../src/zombies/bosses/managerModel.js';
-import { createWhiteboardTexture, createMemoTexture, createEmployeeBadgeTexture } from '../src/zombies/bosses/managerArt.js';
+import { dressManager, poseManager } from '../src/zombies/bosses/managerModel.ts';
+import { createWhiteboardTexture, createMemoTexture, createEmployeeBadgeTexture } from '../src/zombies/bosses/managerArt.ts';
 
 const cfg = bossTypes.manager;
 function fixture(t) {

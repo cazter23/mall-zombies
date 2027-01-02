@@ -8,7 +8,12 @@
 import * as THREE from 'three';
 import { fontFor } from '../../world/typeKit.ts';
 
-function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
+function createCanvasTex(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  { repeatX = false, repeatY = false }: { repeatX?: boolean; repeatY?: boolean } = {},
+): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -29,7 +34,7 @@ function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) 
  * 1986 Dry-Erase Easel Whiteboard texture: "MANDATORY MEETING", crashing Q4
  * sales line chart with red down-arrows, KPI bar chart, and "SYNERGY!" scribbles.
  */
-export function createWhiteboardTexture() {
+export function createWhiteboardTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(512, 384, (ctx, w, h) => {
     // Glossy off-white porcelain enamel surface
     const bg = ctx.createLinearGradient(0, 0, w, h);
@@ -181,7 +186,7 @@ export function createWhiteboardTexture() {
 /**
  * Gold 1986 executive lapel nameplate ("GENERAL MANAGER / DENNIS").
  */
-export function createLapelPinTexture() {
+export function createLapelPinTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 64, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, w, h);
     grad.addColorStop(0, '#fff0ad');
@@ -211,7 +216,7 @@ export function createLapelPinTexture() {
 /**
  * Yellow legal-pad clipboard sheet ("EMPLOYEE OF THE QUARTER").
  */
-export function createClipboardTexture() {
+export function createClipboardTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 192, (ctx, w, h) => {
     ctx.fillStyle = '#fbf0b2';
     ctx.fillRect(0, 0, w, h);
@@ -262,7 +267,7 @@ export function createClipboardTexture() {
 /**
  * Spinning red "FINAL WARNING" paper memo projectile texture.
  */
-export function createMemoTexture() {
+export function createMemoTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 160, (ctx, w, h) => {
     ctx.fillStyle = '#fff6df';
     ctx.fillRect(0, 0, w, h);
@@ -308,7 +313,7 @@ export function createMemoTexture() {
  * Glowing neon-green "EMPLOYEE OF THE QUARTER" overhead badge texture for
  * Dennis's tethered interns.
  */
-export function createEmployeeBadgeTexture() {
+export function createEmployeeBadgeTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 128, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;

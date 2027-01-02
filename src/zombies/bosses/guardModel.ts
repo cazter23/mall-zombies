@@ -6,7 +6,9 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { createGuardPatchTexture, createGuardBadgeTexture } from './guardArt.js';
+import { createGuardPatchTexture, createGuardBadgeTexture } from './guardArt.ts';
+import type { ArmJoints } from '../zombieModel.ts';
+import type { Zombie } from '../zombie.ts';
 
 const HIP_Y = 0.8; // matches SHAPE.hipY in zombieModel.js
 
@@ -19,22 +21,66 @@ const _euler = new THREE.Euler();
 const _pos = new THREE.Vector3();
 const _scale = new THREE.Vector3();
 
-let _patchTex = undefined;
-let _badgeTex = undefined;
-function getPatchTex() {
+let _patchTex: THREE.CanvasTexture | null | undefined = undefined;
+let _badgeTex: THREE.CanvasTexture | null | undefined = undefined;
+function getPatchTex(): THREE.CanvasTexture | null {
   if (_patchTex === undefined) _patchTex = createGuardPatchTexture();
   return _patchTex;
 }
-function getBadgeTex() {
+function getBadgeTex(): THREE.CanvasTexture | null {
   if (_badgeTex === undefined) _badgeTex = createGuardBadgeTexture();
   return _badgeTex;
+}
+
+export interface GuardPoseState {
+  state: string;
+  upperRotX: number;
+  upperRotY: number;
+  upperRotZ: number;
+}
+
+export interface GuardPoseTarget {
+  guardPoseState?: string | null;
+  state?: string | null;
+  yaw: number;
+  position: { x: number; y: number; z: number };
+  type: { modelScale?: { width: number; height: number } };
+  guardHatPopped?: boolean;
+  guardRadioBroken?: boolean;
+  guardLockdownActive?: boolean;
+  enraged?: boolean;
+  guardTaserProgress?: number;
+}
+
+export interface GuardRig {
+  headgear: THREE.Group;
+  whistleRing: THREE.Mesh;
+  whistleMat: THREE.MeshBasicMaterial;
+  radioGroup: THREE.Group;
+  radioAntenna: THREE.Mesh;
+  strobeRotor: THREE.Group;
+  sirenCones: THREE.Group;
+  strobeRedMat: THREE.MeshStandardMaterial;
+  strobeBlueMat: THREE.MeshStandardMaterial;
+  capacitor: THREE.Mesh;
+  capCoreMat: THREE.MeshStandardMaterial;
+  arcBar: THREE.Mesh;
+  chargeOrbGroup: THREE.Group;
+  orbCoreMat: THREE.MeshBasicMaterial;
+  orbHaloMat: THREE.MeshBasicMaterial;
+  sparkRing1: THREE.Mesh;
+  sparkRing2: THREE.Mesh;
+}
+
+interface GuardDressType {
+  lockdown?: { radioHitboxOffset?: readonly [number, number, number] };
 }
 
 /**
  * Deterministic pose summary shared by BOTH rendered bones (`poseGuard`) and
  * hitscan weakpoint transforms (`computeGuardUpperPartMatrix`).
  */
-export function computeGuardPose(zombie) {
+export function computeGuardPose(zombie: Pick<GuardPoseTarget, 'guardPoseState' | 'state'>): GuardPoseState {
   const state = zombie.guardPoseState ?? zombie.state ?? 'chasing';
   let upperRotX = -0.06;
   let upperRotY = 0;
@@ -64,7 +110,12 @@ export function computeGuardPose(zombie) {
  * Compute world matrix of a part mounted on Kettle's `upper` bone (shoulder
  * radio or raised taser capacitor) matching `zombieModel.js` + `poseGuard`.
  */
-export function computeGuardUpperPartMatrix(zombie, baseY, offset, outWorld) {
+export function computeGuardUpperPartMatrix(
+  zombie: GuardPoseTarget,
+  baseY: number,
+  offset: readonly [number, number, number],
+  outWorld: THREE.Matrix4,
+): THREE.Matrix4 {
   const pose = computeGuardPose(zombie);
   const ms = zombie.type.modelScale ?? { width: 1, height: 1 };
   const [ox, oy, oz] = offset;
@@ -92,7 +143,7 @@ export function computeGuardUpperPartMatrix(zombie, baseY, offset, outWorld) {
  * Build a standalone knockable cap + aviators group (used both on Kettle's head
  * and spawned airborne when headshots knock his headgear flying).
  */
-export function buildGuardHeadgear({ materials = null } = {}) {
+export function buildGuardHeadgear({ materials = null }: { materials?: THREE.Material[] | null } = {}): THREE.Group {
   const group = new THREE.Group();
   group.name = 'guardHeadgear';
 
@@ -136,7 +187,15 @@ export function buildGuardHeadgear({ materials = null } = {}) {
   return group;
 }
 
-export function dressGuard(type, { upper, neck, arms, materials = null }) {
+export function dressGuard(
+  type: GuardDressType,
+  { upper, neck, arms, materials = null }: {
+    upper: THREE.Group;
+    neck: THREE.Group;
+    arms: readonly ArmJoints[];
+    materials?: THREE.Material[] | null;
+  },
+): GuardRig {
   const leatherMat = new THREE.MeshStandardMaterial({ color: 0x181a22, roughness: 0.58, flatShading: true });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xaab4c2, roughness: 0.32, metalness: 0.72 });
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x262c38, roughness: 0.44, metalness: 0.52, flatShading: true });
@@ -317,14 +376,21 @@ export function dressGuard(type, { upper, neck, arms, materials = null }) {
   };
 }
 
-export function poseGuard(zombie, rig, { upper, neck, arms }, walkPhase, clock = 0) {
-  const pose = computeGuardPose(zombie);
+export function poseGuard(
+  zombie: Zombie | GuardPoseTarget,
+  rig: GuardRig | null | undefined,
+  { upper, neck, arms }: { upper: THREE.Group; neck: THREE.Group; arms: readonly ArmJoints[] },
+  walkPhase: number,
+  clock = 0,
+): void {
+  const z = zombie as GuardPoseTarget;
+  const pose = computeGuardPose(z);
   const { state, upperRotX, upperRotY, upperRotZ } = pose;
 
   upper.rotation.set(upperRotX, upperRotY, upperRotZ);
 
   if (rig?.headgear) {
-    rig.headgear.visible = !zombie.guardHatPopped;
+    rig.headgear.visible = !z.guardHatPopped;
   }
 
   if (state === 'shortCircuit' || state === 'sabotageStun') {
@@ -393,9 +459,9 @@ export function poseGuard(zombie, rig, { upper, neck, arms }, walkPhase, clock =
     }
   }
   if (rig?.strobeRotor) {
-    const broken = Boolean(zombie.guardRadioBroken);
-    const alert = Boolean(zombie.guardLockdownActive);
-    const enraged = Boolean(zombie.enraged);
+    const broken = Boolean(z.guardRadioBroken);
+    const alert = Boolean(z.guardLockdownActive);
+    const enraged = Boolean(z.enraged);
     if (rig.radioAntenna) rig.radioAntenna.visible = !broken;
     if (rig.sirenCones) rig.sirenCones.visible = !broken && (alert || enraged);
     if (broken) {
@@ -419,7 +485,7 @@ export function poseGuard(zombie, rig, { upper, neck, arms }, walkPhase, clock =
     const shocked = state === 'shortCircuit';
     const hot = chargingShot || state === 'charging' || state === 'chargeTelegraph';
     const pulse = 0.5 + 0.5 * Math.sin(clock * 32);
-    const chargeProg = zombie.guardTaserProgress ?? 0;
+    const chargeProg = z.guardTaserProgress ?? 0;
     if (rig.chargeOrbGroup) {
       rig.chargeOrbGroup.visible = chargingShot;
       if (chargingShot) {

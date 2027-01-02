@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { Zombie } from '../src/zombies/zombie.ts';
-import { createZombieModel } from '../src/zombies/zombieModel.js';
+import { createZombieModel } from '../src/zombies/zombieModel.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { economy, zombieHealthFor, zombieHealthForRound, zombieTypeForRound } from '../src/config/economy.ts';
 import { createRounds } from '../src/game/rounds.ts';

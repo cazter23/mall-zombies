@@ -6,7 +6,7 @@ import { zombieTypes } from '../src/config/zombies.ts';
 import { lastCustomerLook } from '../src/config/lastCustomerLook.ts';
 import { Zombie } from '../src/zombies/zombie.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
-import { ANATOMY_GEOMETRIES } from '../src/zombies/zombieModel.js';
+import { ANATOMY_GEOMETRIES } from '../src/zombies/zombieModel.ts';
 
 const TYPE = bossTypes.lastCustomer;
 const make = () => new Zombie({ type: TYPE, health: 1000, position: new THREE.Vector3(), yaw: 0 });

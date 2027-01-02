@@ -19,25 +19,72 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { shoppers } from '../config/shoppers.ts';
-import { chooseShopperAppearance, lookRandom } from './shopperAppearance.js';
-import { createShopperDresser } from './shopperModel.js';
-import { paint, bakeShopper, createShopperMaterial } from './shopperBake.js';
-import { buildCart } from './cartModel.js';
-import { createMannequinModel } from './mannequinModel.js';
-import { createMascotModel } from './mascotModel.js';
-import { createAnchorTenantModel } from './bosses/anchorTenantModel.js';
-import { dressJanitor, poseJanitor } from './bosses/janitorModel.js';
-import { dressGuard, poseGuard } from './bosses/guardModel.js';
-import { dressManager, poseManager } from './bosses/managerModel.js';
-import { dressEmployee } from './bosses/employeeModel.js';
-import { dressInfluencer, poseInfluencer } from './bosses/influencerModel.js';
-import { dressLastCustomer, poseLastCustomer } from './bosses/lastCustomerModel.js';
+import { chooseShopperAppearance, lookRandom } from './shopperAppearance.ts';
+import type { ShopperAppearance } from './shopperAppearance.ts';
+import { createShopperDresser } from './shopperModel.ts';
+import type { ShopperPartSpec } from './shopperModel.ts';
+import { paint, bakeShopper, createShopperMaterial } from './shopperBake.ts';
+import type { PaintMarker } from './shopperBake.ts';
+import { buildCart } from './cartModel.ts';
+import { createMannequinModel } from './mannequinModel.ts';
+import { createMascotModel } from './mascotModel.ts';
+import { createAnchorTenantModel } from './bosses/anchorTenantModel.ts';
+import { dressJanitor, poseJanitor } from './bosses/janitorModel.ts';
+import { dressGuard, poseGuard } from './bosses/guardModel.ts';
+import { dressManager, poseManager } from './bosses/managerModel.ts';
+import { dressEmployee } from './bosses/employeeModel.ts';
+import { dressInfluencer, poseInfluencer } from './bosses/influencerModel.ts';
+import { dressLastCustomer, poseLastCustomer } from './bosses/lastCustomerModel.ts';
 import { bossSpectacle } from '../config/bosses.ts';
 import { cartLean } from './cartPose.ts';
-import { statusGlow } from './statusTint.js';
+import { statusGlow } from './statusTint.ts';
 import { workshopStuffings } from '../config/workshop.ts';
+import type { Zombie, ZombieModel, ZombieType } from './zombie.ts';
 
-function deformIndexedBox(segX, segY, segZ, fn) {
+export type ModelBlockFn = (
+  material: THREE.Material | PaintMarker,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  parent: THREE.Object3D,
+  geo?: THREE.BufferGeometry,
+) => THREE.Mesh;
+
+export interface ArmJoints {
+  shoulder: THREE.Group;
+  elbow: THREE.Group;
+}
+
+export interface ZombieModelOptions {
+  random?: () => number;
+  seed?: number | null;
+  appearance?: ShopperAppearance | null;
+}
+
+interface ZombieModelType extends ZombieType {
+  appearance?: { face?: string; [key: string]: unknown };
+  costume?: Record<string, unknown>;
+  uniform?: unknown;
+  cap?: unknown;
+  tank?: unknown;
+  lockdown?: unknown;
+}
+
+interface BossPoseZombie extends Zombie {
+  bossFlinchScale?: number;
+  janitorDownExposed?: boolean;
+  guardExposed?: boolean;
+  managerExposed?: boolean;
+  influencerExposed?: boolean;
+  lorraineExposed?: boolean;
+}
+
+const buildsTable = shoppers.builds as Record<string, { width: number }>;
+
+function deformIndexedBox(segX: number, segY: number, segZ: number, fn: (x: number, y: number, z: number) => [number, number, number]): THREE.BoxGeometry {
   const geo = new THREE.BoxGeometry(1, 1, 1, segX, segY, segZ);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -161,9 +208,9 @@ export const ANATOMY_GEOMETRIES = {
   handBox,
 };
 
-const ease = (t) => t * t * (3 - 2 * t);
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t: number): number => t * t * (3 - 2 * t);
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 // Body proportions (meters, feet at 0). Matches the hitboxes in config/zombies.js
 // (a type's modelScale shrinks the whole body; its hitbox is set to match).
@@ -181,7 +228,7 @@ const SHAPE = {
   head: 0.3,
 };
 
-const wearsShopperLook = (type) => (type.id === 'shopper' || (type.cart && !type.boss)) && !type.outfit;
+const wearsShopperLook = (type: ZombieType): boolean => (type.id === 'shopper' || (!!type.cart && !type.boss)) && !type.outfit;
 
 /**
  * `random`: the model's random numbers (default Math.random). `seed`: a Shopper look's seed (zombie.lookSeed): the look,
@@ -190,7 +237,7 @@ const wearsShopperLook = (type) => (type.id === 'shopper' || (type.cart && !type
  * id, and a look's piece count varies): building a Shopper never moves the game's own random numbers, so seeded tests
  * don't change when a look does. `appearance`: a ready look (tests).
  */
-export function createZombieModel(type, options = {}) {
+export function createZombieModel(type: ZombieType, options: ZombieModelOptions = {}): ZombieModel {
   if (!wearsShopperLook(type) || options.seed === null || options.seed === undefined || options.random) return buildZombieModel(type, options);
   const random = lookRandom(options.seed);
   const gameRandom = Math.random;
@@ -202,27 +249,39 @@ export function createZombieModel(type, options = {}) {
   }
 }
 
-function buildZombieModel(type, { random = Math.random, appearance } = {}) {
+function buildZombieModel(type: ZombieModelType, { random = Math.random, appearance }: ZombieModelOptions = {}): ZombieModel {
   if (type.eldritch) return createAnchorTenantModel(type);
   if (type.mascot) return createMascotModel(type, random);
   if (type.plastic) return createMannequinModel(type);
   const shopperLook = wearsShopperLook(type);
-  const materials = [];
-  const materialCache = new Map(); // per zombie: hit flashes must never affect its neighbours
-  const ownedGeometry = [];
-  const pick = (list) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
-  function realMat(color) {
-    if (materialCache.has(color)) return materialCache.get(color);
-    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true });
-    materials.push(m);
-    materialCache.set(color, m);
+  const materials: THREE.MeshStandardMaterial[] = [];
+  const materialCache = new Map<number, THREE.MeshStandardMaterial>(); // per zombie: hit flashes must never affect its neighbours
+  const ownedGeometry: THREE.BufferGeometry[] = [];
+  const pick = <T,>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+  function realMat(color: number): THREE.MeshStandardMaterial {
+    let m = materialCache.get(color);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true });
+      materials.push(m);
+      materialCache.set(color, m);
+    }
     return m;
   }
   // A Shopper is dressed in paints (shopperBake.js) and baked into one vertex-coloured material; everyone else gets a
   // material per colour.
-  const mat = shopperLook ? paint : realMat;
-  function block(material, w, h, d, x, y, z, parent, geo = unitBox) {
-    const mesh = new THREE.Mesh(geo, material);
+  const mat: (color: number) => THREE.Material | PaintMarker = shopperLook ? paint : realMat;
+  function block(
+    material: THREE.Material | PaintMarker,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    parent: THREE.Object3D,
+    geo: THREE.BufferGeometry = unitBox,
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(geo, material as THREE.Material);
     mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
     parent.add(mesh);
@@ -233,7 +292,7 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
   // shirt + pants.
   const outfit = type.outfit ?? null;
   const look = shopperLook ? appearance ?? chooseShopperAppearance(random) : null;
-  const width = look ? shoppers.builds[look.build].width : 1; // (body width only: the head and hitboxes never move)
+  const width = look ? buildsTable[look.build].width : 1; // (body width only: the head and hitboxes never move)
   const skinColor = pick(type.skinColors);
   const skin = mat(skinColor);
   const shirt = outfit ? mat(pick(outfit.tracksuitColors)) : mat(look?.palette.top ?? pick(type.shirtColors));
@@ -242,10 +301,10 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
   const eyes = mat(type.eyeColor);
   const stripe = outfit ? mat(outfit.stripeColor) : null;
   const S = SHAPE;
-  const fabric = { // (the face's colours for everyone who isn't a Shopper)
+  const fabric: Record<string, THREE.Material | PaintMarker> = { // (the face's colours for everyone who isn't a Shopper)
     top: shirt, pants, skin, hair, eyes, inner: stripe ?? hair, offWhite: stripe ?? hair, stain: hair, // (teeth as before)
   };
-  function addParts(parent, parts) {
+  function addParts(parent: THREE.Object3D, parts: readonly ShopperPartSpec[]): void {
     for (const part of parts) {
       const [w, h, d] = part.size;
       const [x, y, z] = part.position;
@@ -375,15 +434,15 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
   }
   if (dress) root.userData.appearance = { ...dress.summary };
 
-  const janitorRig = type.id === 'janitor' ? dressJanitor(type, { upper, neck, arms, mat, block, materials }) : null;
-  const guardRig = type.id === 'guard' ? dressGuard(type, { upper, neck, arms, materials }) : null;
+  const janitorRig = type.id === 'janitor' ? dressJanitor(type as Parameters<typeof dressJanitor>[0], { upper, neck, arms, mat, block, materials }) : null;
+  const guardRig = type.id === 'guard' ? dressGuard(type as Parameters<typeof dressGuard>[0], { upper, neck, arms, materials }) : null;
   const managerRig = type.id === 'manager' ? dressManager(type, { upper, neck, arms, materials }) : null;
   if (type.costume && type.id !== 'manager') dressEmployee(type, { upper, neck, arms, mat, block, ownedGeometry });
   const influencerRig = type.appearance ? dressInfluencer(type, { upper, neck, arms, legs, mat, block, ownedGeometry, materials }) : null;
   const lastCustomerRig = type.id === 'lastCustomer' ? dressLastCustomer({ upper, neck, arms, mat, block, ownedGeometry, materials, cart }) : null;
 
   // A Shopper: every bone's painted pieces become one shared, vertex-coloured mesh drawn with its one material.
-  let releaseBaked = null;
+  let releaseBaked: (() => void) | null = null;
   if (dress) {
     const shopperMaterial = createShopperMaterial();
     materials.push(shopperMaterial);
@@ -392,16 +451,23 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
 
   // Everyone else: batch meshes of the same material on each rigid bone.
   // Bones remain separate so clothes, bags and hair inherit the original walk/attack/death animation.
-  const bones = [];
+  const bones: THREE.Object3D[] = [];
   if (!dress) root.traverse((node) => {
     if (node === cart) return;
-    if (node.children.some((child) => child.isMesh)) bones.push(node);
+    if (node.children.some((child) => (child as THREE.Mesh).isMesh)) bones.push(node);
   });
   for (const bone of bones) {
-    const batches = new Map();
-    for (const mesh of bone.children.filter((child) => child.isMesh)) {
-      if (!batches.has(mesh.material)) batches.set(mesh.material, []);
-      batches.get(mesh.material).push(mesh);
+    const batches = new Map<THREE.Material, THREE.Mesh[]>();
+    for (const child of bone.children) {
+      if (!(child as THREE.Mesh).isMesh) continue;
+      const mesh = child as THREE.Mesh;
+      const matKey = mesh.material as THREE.Material;
+      let list = batches.get(matKey);
+      if (!list) {
+        list = [];
+        batches.set(matKey, list);
+      }
+      list.push(mesh);
     }
     for (const [material, meshes] of batches) {
       if (meshes.length < 2) continue;
@@ -424,22 +490,23 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
   // Cart Pusher poses on top of the shamble: pushing (arms on the handle, leaning in), the telegraph (cart
   // rattling side to side, crouching lower, head down), the charge (leaning hard), crashed (cart tipped onto two
   // wheels, body slumped over the handle). `attacking`: the normal slam is posing the arms, leave them.
-  function poseCart(zombie, type, attacking) {
-    const ca = type.cartAnimation;
+  function poseCart(zombie: Zombie, zType: ZombieModelType, attacking: boolean): void {
+    if (!cart || !zType.cartAnimation || !zType.charge || !zType.cart) return;
+    const ca = zType.cartAnimation;
     const t = zombie.stateTime;
     cart.rotation.set(0, 0, 0);
     cart.position.y = 0;
-    const lean = cartLean(zombie, type); // (shared with the hitboxes: zombies/cartPose.ts)
+    const lean = cartLean(zombie, zType); // (shared with the hitboxes: zombies/cartPose.ts)
     if (zombie.state === 'chargeTelegraph') {
-      const r = clamp01(t / type.charge.telegraphSeconds);
+      const r = clamp01(t / zType.charge.telegraphSeconds);
       cart.rotation.y = Math.sin(t * 45) * ca.telegraphShake * (0.5 + r);
       neck.rotation.x = 0.35 * r;
     } else if (zombie.state === 'charging') {
       cart.rotation.y = Math.sin(t * 30) * ca.telegraphShake * 0.4;
     } else if (zombie.state === 'crashed') {
-      const r = ease(clamp01(t / 0.2)) * (1 - ease(clamp01((t - type.charge.crashSeconds + 0.3) / 0.3)));
+      const r = ease(clamp01(t / 0.2)) * (1 - ease(clamp01((t - zType.charge.crashSeconds + 0.3) / 0.3)));
       cart.rotation.z = ca.crashTilt * r;
-      cart.position.y = Math.sin(ca.crashTilt * r) * type.cart.width * 0.5;
+      cart.position.y = Math.sin(ca.crashTilt * r) * zType.cart.width * 0.5;
     }
     if (zombie.state === 'dead' || zombie.state === 'spawning') return;
     if (attacking) return; // the slam over the handle poses the body and arms itself
@@ -455,7 +522,7 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
     hasBag: carriesBag, // (only these can drop a bag of Kevin's stock: game/bagDrops.js)
 
     // Call every rendered frame. `zombie` supplies state; `alpha` interpolates between ticks.
-    update(frameTime, zombie, alpha) {
+    update(frameTime: number, zombie: Zombie, alpha: number): void {
       // Position and facing, interpolated like the player's camera.
       root.position.lerpVectors(zombie.prevPosition, zombie.position, alpha);
       let dYaw = zombie.yaw - zombie.prevYaw;
@@ -475,19 +542,19 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
       legs[1].rotation.x = -swing * wa.legSwing * moveAmount;
       if (wa.style === 'powerWalk') {
         // Power walk: upright, shoulders twisting against the hips, bent arms pumping opposite the legs.
-        upper.rotation.set(-wa.hunch, swing * wa.torsoTwist * moveAmount, swing * wa.torsoSway);
-        arms[0].shoulder.rotation.x = wa.armHang - swing * wa.armSwing * moveAmount;
-        arms[1].shoulder.rotation.x = wa.armHang + swing * wa.armSwing * moveAmount;
-        arms[0].elbow.rotation.x = wa.elbowBend;
-        arms[1].elbow.rotation.x = wa.elbowBend;
+        upper.rotation.set(-wa.hunch, swing * (wa.torsoTwist ?? 0) * moveAmount, swing * wa.torsoSway);
+        arms[0].shoulder.rotation.x = (wa.armHang ?? 0) - swing * (wa.armSwing ?? 0) * moveAmount;
+        arms[1].shoulder.rotation.x = (wa.armHang ?? 0) + swing * (wa.armSwing ?? 0) * moveAmount;
+        arms[0].elbow.rotation.x = wa.elbowBend ?? 0;
+        arms[1].elbow.rotation.x = wa.elbowBend ?? 0;
         arms[0].shoulder.rotation.z = 0.1;
         arms[1].shoulder.rotation.z = -0.1;
         neck.rotation.set(-0.05, 0, Math.sin(walkPhase * 0.5) * wa.headLoll);
       } else {
         // Shamble: hunched forward, swaying, arms out front with a relaxed elbow bend, head lolling.
         upper.rotation.set(-wa.hunch - wa.runLean * runLean, 0, swing * wa.torsoSway);
-        arms[0].shoulder.rotation.x = -0.1 + Math.sin(walkPhase + 0.6) * wa.armBob * moveAmount;
-        arms[1].shoulder.rotation.x = -0.1 + Math.sin(walkPhase + 2.2) * wa.armBob * moveAmount;
+        arms[0].shoulder.rotation.x = -0.1 + Math.sin(walkPhase + 0.6) * (wa.armBob ?? 0) * moveAmount;
+        arms[1].shoulder.rotation.x = -0.1 + Math.sin(walkPhase + 2.2) * (wa.armBob ?? 0) * moveAmount;
         arms[0].elbow.rotation.x = 0.22 + Math.sin(walkPhase + 0.9) * 0.12 * moveAmount;
         arms[1].elbow.rotation.x = 0.26 + Math.sin(walkPhase + 2.5) * 0.12 * moveAmount;
         arms[0].shoulder.rotation.y = 0;
@@ -576,9 +643,10 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
 
       // Flinch: jolt the upper body, shoulders and head back when shot, and flash white.
       // Bosses with `bossFlinchScale` dampen flinch during authored telegraphs/downed poses so silhouettes stay readable under fire.
+      const bz = zombie as BossPoseZombie;
       const flinchDur = zombie.flinchDuration || type.flinchSeconds;
       const flinch = flinchDur > 0 ? clamp01(zombie.flinchTimer / flinchDur) : 0;
-      const flinchScale = zombie.bossFlinchScale ?? 1;
+      const flinchScale = bz.bossFlinchScale ?? 1;
       const strength = Math.min(2.2, zombie.flinchStrength ?? 1) * flinchScale;
       const isHead = zombie.flinchPart === 'head';
       const side = zombie.flinchSide ?? 1;
@@ -596,12 +664,12 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
       }
       // A hit flashes white with an eased decay; Build-A-Blaster status tints blend in underneath as the flash fades (zombies/statusTint.js).
       clock += frameTime;
-      const bossExposed = !!(zombie.janitorDownExposed || zombie.guardExposed || zombie.managerExposed || zombie.influencerExposed || zombie.lorraineExposed);
+      const bossExposed = !!(bz.janitorDownExposed || bz.guardExposed || bz.managerExposed || bz.influencerExposed || bz.lorraineExposed);
       const flashCap = bossExposed ? 0.18 : (flinchScale < 0.5 ? 0.28 : 0.52);
       const flash = flinch > 0 ? flashCap * (flinch * flinch) : 0;
       let glow = flash < 0.25 ? statusGlow(zombie, clock, glowColor) * (1 - flash * 2) : 0;
       if (glow === 0 && bossExposed && zombie.isAlive) {
-        glowColor.setHex(zombie.guardExposed ? 0x7df9ff : zombie.influencerExposed ? 0xff6ee0 : 0xffc95b);
+        glowColor.setHex(bz.guardExposed ? 0x7df9ff : bz.influencerExposed ? 0xff6ee0 : 0xffc95b);
         glow = 0.34;
       }
       if (glow > 0) {
@@ -688,6 +756,16 @@ function buildZombieModel(type, { random = Math.random, appearance } = {}) {
  * name badge, tapered arms, and recognizable hands resting on the counter).
  * Merges parts by material into map-owned BufferGeometries compatible with static batching and `kit.dispose()`.
  */
+export interface ClerkFigureOptions {
+  group: THREE.Object3D;
+  mat: (color: number) => THREE.Material;
+  x: number;
+  z: number;
+  rotationY?: number;
+  apron?: number;
+  hair?: number;
+}
+
 export function buildClerkFigure({
   group,
   mat,
@@ -696,7 +774,7 @@ export function buildClerkFigure({
   rotationY = 0,
   apron = 0xd62839,
   hair = 0x6b6b6b,
-}) {
+}: ClerkFigureOptions): THREE.Mesh[] {
   const skinMat = mat(0x8fbf8a);
   const darkMat = mat(0x23262d);
   const pantsMat = mat(0x2f3340);
@@ -705,7 +783,7 @@ export function buildClerkFigure({
   const badgeMat = mat(0xf1faee);
   const hairMat = mat(hair);
 
-  const batches = new Map();
+  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const pivotY = 1.0;
   const rotQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotationY);
   const partQuat = new THREE.Quaternion();
@@ -715,7 +793,7 @@ export function buildClerkFigure({
   const mat4 = new THREE.Matrix4();
 
   // Adds a part in clerk-local space (feet at y = 0, facing -Z)
-  function part(material, geo, w, h, d, lx, ly, lz, rx = 0, ry = 0, rz = 0) {
+  function part(material: THREE.Material, geo: THREE.BufferGeometry, w: number, h: number, d: number, lx: number, ly: number, lz: number, rx = 0, ry = 0, rz = 0): void {
     const g = geo.clone();
     euler.set(rx, ry, rz);
     partQuat.setFromEuler(euler);
@@ -724,8 +802,12 @@ export function buildClerkFigure({
     scaleVec.set(w, h, d);
     mat4.compose(posVec, partQuat, scaleVec);
     g.applyMatrix4(mat4);
-    if (!batches.has(material)) batches.set(material, []);
-    batches.get(material).push(g);
+    let list = batches.get(material);
+    if (!list) {
+      list = [];
+      batches.set(material, list);
+    }
+    list.push(g);
   }
 
   // Legs & faceted shoes
@@ -783,7 +865,7 @@ export function buildClerkFigure({
   part(darkMat, unitBox, 0.14, 0.042, 0.02, 0.005, 1.735, -0.148, 0, 0, 0.04); // retail smile mouth
   part(badgeMat, unitBox, 0.11, 0.02, 0.018, 0.005, 1.738, -0.152, 0, 0, 0.04); // strained retail teeth
 
-  const meshes = [];
+  const meshes: THREE.Mesh[] = [];
   for (const [material, list] of batches) {
     const merged = mergeGeometries(list, false);
     list.forEach((g) => g.dispose());

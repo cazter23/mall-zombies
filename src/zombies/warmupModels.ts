@@ -5,15 +5,31 @@
 //   const { roots, dispose } = buildWarmupZombies()   roots: their model roots (add to the scene, draw once), then dispose()
 import * as THREE from 'three';
 import { Zombie } from './zombie.ts';
+import type { ZombieType } from './zombie.ts';
 import { zombieTypes, mascotTypes, mascotGoldTypes } from '../config/zombies.ts';
 import { bossTypes } from '../config/bosses.ts';
 
-/** Every type a zombie can be: the roster, each Mascot costume plain and gold, each boss. */
-export function warmupTypes() {
-  return [...new Set([...Object.values(zombieTypes), ...Object.values(mascotTypes), ...Object.values(mascotGoldTypes), ...Object.values(bossTypes)])];
+export interface WarmupZombies {
+  roots: THREE.Group[];
+  dispose(): void;
 }
 
-export function buildWarmupZombies() {
+export interface IncrementalWarmupZombies extends WarmupZombies {
+  readonly done: boolean;
+  step(budgetMs?: number, now?: () => number): void;
+}
+
+/** Every type a zombie can be: the roster, each Mascot costume plain and gold, each boss. */
+export function warmupTypes(): ZombieType[] {
+  return [...new Set<ZombieType>([
+    ...Object.values(zombieTypes),
+    ...Object.values(mascotTypes),
+    ...Object.values(mascotGoldTypes),
+    ...Object.values(bossTypes) as unknown as ZombieType[],
+  ])];
+}
+
+export function buildWarmupZombies(): WarmupZombies {
   const below = new THREE.Vector3(0, -40, 0); // (under the mall: never seen, even for the one frame it is drawn in a pixel)
   const zombies = warmupTypes().map((type) => new Zombie({ type, health: 1, position: below, yaw: 0, lookSeed: 1 }));
   for (const z of zombies) z.model.root.visible = false; // (the warm-up shows each for its one draw: fx/shaderWarmup.js drawOnce)
@@ -30,11 +46,11 @@ export function buildWarmupZombies() {
  * Incremental version of buildWarmupZombies for browser title warm-up: builds 1+ zombie/mascot/boss models per frame
  * within `budgetMs` so title frames never freeze for ~1.3 s constructing every model synchronously.
  */
-export function createIncrementalWarmupZombies() {
+export function createIncrementalWarmupZombies(): IncrementalWarmupZombies {
   const below = new THREE.Vector3(0, -40, 0);
   const types = warmupTypes();
-  const zombies = [];
-  const roots = [];
+  const zombies: Zombie[] = [];
+  const roots: THREE.Group[] = [];
   let cursor = 0;
   return {
     roots,

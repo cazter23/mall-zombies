@@ -1,17 +1,20 @@
 import * as THREE from 'three';
-import { createNameBadgeTexture, createPressureGaugeTexture } from './janitorArt.js';
+import { createNameBadgeTexture, createPressureGaugeTexture } from './janitorArt.ts';
+import type { PaintMarker } from '../shopperBake.ts';
+import type { ArmJoints, ModelBlockFn } from '../zombieModel.ts';
+import type { Zombie } from '../zombie.ts';
 
 const HIP_Y = 0.8; // matches SHAPE.hipY in zombieModel.js
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ease = (t) => t * t * (3 - 2 * t);
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+const ease = (t: number): number => t * t * (3 - 2 * t);
 
-let _badgeTex = undefined;
-let _gaugeTex = undefined;
-function getBadgeTex() {
+let _badgeTex: THREE.CanvasTexture | null | undefined = undefined;
+let _gaugeTex: THREE.CanvasTexture | null | undefined = undefined;
+function getBadgeTex(): THREE.CanvasTexture | null {
   if (_badgeTex === undefined) _badgeTex = createNameBadgeTexture();
   return _badgeTex;
 }
-function getGaugeTex() {
+function getGaugeTex(): THREE.CanvasTexture | null {
   if (_gaugeTex === undefined) _gaugeTex = createPressureGaugeTexture();
   return _gaugeTex;
 }
@@ -25,12 +28,75 @@ const _euler = new THREE.Euler();
 const _pos = new THREE.Vector3();
 const _scale = new THREE.Vector3();
 
+interface JanitorPiece {
+  color: number;
+  size: [number, number, number];
+  at: [number, number, number];
+  tilt?: number;
+}
+
+interface JanitorTankConfig {
+  size?: readonly number[];
+  offset: readonly number[];
+}
+
+interface JanitorPoseData {
+  attackState?: string;
+  elapsed?: number;
+  duration?: number;
+  fallSide?: number;
+  fallSeconds?: number;
+  getUpSeconds?: number;
+  recoveryCause?: string;
+}
+
+export interface JanitorPoseSummary {
+  state: string;
+  elapsed: number;
+  duration: number;
+  ratio: number;
+  fallSide: number;
+  fallRotX: number;
+  fallRotZ: number;
+  fallOffsetY: number;
+  upperRotX: number;
+  upperRotY: number;
+  upperRotZ: number;
+}
+
+export interface JanitorPoseTarget {
+  janitorPoseState?: JanitorPoseData | null;
+  janitorAttackState?: string | null;
+  janitorTankState?: string | null;
+  janitorTankRatio?: number;
+  yaw: number;
+  position: { x: number; y: number; z: number };
+  horizontalSpeed: number;
+  speed: number;
+  type: { modelScale?: { width: number; height: number }; tank: JanitorTankConfig };
+}
+
+export interface JanitorDressType {
+  uniform?: readonly JanitorPiece[];
+  cap?: readonly JanitorPiece[];
+  tank?: JanitorTankConfig;
+}
+
+export interface JanitorRig {
+  tankGroup: THREE.Group;
+  tankGlow: THREE.Group;
+  tankCrack: THREE.Group;
+  tankMat: THREE.MeshStandardMaterial;
+  tankBubbles: THREE.Mesh[];
+  heldBucket: THREE.Group;
+}
+
 /**
  * Deterministic pose summary shared by BOTH rendered bones (`poseJanitor`) and
  * hitscan tank/body transforms (`syncTankHitbox`), so render and collision
  * agree on fixed ticks and interpolated frames.
  */
-export function computeJanitorPose(zombie) {
+export function computeJanitorPose(zombie: Pick<JanitorPoseTarget, 'janitorPoseState' | 'janitorAttackState'>): JanitorPoseSummary {
   const p = zombie.janitorPoseState;
   const state = p?.attackState ?? zombie.janitorAttackState ?? 'approach';
   const elapsed = p?.elapsed ?? 0;
@@ -124,7 +190,7 @@ export function computeJanitorPose(zombie) {
  * Compute world matrix of Murray's shoulder bleach tank from the exact same bone
  * hierarchy as `zombieModel.js` + `poseJanitor`, using the current tick pose.
  */
-export function computeJanitorTankWorldMatrix(zombie, baseY, outWorld) {
+export function computeJanitorTankWorldMatrix(zombie: JanitorPoseTarget, baseY: number, outWorld: THREE.Matrix4): THREE.Matrix4 {
   const tankCfg = zombie.type.tank;
   const pose = computeJanitorPose(zombie);
   const ms = zombie.type.modelScale ?? { width: 1, height: 1 };
@@ -160,8 +226,18 @@ export function computeJanitorTankWorldMatrix(zombie, baseY, outWorld) {
 
 // Mounted on the existing animated bones so the mop, bucket, and shoulder tank
 // follow Murray through every state and sideways fall.
-export function dressJanitor(type, { upper, neck, arms, mat, block, materials = null }) {
-  function add(parent, pieces) {
+export function dressJanitor(
+  type: JanitorDressType,
+  { upper, neck, arms, mat, block, materials = null }: {
+    upper: THREE.Group;
+    neck: THREE.Group;
+    arms: readonly ArmJoints[];
+    mat: (color: number) => THREE.Material | PaintMarker;
+    block: ModelBlockFn;
+    materials?: THREE.Material[] | null;
+  },
+): JanitorRig {
+  function add(parent: THREE.Object3D, pieces: readonly JanitorPiece[] = []): void {
     for (const { color, size, at, tilt = 0 } of pieces) {
       const mesh = block(mat(color), ...size, ...at, parent);
       mesh.rotation.z = tilt;
@@ -295,7 +371,7 @@ export function dressJanitor(type, { upper, neck, arms, mat, block, materials = 
   const tankCrack = new THREE.Group();
   tankCrack.name = 'janitorBleachTankCracked';
   tankCrack.visible = false;
-  const tankBubbles = [];
+  const tankBubbles: THREE.Mesh[] = [];
 
   for (const side of [-1, 1]) {
     const cx = side * cylX;
@@ -412,8 +488,21 @@ export function dressJanitor(type, { upper, neck, arms, mat, block, materials = 
  *  - waveWindup / waveActive: mop raised vertically overhead -> heavy floor slam
  *  - recovery / refill / phaseShift: distinct readable recovery and reload poses
  */
-export function poseJanitor(zombie, rig, { fall, upper, neck, arms, legs }, walkPhase, clock = 0) {
-  const pose = computeJanitorPose(zombie);
+export function poseJanitor(
+  zombie: Zombie | JanitorPoseTarget,
+  rig: JanitorRig | null | undefined,
+  { fall, upper, neck, arms, legs }: {
+    fall?: THREE.Group;
+    upper: THREE.Group;
+    neck: THREE.Group;
+    arms: readonly ArmJoints[];
+    legs?: readonly THREE.Group[];
+  },
+  walkPhase: number,
+  clock = 0,
+): void {
+  const z = zombie as JanitorPoseTarget;
+  const pose = computeJanitorPose(z);
   const { state, elapsed, ratio, fallRotX, fallRotZ, fallOffsetY, upperRotX, upperRotY, upperRotZ } = pose;
 
   if (fall) {
@@ -543,8 +632,8 @@ export function poseJanitor(zombie, rig, { fall, upper, neck, arms, legs }, walk
 
   // Tank visual state: steady ready glint (no fast distracting pulse), cracked when ruptured, smooth fill during refill.
   if (rig?.tankGlow && rig?.tankMat) {
-    const tankState = zombie.janitorTankState ?? 'ready';
-    const tankRatio = zombie.janitorTankRatio ?? 1;
+    const tankState = z.janitorTankState ?? 'ready';
+    const tankRatio = z.janitorTankRatio ?? 1;
     if (tankState === 'ruptured') {
       rig.tankGlow.visible = false;
       if (rig.tankCrack) rig.tankCrack.visible = true;

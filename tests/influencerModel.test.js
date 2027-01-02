@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { bossTypes } from '../src/config/bosses.ts';
 import { Zombie } from '../src/zombies/zombie.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
-import { ANATOMY_GEOMETRIES } from '../src/zombies/zombieModel.js';
+import { ANATOMY_GEOMETRIES } from '../src/zombies/zombieModel.ts';
 
 test('Skylar keeps a shootable face beside the compact rig in idle, moving and flash poses', (t) => {
   const zombie = new Zombie({ type: bossTypes.influencer, health: 1000, position: new THREE.Vector3(), yaw: 0 });

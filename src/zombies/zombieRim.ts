@@ -16,13 +16,26 @@
 import * as THREE from 'three';
 import { look } from '../config/look.ts';
 
+export interface RimTypeHint {
+  id?: string;
+  boss?: boolean;
+  mascot?: unknown;
+  plastic?: unknown;
+}
+
+interface RimUniforms {
+  rimColor: { value: THREE.Color };
+  rimPower: { value: number };
+  straggler: { value: number };
+}
+
 /** The rim colour of a zombie kind: bosses share one, kinds can have their own, everyone else the default. */
-export function rimColorFor(type) {
-  const colors = look.zombieRim.colors;
-  if (type?.boss) return colors.boss;
-  if (type?.mascot) return colors.mascot; // (every costume)
-  if (type?.plastic) return colors.mannequin;
-  return colors[type?.id] ?? colors.default;
+export function rimColorFor(type?: RimTypeHint | null): number {
+  const colors = look.zombieRim.colors as Record<string, number | undefined>;
+  if (type?.boss) return look.zombieRim.colors.boss;
+  if (type?.mascot) return look.zombieRim.colors.mascot; // (every costume)
+  if (type?.plastic) return look.zombieRim.colors.mannequin;
+  return (type?.id ? colors[type.id] : undefined) ?? look.zombieRim.colors.default;
 }
 
 // Shared by every rimmed material: 1 = dark edge (bright areas), 0 = light rim (dim areas). main.js sets it each frame
@@ -51,8 +64,8 @@ const throughWallShared = {
   uPulse: rimShared.stragglerPulse,
 };
 
-let sharedThroughWallMaterial = null;
-function getThroughWallMaterial() {
+let sharedThroughWallMaterial: THREE.ShaderMaterial | null = null;
+function getThroughWallMaterial(): THREE.ShaderMaterial {
   if (sharedThroughWallMaterial) return sharedThroughWallMaterial;
   // Rendered only where depth is GREATER than the scene buffer (i.e. occluded behind a wall/pillar) with negative
   // polygonOffset so visible front faces of the zombie itself never self-fight against this silhouette pass.
@@ -100,39 +113,39 @@ function getThroughWallMaterial() {
 }
 
 /** Updates the breathing pulse shared by visible straggler rims and through-wall silhouettes. */
-export function setStragglerPulse(time) {
+export function setStragglerPulse(time: number): void {
   const { pulseSpeed, pulseMin } = look.zombieRim.straggler;
   const wave = 0.5 + 0.5 * Math.sin(time * pulseSpeed);
   rimShared.stragglerPulse.value = pulseMin + (1 - pulseMin) * wave;
 }
 
 /** How dark-edged the zombies are for a view exposure (0 = light rim, 1 = dark edge). Pure (tested). */
-export function rimDaylightFor(exposure) {
+export function rimDaylightFor(exposure: number): number {
   const [light, dark] = look.zombieRim.darkBelow;
   const t = (exposure - light) / (dark - light);
   return Math.min(1, Math.max(0, t));
 }
 
 /** main.js, every frame: the view's exposure (zone grade x horror) decides between the dark edge and the light rim. */
-export function setRimDaylight(exposure) {
+export function setRimDaylight(exposure: number): void {
   rimShared.rimDaylight.value = rimDaylightFor(exposure);
 }
 
 /** Boosts enemy light-rim visibility during dark Boss Rush fights without brightening the room or rebuilding shaders. */
-export function setRimBoost(multiplier = 1) {
+export function setRimBoost(multiplier = 1): void {
   rimShared.rimBoost.value = Math.max(0.5, multiplier);
 }
 
-function addRim(material, color) {
+function addRim(material: THREE.MeshStandardMaterial, color: number): void {
   if (material.userData.rim) return;
   const { power, strength } = look.zombieRim;
-  const uniforms = {
+  const uniforms: RimUniforms = {
     rimColor: { value: new THREE.Color(color).multiplyScalar(strength) },
     rimPower: { value: power },
     straggler: { value: 0 },
   };
   material.userData.rim = uniforms;
-  material.onBeforeCompile = (shader) => {
+  material.onBeforeCompile = (shader: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms, rimShared);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;\nuniform float rimPower;\nuniform float straggler;\n'
@@ -156,37 +169,43 @@ function addRim(material, color) {
   material.needsUpdate = true;
 }
 
-const activeStragglers = new Set();
-const overlayMeshesByRoot = new WeakMap();
+const activeStragglers = new Set<THREE.Object3D>();
+const overlayMeshesByRoot = new WeakMap<THREE.Object3D, THREE.Mesh[]>();
+
+function isStandardMaterial(m: THREE.Material | undefined): m is THREE.MeshStandardMaterial {
+  return !!m && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial === true;
+}
 
 /** Gives every standard material under `root` the rim, in the colour of `type`. */
-export function applyZombieRim(root, type) {
+export function applyZombieRim(root: THREE.Object3D, type?: RimTypeHint | null): void {
   const color = rimColorFor(type);
   root.traverse((o) => {
-    if (!o.isMesh || o.userData?.stragglerOverlay) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (m?.isMeshStandardMaterial && !m.transparent) addRim(m, color);
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || mesh.userData?.stragglerOverlay) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (isStandardMaterial(m) && !m.transparent) addRim(m, color);
     }
   });
 }
 
-function detachStragglerOverlays(root) {
+function detachStragglerOverlays(root: THREE.Object3D): void {
   const overlays = overlayMeshesByRoot.get(root);
   if (!overlays) return;
   for (const m of overlays) m.removeFromParent();
   overlayMeshesByRoot.delete(root);
 }
 
-function attachStragglerOverlays(root) {
+function attachStragglerOverlays(root: THREE.Object3D): void {
   if (overlayMeshesByRoot.has(root)) return;
   const mat = getThroughWallMaterial();
-  const targets = [];
+  const targets: THREE.Mesh[] = [];
   root.traverse((o) => {
-    if (!o.isMesh || o.userData?.stragglerOverlay || !o.geometry) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    if (mats.some((m) => m?.userData?.rim)) targets.push(o);
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || mesh.userData?.stragglerOverlay || !mesh.geometry) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (mats.some((m) => m?.userData?.rim)) targets.push(mesh);
   });
-  const created = [];
+  const created: THREE.Mesh[] = [];
   for (const host of targets) {
     const overlay = new THREE.Mesh(host.geometry, mat);
     overlay.renderOrder = 5;
@@ -199,14 +218,15 @@ function attachStragglerOverlays(root) {
 }
 
 /** Toggles the straggler highlight (on-screen rim uniform + shared through-walls silhouette) on one zombie root. */
-export function setZombieStraggler(root, on) {
+export function setZombieStraggler(root: THREE.Object3D | null | undefined, on: boolean): void {
   if (!root) return;
   const value = on ? 1 : 0;
   root.traverse((o) => {
-    if (!o.isMesh || o.userData?.stragglerOverlay) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || mesh.userData?.stragglerOverlay) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       if (!m?.userData?.rim) continue;
-      m.userData.rim.straggler.value = value;
+      (m.userData.rim as RimUniforms).straggler.value = value;
       // Write stencil = 1 where the straggler's real mesh is visible (passes depth test) so the
       // GreaterDepth through-wall overlay never bleeds over visible recessed body parts.
       m.stencilWrite = !!on;
@@ -229,8 +249,9 @@ export function setZombieStraggler(root, on) {
 }
 
 /** Reconciles all active straggler highlights against the current target roots (pass [] to clear all). */
-export function syncStragglerHighlights(roots = []) {
-  const next = new Set(roots.filter(Boolean));
+export function syncStragglerHighlights(roots: readonly (THREE.Object3D | null | undefined)[] = []): void {
+  const next = new Set<THREE.Object3D>();
+  for (const root of roots) if (root) next.add(root);
   for (const prev of [...activeStragglers]) {
     if (!next.has(prev)) setZombieStraggler(prev, false);
   }

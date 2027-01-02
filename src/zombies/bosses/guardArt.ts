@@ -7,7 +7,12 @@
 import * as THREE from 'three';
 import { fontFor } from '../../world/typeKit.ts';
 
-function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
+function createCanvasTex(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  { repeatX = false, repeatY = false }: { repeatX?: boolean; repeatY?: boolean } = {},
+): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -27,7 +32,7 @@ function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) 
 /**
  * Navy & gold "GALLERIA SECURITY" crest patch for Kettle's shoulders and cap.
  */
-export function createGuardPatchTexture() {
+export function createGuardPatchTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     // Shield silhouette
@@ -62,7 +67,7 @@ export function createGuardPatchTexture() {
 /**
  * 6-point brass "LOSS PREVENTION" chest star badge.
  */
-export function createGuardBadgeTexture() {
+export function createGuardBadgeTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(128, 128, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
@@ -110,7 +115,7 @@ export function createGuardBadgeTexture() {
 /**
  * 1986 mall EAS theft-detector security gate panel ("SECURITY CHECKPOINT").
  */
-export function createEasPylonTexture() {
+export function createEasPylonTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 512, (ctx, w, h) => {
     // Off-white molded 1986 retail plastic housing
     const bg = ctx.createLinearGradient(0, 0, w, 0);
@@ -170,7 +175,7 @@ export function createEasPylonTexture() {
  * Security baton-lunge corridor floor tape: red/blue police border stripes +
  * crisp forward warning chevrons (tileable along Y for UV scrolling).
  */
-export function createLungeLaneTexture() {
+export function createLungeLaneTexture(): THREE.CanvasTexture | null {
   return createCanvasTex(256, 512, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
 
@@ -187,7 +192,7 @@ export function createLungeLaneTexture() {
     // Red-and-blue alternating diagonal police hazard edge stripes
     const borderW = 24;
     const stripeStep = 64;
-    const drawEdge = (x0, primary) => {
+    const drawEdge = (x0: number, primary: string): void => {
       ctx.save();
       ctx.beginPath();
       ctx.rect(x0, 0, borderW, h);

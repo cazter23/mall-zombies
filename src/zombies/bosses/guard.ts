@@ -19,8 +19,8 @@ import type { BossBehavior, BossBehaviorOptions, BossDirectorMap } from '../../g
 import type { ColliderList } from '../../world/collision.ts';
 import { createBossCuePlayer } from './bossAudio.ts';
 import { createBossEnrage } from './enrage.ts';
-import { createEasPylonTexture, createLungeLaneTexture } from './guardArt.js';
-import { computeGuardUpperPartMatrix, buildGuardHeadgear } from './guardModel.js';
+import { createEasPylonTexture, createLungeLaneTexture } from './guardArt.ts';
+import { computeGuardUpperPartMatrix, buildGuardHeadgear } from './guardModel.ts';
 import type { Zombie, ZombieHitbox } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';
 

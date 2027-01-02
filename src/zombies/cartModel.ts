@@ -10,18 +10,34 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { ZombieCartConfig } from '../config/zombies.ts';
+
+export interface CartHeapItem {
+  color: number;
+  size: [number, number, number];
+  at: [number, number, number];
+  rotation?: [number, number, number] | null;
+}
+
+export type CartConfig = ZombieCartConfig & {
+  heap?: readonly CartHeapItem[];
+};
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
-export function buildCart(cfg, mat, random = Math.random) {
-  const pieces = new Map(); // material -> [geometry]
-  const add = (material, w, h, d, x, y, z, rotation = null) => {
+export function buildCart(cfg: CartConfig, mat: (color: number) => THREE.Material, random: () => number = Math.random): THREE.Group {
+  const pieces = new Map<THREE.Material, THREE.BufferGeometry[]>(); // material -> [geometry]
+  const add = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rotation: [number, number, number] | null = null): void => {
     const g = unitBox.clone();
     g.scale(w, h, d);
     if (rotation) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotation)));
     g.translate(x, y, z);
-    if (!pieces.has(material)) pieces.set(material, []);
-    pieces.get(material).push(g);
+    let list = pieces.get(material);
+    if (!list) {
+      list = [];
+      pieces.set(material, list);
+    }
+    list.push(g);
   };
   const frame = mat(cfg.frameColor);
   const bar = 0.02;
@@ -82,7 +98,7 @@ export function buildCart(cfg, mat, random = Math.random) {
 
   const group = new THREE.Group();
   group.name = 'cart';
-  const geometries = [];
+  const geometries: THREE.BufferGeometry[] = [];
   for (const [material, list] of pieces) {
     const geometry = mergeGeometries(list, false);
     list.forEach((g) => g.dispose());
