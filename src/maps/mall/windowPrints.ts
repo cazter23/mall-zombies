@@ -1,7 +1,9 @@
 // Original instant-film artwork. Each panel is painted once in its shop's print atlas.
 import { paintTenantSign } from '../../world/tenantSigns.ts';
 
-function oval(c, x, y, rx, ry, color) {
+export type WindowPrintPainter = (c: CanvasRenderingContext2D, w: number, h: number) => void;
+
+function oval(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string): void {
   c.fillStyle = color;
   c.beginPath();
   c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
@@ -9,7 +11,7 @@ function oval(c, x, y, rx, ry, color) {
 }
 
 // The same employee sits for three different campaigns.
-function portrait(c, mood, ghost = false, mask = false) {
+function portrait(c: CanvasRenderingContext2D, mood: number, ghost = false, mask = false): void {
   const ink = '#301632', skin = mask ? '#a8f5ce' : '#ffba8c';
   c.fillStyle = '#45205e'; c.fillRect(0, 0, 100, 100);
   for (let i = 0; i < 6; i++) {
@@ -42,7 +44,7 @@ function portrait(c, mood, ghost = false, mask = false) {
   }
 }
 
-export function skincare(c, w, h) {
+export function skincare(c: CanvasRenderingContext2D, w: number, h: number): void {
   c.scale(w / 200, h / 110);
   c.fillStyle = '#ffe6cc'; c.fillRect(0, 0, 200, 110);
   for (const i of [0, 1]) {
@@ -51,7 +53,7 @@ export function skincare(c, w, h) {
   }
 }
 
-export function developing(c, w, h) {
+export function developing(c: CanvasRenderingContext2D, w: number, h: number): void {
   c.scale(w / 210, h / 125);
   c.fillStyle = '#fff4d8'; c.fillRect(0, 0, 210, 125);
   for (const i of [0, 1]) {
@@ -62,7 +64,7 @@ export function developing(c, w, h) {
   }
 }
 
-export function proofs(c, w, h) {
+export function proofs(c: CanvasRenderingContext2D, w: number, h: number): void {
   c.scale(w / 320, h / 110);
   c.fillStyle = '#fff4d8'; c.fillRect(0, 0, 320, 110);
   for (let i = 0; i < 3; i++) {
@@ -70,8 +72,8 @@ export function proofs(c, w, h) {
   }
 }
 
-export function mascot(worried) {
-  return (c, w, h) => {
+export function mascot(worried: boolean): WindowPrintPainter {
+  return (c: CanvasRenderingContext2D, w: number, h: number): void => {
     paintTenantSign(c, w, h, 'PRETZEL PALACE', true);
     c.scale(w / 100, h / 100);
     for (const x of [39, 61]) {

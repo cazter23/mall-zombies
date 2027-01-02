@@ -1,7 +1,7 @@
 // Fixed, map-owned upper-floor dressing. No collision, lights, purchases or timers.
 // Low props sit on existing furniture; wall details stay within its capsule margin.
 import * as THREE from 'three';
-import { mascot } from './windowPrints.js';
+import { mascot } from './windowPrints.ts';
 import { paintTenantSign } from '../../world/tenantSigns.ts';
 import { atlasQuad, createCanvasAtlas } from '../../world/canvasAtlas.ts';
 import { drawType } from '../../world/typeKit.ts';

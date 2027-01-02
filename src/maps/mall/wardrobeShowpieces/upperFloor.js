@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { showpieces } from '../../../config/wardrobe.ts';
-import { createFloorShowpiece } from './showpiece.js';
+import { createFloorShowpiece } from './showpiece.ts';
 
 const ink = 0x272133;
 const paper = 0xf4e1bd;

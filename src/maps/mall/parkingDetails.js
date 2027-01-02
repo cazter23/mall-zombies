@@ -3,7 +3,7 @@ import { parkingDetails as D } from '../../config/parkingDetails.ts';
 import { parkingLot as P } from '../../config/parkingLot.ts';
 import { atmosphere, perchCap } from '../../config/environment.ts';
 import { seededRandom } from '../../world/textures.ts';
-import { createParkingDetailKit } from './parkingDetailKit.js';
+import { createParkingDetailKit } from './parkingDetailKit.ts';
 import { paintAccessible, paintCampaign } from '../../world/paintedInteriors.ts';
 import { concourse } from '../../config/concourse.ts';
 import { zombieTypes } from '../../config/zombies.ts';

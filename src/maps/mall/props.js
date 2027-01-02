@@ -29,7 +29,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { COLORS } from './palette.js';
+import { COLORS } from './palette.ts';
 import { atmosphere, perchCap } from '../../config/environment.ts';
 import { concourse } from '../../config/concourse.ts';
 import { seededRandom } from '../../world/textures.ts';

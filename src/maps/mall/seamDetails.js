@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../../world/textures.ts';
 import { departmentStoreDetails } from '../../config/departmentStoreDetails.ts';
-import { COLORS } from './palette.js';
+import { COLORS } from './palette.ts';
 
 export function buildSeamDetails({ kit, looks, props, floorY }) {
   const D = departmentStoreDetails.seam;

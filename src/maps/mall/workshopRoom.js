@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COLORS } from './palette.js';
+import { COLORS } from './palette.ts';
 import { workshopHearts, workshopRitual, workshopStuffings } from '../../config/workshop.ts';
 import { seededRandom } from '../../world/textures.ts';
 

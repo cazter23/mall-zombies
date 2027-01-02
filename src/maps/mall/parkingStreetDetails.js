@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { parkingDetails as D } from '../../config/parkingDetails.ts';
 import { parkingLot as P } from '../../config/parkingLot.ts';
-import { createParkingDetailKit } from './parkingDetailKit.js';
+import { createParkingDetailKit } from './parkingDetailKit.ts';
 
 export function buildParkingStreetDetails(kit) {
   const { box, rod, sign, plane, mat } = createParkingDetailKit(kit, 'parking_street');

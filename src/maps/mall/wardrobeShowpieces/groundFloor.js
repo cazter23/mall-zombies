@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { showpieces } from '../../../config/wardrobe.ts';
-import { createFloorShowpiece } from './showpiece.js';
+import { createFloorShowpiece } from './showpiece.ts';
 
 const ink = 0x302536;
 const cream = 0xffedca;

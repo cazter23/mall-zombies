@@ -7,11 +7,43 @@
 // =============================================================================
 import * as THREE from 'three';
 import { concourse as C } from '../../config/concourse.ts';
+import type { createMapKit, MapRect } from '../../world/mapKit.ts';
 
 const S = C.shopfronts;
 
+export interface PromenadeShopOpening {
+  id: string;
+  from: number;
+  to: number;
+  top: number;
+}
+
+export interface PromenadeLayout {
+  level2: {
+    rect: MapRect;
+    wallThickness: number;
+  };
+}
+
+export type PromenadeStorefrontMapKit = Pick<ReturnType<typeof createMapKit>, 'mat' | 'box' | 'group'>;
+
+export interface BuildPromenadeStorefrontsOptions {
+  kit: PromenadeStorefrontMapKit;
+  layout: PromenadeLayout;
+  upperY: number;
+  addProofs: (x: number, y: number, z: number) => void;
+}
+
+interface RoomPalette {
+  wall: number;
+  floor: number;
+  ceiling: number;
+  skirt: number;
+  trim: number;
+}
+
 /** Wall openings for one side's Level 2 Concourse shops (shared by levelTwo.js and mall.js). */
-export function promenadeShopOpenings(wall) {
+export function promenadeShopOpenings(wall: 'north' | 'south'): PromenadeShopOpening[] {
   return S.level2
     .filter((shop) => shop.wall === wall)
     .map((shop) => ({
@@ -22,14 +54,14 @@ export function promenadeShopOpenings(wall) {
     }));
 }
 
-const ROOM_PALETTES = {
+const ROOM_PALETTES: Record<string, RoomPalette> = {
   music: { wall: 0x262d48, floor: 0x352b44, ceiling: 0x1e2236, skirt: 0x455a8a, trim: 0x9fe3ff },
   photo: { wall: 0x4a2e4c, floor: 0x5c4254, ceiling: 0x3a243d, skirt: 0x9c527a, trim: 0xd1ae62 },
   jewelry: { wall: 0x3d2e28, floor: 0x4b3d34, ceiling: 0x2c221d, skirt: 0xb08a3a, trim: 0xd8b25c },
   keys: { wall: 0x3a4f40, floor: 0x4b564c, ceiling: 0xcbd1ca, skirt: 0x2d3b32, trim: 0xc9b48a },
 };
 
-export function buildPromenadeStorefronts({ kit, layout, upperY, addProofs }) {
+export function buildPromenadeStorefronts({ kit, layout, upperY, addProofs }: BuildPromenadeStorefrontsOptions): void {
   const L2 = layout.level2.rect;
   const T = layout.level2.wallThickness;
   const D = S.interiorDepth;
@@ -41,7 +73,14 @@ export function buildPromenadeStorefronts({ kit, layout, upperY, addProofs }) {
   const darkWood = kit.mat(0x463029);
   const glass = kit.mat(0xb6d8dd, { transparent: true, opacity: 0.24, roughness: 0.12, metalness: 0.12, depthWrite: false });
 
-  function mesh(g, name, geometry, material, at, rotation = [0, 0, 0]) {
+  function mesh(
+    g: THREE.Object3D,
+    name: string,
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    at: [number, number, number],
+    rotation: [number, number, number] = [0, 0, 0],
+  ): THREE.Mesh {
     const m = new THREE.Mesh(geometry, material);
     m.name = name;
     m.position.set(...at);
@@ -49,9 +88,25 @@ export function buildPromenadeStorefronts({ kit, layout, upperY, addProofs }) {
     g.add(m);
     return m;
   }
-  const box = (g, name, size, at, material, rotation) => mesh(g, name, new THREE.BoxGeometry(...size), material, at, rotation);
-  const cyl = (g, name, rt, rb, h, at, material, seg = 10, rotation) =>
-    mesh(g, name, new THREE.CylinderGeometry(rt, rb, h, seg), material, at, rotation);
+  const box = (
+    g: THREE.Object3D,
+    name: string,
+    size: [number, number, number],
+    at: [number, number, number],
+    material: THREE.Material,
+    rotation?: [number, number, number],
+  ) => mesh(g, name, new THREE.BoxGeometry(...size), material, at, rotation);
+  const cyl = (
+    g: THREE.Object3D,
+    name: string,
+    rt: number,
+    rb: number,
+    h: number,
+    at: [number, number, number],
+    material: THREE.Material,
+    seg = 10,
+    rotation?: [number, number, number],
+  ) => mesh(g, name, new THREE.CylinderGeometry(rt, rb, h, seg), material, at, rotation);
 
   for (const shop of S.level2) {
     const g = new THREE.Group();
@@ -235,7 +290,7 @@ export function buildPromenadeStorefronts({ kit, layout, upperY, addProofs }) {
     const paintCanMat = kit.mat(0xc9d2d8, { metalness: 0.5, roughness: 0.35 });
     const paintTeal = kit.mat(0x4ba89e);
     const bulbMat = kit.mat(0xffe7b8, { emissive: 0xffcc7a, emissiveIntensity: 0.75 });
-    const wb = (u0, u1, y0, y1, d0, d1, material, name) =>
+    const wb = (u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, material: THREE.Material, name: string) =>
       kit.box(u0, upperY + y0, wallZ - d1, u1, upperY + y1, wallZ - d0, material, { collide: false, name });
 
     // Exterior storefront surround matching concourse shopfronts

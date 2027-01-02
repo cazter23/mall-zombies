@@ -19,10 +19,139 @@
 // =============================================================================
 import * as THREE from 'three';
 import { makeSignTexture } from '../../../world/textures.ts';
-import { printedMaterial, signPixels } from '../../../world/mapKit.ts';
+import { printedMaterial, signPixels, type createMapKit } from '../../../world/mapKit.ts';
 import { showpieces as cfg, wardrobeItems } from '../../../config/wardrobe.ts';
 
-export function createShowpiece({ kit, name, color, position, yaw }) {
+export type Vec3Tuple = [number, number, number];
+export type ShowpieceMapKit = Pick<ReturnType<typeof createMapKit>, 'group' | 'mat' | 'addCollider'>;
+
+export interface CreateShowpieceOptions {
+  kit: ShowpieceMapKit;
+  name: string;
+  color: number;
+  position: THREE.Vector3;
+  yaw: number;
+}
+
+export interface ShowpieceGlowOptions {
+  parent?: THREE.Object3D;
+  intensity?: number;
+  pulse?: ((t: number) => number) | null;
+  base?: number | null;
+}
+
+export interface ShowpieceMovingOptions extends THREE.MeshStandardMaterialParameters {
+  parent?: THREE.Object3D;
+}
+
+export interface ShowpieceSignOptions {
+  background?: string;
+  textColor?: string;
+  parent?: THREE.Object3D;
+  style?: string;
+}
+
+export interface ShowpieceNeonFrameOptions {
+  thickness?: number;
+  parent?: THREE.Object3D;
+}
+
+export interface ShowpieceHandle {
+  readonly name: string;
+  readonly root: THREE.Group;
+  readonly soldOut: boolean;
+  readonly dimmed: boolean;
+  readonly posing: boolean;
+  readonly clock: number;
+  update(dt: number): void;
+  setSold(value: boolean): void;
+  pose(): void;
+  reset(): void;
+}
+
+export type ShowpieceAnimFn = (t: number, pose: number) => void;
+
+export interface ShowpieceBuilder {
+  root: THREE.Group;
+  still: THREE.Group;
+  live: THREE.Group;
+  handle: ShowpieceHandle;
+  solid(
+    geometry: THREE.BufferGeometry,
+    hex: THREE.ColorRepresentation,
+    at: Vec3Tuple,
+    rot?: Vec3Tuple,
+    parent?: THREE.Object3D,
+    materialOptions?: THREE.MeshStandardMaterialParameters,
+  ): THREE.Mesh;
+  glow(
+    geometry: THREE.BufferGeometry,
+    hex: THREE.ColorRepresentation,
+    at: Vec3Tuple,
+    rot?: Vec3Tuple,
+    options?: ShowpieceGlowOptions,
+  ): THREE.Mesh;
+  moving(
+    geometry: THREE.BufferGeometry,
+    hex: THREE.ColorRepresentation,
+    at: Vec3Tuple,
+    rot?: Vec3Tuple,
+    options?: ShowpieceMovingOptions,
+  ): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  sign(
+    text: string,
+    width: number,
+    height: number,
+    at: Vec3Tuple,
+    options?: ShowpieceSignOptions,
+  ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
+  card(
+    open: string,
+    soldText: string,
+    width: number,
+    height: number,
+    at: Vec3Tuple,
+    options?: ShowpieceSignOptions,
+  ): [THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>];
+  banner(
+    width: number,
+    height: number,
+    at: Vec3Tuple,
+    options?: ShowpieceSignOptions,
+  ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
+  neonFrame(width: number, height: number, at: Vec3Tuple, options?: ShowpieceNeonFrameOptions): void;
+  place<T extends THREE.Object3D>(mesh: T, at: Vec3Tuple, rot?: Vec3Tuple): T;
+  signs: THREE.MeshLambertMaterial[];
+  animate(fn: ShowpieceAnimFn): number;
+}
+
+export interface ShowpieceSpot {
+  item: string;
+  name: string;
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
+export interface FloorShowpieceBuilder extends ShowpieceBuilder {
+  color: number;
+  base(width: number, height: number, depth: number, hex: THREE.ColorRepresentation, z?: number): THREE.Mesh;
+  group(y: number, z: number): THREE.Group;
+  header(text: string, width: number, y: number, z: number, x?: number, yaw?: number): void;
+  ticket(text: string, y: number, z: number, width?: number): void;
+}
+
+interface GlowEntry {
+  material: THREE.MeshStandardMaterial;
+  base: number;
+  pulse: ((t: number) => number) | null;
+}
+
+interface TintEntry {
+  material: THREE.MeshStandardMaterial;
+  base: THREE.Color;
+}
+
+export function createShowpiece({ kit, name, color, position, yaw }: CreateShowpieceOptions): ShowpieceBuilder {
   const root = new THREE.Group();
   root.name = name;
   root.position.copy(position);
@@ -35,32 +164,46 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
   live.userData.dynamic = true;
   root.add(still, live);
 
-  const glows = []; // { material, base, pulse? }   emissive parts: dim when sold, flare during the buying pose
-  const signs = []; // MeshBasicMaterial of every sign: dims when sold
-  const cards = { open: [], sold: [] }; // sign meshes shown while unsold / once owned
-  const tints = []; // { material, base } of every opaque moving piece: greyed when sold
-  const anims = []; // (t, pose) each tick; t = the idle clock, pose = 0..1 envelope of the buying moment
+  const glows: GlowEntry[] = []; // { material, base, pulse? }   emissive parts: dim when sold, flare during the buying pose
+  const signs: THREE.MeshLambertMaterial[] = []; // material of every sign: dims when sold
+  const cards: { open: THREE.Mesh[]; sold: THREE.Mesh[] } = { open: [], sold: [] }; // sign meshes shown while unsold / once owned
+  const tints: TintEntry[] = []; // { material, base } of every opaque moving piece: greyed when sold
+  const anims: ShowpieceAnimFn[] = []; // (t, pose) each tick; t = the idle clock, pose = 0..1 envelope of the buying moment
   let clock = 0;
   let poseLeft = 0;
   let soldOut = false;
   let dimmed = false;
   let settled = false; // sold, pose over, drawn at rest: nothing left to update
 
-  const ownMaterial = (options) => new THREE.MeshStandardMaterial({ roughness: 0.7, flatShading: true, ...options });
-  const place = (mesh, [x, y, z], [rx, ry, rz] = [0, 0, 0]) => {
+  const ownMaterial = (options: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial =>
+    new THREE.MeshStandardMaterial({ roughness: 0.7, flatShading: true, ...options });
+  const place = <T extends THREE.Object3D>(mesh: T, [x, y, z]: Vec3Tuple, [rx, ry, rz]: Vec3Tuple = [0, 0, 0]): T => {
     mesh.position.set(x, y, z);
     mesh.rotation.set(rx, ry, rz);
     return mesh;
   };
 
   // A plain solid piece (cached material, merged by the static batcher).
-  function solid(geometry, hex, at, rot, parent = still, materialOptions = {}) {
+  function solid(
+    geometry: THREE.BufferGeometry,
+    hex: THREE.ColorRepresentation,
+    at: Vec3Tuple,
+    rot?: Vec3Tuple,
+    parent: THREE.Object3D = still,
+    materialOptions: THREE.MeshStandardMaterialParameters = {},
+  ): THREE.Mesh {
     const mesh = place(new THREE.Mesh(geometry, kit.mat(hex, materialOptions)), at, rot);
     parent.add(mesh);
     return mesh;
   }
   // A glowing piece (own emissive material): in the live group unless a moving parent is given.
-  function glow(geometry, hex, at, rot, { parent = live, intensity = 0.9, pulse = null, base = null } = {}) {
+  function glow(
+    geometry: THREE.BufferGeometry,
+    hex: THREE.ColorRepresentation,
+    at: Vec3Tuple,
+    rot?: Vec3Tuple,
+    { parent = live, intensity = 0.9, pulse = null, base = null }: ShowpieceGlowOptions = {},
+  ): THREE.Mesh {
     const material = ownMaterial({ color: base ?? hex, emissive: hex, emissiveIntensity: intensity });
     const mesh = place(new THREE.Mesh(geometry, material), at, rot);
     parent.add(mesh);
@@ -68,14 +211,26 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
     return mesh;
   }
   // A piece that moves or fades but doesn't glow (own material, so a fade never leaks to another).
-  function moving(geometry, hex, at, rot, { parent = live, ...options } = {}) {
+  function moving(
+    geometry: THREE.BufferGeometry,
+    hex: THREE.ColorRepresentation,
+    at: Vec3Tuple,
+    rot?: Vec3Tuple,
+    { parent = live, ...options }: ShowpieceMovingOptions = {},
+  ): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
     const mesh = place(new THREE.Mesh(geometry, ownMaterial({ color: hex, ...options })), at, rot);
     parent.add(mesh);
     if (!options.transparent) tints.push({ material: mesh.material, base: mesh.material.color.clone() });
     return mesh;
   }
   // A flat sign facing +Z (of its parent). Dims with the showpiece when sold.
-  function sign(text, width, height, at, { background = '#2b1a12', textColor = '#ffedca', parent = live, style } = {}) {
+  function sign(
+    text: string,
+    width: number,
+    height: number,
+    at: Vec3Tuple,
+    { background = '#2b1a12', textColor = '#ffedca', parent = live, style }: ShowpieceSignOptions = {},
+  ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial> {
     const texture = makeSignTexture(text, { background, color: textColor, aspect: width / height, style, pixelsWide: signPixels(width) });
     const mesh = place(new THREE.Mesh(new THREE.PlaneGeometry(width, height), printedMaterial(texture)), at);
     parent.add(mesh);
@@ -83,7 +238,14 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
     return mesh;
   }
   // The item's card: `open` while unsold, `soldText` (SOLD OUT · IN YOUR SIZE) once owned. Two signs, one visible.
-  function card(open, soldText, width, height, at, options = {}) {
+  function card(
+    open: string,
+    soldText: string,
+    width: number,
+    height: number,
+    at: Vec3Tuple,
+    options: ShowpieceSignOptions = {},
+  ): [THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>] {
     const a = sign(open, width, height, at, options);
     const b = sign(soldText, width, height, at, { ...options, background: '#3a2f3d', textColor: '#d9c9a8' });
     b.visible = false;
@@ -93,7 +255,12 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
     return [a, b];
   }
   // A SOLD OUT banner, only there once the item is owned: readable from across the court, so you can see what you still lack.
-  function banner(width, height, at, options = {}) {
+  function banner(
+    width: number,
+    height: number,
+    at: Vec3Tuple,
+    options: ShowpieceSignOptions = {},
+  ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial> {
     const mesh = sign('SOLD OUT', width, height, at, { background: '#a61e2a', textColor: '#ffffff', ...options });
     mesh.visible = false;
     signs.splice(signs.indexOf(mesh.material), 1);
@@ -101,16 +268,23 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
     return mesh;
   }
   // A neon frame (four glowing bars) around a rectangle in the XY plane at `z`.
-  function neonFrame(width, height, [x, y, z], { thickness = 0.04, parent = live } = {}) {
-    for (const [w, h, dx, dy] of [[width, thickness, 0, height / 2], [width, thickness, 0, -height / 2], [thickness, height, -width / 2, 0], [thickness, height, width / 2, 0]]) {
+  function neonFrame(width: number, height: number, [x, y, z]: Vec3Tuple, { thickness = 0.04, parent = live }: ShowpieceNeonFrameOptions = {}): void {
+    const bars: [number, number, number, number][] = [
+      [width, thickness, 0, height / 2],
+      [width, thickness, 0, -height / 2],
+      [thickness, height, -width / 2, 0],
+      [thickness, height, width / 2, 0],
+    ];
+    for (const [w, h, dx, dy] of bars) {
       glow(new THREE.BoxGeometry(w, h, thickness), color, [x + dx, y + dy, z], undefined, { parent, intensity: 1.1, pulse: (t) => 0.8 + 0.2 * Math.sin(t * 3) });
     }
   }
 
   // The buying moment's spotlight: a translucent cone of light on the spot the buyer stands.
+  const coneMaterial = new THREE.MeshBasicMaterial({ color: 0xfff1bf, transparent: true, opacity: 0, depthWrite: false });
   const cone = new THREE.Mesh(
     new THREE.ConeGeometry(0.85, 3.4, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xfff1bf, transparent: true, opacity: 0, depthWrite: false }), // (front faces only: the buyer stands inside the cone and must not get a white veil)
+    coneMaterial, // (front faces only: the buyer stands inside the cone and must not get a white veil)
   );
   cone.position.set(0, 1.7, 0.9);
   cone.visible = false;
@@ -118,18 +292,18 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
 
   const rest = () => { for (const anim of anims) anim(0, 0); };
 
-  function applyGlow(pose) {
+  function applyGlow(pose: number): void {
     const level = dimmed ? cfg.soldGlow : 1 + 0.8 * pose;
     for (const g of glows) g.material.emissiveIntensity = g.base * level * (dimmed || !g.pulse ? 1 : g.pulse(clock));
   }
-  function applyDim(next) {
+  function applyDim(next: boolean): void {
     dimmed = next;
     const shade = dimmed ? cfg.soldSign : 1;
     for (const material of signs) {
       material.color.setScalar(shade);
       if (material.emissiveIntensity > 0 || material.userData?.baseEmissive != null) {
         material.userData.baseEmissive ??= material.emissiveIntensity;
-        material.emissiveIntensity = material.userData.baseEmissive * shade;
+        material.emissiveIntensity = (material.userData.baseEmissive as number) * shade;
       }
     }
     for (const t of tints) t.material.color.copy(t.base).multiplyScalar(dimmed ? cfg.soldTint : 1);
@@ -137,7 +311,7 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
     for (const mesh of cards.sold) mesh.visible = soldOut;
   }
 
-  const handle = {
+  const handle: ShowpieceHandle = {
     name,
     root,
     get soldOut() { return soldOut; },
@@ -145,7 +319,7 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
     get posing() { return poseLeft > 0; },
     get clock() { return clock; },
 
-    update(dt) {
+    update(dt: number): void {
       if (settled) return;
       if (poseLeft > 0) poseLeft = Math.max(0, poseLeft - dt);
       const pose = poseLeft > 0 ? Math.sin(Math.PI * (1 - poseLeft / cfg.poseSeconds)) : 0;
@@ -155,11 +329,11 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
       for (const anim of anims) anim(dimmed ? 0 : clock, pose);
       applyGlow(pose);
       cone.visible = poseLeft > 0;
-      cone.material.opacity = 0.32 * pose;
+      coneMaterial.opacity = 0.32 * pose;
       if (dimmed) settled = true; // sold, pose over, resting and dim: nothing more to do until reset
     },
 
-    setSold(value) {
+    setSold(value: boolean): void {
       if (value === soldOut) return;
       soldOut = value;
       settled = false;
@@ -167,12 +341,12 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
       else for (const mesh of cards.open) mesh.visible = true; // (the cards swap when the pose ends)
     },
 
-    pose() {
+    pose(): void {
       poseLeft = cfg.poseSeconds;
       settled = false;
     },
 
-    reset() {
+    reset(): void {
       soldOut = false;
       poseLeft = 0;
       clock = 0;
@@ -187,7 +361,7 @@ export function createShowpiece({ kit, name, color, position, yaw }) {
   return { root, still, live, handle, solid, glow, moving, sign, card, banner, neonFrame, place, signs, animate: (fn) => anims.push(fn) };
 }
 
-export function createFloorShowpiece(kit, spot, floorY) {
+export function createFloorShowpiece(kit: ShowpieceMapKit, spot: ShowpieceSpot, floorY: number): FloorShowpieceBuilder {
   const { color } = wardrobeItems[spot.item];
   const position = spot.position.clone().setY(floorY);
   const yaw = Math.atan2(spot.normal.x, spot.normal.z);
@@ -197,7 +371,7 @@ export function createFloorShowpiece(kit, spot, floorY) {
     ...s,
     color,
     // Match the one plain solid to the display's base, even when the fixture faces across an aisle.
-    base(width, height, depth, hex, z = -depth / 2) {
+    base(width: number, height: number, depth: number, hex: THREE.ColorRepresentation, z = -depth / 2): THREE.Mesh {
       const base = s.solid(new THREE.BoxGeometry(width, height, depth), hex, [0, height / 2, z]);
       base.name = `${spot.name}_base`;
       root.updateWorldMatrix(true, true);
@@ -205,19 +379,19 @@ export function createFloorShowpiece(kit, spot, floorY) {
       kit.addCollider(min.x, min.y, min.z, max.x, max.y, max.z).vaultable = height > 0.35 && height <= 1.1;
       return base;
     },
-    group(y, z) {
+    group(y: number, z: number): THREE.Group {
       const group = new THREE.Group();
       group.position.set(0, y, z);
       s.live.add(group);
       return group;
     },
-    header(text, width, y, z, x = 0, yaw = 0) {
-      s.glow(new THREE.BoxGeometry(width, 0.3, 0.055), color, [x, y, z], [0, yaw, 0], { intensity: 0.95 });
-      const signs = s.card(text, 'SOLD OUT', width - 0.08, 0.235, [x + 0.052 * Math.sin(yaw), y, z + 0.052 * Math.cos(yaw)]);
-      for (const sign of signs) sign.rotation.y = yaw;
+    header(text: string, width: number, y: number, z: number, x = 0, yawAngle = 0): void {
+      s.glow(new THREE.BoxGeometry(width, 0.3, 0.055), color, [x, y, z], [0, yawAngle, 0], { intensity: 0.95 });
+      const signs = s.card(text, 'SOLD OUT', width - 0.08, 0.235, [x + 0.052 * Math.sin(yawAngle), y, z + 0.052 * Math.cos(yawAngle)]);
+      for (const sign of signs) sign.rotation.y = yawAngle;
       signs[0].name = `${spot.name}_header`;
     },
-    ticket(text, y, z, width = 0.76) {
+    ticket(text: string, y: number, z: number, width = 0.76): void {
       s.card(text, 'SOLD OUT · IN YOUR SIZE', width, 0.155, [0, y, z]);
     },
   };

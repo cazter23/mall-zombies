@@ -27,8 +27,8 @@ import { paintTenantSign } from '../../world/tenantSigns.ts';
 import { paintShopSign, paintCampaign, paintMedallion } from '../../world/paintedInteriors.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
-import { proofs } from './windowPrints.js';
-import { buildPromenadeStorefronts } from './promenadeStorefronts.js';
+import { proofs } from './windowPrints.ts';
+import { buildPromenadeStorefronts } from './promenadeStorefronts.ts';
 
 
 export function buildConcourse({ kit, looks, props, layout, upperY }) {

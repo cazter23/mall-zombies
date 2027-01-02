@@ -33,7 +33,7 @@ import { createDoor } from '../../world/door.ts';
 import { createAreaUnlocks } from '../../world/areaUnlocks.ts';
 import { markCollidersChanged } from '../../world/collision.ts';
 import { createMallProps } from './props.js';
-import { COLORS } from './palette.js';
+import { COLORS } from './palette.ts';
 import { debug } from '../../config/debug.ts';
 import { feel } from '../../config/feel.ts';
 import { economy } from '../../config/economy.ts';
