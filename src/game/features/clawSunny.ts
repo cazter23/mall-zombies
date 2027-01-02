@@ -21,7 +21,7 @@
 
 import * as THREE from 'three';
 import { clawMachine } from '../../config/clawMachine.ts';
-import { buildSunnyModel, disposeSunnyModel } from '../../world/sunnyModel.js';
+import { buildSunnyModel, disposeSunnyModel } from '../../world/sunnyModel.ts';
 import type { EventBus } from '../events.ts';
 import type { Wallet } from '../wallet.ts';
 import type { PlayerGunTarget } from '../../weapons/playerGun.ts';

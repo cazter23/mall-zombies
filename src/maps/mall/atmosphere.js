@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atmosphere } from '../../config/environment.ts';
-import { makeSoftFootprint, makeDustMoteTexture } from '../../world/atmosphereTextures.js';
-import { seededRandom } from '../../world/textures.js';
-import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.js';
-import { drawType } from '../../world/typeKit.js';
-import { printedMaterial } from '../../world/mapKit.js';
+import { makeSoftFootprint, makeDustMoteTexture } from '../../world/atmosphereTextures.ts';
+import { seededRandom } from '../../world/textures.ts';
+import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.ts';
+import { drawType } from '../../world/typeKit.ts';
+import { printedMaterial } from '../../world/mapKit.ts';
 
 export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceilingHoles = ceilingHole ? [ceilingHole] : [] }) {
   const group = new THREE.Group(); group.name = 'mall_atmosphere'; kit.group.add(group);

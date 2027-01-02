@@ -530,8 +530,8 @@ test('Kevin shouts: a hawk as you walk up to his open cart and again only after 
 });
 
 test('Kevin\'s products are baked: one mesh per material kind, each piece where it was, turning parts kept apart', async () => {
-  const { bakeParts } = await import('../src/world/bakeParts.js');
-  const { buildProductDisplay, buildProductModel } = await import('../src/world/kioskProducts.js');
+  const { bakeParts } = await import('../src/world/bakeParts.ts');
+  const { buildProductDisplay, buildProductModel } = await import('../src/world/kioskProducts.ts');
   const mats = new Map();
   const mat = (color, options = {}) => {
     const key = `${color}|${JSON.stringify(options)}`;

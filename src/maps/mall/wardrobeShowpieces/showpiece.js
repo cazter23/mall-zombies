@@ -18,8 +18,8 @@
 // Decoration only: the one solid base each builder adds (its own addCollider call) is the only collision.
 // =============================================================================
 import * as THREE from 'three';
-import { makeSignTexture } from '../../../world/textures.js';
-import { printedMaterial, signPixels } from '../../../world/mapKit.js';
+import { makeSignTexture } from '../../../world/textures.ts';
+import { printedMaterial, signPixels } from '../../../world/mapKit.ts';
 import { showpieces as cfg, wardrobeItems } from '../../../config/wardrobe.ts';
 
 export function createShowpiece({ kit, name, color, position, yaw }) {

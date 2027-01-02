@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { createMapKit } from '../src/world/mapKit.js';
-import { createShutter } from '../src/world/shutter.js';
+import { createMapKit } from '../src/world/mapKit.ts';
+import { createShutter } from '../src/world/shutter.ts';
 import { shutters, shutterFinish } from '../src/config/shutters.ts';
 import { feel } from '../src/config/feel.ts';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 
 function fixture(alongX = true, minY = 0) {
   const group = new THREE.Group(), colliders = [];

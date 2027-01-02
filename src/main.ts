@@ -89,7 +89,7 @@ import { closingTime } from './config/closingTime.ts';
 import { arenas as arenaConfig, arenaById } from './config/arenas.ts';
 import { bossRush } from './config/bossRush.ts';
 import { createLightPool, collectPointLights } from './fx/lightPool.js';
-import { batchStatic, freezeStatic, movedWhileFrozen } from './world/staticBatch.js';
+import { batchStatic, freezeStatic, movedWhileFrozen } from './world/staticBatch.ts';
 import { sheenEnvironment, applyMetalSheen, applyMetalSheenTracked, scaleMetalSheen } from './fx/metalSheen.js';
 import { createAutoGraphics } from './game/autoGraphics.ts';
 import { wireRunIntro } from './game/runIntro.ts';

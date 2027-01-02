@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 const ink = '#382832', teal = '#146b70', coral = '#e65368', cream = '#fff3d9', yellow = '#ffce45';
 

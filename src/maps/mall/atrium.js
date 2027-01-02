@@ -16,7 +16,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { slabPiecesWithHoles } from '../../world/mapKit.js';
+import { slabPiecesWithHoles } from '../../world/mapKit.ts';
 import { COLORS } from './palette.js';
 import { buildAtriumDetails } from './atriumDetails.js';
 import { buildAtriumMurals } from './atriumMurals.js';

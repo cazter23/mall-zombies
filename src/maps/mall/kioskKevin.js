@@ -16,8 +16,8 @@
 
 import * as THREE from 'three';
 import { kiosk } from '../../config/kiosk.ts';
-import { fitSize, drawType } from '../../world/typeKit.js';
-import { bakeParts } from '../../world/bakeParts.js';
+import { fitSize, drawType } from '../../world/typeKit.ts';
+import { bakeParts } from '../../world/bakeParts.ts';
 
 const V = kiosk.vendor;
 const DOWN = -0.78; // m: his whole height drops this far when he ducks (his head ends below the counter top)

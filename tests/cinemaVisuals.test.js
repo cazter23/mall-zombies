@@ -6,10 +6,10 @@ import { cinema } from '../src/config/cinema.ts';
 import { cinemaStairs } from '../src/config/cinemaStairs.ts';
 import { atmosphere } from '../src/config/environment.ts';
 import { look } from '../src/config/look.ts';
-import { createMapKit } from '../src/world/mapKit.js';
+import { createMapKit } from '../src/world/mapKit.ts';
 import { createLookKit } from '../src/maps/mall/lookKit.js';
 import { buildCinemaServiceDetails } from '../src/maps/mall/cinemaServiceDetails.js';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 import { createAmbience } from '../src/game/ambience.ts';
 
 const Y = 6.3;

@@ -6,9 +6,9 @@ import { createImpactMarks } from '../src/fx/impactMarks.js';
 import { impacts } from '../src/config/impacts.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
-import { seededRandom } from '../src/world/textures.js';
+import { seededRandom } from '../src/world/textures.ts';
 import { buildMall } from '../src/maps/mall/mall.js';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 import { canGrid, buildTriangleGrid, gridRaycast } from '../src/fx/triangleGrid.js';
 
 function fixture() {

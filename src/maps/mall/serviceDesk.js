@@ -1,8 +1,8 @@
 // Customer Service, in counter-local metres. +Z faces the shopper, +X is their right.
 // Printed finishes use the mall's static sign atlas. No live displays or extra lights.
 import * as THREE from 'three';
-import { seededRandom } from '../../world/textures.js';
-import { drawType } from '../../world/typeKit.js';
+import { seededRandom } from '../../world/textures.ts';
+import { drawType } from '../../world/typeKit.ts';
 import { upgrades } from '../../config/upgrades.ts';
 
 const ivory = '#fff1cd', green = '#103f40', gold = '#ce913e', mint = '#b7efd6';

@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails as cfg } from '../../config/atrium.ts';
-import { makeSignTexture } from '../../world/textures.js';
+import { makeSignTexture } from '../../world/textures.ts';
 import { developing, skincare } from './windowPrints.js';
-import { printedMaterial, signPixels } from '../../world/mapKit.js';
+import { printedMaterial, signPixels } from '../../world/mapKit.ts';
 
 export function atriumShopOpenings(layout, wall, upper = false) {
   const origin = wall === 'north' ? layout.rect.minX : layout.rect.minZ;

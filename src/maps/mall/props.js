@@ -32,7 +32,7 @@ import * as THREE from 'three';
 import { COLORS } from './palette.js';
 import { atmosphere, perchCap } from '../../config/environment.ts';
 import { concourse } from '../../config/concourse.ts';
-import { seededRandom } from '../../world/textures.js';
+import { seededRandom } from '../../world/textures.ts';
 import { buildServiceBooth } from './serviceDesk.js';
 import { stallThemes } from './stallThemes.js';
 import { buildAttachmentPart } from '../../weapons/models/upgradeParts.js';

@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails as cfg } from '../../config/atrium.ts';
 import { atmosphere } from '../../config/environment.ts';
-import { seededRandom } from '../../world/textures.js';
-import { drawType } from '../../world/typeKit.js';
-import { printedMaterial } from '../../world/mapKit.js';
+import { seededRandom } from '../../world/textures.ts';
+import { drawType } from '../../world/typeKit.ts';
+import { printedMaterial } from '../../world/mapKit.ts';
 import { buildAtriumStorefronts } from './atriumStorefronts.js';
 
 export function buildAtriumDetails(kit, layout, upperY) {

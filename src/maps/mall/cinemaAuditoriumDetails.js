@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
 import { cinemaPrint } from './cinemaPrint.js';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y }) {
   const C = d.palette, A = c.auditorium, { box, cyl, placard, y, canvas, printPanel } = cinemaPrint(kit, C, Y);

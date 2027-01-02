@@ -10,7 +10,7 @@ import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs th
 import { economy } from '../src/config/economy.ts';
 import { mascotPicking, mascotTypes, mascotVariants, zombieTypes } from '../src/config/zombies.ts';
 import { createRounds } from '../src/game/rounds.ts';
-import { seededRandom } from '../src/world/textures.js';
+import { seededRandom } from '../src/world/textures.ts';
 import { MASCOT_VARIANT_IDS, mascotDebutIn, pickMascotVariant } from '../src/zombies/mascotVariants.ts';
 
 const mix = economy.zombieMix.mascot;

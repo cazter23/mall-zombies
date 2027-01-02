@@ -30,8 +30,8 @@
 
 import * as THREE from 'three';
 import { clawMachine } from '../../config/clawMachine.ts';
-import { drawType } from '../../world/typeKit.js';
-import { printedMaterial } from '../../world/mapKit.js';
+import { drawType } from '../../world/typeKit.ts';
+import { printedMaterial } from '../../world/mapKit.ts';
 
 const CLAW_CABINET = {
   colors: {

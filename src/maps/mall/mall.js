@@ -28,9 +28,9 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { createMapKit } from '../../world/mapKit.js';
-import { createDoor } from '../../world/door.js';
-import { createAreaUnlocks } from '../../world/areaUnlocks.js';
+import { createMapKit } from '../../world/mapKit.ts';
+import { createDoor } from '../../world/door.ts';
+import { createAreaUnlocks } from '../../world/areaUnlocks.ts';
 import { markCollidersChanged } from '../../world/collision.ts';
 import { createMallProps } from './props.js';
 import { COLORS } from './palette.js';

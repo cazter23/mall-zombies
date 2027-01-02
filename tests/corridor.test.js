@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { corridorLayout } from '../src/world/corridor.js';
-import { wallSegments, createMapKit } from '../src/world/mapKit.js';
+import { corridorLayout } from '../src/world/corridor.ts';
+import { wallSegments, createMapKit } from '../src/world/mapKit.ts';
 import { createNavigation } from '../src/zombies/navigation.ts';
 
 const EPS = 1e-6;

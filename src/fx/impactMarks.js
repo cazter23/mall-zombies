@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { impacts } from '../config/impacts.ts';
 import { perf } from '../config/performance.ts';
-import { seededRandom } from '../world/textures.js';
+import { seededRandom } from '../world/textures.ts';
 import { buildImpactModel } from './impactModels.js';
 import { canGrid, buildTriangleGrid, gridRaycast } from './triangleGrid.js';
 

@@ -12,50 +12,54 @@
 
 import * as THREE from 'three';
 import { posterTypography } from '../config/typefaces.ts';
-import { drawType, fontFor } from './typeKit.js';
+import { drawType, fontFor, type DrawTypeOptions, type FontOptions } from './typeKit.ts';
 
 // Type roles (config/typefaces.js): the mall's own voice is Bungee ('mallBrand'), Sunny talks in Fredoka ('toyBody'), printed
 // small print is Space Grotesk ('officialBody'). A poster's `typeface` option picks a pair from posterTypography.
 const FONT = 'mallBrand';
 const BODY = 'toyBody';
-const TYPOGRAPHY = posterTypography;
+interface TypographyPair {
+  display: string;
+  body: string;
+}
+const TYPOGRAPHY: Record<string, TypographyPair> = posterTypography;
 
-function typographyFor(name) { return TYPOGRAPHY[name] || TYPOGRAPHY.brand; }
+function typographyFor(name?: string): TypographyPair { return (name ? TYPOGRAPHY[name] : undefined) || TYPOGRAPHY.brand; }
 
 // One line of text in a role, filled with the context's current fillStyle (alignment and baseline are the context's own).
-function line(ctx, text, x, y, role, size, opts = {}) {
+function line(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, role: string, size: number, opts: Partial<DrawTypeOptions> = {}): number {
   return drawType(ctx, text, x, y, { role, size, fill: ctx.fillStyle, align: ctx.textAlign, baseline: ctx.textBaseline, ...opts });
 }
 // Set the context's font to a role (for wrap() to measure with, and for fillText calls that follow).
-function setFont(ctx, role, size, opts) { ctx.font = fontFor(role, size, opts); }
+function setFont(ctx: CanvasRenderingContext2D, role: string, size: number, opts?: FontOptions): void { ctx.font = fontFor(role, size, opts); }
 
-function canvasOf(width, height) {
+function canvasOf(width: number, height: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  return { canvas, ctx: canvas.getContext('2d') };
+  return { canvas, ctx: canvas.getContext('2d')! };
 }
 
 // Text that shrinks until it fits `maxWidth` (never clipped).
-function fitText(ctx, text, x, y, maxWidth, size, role = FONT) {
+function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, size: number, role = FONT): number {
   return line(ctx, text, x, y, role, size, { maxWidth });
 }
 
-function wrap(ctx, text, maxWidth) {
-  const lines = [];
-  let line = '';
+function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const lines: string[] = [];
+  let row = '';
   for (const word of text.split(' ')) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else line = next;
+    const next = row ? `${row} ${word}` : word;
+    if (ctx.measureText(next).width > maxWidth && row) {
+      lines.push(row);
+      row = word;
+    } else row = next;
   }
-  if (line) lines.push(line);
+  if (row) lines.push(row);
   return lines;
 }
 
-function drawSun(ctx, cx, cy, r, { mood = 'smile' } = {}) {
+function drawSun(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, { mood = 'smile' }: { mood?: string } = {}): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.fillStyle = '#ffb347';
@@ -101,7 +105,7 @@ function drawSun(ctx, cx, cy, r, { mood = 'smile' } = {}) {
   ctx.restore();
 }
 
-function drawZombieFace(ctx, x, y, s) {
+function drawZombieFace(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
   ctx.fillStyle = '#8fbf7a';
   ctx.fillRect(x, y, s, s * 1.1);
   ctx.fillStyle = '#5a3d2b'; // hair
@@ -117,7 +121,22 @@ function drawZombieFace(ctx, x, y, s) {
   ctx.fillRect(x, y + s * 0.98, s, s * 0.12);
 }
 
-const draw = {
+export interface PosterOptions {
+  text?: string;
+  sub?: string;
+  months?: string[];
+  name?: string;
+  caption?: string;
+  typeface?: string;
+  colors?: [string, string];
+  ink?: string;
+  wall?: string;
+  title?: string;
+  body?: string;
+  header?: string;
+}
+
+const draw: Record<string, (options: PosterOptions) => HTMLCanvasElement> = {
   sunny({ text = 'HAVE A SUNNY DAY!', sub = 'Exits are for customers who have finished shopping.' }) {
     const { canvas, ctx } = canvasOf(512, 768);
     const g = ctx.createLinearGradient(0, 0, 0, 768);
@@ -200,7 +219,7 @@ const draw = {
     const type = typographyFor(typeface);
     const utility = typeface === 'utility';
     fitText(ctx, utility ? 'Sunset Galleria · Directory' : 'SUNSET GALLERIA · DIRECTORY', 384, 33, 720, 34, type.display);
-    const rooms = [ // a cheerful, roughly right floor plan
+    const rooms: [string, number, number, number, number, string][] = [ // a cheerful, roughly right floor plan
       ['FOOD COURT', 120, 300, 380, 120, '#ffb3c7'], ['MEGA MART', 520, 200, 200, 230, '#a7d8f0'],
       ['HALLWAY', 120, 220, 380, 70, '#f5e6a8'], ['ATRIUM', 380, 90, 200, 120, '#ffd1a1'],
       ['START', 240, 130, 110, 80, '#c9b6e4'], ['STAFF', 40, 220, 70, 200, '#cfcfcf'],
@@ -233,7 +252,7 @@ const draw = {
     return canvas;
   },
 
-  banner({ text, sub = '', colors = ['#ff9ec7', '#ffd1a1'], ink = '#5b2a86' }) {
+  banner({ text = '', sub = '', colors = ['#ff9ec7', '#ffd1a1'], ink = '#5b2a86' }) {
     const { canvas, ctx } = canvasOf(1024, 256);
     const g = ctx.createLinearGradient(0, 0, 1024, 0);
     g.addColorStop(0, colors[0]);
@@ -261,7 +280,7 @@ const draw = {
   },
 
   // `wall` = the wall's colour as it renders (the poster is unlit), `ink` a little lighter: paint that has nearly gone.
-  ghost({ text, sub = '', wall = '#857063', ink = '#a58c7c' }) {
+  ghost({ text = '', sub = '', wall = '#857063', ink = '#a58c7c' }) {
     const { canvas, ctx } = canvasOf(1024, 256);
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, 1024, 256);
@@ -286,7 +305,7 @@ const draw = {
     return canvas;
   },
 
-  notice({ title, body = '', header = '#ffd23f', ink = '#1d1626', typeface = 'brand' }) {
+  notice({ title = '', body = '', header = '#ffd23f', ink = '#1d1626', typeface = 'brand' }) {
     const isClosing = title.toUpperCase().includes('STORE CLOSING');
     const { canvas, ctx } = canvasOf(512, 384);
 
@@ -349,9 +368,9 @@ const draw = {
   },
 };
 
-export const POSTER_KINDS = Object.freeze(Object.keys(draw));
+export const POSTER_KINDS: readonly string[] = Object.freeze(Object.keys(draw));
 
-export function makePosterTexture(kind, options = {}) {
+export function makePosterTexture(kind: string, options: PosterOptions = {}): THREE.CanvasTexture {
   if (!Object.hasOwn(draw, kind)) throw new Error(`Unknown poster kind "${kind}"`);
   const texture = new THREE.CanvasTexture(draw[kind](options));
   texture.colorSpace = THREE.SRGBColorSpace;

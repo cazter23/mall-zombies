@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { createMapKit } from '../src/world/mapKit.js';
+import { createMapKit } from '../src/world/mapKit.ts';
 import { buildAtriumDetails } from '../src/maps/mall/atriumDetails.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { atriumDetails } from '../src/config/atrium.ts';
 import { atmosphere } from '../src/config/environment.ts';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 
 const U = LAYOUT.hallway.height + .3, AT = LAYOUT.atrium, A = AT.rect;
 const bounds = (a, b) => new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b));

@@ -39,23 +39,107 @@
 //             opening (on the wall's outer face, heading out): build a branch from an opening
 // =============================================================================
 
-const DIRECTIONS = {
+export type CorridorDir = 'north' | 'south' | 'east' | 'west';
+export type CorridorSide = 'left' | 'right';
+
+export interface CorridorPoint {
+  x: number;
+  z: number;
+}
+
+export interface CorridorOpeningSpec {
+  side: CorridorSide;
+  at: number;
+  width: number;
+  top?: number;
+}
+
+export interface CorridorSegmentSpec {
+  dir: CorridorDir;
+  length: number;
+  noWall?: CorridorSide[];
+  openings?: CorridorOpeningSpec[];
+}
+
+export type CorridorCapSpec = boolean | { opening?: { width: number; top?: number } };
+
+export interface CorridorSpec {
+  width: number;
+  height: number;
+  thickness?: number;
+  start: CorridorPoint;
+  segments: CorridorSegmentSpec[];
+  startCap?: CorridorCapSpec;
+  endCap?: CorridorCapSpec;
+}
+
+export interface CorridorRun {
+  dir: CorridorDir;
+  dx: number;
+  dz: number;
+  from: CorridorPoint;
+  to: CorridorPoint;
+  length: number;
+  left: CorridorPoint;
+  right: CorridorPoint;
+}
+
+export interface CorridorRect {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface CorridorWallOpening {
+  from: number;
+  to: number;
+  top?: number;
+}
+
+export interface CorridorWall {
+  along: 'x' | 'z';
+  from: number;
+  to: number;
+  at0: number;
+  at1: number;
+  height: number;
+  openings: CorridorWallOpening[];
+  side: CorridorSide | 'start' | 'end';
+  run: number;
+}
+
+export interface CorridorLayout {
+  width: number;
+  height: number;
+  thickness: number;
+  points: CorridorPoint[];
+  runs: CorridorRun[];
+  floors: CorridorRect[];
+  walls: CorridorWall[];
+  caps: CorridorWall[];
+  pointAt(run: number, at: number, side?: 'center' | CorridorSide, inset?: number): { x: number; z: number; normal: CorridorPoint | null };
+  branchStart(run: number, at: number, side: CorridorSide): { x: number; z: number; dir: CorridorDir };
+}
+
+const DIRECTIONS: Record<CorridorDir, { dx: number; dz: number }> = {
   north: { dx: 0, dz: 1 },
   south: { dx: 0, dz: -1 },
   east: { dx: 1, dz: 0 },
   west: { dx: -1, dz: 0 },
 };
 
-const dirName = (dx, dz) => Object.keys(DIRECTIONS).find((k) => DIRECTIONS[k].dx === dx && DIRECTIONS[k].dz === dz);
+const dirName = (dx: number, dz: number): CorridorDir =>
+  (Object.keys(DIRECTIONS) as CorridorDir[]).find((k) => DIRECTIONS[k].dx === dx && DIRECTIONS[k].dz === dz)!;
 
-export function corridorLayout(spec) {
+export function corridorLayout(spec: CorridorSpec): CorridorLayout {
   const { width: w, height, thickness: T = 0.3, start, segments, startCap = false, endCap = true } = spec;
   const half = w / 2;
   if (!segments.length) throw new Error('corridor needs at least one segment');
 
   // --- Centerline and runs ---
-  const points = [{ x: start.x, z: start.z }];
-  const runs = segments.map((seg, i) => {
+  const points: CorridorPoint[] = [{ x: start.x, z: start.z }];
+  const runs: CorridorRun[] = segments.map((seg, i) => {
     const d = DIRECTIONS[seg.dir];
     if (!d) throw new Error(`corridor segment ${i}: unknown dir "${seg.dir}"`);
     if (i > 0) {
@@ -91,8 +175,8 @@ export function corridorLayout(spec) {
 
   // --- Side walls: offset the centerline by +-half (square corners), one wall per run per side ---
   // At a turn the offset point is the corner + half * (this run's normal + the next run's normal).
-  function offsetLine(side) {
-    const pts = [];
+  function offsetLine(side: CorridorSide): CorridorPoint[] {
+    const pts: CorridorPoint[] = [];
     for (let i = 0; i <= n; i++) {
       const p = points[i];
       if (i === 0) pts.push({ x: p.x + runs[0][side].x * half, z: p.z + runs[0][side].z * half });
@@ -106,8 +190,8 @@ export function corridorLayout(spec) {
     return pts;
   }
 
-  const walls = [];
-  for (const side of ['left', 'right']) {
+  const walls: CorridorWall[] = [];
+  for (const side of ['left', 'right'] as const) {
     const line = offsetLine(side);
     runs.forEach((r, i) => {
       if (segments[i].noWall?.includes(side)) return;
@@ -144,18 +228,18 @@ export function corridorLayout(spec) {
   }
 
   // --- End caps: a wall across the corridor, just beyond its start / end, spanning the side walls ---
-  const caps = [];
-  function cap(capSpec, point, r, outward) {
+  const caps: CorridorWall[] = [];
+  function cap(capSpec: CorridorCapSpec, point: CorridorPoint, r: CorridorRun, outward: -1 | 1): void {
     if (!capSpec) return;
-    const across = r.dz === 0 ? 'z' : 'x'; // the cap runs across the corridor
+    const across: 'x' | 'z' = r.dz === 0 ? 'z' : 'x'; // the cap runs across the corridor
     const center = across === 'z' ? point.z : point.x;
     const edge = across === 'z' ? point.x : point.z;
     const o = across === 'z' ? r.dx * outward : r.dz * outward;
-    const opening = capSpec.opening;
+    const opening = typeof capSpec === 'object' ? capSpec.opening : undefined;
     const run = outward > 0 ? n - 1 : 0;
     const missing = segments[run].noWall ?? [];
-    const negativeSide = r.left[across] < 0 ? 'left' : 'right';
-    const positiveSide = negativeSide === 'left' ? 'right' : 'left';
+    const negativeSide: CorridorSide = r.left[across] < 0 ? 'left' : 'right';
+    const positiveSide: CorridorSide = negativeSide === 'left' ? 'right' : 'left';
     caps.push({
       // Extend across our own side walls only. A shared wall on a noWall side
       // already fills that corner; overlapping it creates coplanar, flickering faces.
@@ -171,7 +255,8 @@ export function corridorLayout(spec) {
   cap(endCap, points[n], runs[n - 1], 1);
 
   // --- Sanity: no part of the corridor may land on another part ---
-  const overlap = (a, b) => Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 1e-6
+  const overlap = (a: CorridorRect, b: CorridorRect): boolean =>
+    Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 1e-6
     && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 1e-6;
   for (let i = 0; i < floors.length; i++) {
     for (let j = i + 1; j < floors.length; j++) {
@@ -187,7 +272,7 @@ export function corridorLayout(spec) {
     });
   }
 
-  function pointAt(run, at, side = 'center', inset = 0) {
+  function pointAt(run: number, at: number, side: 'center' | CorridorSide = 'center', inset = 0) {
     const r = runs[run];
     const c = { x: r.from.x + r.dx * at, z: r.from.z + r.dz * at };
     if (side === 'center') return { x: c.x, z: c.z, normal: null };
@@ -195,7 +280,7 @@ export function corridorLayout(spec) {
     return { x: c.x + nrm.x * (half - inset), z: c.z + nrm.z * (half - inset), normal: { x: -nrm.x, z: -nrm.z } };
   }
 
-  function branchStart(run, at, side) {
+  function branchStart(run: number, at: number, side: CorridorSide) {
     const r = runs[run];
     const nrm = r[side];
     const c = { x: r.from.x + r.dx * at, z: r.from.z + r.dz * at };

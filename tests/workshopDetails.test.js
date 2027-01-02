@@ -8,7 +8,7 @@ import { feel } from '../src/config/feel.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
 import { areaAt } from '../src/fx/roomCulling.js';
 import { collectPointLights } from '../src/fx/lightPool.js';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 
 const Y = LAYOUT.hallway.height + .3;
 const W = LAYOUT.level2.workshop, H = W.hall, I = H.island;

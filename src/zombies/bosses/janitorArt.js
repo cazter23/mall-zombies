@@ -5,7 +5,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { fontFor } from '../../world/typeKit.js';
+import { fontFor } from '../../world/typeKit.ts';
 
 function makeRng(seed = 1986) {
   let s = seed >>> 0;

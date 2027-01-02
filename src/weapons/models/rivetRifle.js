@@ -12,7 +12,7 @@ import { samplePose } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.js';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.js';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 // Sculpted industrial receiver: slight nose taper toward -Z and bevelled outer edges
 // while keeping the top flat along mounts.top (x = -0.025) for build-seam stitching.

@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { seededRandom } from '../../world/textures.js';
+import { seededRandom } from '../../world/textures.ts';
 
 const CHROME = 0xc9ccd1;
 const GOLD = 0xc9a14a;

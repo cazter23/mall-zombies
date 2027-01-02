@@ -12,9 +12,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const COLORS = { body: 0xffd23f, rays: 0xffb21a, eye: 0xffffff, pupil: 0x1d1626, button: 0x3a86ff, mouth: 0x8a3a1a, legs: 0xff8a2a, cheek: 0xff8fa8 };
 
-export function buildSunnyModel(size = 0.62) {
+export interface SunnyModel {
+  root: THREE.Group;
+  legs: THREE.Mesh[];
+  body: THREE.Mesh;
+}
+
+export function buildSunnyModel(size = 0.62): SunnyModel {
   const s = size / 0.62; // (built at 0.62 m, scaled)
-  const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true });
+  const mat = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true });
   const root = new THREE.Group();
   root.name = 'sunny';
   const r = 0.21 * s;
@@ -63,10 +69,13 @@ export function buildSunnyModel(size = 0.62) {
 }
 
 /** Free a Sunny model's GPU memory (and take it out of the scene). */
-export function disposeSunnyModel(root) {
+export function disposeSunnyModel(root: THREE.Object3D): void {
   root.removeFromParent();
   root.traverse((o) => {
-    o.geometry?.dispose?.();
-    o.material?.dispose?.();
+    if (o instanceof THREE.Mesh) {
+      o.geometry?.dispose?.();
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) m?.dispose?.();
+    }
   });
 }

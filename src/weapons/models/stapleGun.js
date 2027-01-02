@@ -15,7 +15,7 @@ import { samplePose } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.js';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.js';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 

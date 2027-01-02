@@ -13,7 +13,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { makeFlashTexture, makeFlashJetTexture, makeFlashCoreTexture } from '../world/textures.js';
+import { makeFlashTexture, makeFlashJetTexture, makeFlashCoreTexture } from '../world/textures.ts';
 
 const BURST_SPECS = [
   { rays: 6, seed: 3 },

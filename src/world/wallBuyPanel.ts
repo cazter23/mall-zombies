@@ -1,26 +1,36 @@
 // A lit pegboard and printed fascia. Only the paper ticket changes during play.
 import * as THREE from 'three';
-import { seededRandom } from './textures.js';
-import { drawType } from './typeKit.js';
+import { seededRandom } from './textures.ts';
+import { drawType } from './typeKit.ts';
 
-export function makeWallBuyPanel(name, offer, onSale) {
+export interface WallBuyOffer {
+  cost: number;
+  kind: string;
+}
+
+export interface WallBuyPanel {
+  map: THREE.CanvasTexture;
+  updateTicket(): void;
+}
+
+export function makeWallBuyPanel(name: string, offer: WallBuyOffer, onSale: () => boolean): WallBuyPanel {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 432;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const cream = '#ffefcb', teal = '#125158', ink = '#102f38';
   const rand = seededRandom(name.charCodeAt(0) * 103 + name.length);
-  function rect(color, x, y, w, h) {
+  function rect(color: string | CanvasGradient | CanvasPattern, x: number, y: number, w: number, h: number) {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   }
-  function disc(color, x, y, radius) {
+  function disc(color: string, x: number, y: number, radius: number) {
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
   }
-  function shade(y, height, colors) {
+  function shade(y: number, height: number, colors: string[]): CanvasGradient {
     const g = ctx.createLinearGradient(0, y, 0, y + height);
     colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
     return g;
@@ -86,7 +96,9 @@ export function makeWallBuyPanel(name, offer, onSale) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  let lastPrice, lastKind, lastSale;
+  let lastPrice: number | undefined;
+  let lastKind: string | undefined;
+  let lastSale: boolean | undefined;
   function updateTicket() {
     const { cost, kind } = offer;
     const sale = onSale();

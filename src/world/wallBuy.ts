@@ -7,23 +7,46 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeWallBuyPanel } from './wallBuyPanel.js';
+import { makeWallBuyPanel, type WallBuyOffer } from './wallBuyPanel.ts';
+
+export interface WallBuyDisplayConfig {
+  width: number;
+  height: number;
+  gunScale: number;
+  standOff: number;
+}
+
+export interface CreateWallBuyDisplayOptions {
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+  name: string;
+  offer: WallBuyOffer;
+  onSale: () => boolean;
+  gunModel: THREE.Object3D;
+  cfg: WallBuyDisplayConfig;
+}
+
+interface MergePart {
+  g: THREE.BufferGeometry;
+  mesh: THREE.Mesh;
+}
 
 /** Merges a still model's meshes into one per material, in the model's own space (same look, far fewer draw calls). Parts that
  * can't merge (instanced, multi-material, odd attributes) are kept as they are. Returns a new Group to use in its place. */
-export function mergeByMaterial(model) {
+export function mergeByMaterial(model: THREE.Object3D): THREE.Group {
   model.updateMatrixWorld(true);
   const toModel = model.matrixWorld.clone().invert();
-  const groups = new Map(); // material -> [geometry in model space]
-  const keep = [];
+  const groups = new Map<THREE.Material, MergePart[]>(); // material -> [geometry in model space]
+  const keep: THREE.Mesh[] = [];
   model.traverse((o) => {
-    if (!o.isMesh) return;
-    if (o.isInstancedMesh || Array.isArray(o.material) || !o.visible) { keep.push(o); return; }
+    if (!(o instanceof THREE.Mesh)) return;
+    if (o instanceof THREE.InstancedMesh || Array.isArray(o.material) || !o.visible) { keep.push(o); return; }
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toModel, o.matrixWorld));
-    if (!groups.has(o.material)) groups.set(o.material, []);
-    groups.get(o.material).push({ g, mesh: o });
+    let list = groups.get(o.material);
+    if (!list) { list = []; groups.set(o.material, list); }
+    list.push({ g, mesh: o });
   });
   const out = new THREE.Group();
   out.name = model.name;
@@ -56,7 +79,7 @@ export function mergeByMaterial(model) {
  * @param gunModel  the gun (no hands), pointing down its -Z; it's hung sideways along the wall
  * @param cfg       { width, height, gunScale, standOff } (config/feel.ts -> wallBuyDisplay)
  */
-export function createWallBuyDisplay({ position, normal, name, offer, onSale, gunModel, cfg }) {
+export function createWallBuyDisplay({ position, normal, name, offer, onSale, gunModel, cfg }: CreateWallBuyDisplayOptions): THREE.Group {
   const group = new THREE.Group();
   group.position.copy(position);
   // Face out of the wall: the group's +Z points along the wall normal.
@@ -71,7 +94,7 @@ export function createWallBuyDisplay({ position, normal, name, offer, onSale, gu
   group.add(face);
 
   // Recess the lit face inside a single enamel shell with raised lips and two mounting pegs (flush at z=0, never behind the wall).
-  const parts = [new THREE.BoxGeometry(width, height, 0.03).translate(0, 0, 0.015)];
+  const parts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(width, height, 0.03).translate(0, 0, 0.015)];
   for (const side of [-1, 1]) {
     parts.push(new THREE.BoxGeometry(width, 0.012, 0.065).translate(0, side * (height / 2 - 0.006), 0.06));
     parts.push(new THREE.BoxGeometry(0.012, height - 0.024, 0.045).translate(side * (width / 2 - 0.006), 0, 0.05));

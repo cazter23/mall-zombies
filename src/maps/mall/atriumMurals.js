@@ -10,9 +10,9 @@
 
 import * as THREE from 'three';
 import { atriumDetails } from '../../config/atrium.ts';
-import { printedMaterial } from '../../world/mapKit.js';
-import { seededRandom } from '../../world/textures.js';
-import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.ts';
+import { seededRandom } from '../../world/textures.ts';
+import { drawType } from '../../world/typeKit.ts';
 
 /** Paints one mural panel onto a canvas context (pixels). Pure drawing: no textures, no scene. */
 export function paintMural(ctx, w, h, { title, sub, seed = 1, sunAt = 0.5 }) {

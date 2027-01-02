@@ -14,7 +14,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { seededRandom } from '../../world/textures.js';
+import { seededRandom } from '../../world/textures.ts';
 
 export const BACK_OF_HOUSE = {
   ceilingHeight: 9.5, // metres: clear of your eyes on the 6.3 m balcony (6.3 + 1.6), and of its rails

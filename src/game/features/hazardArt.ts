@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 // A 1x1 white DataTexture stands in for canvas art where no DOM canvas exists (Node/headless).
 function headlessTexture(): THREE.DataTexture {

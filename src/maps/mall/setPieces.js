@@ -13,8 +13,8 @@
 
 import * as THREE from 'three';
 import { atmosphere, perchCap } from '../../config/environment.ts';
-import { seededRandom } from '../../world/textures.js';
-import { drawType } from '../../world/typeKit.js';
+import { seededRandom } from '../../world/textures.ts';
+import { drawType } from '../../world/typeKit.ts';
 
 // Where they go (data, so moving one is one line). Footprints are x0, z0, x1, z1.
 export const SET_PIECES = {

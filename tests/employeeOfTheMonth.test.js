@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
 import { zombieHealthFor } from '../src/config/economy.ts';
 import { mascotGold, mascotGoldTypes, mascotTypes } from '../src/config/zombies.ts';
-import { seededRandom } from '../src/world/textures.js';
+import { seededRandom } from '../src/world/textures.ts';
 import { MASCOT_VARIANT_IDS } from '../src/zombies/mascotVariants.ts';
 
 function fixture(t, round = mascotGold.fromRound) {

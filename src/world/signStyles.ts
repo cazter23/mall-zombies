@@ -7,16 +7,36 @@
 // its own defaults when they are missing.
 // =============================================================================
 import { signKinds } from '../config/typefaces.ts';
-import { drawType, fitSize } from './typeKit.js';
+import { drawType, fitSize } from './typeKit.ts';
 import {
   ramp, bevel, rivet, bulbs, stripes, awning, checker, ornament, burst, roundedRect,
   plaquePath, emblem, brushed, grain, scuffs, vignette, glare, lightbox, rng,
-} from './signKit.js';
+} from './signKit.ts';
 
-const role = (p, kind, which = 'main') => p.font || signKinds[kind][which];
+export interface SignPaintParams {
+  ctx: CanvasRenderingContext2D;
+  text: string;
+  subtext?: string;
+  width: number;
+  height: number;
+  cx: number;
+  cy: number;
+  background?: string;
+  color?: string;
+  accent?: string;
+  font?: string;
+  seed: string | number;
+}
+
+export type SignPainter = (p: SignPaintParams) => void;
+
+const role = (p: SignPaintParams, kind: keyof typeof signKinds, which: 'main' | 'sub' = 'main'): string => {
+  const entry = signKinds[kind] as { main: string; sub?: string };
+  return p.font || entry[which] || entry.main;
+};
 
 /** Department store: dark lacquer with a gold double rule, corner fleurons and an engraved gold name. */
-function hoffmanBrand(p) {
+function hoffmanBrand(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx } = p;
   const ink = p.color || '#f2cd8d', gold = p.accent || '#c9a15f';
   ramp(ctx, w, h, [p.background || '#43302f', '#2c1d1e', p.background || '#3b2929']);
@@ -47,7 +67,7 @@ function hoffmanBrand(p) {
 }
 
 /** Discount mart: corporate blue with a lit price flag, tick-mark bars and a clearance starburst. */
-function martBrand(p) {
+function martBrand(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx } = p;
   const ink = p.color || '#fff0d2', accent = p.accent || '#f58a39';
   ramp(ctx, w, h, [p.background || '#1f3a63', p.background || '#182b49', '#101d33']);
@@ -71,7 +91,7 @@ function martBrand(p) {
 }
 
 /** Computer store: a CRT screen: phosphor scanlines, a boot prompt, circuit corners and a bar of segments. */
-function tech(p) {
+function tech(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const neon = p.color || '#00f0d4';
   ramp(ctx, w, h, [p.background || '#09162a', '#050b16']);
@@ -106,11 +126,12 @@ function tech(p) {
 }
 
 /** Sports store: a jersey: racing stripes, a pennant at each end, stars and a gradient-filled outlined name. */
-function varsity(p) {
+function varsity(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#12284a', p.background || '#0c1a2e']);
   const accent = p.accent || '#ff8a3d';
-  for (const [y, hh, c] of [[8, 4, '#ffffff'], [15, 7, accent], [h - 12, 4, '#ffffff'], [h - 22, 7, accent]]) {
+  const bands: [number, number, string][] = [[8, 4, '#ffffff'], [15, 7, accent], [h - 12, 4, '#ffffff'], [h - 22, 7, accent]];
+  for (const [y, hh, c] of bands) {
     ctx.fillStyle = c; ctx.fillRect(0, y, w, hh);
   }
   // pennants: long triangles pointing inward
@@ -127,7 +148,7 @@ function varsity(p) {
 }
 
 /** Toy store: a bright lightbox with a wavy candy frame, bubbles and confetti. */
-function toy(p) {
+function toy(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#8f45f2', p.background || '#8338ec', '#5b1fb0']);
   const r = rng(p.seed);
@@ -156,7 +177,7 @@ function toy(p) {
 }
 
 /** Hardware store: a steel plate: brushed metal, hazard end caps, bolts, a rust bloom and a stencilled name. */
-function industrial(p) {
+function industrial(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#2b2f36', '#1c1f24', p.background || '#24272d']);
   brushed(ctx, 0, 0, w, h, { seed: p.seed, alpha: 0.09 });
@@ -182,7 +203,7 @@ function industrial(p) {
 }
 
 /** Burger joint: a chrome-trimmed neon diner: checkerboard strip, pinstripes, a red neon border and a script name. */
-function diner(p) {
+function diner(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#35090f', p.background || '#28080c', '#1a0408']);
   const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, w * 0.5);
@@ -206,14 +227,14 @@ function diner(p) {
 }
 
 /** A horizontal ramp on a sub-rectangle (chrome). */
-function ramp2(ctx, x, y, w, h, stops) {
+function ramp2(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, stops: string[]): void {
   const g = ctx.createLinearGradient(0, y, 0, y + h);
   stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
   ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
 }
 
 /** Wok stall: imperial red lacquer: lattice corners, two hanging lanterns, a gold seal and a brush name. */
-function wok(p) {
+function wok(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#5c0d17', p.background || '#4a0810', '#2e050a']);
   // wooden lattice in the corners
@@ -245,7 +266,7 @@ function wok(p) {
 }
 
 /** Corn dog stand: a striped fairground awning over a ticket-booth board, with a bulb row and notched corners. */
-function carnival(p) {
+function carnival(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx } = p;
   ramp(ctx, w, h, [p.background || '#1a3a78', p.background || '#122c5e', '#0a1a38']);
   const aw = Math.round(h * 0.26);
@@ -260,7 +281,7 @@ function carnival(p) {
 }
 
 /** Mega Mart aisle and department signs: corporate blue, a lit yellow bar, a roundel or burst on the left. */
-function supermarket(p) {
+function supermarket(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#1450a0', p.background || '#0f3c75', '#0a2a52']);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, 4);
@@ -283,7 +304,7 @@ function supermarket(p) {
 }
 
 /** Going-out-of-business banner: torn caution tape ends, a red SALE burst, grommets and a taped corner. */
-function clearance(p) {
+function clearance(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const red = p.background === '#d62839';
   ramp(ctx, w, h, [p.background || '#fff04a', p.background || '#ffe500']);
@@ -305,7 +326,7 @@ function clearance(p) {
 }
 
 /** Price sticker: a day-glo label with a scalloped edge, halftone dots, a punch hole and stamped ink. */
-function pricetag(p) {
+function pricetag(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#fff35a', p.background || '#ffee00']);
   // halftone dots toward the right edge
@@ -326,7 +347,7 @@ function pricetag(p) {
 }
 
 /** Warning plate: a black header with a red DANGER pill over caution stripes, bolted at the corners. */
-function hazard(p) {
+function hazard(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx } = p;
   ramp(ctx, w, h, [p.background || '#ffdd4d', p.background || '#ffd23f']);
   ctx.strokeStyle = '#18191c'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
@@ -350,7 +371,7 @@ function hazard(p) {
 }
 
 /** Register / now-serving readout: smoked acrylic over a segment display, with a bezel and a reflection. */
-function digital(p) {
+function digital(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const ink = p.color || '#ff2a55';
   ramp(ctx, w, h, [p.background || '#0c1218', '#05080b']);
@@ -366,7 +387,7 @@ function digital(p) {
 }
 
 /** Staff scrawl: lined paper, a torn edge, a coffee ring, tape, a fold crease, and a marker note. */
-function handwritten(p) {
+function handwritten(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#f8f3e3', p.background || '#f0e9d2']);
   ctx.strokeStyle = 'rgba(60,110,180,0.14)'; ctx.lineWidth = 2;
@@ -397,7 +418,7 @@ function handwritten(p) {
 }
 
 /** Concourse wayfinding: an enamel transit plate: a pill outline, chevrons at both ends and a coloured foot bar. */
-function wayfinding(p) {
+function wayfinding(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#17603c', p.background || '#12482e', '#0b2d1c']);
   ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(0, h - 10, w, 10);
@@ -418,7 +439,7 @@ function wayfinding(p) {
 }
 
 /** Customer Service: a brass nameplate: bevelled gold frame, engraved lettering and flourishes. */
-function service(p) {
+function service(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#2a1f3a', p.background || '#1a1424', '#120d1a']);
   brushed(ctx, 0, 0, w, h, { seed: p.seed, alpha: 0.05 });
@@ -434,7 +455,7 @@ function service(p) {
 }
 
 /** RESTOCK-O-MATIC: a mil-spec crate lid: orange hazard bars, chevron strips, rivets, stencilled letters and scuffs. */
-function ammo(p) {
+function ammo(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ramp(ctx, w, h, [p.background || '#201d26', '#16141a']);
   brushed(ctx, 0, 0, w, h, { seed: p.seed, alpha: 0.06 });
@@ -452,7 +473,7 @@ function ammo(p) {
 
 /** The fallback shop sign: a backlit acrylic panel with a metal bezel, corner screws and a soft shadowed name.
  * When `background === 'transparent'`, renders bare decal lettering with no plate, border or rivets. */
-function standard(p) {
+function standard(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   if (p.background === 'transparent') {
     ctx.clearRect(0, 0, w, h);
@@ -475,7 +496,7 @@ function standard(p) {
 }
 
 /** Fashion boutique: refined tonal fascia, double hairline border, corner L-brackets, hanger emblem and editorial serif. */
-function boutique(p) {
+function boutique(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const bg = p.background || '#3b2434';
   const ink = p.color || '#fff4e4';
@@ -508,7 +529,7 @@ function boutique(p) {
 }
 
 /** Art Deco cosmetics / jewelry: corner sunburst fans, double gold rules and wide-tracked geometric caps. */
-function perfume(p) {
+function perfume(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const bg = p.background || '#261b2f';
   const ink = p.color || '#f9e3a8';
@@ -539,7 +560,7 @@ function perfume(p) {
 }
 
 /** 80s hi-fi / electronics faceplate: brushed anodized metal, flanking EQ meter bars, chrome pinstripe and glowing display type. */
-function hifi(p) {
+function hifi(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const bg = p.background || '#16202e';
   const ink = p.color || '#72f2eb';
@@ -571,7 +592,7 @@ function hifi(p) {
 }
 
 /** Retro travel / luggage tag: stitched dashed border, brass rivets, diagonal accent bar, suitcase emblem and heavy slab type. */
-function luggage(p) {
+function luggage(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const bg = p.background || '#4c6670';
   const ink = p.color || '#fff3dc';
@@ -595,7 +616,7 @@ function luggage(p) {
 }
 
 /** 80s portrait studio: warm diagonal pastel sunset stripes, camera viewfinder corner brackets and retro script. */
-function photo(p) {
+function photo(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const bg = p.background || '#4b284b';
   const ink = p.color || '#fff3dc';
@@ -626,7 +647,7 @@ function photo(p) {
 }
 
 /** 80s synth / record shop: deep twilight sky, neon horizon lines, cassette emblem and glowing Monoton inline lettering. */
-function music(p) {
+function music(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const bg = p.background || '#1d2247';
   const ink = p.color || '#8ff7ff';
@@ -650,14 +671,15 @@ function music(p) {
 }
 
 /** 80s shoe / retail fascia: angled diagonal accent stripe band, shoe emblem and bold groovy italic wordmark. */
-function shoe(p) {
+function shoe(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const bg = p.background || '#35263e';
   const ink = p.color || '#f4dcf9';
   const accent = p.accent || '#ff7eb6';
   ramp(ctx, w, h, [bg, '#1d1424']);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
-  for (const [offset, width, color] of [[0.06, 0.05, accent], [0.12, 0.025, '#ffd23f'], [0.88, 0.05, accent]]) {
+  const stripesList: [number, number, string][] = [[0.06, 0.05, accent], [0.12, 0.025, '#ffd23f'], [0.88, 0.05, accent]];
+  for (const [offset, width, color] of stripesList) {
     ctx.fillStyle = color; ctx.globalAlpha = 0.85;
     const x = w * offset;
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w * width, 0); ctx.lineTo(x + w * width - h * 0.5, h); ctx.lineTo(x - h * 0.5, h); ctx.closePath(); ctx.fill();
@@ -671,7 +693,7 @@ function shoe(p) {
 }
 
 /** Kraft-paper lease / vacant-unit notice: warm paper grain, masking tape corners, dashed stamp frame and typewriter text. */
-function vacant(p) {
+function vacant(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   const bg = p.background || '#dfd1b3';
   ramp(ctx, w, h, [bg, '#c8b691']);
@@ -692,7 +714,7 @@ function vacant(p) {
 }
 
 /** Shaped transparent oval plaque: dark lacquer clipped to an oval with bevelled brass rim, studs and 3-stop gold serif. */
-function ovalPlaque(p) {
+function ovalPlaque(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ctx.clearRect(0, 0, w, h);
   const ink = p.color || '#f6d692';
@@ -721,7 +743,7 @@ function ovalPlaque(p) {
 }
 
 /** Shaped transparent ribbon banner: swallowtail folded-end banner with bold shadowed lettering. */
-function ribbon(p) {
+function ribbon(p: SignPaintParams): void {
   const { ctx, width: w, height: h, cx, cy } = p;
   ctx.clearRect(0, 0, w, h);
   const bg = p.background || '#c92a4b';
@@ -740,9 +762,9 @@ function ribbon(p) {
   drawType(ctx, p.text, cx, cy, { role: role(p, 'ribbon'), size: Math.round(h * 0.46), maxWidth: w * 0.68, fill: ['#fffbe0', ink, accent] });
 }
 
-export const TRANSPARENT_SIGN_STYLES = new Set(['ovalPlaque', 'ribbon']);
+export const TRANSPARENT_SIGN_STYLES = new Set<string>(['ovalPlaque', 'ribbon']);
 
-export const signStyles = {
+export const signStyles: Record<string, SignPainter> = {
   hoffmanBrand, martBrand, tech, varsity, toy, industrial, diner, wok, carnival, supermarket,
   clearance, pricetag, hazard, digital, handwritten, wayfinding, service, ammo, standard,
   boutique, perfume, hifi, luggage, photo, music, shoe, vacant, ovalPlaque, ribbon,

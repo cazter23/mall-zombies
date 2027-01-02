@@ -23,18 +23,71 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { perf } from '../config/performance.ts';
 
+export interface BakedShadeConfig {
+  strength: number;
+  fade: number;
+  minHeight: number;
+  floors: readonly number[];
+}
+
+export interface BatchStaticOptions {
+  cellSize?: number;
+  upperY?: number;
+  shade?: BakedShadeConfig | null;
+}
+
+export interface BatchStaticResult {
+  merged: number;
+  batches: number;
+}
+
+export interface FreezeStaticResult {
+  frozen: number;
+  live: number;
+}
+
+type BatchableMaterial = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
+
+interface ColourKeyInfo {
+  key: string;
+  roughness?: number;
+  metalness?: number;
+  shadeable: boolean;
+}
+
+interface AtlasItem {
+  tex: THREE.CanvasTexture;
+  img: HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+  w: number;
+  h: number;
+  meshes: THREE.Mesh<THREE.BufferGeometry, BatchableMaterial>[];
+  layer: number;
+}
+
+interface AtlasPlacement {
+  item: AtlasItem;
+  x: number;
+  y: number;
+}
+
+interface AtlasSheet {
+  placements: AtlasPlacement[];
+  usedW: number;
+  usedH: number;
+}
+
 const center = new THREE.Vector3();
 const bounds = new THREE.Box3();
 
-function visibleInWorld(object, root) {
-  for (let o = object; o && o !== root.parent; o = o.parent) if (!o.visible) return false;
+function visibleInWorld(object: THREE.Object3D, root: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = object; o && o !== root.parent; o = o.parent) if (!o.visible) return false;
   return true;
 }
 
-function eligible(mesh, root) {
-  if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return false;
+function eligible(mesh: THREE.Object3D, root: THREE.Object3D): mesh is THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  if (!(mesh instanceof THREE.Mesh) || mesh instanceof THREE.InstancedMesh || mesh instanceof THREE.SkinnedMesh) return false;
   if (Array.isArray(mesh.material) || !mesh.material || mesh.material.transparent) return false;
-  for (let o = mesh; o && o !== root.parent; o = o.parent) {
+  for (let o: THREE.Object3D | null = mesh; o && o !== root.parent; o = o.parent) {
     if (o.userData.dynamic || o.userData.kind === 'shutter') return false;
   }
   if (!visibleInWorld(mesh, root)) return false;
@@ -47,7 +100,7 @@ function eligible(mesh, root) {
  * below it. 1 - strength at the floor, back to 1 by `fade` metres up. Only for things at least `minHeight` tall (walls,
  * counters, shelves), so floors, ceilings and slabs never darken. Vertex-coloured batches only: it costs nothing to draw.
  */
-export function shadeAt(y, { strength, fade, floors }) {
+export function shadeAt(y: number, { strength, fade, floors }: { strength: number; fade: number; floors: readonly number[] }): number {
   let floor = -Infinity;
   for (const f of floors) if (f <= y + 1e-3 && f > floor) floor = f;
   if (floor === -Infinity) return 1;
@@ -55,7 +108,7 @@ export function shadeAt(y, { strength, fade, floors }) {
 }
 
 // A world-space, indexed copy with exactly position / normal / uv (so any mix of shapes merges while keeping vertex sharing).
-function bakedCopy(mesh, colour = null, shade = null) {
+function bakedCopy(mesh: THREE.Mesh, colour: THREE.Color | null = null, shade: BakedShadeConfig | null = null): THREE.BufferGeometry {
   const g = mesh.geometry.clone();
   for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -72,11 +125,11 @@ function bakedCopy(mesh, colour = null, shade = null) {
     let shaded = false;
     if (shade) {
       g.computeBoundingBox();
-      shaded = g.boundingBox.max.y - g.boundingBox.min.y >= shade.minHeight;
+      shaded = g.boundingBox!.max.y - g.boundingBox!.min.y >= shade.minHeight;
     }
     const rgb = new Float32Array(pos.count * 3);
     for (let i = 0, v = 0; i < rgb.length; i += 3, v++) {
-      const k = shaded ? shadeAt(pos.getY(v), shade) : 1;
+      const k = shaded && shade ? shadeAt(pos.getY(v), shade) : 1;
       rgb[i] = colour.r * k; rgb[i + 1] = colour.g * k; rgb[i + 2] = colour.b * k;
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
@@ -84,17 +137,22 @@ function bakedCopy(mesh, colour = null, shade = null) {
   return g;
 }
 
-const MAP_SLOTS = ['map', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'normalMap', 'alphaMap', 'aoMap', 'lightMap', 'envMap', 'displacementMap'];
+const MAP_SLOTS = ['map', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'normalMap', 'alphaMap', 'aoMap', 'lightMap', 'envMap', 'displacementMap'] as const;
 
-function quantize(value, step) {
+function quantize(value: number, step: number): number {
   return step > 0 ? Math.round(value / step) * step : value;
 }
 
+function hasAnyMapSlot(m: THREE.Material, slots: readonly string[]): boolean {
+  const rec = m as unknown as Record<string, unknown>;
+  return slots.some((slot) => Boolean(rec[slot]));
+}
+
 // A plain colour-only material (Standard, Lambert, or Basic): the key of everything but its colour (or null: merge by the material itself).
-function colourKey(m) {
-  if (m.userData.animated || m.vertexColors || m.isMeshPhysicalMaterial) return null;
-  if (MAP_SLOTS.some((slot) => m[slot])) return null;
-  if (m.isMeshStandardMaterial) {
+function colourKey(m: THREE.Material): ColourKeyInfo | null {
+  if (m.userData.animated || m.vertexColors || m instanceof THREE.MeshPhysicalMaterial) return null;
+  if (hasAnyMapSlot(m, MAP_SLOTS)) return null;
+  if (m instanceof THREE.MeshStandardMaterial) {
     const step = perf.batching?.materialQuantize ?? 0;
     const r = quantize(m.roughness, step);
     const mt = quantize(m.metalness, step);
@@ -105,13 +163,13 @@ function colourKey(m) {
       shadeable: true,
     };
   }
-  if (m.isMeshBasicMaterial) {
+  if (m instanceof THREE.MeshBasicMaterial) {
     return {
       key: ['basic', m.side, m.opacity, m.toneMapped].join('|'),
       shadeable: false, // unlit diffusers / glowing fixtures stay full brightness
     };
   }
-  if (m.isMeshLambertMaterial) {
+  if (m instanceof THREE.MeshLambertMaterial) {
     return {
       key: ['lambert', m.emissive.getHexString(), m.emissiveIntensity, m.flatShading, m.side, m.opacity].join('|'),
       shadeable: true,
@@ -122,9 +180,9 @@ function colourKey(m) {
 
 // Pack static, opaque CanvasTexture signs/posters per room layer into shared 2048xH atlas sheets (with 2 px
 // extruded borders inside 4 px gutters to prevent mipmap bleed) so batchStatic merges them into 1-2 draw calls.
-const OTHER_MAP_SLOTS = ['roughnessMap', 'metalnessMap', 'bumpMap', 'normalMap', 'alphaMap', 'aoMap', 'lightMap', 'envMap', 'displacementMap'];
+const OTHER_MAP_SLOTS = ['roughnessMap', 'metalnessMap', 'bumpMap', 'normalMap', 'alphaMap', 'aoMap', 'lightMap', 'envMap', 'displacementMap'] as const;
 
-function uvsInUnitSquare(geometry) {
+function uvsInUnitSquare(geometry: THREE.BufferGeometry): boolean {
   const uv = geometry.attributes.uv;
   if (!uv || uv.count === 0) return false;
   for (let i = 0; i < uv.count; i++) {
@@ -134,33 +192,38 @@ function uvsInUnitSquare(geometry) {
   return true;
 }
 
-function atlasCandidateKey(o) {
+function isBatchableMaterial(m: THREE.Material): m is BatchableMaterial {
+  return m instanceof THREE.MeshLambertMaterial || m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshBasicMaterial;
+}
+
+function atlasCandidateKey(o: THREE.Mesh<THREE.BufferGeometry, THREE.Material>): string | null {
   const m = o.material;
-  if (!m || m.transparent || m.alphaTest > 0 || m.vertexColors || m.userData.animated || m.isMeshPhysicalMaterial) return null;
-  if (!(m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshBasicMaterial)) return null;
+  if (!m || m.transparent || m.alphaTest > 0 || m.vertexColors || m.userData.animated || m instanceof THREE.MeshPhysicalMaterial) return null;
+  if (!isBatchableMaterial(m)) return null;
   const tex = m.map;
-  if (!tex || !tex.isCanvasTexture || !tex.flipY) return null;
-  if (m.emissiveMap && m.emissiveMap !== tex) return null;
-  if (OTHER_MAP_SLOTS.some((slot) => m[slot])) return null;
+  if (!(tex instanceof THREE.CanvasTexture) || !tex.flipY) return null;
+  const emissiveMap = 'emissiveMap' in m ? m.emissiveMap : null;
+  if (emissiveMap && emissiveMap !== tex) return null;
+  if (hasAnyMapSlot(m, OTHER_MAP_SLOTS)) return null;
   if (tex.repeat.x !== 1 || tex.repeat.y !== 1 || tex.offset.x !== 0 || tex.offset.y !== 0 || tex.rotation !== 0) return null;
-  const img = tex.image;
+  const img = tex.image as { width?: number; height?: number } | null;
   const maxSrc = perf.batching?.atlasMaxSource ?? 1024;
   const maxArea = perf.batching?.atlasMaxArea ?? (maxSrc * maxSrc);
-  if (!img || !(img.width > 0 && img.height > 0 && img.width <= maxSrc && img.height <= maxSrc && img.width * img.height <= maxArea)) return null;
+  if (!img || !(img.width! > 0 && img.height! > 0 && img.width! <= maxSrc && img.height! <= maxSrc && img.width! * img.height! <= maxArea)) return null;
   if (!uvsInUnitSquare(o.geometry)) return null;
   const step = perf.batching?.materialQuantize ?? 0;
-  const rough = m.isMeshStandardMaterial ? quantize(m.roughness, step) : '';
-  const metal = m.isMeshStandardMaterial ? quantize(m.metalness, step) : '';
-  const emissive = m.emissive ? m.emissive.getHexString() : '';
-  const emInt = m.emissiveIntensity ?? 0;
+  const rough = m instanceof THREE.MeshStandardMaterial ? quantize(m.roughness, step) : '';
+  const metal = m instanceof THREE.MeshStandardMaterial ? quantize(m.metalness, step) : '';
+  const emissive = 'emissive' in m && m.emissive ? m.emissive.getHexString() : '';
+  const emInt = 'emissiveIntensity' in m ? m.emissiveIntensity : 0;
   return [
-    m.type, m.color?.getHexString() ?? '', emissive, emInt, m.emissiveMap === tex ? 1 : 0,
+    m.type, m.color?.getHexString() ?? '', emissive, emInt, emissiveMap === tex ? 1 : 0,
     rough, metal, m.side, m.polygonOffset ? 1 : 0, m.polygonOffsetFactor, m.polygonOffsetUnits,
     tex.colorSpace,
   ].join('|');
 }
 
-function drawPaddedTile(ctx, img, x, y, w, h, border) {
+function drawPaddedTile(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, w: number, h: number, border: number): void {
   ctx.drawImage(img, 0, 0, w, h, x, y, w, h);
   if (border <= 0) return;
   // Extrude 2 px edge pixels outward so bilinear/trilinear mipmaps never sample neighboring atlas tiles.
@@ -175,13 +238,13 @@ function drawPaddedTile(ctx, img, x, y, w, h, border) {
 }
 
 // Simple 2D Guillotine bin packer: packs mixed-height signs/posters tightly with minimal wasted canvas area.
-function packRectsIntoSheets(items, maxSize, pad) {
-  const sheets = [];
+function packRectsIntoSheets(items: AtlasItem[], maxSize: number, pad: number): AtlasSheet[] {
+  const sheets: AtlasSheet[] = [];
   let remaining = items;
   while (remaining.length > 0) {
-    const free = [{ x: 0, y: 0, w: maxSize, h: maxSize }];
-    const placements = [];
-    const deferred = [];
+    const free: { x: number; y: number; w: number; h: number }[] = [{ x: 0, y: 0, w: maxSize, h: maxSize }];
+    const placements: AtlasPlacement[] = [];
+    const deferred: AtlasItem[] = [];
     let usedW = 0, usedH = 0;
 
     for (const item of remaining) {
@@ -226,47 +289,49 @@ function packRectsIntoSheets(items, maxSize, pad) {
   return sheets;
 }
 
-function atlasStaticPrints(root) {
+function atlasStaticPrints(root: THREE.Object3D): void {
   if (typeof document === 'undefined' || !document.createElement) return;
   const maxSize = perf.batching?.atlasMaxSize ?? 2048;
   const pad = perf.batching?.atlasPad ?? 4;
   const border = Math.floor(pad / 2);
 
   // Count total references to every texture across the entire root so we only dispose replaced textures with 0 refs left.
-  const texRefCount = new Map();
-  const matRefCount = new Map();
+  const texRefCount = new Map<THREE.Texture, number>();
+  const matRefCount = new Map<THREE.Material, number>();
   root.traverse((o) => {
-    if (!o.isMesh || !o.material) return;
+    if (!(o instanceof THREE.Mesh) || !o.material) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       matRefCount.set(m, (matRefCount.get(m) ?? 0) + 1);
-      if (m.map) texRefCount.set(m.map, (texRefCount.get(m.map) ?? 0) + 1);
+      if ('map' in m && m.map instanceof THREE.Texture) texRefCount.set(m.map, (texRefCount.get(m.map) ?? 0) + 1);
     }
   });
 
-  const groups = new Map();
+  const groups = new Map<string, { sample: BatchableMaterial; byTex: Map<THREE.CanvasTexture, THREE.Mesh<THREE.BufferGeometry, BatchableMaterial>[]> }>();
   root.traverse((o) => {
     if (!eligible(o, root)) return;
     const key = atlasCandidateKey(o);
     if (!key) return;
+    const mat = o.material as BatchableMaterial;
     let g = groups.get(key);
-    if (!g) { g = { sample: o.material, byTex: new Map() }; groups.set(key, g); }
-    const tex = o.material.map;
+    if (!g) { g = { sample: mat, byTex: new Map() }; groups.set(key, g); }
+    const tex = mat.map as THREE.CanvasTexture;
     let list = g.byTex.get(tex);
     if (!list) { list = []; g.byTex.set(tex, list); }
-    list.push(o);
+    list.push(o as THREE.Mesh<THREE.BufferGeometry, BatchableMaterial>);
   });
 
-  const disposedTex = new Set();
-  const disposedMat = new Set();
+  const disposedTex = new Set<THREE.Texture>();
+  const disposedMat = new Set<THREE.Material>();
 
   for (const { sample, byTex } of groups.values()) {
     if (byTex.size < 2) continue;
     // Sort by room layer first (so every room's signs pack onto the same sheet for minimal draw calls),
     // then by area descending (so each room's signs fill the sheet tightly with minimal wasted VRAM).
-    const items = [...byTex.entries()].map(([tex, meshes]) => ({
-      tex, img: tex.image, w: tex.image.width, h: tex.image.height, meshes, layer: meshes[0].layers.mask,
-    })).sort((a, b) => (a.layer - b.layer) || (b.w * b.h - a.w * a.h) || (b.h - a.h));
+    const items: AtlasItem[] = [...byTex.entries()].map(([tex, meshes]) => {
+      const img = tex.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+      return { tex, img, w: img.width, h: img.height, meshes, layer: meshes[0].layers.mask };
+    }).sort((a, b) => (a.layer - b.layer) || (b.w * b.h - a.w * a.h) || (b.h - a.h));
 
     const sheets = packRectsIntoSheets(items, maxSize, pad);
 
@@ -282,19 +347,20 @@ function atlasStaticPrints(root) {
       const canvas = document.createElement('canvas');
       canvas.width = sheetW;
       canvas.height = sheetH;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d')!;
       for (const p of s.placements) {
         drawPaddedTile(ctx, p.item.img, p.x + border, p.y + border, p.item.w, p.item.h, border);
       }
       const atlasTex = new THREE.CanvasTexture(canvas);
-      atlasTex.colorSpace = sample.map.colorSpace;
-      atlasTex.anisotropy = Math.max(4, sample.map.anisotropy ?? 1);
+      const sampleMap = sample.map!;
+      atlasTex.colorSpace = sampleMap.colorSpace;
+      atlasTex.anisotropy = Math.max(4, sampleMap.anisotropy ?? 1);
       atlasTex.needsUpdate = true;
 
       const atlasMat = sample.clone();
       atlasMat.map = atlasTex;
-      if (sample.emissiveMap === sample.map) atlasMat.emissiveMap = atlasTex;
-      if (atlasMat.isMeshStandardMaterial) {
+      if ('emissiveMap' in sample && 'emissiveMap' in atlasMat && sample.emissiveMap === sample.map) atlasMat.emissiveMap = atlasTex;
+      if (atlasMat instanceof THREE.MeshStandardMaterial) {
         const step = perf.batching?.materialQuantize ?? 0;
         atlasMat.roughness = quantize(atlasMat.roughness, step);
         atlasMat.metalness = quantize(atlasMat.metalness, step);
@@ -313,7 +379,7 @@ function atlasStaticPrints(root) {
         const dv = v1 - v0;
         for (const mesh of item.meshes) {
           const oldMat = mesh.material;
-          const oldTex = oldMat.map;
+          const oldTex = oldMat.map!;
           // Clone geometry before remapping UVs so any shared geometry elsewhere stays untouched.
           const g = mesh.geometry.clone();
           const uv = g.attributes.uv;
@@ -338,15 +404,11 @@ function atlasStaticPrints(root) {
   }
 }
 
-/**
- * @param {unknown} root
- * @param {{ cellSize?: number; upperY?: number; shade?: { strength: number; fade: number; minHeight?: number; floors: readonly number[] } | null }} [options]
- */
-export function batchStatic(root, { cellSize = 12, upperY = 6, shade = null } = {}) {
+export function batchStatic(root: THREE.Object3D, { cellSize = 12, upperY = 6, shade = null }: BatchStaticOptions = {}): BatchStaticResult {
   atlasStaticPrints(root);
   root.updateWorldMatrix(true, true);
   const inverseRoot = root.matrixWorld.clone().invert();
-  const groups = new Map(); // key -> { material, look, meshes: [] }
+  const groups = new Map<string, { material: THREE.Material; look: ColourKeyInfo | null; meshes: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] }>();
   root.traverse((o) => {
     if (!eligible(o, root)) return;
     bounds.setFromObject(o).getCenter(center);
@@ -355,37 +417,42 @@ export function batchStatic(root, { cellSize = 12, upperY = 6, shade = null } = 
     // Print atlases are flat 2-triangle quads already scoped by room layer: merge over 2x cell size for fewer draw calls.
     const cs = o.material.name === 'static_print_atlas' ? cellSize * 2 : cellSize;
     const key = `${look?.key ?? o.material.uuid}|${Math.floor(center.x / cs)}|${Math.floor(center.z / cs)}|${center.y > upperY ? 1 : 0}|${o.layers.mask}`;
-    if (!groups.has(key)) groups.set(key, { material: o.material, look, meshes: [] });
-    groups.get(key).meshes.push(o);
+    let entry = groups.get(key);
+    if (!entry) { entry = { material: o.material, look, meshes: [] }; groups.set(key, entry); }
+    entry.meshes.push(o);
   });
 
   // Materials used by one mesh only (across all chunks) have nothing to merge with.
-  const uses = new Map();
+  const uses = new Map<string | THREE.Material, number>();
   for (const { material, look, meshes } of groups.values()) {
     const id = look?.key ?? material;
     uses.set(id, (uses.get(id) ?? 0) + meshes.length);
   }
-  const shared = new Map(); // look.key -> the one vertex-coloured material standing in for every colour of it
+  const shared = new Map<string, THREE.Material>(); // look.key -> the one vertex-coloured material standing in for every colour of it
 
   let merged = 0;
   let batches = 0;
   for (const { material, look, meshes } of groups.values()) {
-    if (meshes.length < 2 || uses.get(look?.key ?? material) < 2) continue;
+    if (meshes.length < 2 || (uses.get(look?.key ?? material) ?? 0) < 2) continue;
     let batchMaterial = material;
     if (look) {
-      if (!shared.has(look.key)) {
-        const m = material.clone();
+      let cachedMat = shared.get(look.key);
+      if (!cachedMat) {
+        const m = material.clone() as BatchableMaterial;
         m.color.set(0xffffff);
         m.vertexColors = true;
-        if (look.roughness !== undefined) m.roughness = look.roughness;
-        if (look.metalness !== undefined) m.metalness = look.metalness;
+        if (m instanceof THREE.MeshStandardMaterial) {
+          if (look.roughness !== undefined) m.roughness = look.roughness;
+          if (look.metalness !== undefined) m.metalness = look.metalness;
+        }
         m.name = 'static_vertexColour';
         shared.set(look.key, m);
+        cachedMat = m;
       }
-      batchMaterial = shared.get(look.key);
+      batchMaterial = cachedMat;
     }
     const applyShade = look?.shadeable ? shade : null;
-    const geometry = mergeGeometries(meshes.map((m) => bakedCopy(m, look ? m.material.color : null, applyShade)), false);
+    const geometry = mergeGeometries(meshes.map((m) => bakedCopy(m, look ? (m.material as BatchableMaterial).color : null, applyShade)), false);
     if (!geometry) continue;
     geometry.applyMatrix4(inverseRoot); // (back into the root's own space)
     geometry.computeBoundingBox();
@@ -421,10 +488,10 @@ export function batchStatic(root, { cellSize = 12, upperY = 6, shade = null } = 
 //   movedWhileFrozen(root)  -> [objects frozen by freezeStatic whose position / rotation / scale no longer match their matrix]
 // -----------------------------------------------------------------------------
 
-const frozenObjects = new WeakSet();
+const frozenObjects = new WeakSet<THREE.Object3D>();
 const composed = new THREE.Matrix4();
 
-function updatePrunedMatrixWorld(force) {
+function updatePrunedMatrixWorld(this: THREE.Object3D, force?: boolean): void {
   if (force || this.matrixWorldNeedsUpdate) {
     THREE.Object3D.prototype.updateMatrixWorld.call(this, force);
     return;
@@ -436,11 +503,11 @@ function updatePrunedMatrixWorld(force) {
   }
 }
 
-export function freezeStatic(root) {
+export function freezeStatic(root: THREE.Object3D): FreezeStaticResult {
   root.updateMatrixWorld(true);
   let frozen = 0;
   let live = 0;
-  (function visit(object, moving) {
+  (function visit(object: THREE.Object3D, moving: boolean): boolean {
     moving ||= !!object.userData.dynamic || object.userData.kind === 'shutter';
     if (moving) live++;
     else if (object.matrixAutoUpdate) {
@@ -464,8 +531,8 @@ export function freezeStatic(root) {
   return { frozen, live };
 }
 
-export function movedWhileFrozen(root) {
-  const moved = [];
+export function movedWhileFrozen(root: THREE.Object3D): THREE.Object3D[] {
+  const moved: THREE.Object3D[] = [];
   root.traverse((object) => {
     if (!frozenObjects.has(object) || object.matrixAutoUpdate) return;
     composed.compose(object.position, object.quaternion, object.scale);

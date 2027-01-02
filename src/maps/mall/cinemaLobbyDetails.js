@@ -1,7 +1,7 @@
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
 import { cinemaDecorKit } from './cinemaDecorKit.js';
-import { seededRandom } from '../../world/textures.js';
-import { drawType } from '../../world/typeKit.js';
+import { seededRandom } from '../../world/textures.ts';
+import { drawType } from '../../world/typeKit.ts';
 
 export function buildCinemaLobbyDetails({ kit, layout: c, floorY: Y }) {
   const C = d.palette, { box, cyl, placard, panel, canvas } = cinemaDecorKit(kit, C, Y);

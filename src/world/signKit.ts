@@ -6,7 +6,7 @@
 // =============================================================================
 
 /** A tiny seeded random generator (mulberry32). `seed` may be any string or number. */
-export function rng(seed = 1) {
+export function rng(seed: string | number = 1): () => number {
   let s = 0;
   for (const ch of String(seed)) s = (Math.imul(s, 31) + ch.charCodeAt(0)) | 0;
   s = (s ^ 0x9e3779b9) >>> 0;
@@ -19,7 +19,7 @@ export function rng(seed = 1) {
 }
 
 /** Fill the whole page with a vertical (or diagonal, `angle` in turns of the page height) colour ramp. */
-export function ramp(ctx, w, h, stops, { diagonal = false } = {}) {
+export function ramp(ctx: CanvasRenderingContext2D, w: number, h: number, stops: string[], { diagonal = false }: { diagonal?: boolean } = {}): void {
   const g = diagonal ? ctx.createLinearGradient(0, 0, w, h) : ctx.createLinearGradient(0, 0, 0, h);
   stops.forEach((c, i) => g.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), c));
   ctx.fillStyle = g;
@@ -27,7 +27,13 @@ export function ramp(ctx, w, h, stops, { diagonal = false } = {}) {
 }
 
 /** A raised or sunk frame: light on the top-left edges, dark on the bottom-right (swap `sunk`). */
-export function bevel(ctx, w, h, inset = 6, { width = 5, light = 'rgba(255,255,255,0.5)', dark = 'rgba(0,0,0,0.5)', sunk = false } = {}) {
+export function bevel(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  inset = 6,
+  { width = 5, light = 'rgba(255,255,255,0.5)', dark = 'rgba(0,0,0,0.5)', sunk = false }: { width?: number; light?: string; dark?: string; sunk?: boolean } = {},
+): void {
   const [a, b] = sunk ? [dark, light] : [light, dark];
   const x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
   ctx.lineWidth = width;
@@ -39,7 +45,13 @@ export function bevel(ctx, w, h, inset = 6, { width = 5, light = 'rgba(255,255,2
 }
 
 /** A domed rivet / bolt head: a dark seat, a lit dome and a small glint. */
-export function rivet(ctx, x, y, r = 7, { base = '#8a93a0', seat = 'rgba(0,0,0,0.45)', slot = false } = {}) {
+export function rivet(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r = 7,
+  { base = '#8a93a0', seat = 'rgba(0,0,0,0.45)', slot = false }: { base?: string; seat?: string; slot?: boolean } = {},
+): void {
   ctx.fillStyle = seat;
   ctx.beginPath(); ctx.arc(x + r * 0.15, y + r * 0.25, r * 1.05, 0, Math.PI * 2); ctx.fill();
   const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
@@ -56,7 +68,14 @@ export function rivet(ctx, x, y, r = 7, { base = '#8a93a0', seat = 'rgba(0,0,0,0
 }
 
 /** A row of lit bulbs (marquee style): a halo, a hot bulb and a glint. Alternate colours with `alt`. */
-export function bulbs(ctx, x0, x1, y, step, { color = '#ffd166', alt = null, r = 5, halo = 0.45 } = {}) {
+export function bulbs(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  y: number,
+  step: number,
+  { color = '#ffd166', alt = null, r = 5, halo = 0.45 }: { color?: string; alt?: string | null; r?: number; halo?: number } = {},
+): void {
   const count = Math.max(1, Math.round((x1 - x0) / step));
   const pitch = count > 1 ? (x1 - x0) / count : 0;
   for (let i = 0; i <= count; i++) {
@@ -77,7 +96,14 @@ export function bulbs(ctx, x0, x1, y, step, { color = '#ffd166', alt = null, r =
 }
 
 /** Diagonal stripes (caution tape, awnings) inside the rectangle. `gap` is the stripe width; `lean` slants them. */
-export function stripes(ctx, x, y, w, h, { a = '#ffd23f', b = '#17181b', gap = 14, lean = 1 } = {}) {
+export function stripes(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  { a = '#ffd23f', b = '#17181b', gap = 14, lean = 1 }: { a?: string; b?: string; gap?: number; lean?: number } = {},
+): void {
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   ctx.fillStyle = a;
@@ -95,7 +121,14 @@ export function stripes(ctx, x, y, w, h, { a = '#ffd23f', b = '#17181b', gap = 1
 }
 
 /** Vertical stripes (awnings). Each stripe may end in a round scallop when `scallop` is set. */
-export function awning(ctx, x, y, w, h, { a = '#d62839', b = '#fff3da', stripe = 40, scallop = true } = {}) {
+export function awning(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  { a = '#d62839', b = '#fff3da', stripe = 40, scallop = true }: { a?: string; b?: string; stripe?: number; scallop?: boolean } = {},
+): void {
   ctx.save();
   const n = Math.ceil(w / stripe);
   for (let i = 0; i < n; i++) {
@@ -110,7 +143,14 @@ export function awning(ctx, x, y, w, h, { a = '#d62839', b = '#fff3da', stripe =
 }
 
 /** A checkerboard strip (diner trim). */
-export function checker(ctx, x, y, w, h, { a = '#f4f0e6', b = '#14141a', size = 14 } = {}) {
+export function checker(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  { a = '#f4f0e6', b = '#14141a', size = 14 }: { a?: string; b?: string; size?: number } = {},
+): void {
   const cols = Math.ceil(w / size), rows = Math.max(1, Math.round(h / size));
   const cell = h / rows;
   ctx.save();
@@ -125,7 +165,7 @@ export function checker(ctx, x, y, w, h, { a = '#f4f0e6', b = '#14141a', size = 
 }
 
 /** Small ornaments: 'diamond', 'star' (n-point), 'sparkle' (4-point curved), 'dot'. */
-export function ornament(ctx, kind, x, y, r, fill = '#ffd166') {
+export function ornament(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, r: number, fill = '#ffd166'): void {
   ctx.fillStyle = fill;
   ctx.beginPath();
   if (kind === 'diamond') {
@@ -149,7 +189,7 @@ export function ornament(ctx, kind, x, y, r, fill = '#ffd166') {
 }
 
 /** A burst (price-starburst): `spikes` points between radius `inner` and `outer`. */
-export function burst(ctx, x, y, outer, inner, spikes, fill, rotate = 0) {
+export function burst(ctx: CanvasRenderingContext2D, x: number, y: number, outer: number, inner: number, spikes: number, fill: string, rotate = 0): void {
   ctx.fillStyle = fill;
   ctx.beginPath();
   for (let i = 0; i < spikes * 2; i++) {
@@ -162,14 +202,14 @@ export function burst(ctx, x, y, outer, inner, spikes, fill, rotate = 0) {
 }
 
 /** Rounded-rect path helper that works where ctx.roundRect is missing. */
-export function roundedRect(ctx, x, y, w, h, r) {
+export function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
   else ctx.rect(x, y, w, h);
 }
 
 /** Shaped plaque paths: 'oval', 'pill', 'ribbon' (swallowtail banner), 'notched' (clipped architectural corners). */
-export function plaquePath(ctx, shape, x, y, w, h) {
+export function plaquePath(ctx: CanvasRenderingContext2D, shape: string, x: number, y: number, w: number, h: number): void {
   ctx.beginPath();
   if (shape === 'oval') {
     ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
@@ -202,7 +242,7 @@ export function plaquePath(ctx, shape, x, y, w, h) {
 }
 
 /** Crisp geometric shop emblems: 'hanger', 'perfume', 'suitcase', 'camera', 'cassette', 'tv', 'shoe', 'sunburst', 'gem'. */
-export function emblem(ctx, kind, x, y, r, color = '#ffd166') {
+export function emblem(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, r: number, color = '#ffd166'): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = color;
@@ -302,7 +342,14 @@ export function emblem(ctx, kind, x, y, r, color = '#ffd166') {
 // ---- finishing passes: the last layers of a sign, under or over the lettering -------------------------------------
 
 /** Brushed metal: faint horizontal hairlines across the rectangle. */
-export function brushed(ctx, x, y, w, h, { seed = 1, alpha = 0.08, light = '#ffffff', dark = '#000000' } = {}) {
+export function brushed(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  { seed = 1, alpha = 0.08, light = '#ffffff', dark = '#000000' }: { seed?: string | number; alpha?: number; light?: string; dark?: string } = {},
+): void {
   const r = rng(seed);
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -315,7 +362,12 @@ export function brushed(ctx, x, y, w, h, { seed = 1, alpha = 0.08, light = '#fff
 }
 
 /** Speckled grain (paint, paper, cast metal): `amount` ~ 0.2 light .. 1 heavy. */
-export function grain(ctx, w, h, { seed = 1, amount = 0.4, dark = 'rgba(0,0,0,0.5)', light = 'rgba(255,255,255,0.5)' } = {}) {
+export function grain(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  { seed = 1, amount = 0.4, dark = 'rgba(0,0,0,0.5)', light = 'rgba(255,255,255,0.5)' }: { seed?: string | number; amount?: number; dark?: string; light?: string } = {},
+): void {
   const r = rng(seed);
   const n = Math.round(w * h * 0.0014 * amount);
   for (let i = 0; i < n; i++) {
@@ -327,7 +379,12 @@ export function grain(ctx, w, h, { seed = 1, amount = 0.4, dark = 'rgba(0,0,0,0.
 }
 
 /** Scuffs and scratches: short bright/dark strokes, heavier near the bottom edge and the corners. */
-export function scuffs(ctx, w, h, { seed = 1, count = 18, light = '#ffffff', dark = '#000000', alpha = 0.22 } = {}) {
+export function scuffs(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  { seed = 1, count = 18, light = '#ffffff', dark = '#000000', alpha = 0.22 }: { seed?: string | number; count?: number; light?: string; dark?: string; alpha?: number } = {},
+): void {
   const r = rng(seed);
   ctx.lineCap = 'round';
   for (let i = 0; i < count; i++) {
@@ -344,7 +401,7 @@ export function scuffs(ctx, w, h, { seed = 1, count = 18, light = '#ffffff', dar
 }
 
 /** Darkened edges (aged, hand-lit signs). */
-export function vignette(ctx, w, h, strength = 0.3) {
+export function vignette(ctx: CanvasRenderingContext2D, w: number, h: number, strength = 0.3): void {
   const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.62);
   g.addColorStop(0, 'rgba(0,0,0,0)');
   g.addColorStop(1, `rgba(0,0,0,${strength})`);
@@ -353,7 +410,7 @@ export function vignette(ctx, w, h, strength = 0.3) {
 }
 
 /** Glass / acrylic glare: a soft diagonal light band across the sign. */
-export function glare(ctx, w, h, strength = 0.12) {
+export function glare(ctx: CanvasRenderingContext2D, w: number, h: number, strength = 0.12): void {
   const g = ctx.createLinearGradient(0, 0, w * 0.5, h * 2.2);
   g.addColorStop(0, 'rgba(255,255,255,0)');
   g.addColorStop(0.38, 'rgba(255,255,255,0)');
@@ -365,7 +422,7 @@ export function glare(ctx, w, h, strength = 0.12) {
 }
 
 /** A soft top-light / bottom-shade across a flat ground, so the sign reads as a lit panel, not a flat fill. */
-export function lightbox(ctx, w, h, { top = 0.14, bottom = 0.24 } = {}) {
+export function lightbox(ctx: CanvasRenderingContext2D, w: number, h: number, { top = 0.14, bottom = 0.24 }: { top?: number; bottom?: number } = {}): void {
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, `rgba(255,255,255,${top})`);
   g.addColorStop(0.5, 'rgba(255,255,255,0)');

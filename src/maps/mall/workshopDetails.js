@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { workshopStuffings, workshopNames } from '../../config/workshop.ts';
-import { seededRandom } from '../../world/textures.js';
+import { seededRandom } from '../../world/textures.ts';
 
 export function buildWorkshopDetails({ kit, looks, layout, floorY }) {
   const shop = layout.workshop, d = shop.details, c = d.colors, H = shop.hall, I = H.island, T = layout.wallThickness;

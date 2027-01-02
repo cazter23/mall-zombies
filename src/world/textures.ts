@@ -4,12 +4,37 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { shutters } from '../config/shutters.ts';
-import { paintTenantSign } from './tenantSigns.js';
-import { drawType } from './typeKit.js';
-import { signStyles, TRANSPARENT_SIGN_STYLES } from './signStyles.js';
+import { shutters, type ShutterFinishConfig } from '../config/shutters.ts';
+import { paintTenantSign } from './tenantSigns.ts';
+import { drawType } from './typeKit.ts';
+import { signStyles, TRANSPARENT_SIGN_STYLES } from './signStyles.ts';
 
-function finish(canvas, { repeat = false } = {}) {
+export interface TileTextureOptions {
+  base?: string;
+  grout?: string;
+  variation?: number;
+  seed?: number;
+}
+
+export interface SignTextureOptions {
+  background?: string;
+  color?: string;
+  aspect?: number;
+  tenant?: boolean;
+  style?: string;
+  subtext?: string;
+  font?: string;
+  accentColor?: string;
+  pixelsWide?: number;
+}
+
+export interface ShutterTextureOptions {
+  width?: number;
+  height?: number;
+  finish?: ShutterFinishConfig;
+}
+
+function finish(canvas: HTMLCanvasElement, { repeat = false }: { repeat?: boolean } = {}): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -21,7 +46,7 @@ function finish(canvas, { repeat = false } = {}) {
 }
 
 // Tiny deterministic random so tiles (and prop layouts) look the same every time. `seed` >= 1.
-export function seededRandom(seed) {
+export function seededRandom(seed: number): () => number {
   let s = seed;
   return () => {
     s = (s * 16807) % 2147483647;
@@ -35,19 +60,20 @@ export function seededRandom(seed) {
  */
 // Built once per look and handed out as clones: a clone shares its image (and its one GPU upload) and has its own repeat.
 // (99 floors used to paint 99 canvases, most of them the same.)
-const tileCache = new Map();
-export function makeTileTexture({ base = '#efe5d3', grout = '#c9bba4', variation = 10, seed = 7 } = {}) {
+const tileCache = new Map<string, THREE.CanvasTexture>();
+export function makeTileTexture({ base = '#efe5d3', grout = '#c9bba4', variation = 10, seed = 7 }: TileTextureOptions = {}): THREE.CanvasTexture {
   const key = `${base}|${grout}|${variation}|${seed}`;
-  if (!tileCache.has(key)) tileCache.set(key, buildTileTexture({ base, grout, variation, seed }));
-  return tileCache.get(key).clone();
+  let cached = tileCache.get(key);
+  if (!cached) { cached = buildTileTexture({ base, grout, variation, seed }); tileCache.set(key, cached); }
+  return cached.clone();
 }
 
-function buildTileTexture({ base, grout, variation, seed }) {
+function buildTileTexture({ base, grout, variation, seed }: Required<TileTextureOptions>): THREE.CanvasTexture {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const rand = seededRandom(seed);
 
   const tile = size / 2;
@@ -110,7 +136,7 @@ function buildTileTexture({ base, grout, variation, seed }) {
   return finish(canvas, { repeat: true });
 }
 
-export function detectSignStyle(text, background = '') {
+export function detectSignStyle(text: string, _background = ''): string {
   const upper = String(text).toUpperCase();
   if (upper.includes('BYTE ME') || upper.includes('LOADING') || upper.includes('NO SIGNAL')) return 'tech';
   if (upper.includes('GOOD SPORTS')) return 'varsity';
@@ -138,14 +164,17 @@ export function detectSignStyle(text, background = '') {
  * `pixelsWide` across (default 1024) and the page is scaled onto it: a small sign gets a small canvas and looks the
  * same (world/mapKit.js sign sizes it by the sign's width in metres; a fixed 1024 cost ~770 MB across the mall).
  */
-export function makeSignTexture(text, { background, color, aspect = 6, tenant = false, style, subtext, font, accentColor, pixelsWide = 1024 } = {}) {
+export function makeSignTexture(
+  text: string,
+  { background, color, aspect = 6, tenant = false, style, subtext, font, accentColor, pixelsWide = 1024 }: SignTextureOptions = {},
+): THREE.CanvasTexture {
   const width = 1024;
   const height = Math.round(width / aspect);
   const scale = Math.min(1, Math.max(64, Math.round(pixelsWide)) / width);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * scale);
   canvas.height = Math.max(1, Math.round(height * scale));
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   if (scale < 1) ctx.scale(scale, scale);
 
   const transparentDecal = !tenant && background === 'transparent' && (!style || style === 'standard');
@@ -161,11 +190,11 @@ export function makeSignTexture(text, { background, color, aspect = 6, tenant = 
 }
 
 /** Painted shutter curtain. Aspect and slat pitch follow metres; tracks/housing are real stationary geometry. */
-export function makeShutterTexture(message = 'CLOSED', { width = 3, height = 3, finish: look = shutters.finishes.public } = {}) {
+export function makeShutterTexture(message = 'CLOSED', { width = 3, height = 3, finish: look = shutters.finishes.public }: ShutterTextureOptions = {}): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(128, Math.round(width * shutters.pixelsPerMetre));
   canvas.height = Math.max(128, Math.round(height * shutters.pixelsPerMetre));
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const w = canvas.width, h = canvas.height, random = seededRandom(look.seed);
   ctx.fillStyle = look.base; ctx.fillRect(0, 0, w, h);
   // Faded company livery: paint on the curtain, not a floating sign that stays behind when it rolls up.
@@ -176,7 +205,7 @@ export function makeShutterTexture(message = 'CLOSED', { width = 3, height = 3, 
   for (let i = 0; i < 3; i++) ctx.fillRect(w / 2 - radius + i * radius * .15, sunY + 4 + i * radius * .19,
     radius * 2 - i * radius * .3, radius * .11);
   ctx.globalAlpha = 1;
-  function words(text, y, size, color = look.ink, role = 'stencil') {
+  function words(text: string, y: number, size: number, color = look.ink, role = 'stencil') {
     drawType(ctx, text, w / 2, y, { role, size, maxWidth: w * .88, fill: color });
   }
   words('SUNSET GALLERIA', h * .52, Math.round(h * .035));
@@ -208,12 +237,12 @@ export function makeShutterTexture(message = 'CLOSED', { width = 3, height = 3, 
  * Stylized muzzle-flash front burst: soft radial halo, tapered gradient-faded
  * flame tongues, scattered spark flecks, and a hot white center (tint via material).
  */
-export function makeFlashTexture({ rays = 7, seed = 3 } = {}) {
+export function makeFlashTexture({ rays = 7, seed = 3 }: { rays?: number; seed?: number } = {}): THREE.CanvasTexture {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const rand = seededRandom(seed);
   const c = size / 2;
 
@@ -226,7 +255,7 @@ export function makeFlashTexture({ rays = 7, seed = 3 } = {}) {
   ctx.fillRect(0, 0, size, size);
 
   // Tapered flame spikes with lengthwise gradient fade so tips feather smoothly.
-  const drawSpike = (angle, length, baseHalf, midHalf, peakAlpha) => {
+  const drawSpike = (angle: number, length: number, baseHalf: number, midHalf: number, peakAlpha: number) => {
     const tipX = c + Math.cos(angle) * length;
     const tipY = c + Math.sin(angle) * length;
     const grad = ctx.createLinearGradient(c, c, tipX, tipY);
@@ -297,17 +326,17 @@ export function makeFlashTexture({ rays = 7, seed = 3 } = {}) {
  * Side-profile axial barrel jet for crossed 3D muzzle-flash planes.
  * u = 0 (left) sits at the barrel mouth; u = 1 (right) shoots forward along -Z.
  */
-export function makeFlashJetTexture({ seed = 5 } = {}) {
+export function makeFlashJetTexture({ seed = 5 }: { seed?: number } = {}): THREE.CanvasTexture {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const rand = seededRandom(seed);
   const midY = size / 2;
 
   // Main forward flame plume: flares right out of the barrel crown, tapers to a wispy tip.
-  const drawPlume = (yOffset, lengthFrac, halfWidthFrac, peakAlpha) => {
+  const drawPlume = (yOffset: number, lengthFrac: number, halfWidthFrac: number, peakAlpha: number) => {
     const startX = size * 0.02;
     const endX = size * lengthFrac;
     const hw = size * halfWidthFrac;
@@ -374,12 +403,12 @@ export function makeFlashJetTexture({ seed = 5 } = {}) {
 /**
  * Smooth additive hot-core glow for the muzzle center (no repeated outer spikes).
  */
-export function makeFlashCoreTexture() {
+export function makeFlashCoreTexture(): THREE.CanvasTexture {
   const size = 64;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const c = size / 2;
 
   const glow = ctx.createRadialGradient(c, c, 0, c, c, c);
@@ -412,14 +441,14 @@ export function makeFlashCoreTexture() {
 
 // Connected washes of colour with a tapered spray on one side. Work in a 256-unit
 // square and supersample so the small islands hold up at grazing angles.
-export function makePoolTexture({ seed = 1 } = {}) {
+export function makePoolTexture({ seed = 1 }: { seed?: number } = {}): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   const rand = seededRandom(seed);
   ctx.scale(2, 2);
   ctx.translate(128, 128);
-  const drop = (x, y, rx, ry, angle, ink) => {
+  const drop = (x: number, y: number, rx: number, ry: number, angle: number, ink: string) => {
     ctx.fillStyle = ink;
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
@@ -428,12 +457,12 @@ export function makePoolTexture({ seed = 1 } = {}) {
   const edge = '#620d23';
   // Join asymmetric overlapping contours with a soft minimum. A single outline
   // keeps the junctions smooth, including where a narrow run leaves the centre.
-  const lobes = [[0, 0, 60, 44], [-34, -17, 40, 28], [40, 8, 39, 29]];
+  const lobes: [number, number, number, number][] = [[0, 0, 60, 44], [-34, -17, 40, 28], [40, 8, 39, 29]];
   for (let i = 0; i < 7; i++) {
     const a = rand() * Math.PI * 2;
     lobes.push([Math.cos(a) * 57, Math.sin(a) * 41, 11 + rand() * 26, 8 + rand() * 20]);
   }
-  function distance(x, y) {
+  function distance(x: number, y: number): number {
     let d = Infinity;
     for (const [cx, cy, w, h] of lobes) {
       const next = (Math.hypot((x - cx) / w, (y - cy) / h) - 1) * Math.min(w, h);
@@ -442,7 +471,7 @@ export function makePoolTexture({ seed = 1 } = {}) {
     }
     return d;
   }
-  const rim = [];
+  const rim: [number, number, number][] = [];
   for (let i = 0; i < 240; i++) {
     const a = i * Math.PI / 120;
     const x = Math.cos(a), y = Math.sin(a);
@@ -454,7 +483,8 @@ export function makePoolTexture({ seed = 1 } = {}) {
     }
     rim.push([x, y, lo + .8 * Math.sin(23 * a) + .6 * Math.sin(37 * a)]);
   }
-  for (const [inset, ink] of [[0, edge], [1.6, '#99142c'], [5, '#830f27'], [13, '#730e24']]) {
+  const rings: [number, string][] = [[0, edge], [1.6, '#99142c'], [5, '#830f27'], [13, '#730e24']];
+  for (const [inset, ink] of rings) {
     ctx.beginPath();
     for (const [x, y, r] of rim) {
       const radius = r - inset * (1 + .45 * x);

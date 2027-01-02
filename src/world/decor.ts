@@ -9,13 +9,82 @@
 // Decoration only: nothing here ever adds a collider.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { seededRandom } from './textures.js';
+import { seededRandom } from './textures.ts';
 import { decor } from '../config/decor.ts';
+
+type Vec3Tuple = [number, number, number];
+type Vec2Tuple = [number, number];
+
+interface TransformOpts {
+  at?: Vec3Tuple;
+  rot?: Vec3Tuple;
+  scale?: number | Vec3Tuple;
+}
+
+interface AddOpts extends TransformOpts {
+  jitter?: number;
+  pre?: THREE.Matrix4;
+  stripeLimit?: number;
+}
+
+interface BoxOpts extends AddOpts {
+  segments?: Vec3Tuple;
+}
+
+interface CylOpts extends AddOpts {
+  heightSegments?: number;
+  open?: boolean;
+}
+
+interface BlobOpts extends AddOpts {
+  detail?: number;
+}
+
+export interface DecorPart {
+  material: string;
+  geometry: THREE.BufferGeometry;
+}
+
+export interface DecorModel {
+  kind: string;
+  variant: number;
+  parts: DecorPart[];
+  radius: number;
+  height: number;
+  triangles: number;
+}
+
+export interface DecorKit {
+  kinds: readonly string[];
+  materials: Record<string, THREE.MeshStandardMaterial>;
+  model(kind: string, variant?: number): DecorModel;
+  variantsOf(kind: string): number;
+  dispose(): void;
+}
+
+interface DecorBuilder {
+  rand: () => number;
+  mark(): number;
+  within(opts: TransformOpts, fn: () => void): void;
+  settle(mark?: number): void;
+  box(material: string, size: Vec3Tuple, color: number | number[], opts?: BoxOpts): THREE.BufferGeometry;
+  cyl(material: string, top: number, bottom: number, height: number, segments: number, color: number | number[], opts?: CylOpts): THREE.BufferGeometry;
+  blob(material: string, radius: number, color: number | number[], opts?: BlobOpts): THREE.BufferGeometry;
+  pebble(material: string, radius: number, color: number | number[], opts?: AddOpts): THREE.BufferGeometry;
+  blotch(material: string, radius: number, segments: number, wobble: number, color: number | number[], opts?: AddOpts): THREE.BufferGeometry;
+  shard(material: string, corners: Vec2Tuple[], thickness: number, color: number | number[], opts?: AddOpts): THREE.BufferGeometry;
+  finish(): { parts: DecorPart[]; radius: number; height: number; triangles: number };
+}
+
+interface DecorModelDef {
+  variants: number;
+  build(b: DecorBuilder, variant: number): void;
+}
 
 const P = decor.palette;
 const TAU = Math.PI * 2;
 const HALF_PI = Math.PI / 2;
-const pick = (rand, list) => list[Math.floor(rand() * list.length) % list.length];
+const pick = <T>(rand: () => number, list: readonly T[]): T => list[Math.floor(rand() * list.length) % list.length];
 
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _quat = new THREE.Quaternion();
@@ -24,7 +93,7 @@ const _scale = new THREE.Vector3();
 const _color = new THREE.Color();
 
 // at / rot (radians; yaw is applied last, so rot[0] tilts the part about its own X) / scale (number or [x, y, z]).
-function transformOf({ at = [0, 0, 0], rot = [0, 0, 0], scale = 1 } = {}) {
+function transformOf({ at = [0, 0, 0], rot = [0, 0, 0], scale = 1 }: TransformOpts = {}): THREE.Matrix4 {
   _euler.set(rot[0], rot[1], rot[2], 'YXZ');
   _quat.setFromEuler(_euler);
   if (typeof scale === 'number') _scale.setScalar(scale); else _scale.set(scale[0], scale[1], scale[2]);
@@ -32,24 +101,27 @@ function transformOf({ at = [0, 0, 0], rot = [0, 0, 0], scale = 1 } = {}) {
 }
 
 // Moves every vertex that shares a position by the same random offset (no cracks between faces).
-function jitterShared(geometry, amount, rand) {
+function jitterShared(geometry: THREE.BufferGeometry, amount: number, rand: () => number): void {
   const position = geometry.attributes.position;
-  const offsets = new Map();
+  const offsets = new Map<string, Vec3Tuple>();
   for (let i = 0; i < position.count; i++) {
     const key = `${Math.round(position.getX(i) * 1e4)},${Math.round(position.getY(i) * 1e4)},${Math.round(position.getZ(i) * 1e4)}`;
     let offset = offsets.get(key);
-    if (!offset) offsets.set(key, offset = [(rand() - 0.5) * 2 * amount, (rand() - 0.5) * 2 * amount, (rand() - 0.5) * 2 * amount]);
+    if (!offset) {
+      offset = [(rand() - 0.5) * 2 * amount, (rand() - 0.5) * 2 * amount, (rand() - 0.5) * 2 * amount];
+      offsets.set(key, offset);
+    }
     position.setXYZ(i, position.getX(i) + offset[0], position.getY(i) + offset[1], position.getZ(i) + offset[2]);
   }
 }
 
 // Accumulates parts for one model. `within(opts, fn)` nests a local transform; `settle(mark)` drops everything
 // added since `mark` onto the floor (for things built upright, then tipped over).
-function createBuilder(rand) {
-  const parts = [];
-  const stack = [new THREE.Matrix4()];
+function createBuilder(rand: () => number): DecorBuilder {
+  const parts: DecorPart[] = [];
+  const stack: THREE.Matrix4[] = [new THREE.Matrix4()];
 
-  function add(material, geometry, color, opts = {}) {
+  function add(material: string, geometry: THREE.BufferGeometry, color: number | number[], opts: AddOpts = {}): THREE.BufferGeometry {
     let g = geometry;
     if (opts.jitter) jitterShared(g, opts.jitter, rand);
     if (g.index) { const flat = g.toNonIndexed(); g.dispose(); g = flat; }
@@ -64,7 +136,7 @@ function createBuilder(rand) {
   }
 
   // color: one hex, or [a, b] stripes alternating every 2 triangles for the first `stripeLimit` triangles.
-  function paint(g, color, material, { stripeLimit = Infinity } = {}) {
+  function paint(g: THREE.BufferGeometry, color: number | number[], material: string, { stripeLimit = Infinity }: { stripeLimit?: number } = {}) {
     const count = g.attributes.position.count;
     const colors = new Float32Array(count * 3);
     const shade = material === 'solid' || material === 'shiny' ? decor.shadeVariation : 0;
@@ -76,7 +148,7 @@ function createBuilder(rand) {
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   }
 
-  const b = {
+  const b: DecorBuilder = {
     rand,
     mark: () => parts.length,
     within(opts, fn) {
@@ -87,7 +159,7 @@ function createBuilder(rand) {
       let minY = Infinity;
       for (const part of parts.slice(mark)) {
         part.geometry.computeBoundingBox();
-        minY = Math.min(minY, part.geometry.boundingBox.min.y);
+        minY = Math.min(minY, part.geometry.boundingBox!.min.y);
       }
       if (Number.isFinite(minY)) for (const part of parts.slice(mark)) part.geometry.translate(0, -minY, 0);
     },
@@ -106,7 +178,7 @@ function createBuilder(rand) {
     // Irregular flat splat on the floor (fan of `segments` triangles), facing up.
     blotch(material, radius, segments, wobble, color, opts = {}) {
       const radii = Array.from({ length: segments }, () => radius * (1 + (rand() - 0.5) * 2 * wobble));
-      const positions = [];
+      const positions: number[] = [];
       for (let i = 0; i < segments; i++) {
         const a0 = (i / segments) * TAU, a1 = ((i + 1) / segments) * TAU;
         const r0 = radii[i], r1 = radii[(i + 1) % segments];
@@ -140,18 +212,19 @@ function createBuilder(rand) {
       }
       // Centre the footprint on the origin so `radius` is as tight as it can be.
       const bounds = new THREE.Box3();
-      for (const part of parts) { part.geometry.computeBoundingBox(); bounds.union(part.geometry.boundingBox); }
+      for (const part of parts) { part.geometry.computeBoundingBox(); bounds.union(part.geometry.boundingBox!); }
       const cx = (bounds.min.x + bounds.max.x) / 2, cz = (bounds.min.z + bounds.max.z) / 2;
       for (const part of parts) part.geometry.translate(-cx, 0, -cz);
-      const byMaterial = new Map();
+      const byMaterial = new Map<string, THREE.BufferGeometry[]>();
       for (const part of parts) {
         part.geometry.computeVertexNormals();
-        if (!byMaterial.has(part.material)) byMaterial.set(part.material, []);
-        byMaterial.get(part.material).push(part.geometry);
+        let list = byMaterial.get(part.material);
+        if (!list) { list = []; byMaterial.set(part.material, list); }
+        list.push(part.geometry);
       }
       let radius = 0, height = 0, triangles = 0;
-      const merged = [...byMaterial].map(([material, list]) => {
-        const geometry = list.length === 1 ? list[0] : mergeGeometries(list);
+      const merged: DecorPart[] = [...byMaterial].map(([material, list]) => {
+        const geometry = list.length === 1 ? list[0] : mergeGeometries(list)!;
         if (list.length > 1) list.forEach((g) => g.dispose());
         const position = geometry.attributes.position;
         for (let i = 0; i < position.count; i++) {
@@ -172,11 +245,11 @@ function createBuilder(rand) {
 // --- the models -------------------------------------------------------------------------------------------
 // Each: { variants, build(b, variant) }. Built upright around the origin; b.rand is seeded per kind/variant.
 
-function crumpledPaper(b, at, radius) {
+function crumpledPaper(b: DecorBuilder, at: Vec2Tuple, radius: number) {
   b.blob('solid', radius, pick(b.rand, P.paper), { at: [at[0], radius * 0.75, at[1]], jitter: radius * 0.35 });
 }
 
-function chair(b, seatColor) {
+function chair(b: DecorBuilder, seatColor: number) {
   for (const [x, z] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) {
     b.box('shiny', [0.03, 0.45, 0.03], P.chrome, { at: [x, 0.225, z] });
   }
@@ -185,11 +258,11 @@ function chair(b, seatColor) {
 }
 
 // A limb along local +X from the origin, lying on the floor (thickest end first).
-function limb(b, length, r0, r1, color) {
+function limb(b: DecorBuilder, length: number, r0: number, r1: number, color: number) {
   b.cyl('solid', r1, r0, length, 6, color, { at: [length / 2, Math.max(r0, r1), 0], rot: [0, 0, -HALF_PI] });
 }
 
-function arm(b, at, yaw, bend) {
+function arm(b: DecorBuilder, at: Vec3Tuple, yaw: number, bend: number) {
   b.within({ at, rot: [0, yaw, 0] }, () => {
     limb(b, 0.3, 0.042, 0.036, P.plastic);
     b.within({ at: [0.3, 0, 0], rot: [0, bend, 0] }, () => {
@@ -199,7 +272,7 @@ function arm(b, at, yaw, bend) {
   });
 }
 
-function cassette(b, at, yaw, color, label) {
+function cassette(b: DecorBuilder, at: Vec3Tuple, yaw: number, color: number, label: number) {
   b.within({ at, rot: [0, yaw, 0] }, () => {
     b.box('solid', [0.1, 0.016, 0.064], color, { at: [0, 0.008, 0] });
     b.box('solid', [0.07, 0.0175, 0.03], label, { at: [0, 0.00875, 0] });
@@ -207,8 +280,15 @@ function cassette(b, at, yaw, color, label) {
   });
 }
 
+interface StrandPiece {
+  length: number;
+  width: number;
+  thickness: number;
+  color: number;
+}
+
 // A chain of flat strips on the floor from `start`, turning a little each step. Returns where it ends.
-function strand(b, start, yaw, pieces, wiggle) {
+function strand(b: DecorBuilder, start: Vec2Tuple, yaw: number, pieces: StrandPiece[], wiggle: number): { end: Vec2Tuple; yaw: number } {
   let [x, z] = start;
   for (const { length, width, thickness, color } of pieces) {
     yaw += (b.rand() - 0.5) * wiggle;
@@ -219,7 +299,7 @@ function strand(b, start, yaw, pieces, wiggle) {
   return { end: [x, z], yaw };
 }
 
-const MODELS = {
+const MODELS: Record<string, DecorModelDef> = {
   receipts: { variants: 3, build(b, v) {
     const r = b.rand;
     for (let i = 0; i < 2 + v; i++) crumpledPaper(b, [(r() - 0.5) * 0.45, (r() - 0.5) * 0.45], 0.035 + r() * 0.03);
@@ -295,7 +375,7 @@ const MODELS = {
         b.box('solid', [W, H, T], kraft, { at: [0, H / 2, s * (D / 2 - T / 2)] });
         b.box('solid', [T, H, D - 2 * T], kraft, { at: [s * (W / 2 - T / 2), H / 2, 0] });
       }
-      const flaps = [
+      const flaps: { size: Vec3Tuple; at: (t: number) => Vec3Tuple; rot: (t: number) => Vec3Tuple }[] = [
         { size: [W, 0.006, L], at: (t) => [0, H - Math.sin(t) * L / 2, D / 2 + Math.cos(t) * L / 2], rot: (t) => [t, 0, 0] },
         { size: [W, 0.006, L], at: (t) => [0, H - Math.sin(t) * L / 2, -D / 2 - Math.cos(t) * L / 2], rot: (t) => [-t, 0, 0] },
         { size: [L, 0.006, D - 0.02], at: (t) => [W / 2 + Math.cos(t) * L / 2, H - Math.sin(t) * L / 2, 0], rot: (t) => [0, 0, -t] },
@@ -332,7 +412,7 @@ const MODELS = {
 
   fallenSign: { variants: 2, build(b, v) {
     const r = b.rand, panel = P.signPanel[v % P.signPanel.length], W = 1.3, D = 0.5, T = 0.05;
-    const plate = (width, x, yaw) => b.within({ at: [x, 0, 0], rot: [0, yaw, 0] }, () => {
+    const plate = (width: number, x: number, yaw: number) => b.within({ at: [x, 0, 0], rot: [0, yaw, 0] }, () => {
       b.box('solid', [width, T, D], panel, { at: [0, T / 2, 0] });
       for (const s of [-1, 1]) b.box('shiny', [width, T + 0.01, 0.036], P.signMetal, { at: [0, (T + 0.01) / 2, s * (D / 2 - 0.015)] });
       for (let i = 0; i < Math.round(width * 4); i++) { // dead neon tube letters
@@ -421,9 +501,9 @@ const MODELS = {
 
   coins: { variants: 2, build(b, v) {
     const r = b.rand, H = 0.0024;
-    let last = null;
+    let last: Vec3Tuple | null = null;
     for (let i = 0; i < 7 + v * 2; i++) {
-      let at;
+      let at: Vec3Tuple;
       if (last && i % 4 === 3) at = [last[0] + (r() - 0.5) * 0.01, last[1] + H, last[2] + (r() - 0.5) * 0.01]; // stacked
       else { const a = r() * TAU, d = Math.sqrt(r()) * 0.28; at = [Math.cos(a) * d, H / 2, Math.sin(a) * d]; }
       b.cyl('shiny', 0.02, 0.02, H, 5, pick(r, P.coins), { at, rot: [0, r() * TAU, 0] });
@@ -446,9 +526,9 @@ const MODELS = {
     const r = b.rand;
     for (let i = 0; i < 8 + v * 4; i++) {
       const a = r() * TAU, d = Math.sqrt(r()) * 0.32, cx = Math.cos(a) * d, cz = Math.sin(a) * d, size = 0.03 + r() * 0.06;
-      const corners = [0, 1, 2].map((k) => {
+      const corners: Vec2Tuple[] = [0, 1, 2].map((k) => {
         const ang = r() * 0.6 + k * TAU / 3, rr = size * (0.5 + r() * 0.7);
-        return [cx + Math.cos(ang) * rr, cz + Math.sin(ang) * rr];
+        return [cx + Math.cos(ang) * rr, cz + Math.sin(ang) * rr] as Vec2Tuple;
       });
       b.shard('glass', corners, 0.004, P.glass, { at: [0, i * 0.0004, 0] });
     }
@@ -456,17 +536,24 @@ const MODELS = {
   } },
 };
 
-export const DECOR_KINDS = Object.freeze(Object.keys(MODELS));
-export const DECOR_MATERIALS = Object.freeze(Object.keys(decor.materials));
+export const DECOR_KINDS: readonly string[] = Object.freeze(Object.keys(MODELS));
+export const DECOR_MATERIALS: readonly string[] = Object.freeze(Object.keys(decor.materials));
 
-function hashString(text) {
+function hashString(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
 }
 
-function buildMaterial(name) {
-  const cfg = decor.materials[name];
+interface DecorMaterialConfig {
+  roughness: number;
+  metalness: number;
+  opacity?: number;
+  polygonOffset?: number;
+}
+
+function buildMaterial(name: string): THREE.MeshStandardMaterial {
+  const cfg = (decor.materials as Record<string, DecorMaterialConfig>)[name];
   const transparent = cfg.opacity !== undefined && cfg.opacity < 1;
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: cfg.roughness, metalness: cfg.metalness,
@@ -478,25 +565,27 @@ function buildMaterial(name) {
   return material;
 }
 
-export function createDecorKit() {
-  const materials = Object.fromEntries(DECOR_MATERIALS.map((name) => [name, buildMaterial(name)]));
-  const cache = new Map();
+export function createDecorKit(): DecorKit {
+  const materials: Record<string, THREE.MeshStandardMaterial> = Object.fromEntries(DECOR_MATERIALS.map((name) => [name, buildMaterial(name)]));
+  const cache = new Map<string, DecorModel>();
 
-  function definition(kind) {
+  function definition(kind: string): DecorModelDef {
     if (typeof kind !== 'string' || !Object.hasOwn(MODELS, kind)) throw new Error(`Unknown decor kind "${kind}"`);
     return MODELS[kind];
   }
 
-  function model(kind, variant = 0) {
+  function model(kind: string, variant = 0): DecorModel {
     const def = definition(kind);
     if (!Number.isInteger(variant) || variant < 0 || variant >= def.variants) throw new Error(`${kind} has no variant ${variant}`);
     const key = `${kind}:${variant}`;
-    if (!cache.has(key)) {
+    let entry = cache.get(key);
+    if (!entry) {
       const b = createBuilder(seededRandom((hashString(key) % 2147483645) + 1));
       def.build(b, variant);
-      cache.set(key, { kind, variant, ...b.finish() });
+      entry = { kind, variant, ...b.finish() };
+      cache.set(key, entry);
     }
-    return cache.get(key);
+    return entry;
   }
 
   return {

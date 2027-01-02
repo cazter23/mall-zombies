@@ -13,8 +13,8 @@
 import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
 import { mascotFoamColors } from '../config/zombies.ts';
-import { makePoolTexture } from '../world/textures.js';
-import { makeSoftFootprint } from '../world/atmosphereTextures.js';
+import { makePoolTexture } from '../world/textures.ts';
+import { makeSoftFootprint } from '../world/atmosphereTextures.ts';
 import { rampHeightAt } from '../world/collision.ts';
 import { boxesAtXZ } from '../world/colliderGrid.ts';
 import { createImpactMarks } from './impactMarks.js';

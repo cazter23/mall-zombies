@@ -2,10 +2,10 @@
 // Low props sit on existing furniture; wall details stay within its capsule margin.
 import * as THREE from 'three';
 import { mascot } from './windowPrints.js';
-import { paintTenantSign } from '../../world/tenantSigns.js';
-import { atlasQuad, createCanvasAtlas } from '../../world/canvasAtlas.js';
-import { drawType } from '../../world/typeKit.js';
-import { printedMaterial } from '../../world/mapKit.js';
+import { paintTenantSign } from '../../world/tenantSigns.ts';
+import { atlasQuad, createCanvasAtlas } from '../../world/canvasAtlas.ts';
+import { drawType } from '../../world/typeKit.ts';
+import { printedMaterial } from '../../world/mapKit.ts';
 
 export function buildPromenadeDetails({ kit, looks, layout, floorY }) {
   const d = layout.details, c = d.colors, r = layout.rect;

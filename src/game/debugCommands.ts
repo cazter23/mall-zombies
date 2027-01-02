@@ -29,7 +29,7 @@ import type { BossId } from '../config/bosses.ts';
 import type { WeaponDefinition } from '../weapons/gunStats.ts';
 import { MASCOT_VARIANT_IDS } from '../zombies/mascotVariants.ts';
 import { armourDefaults } from '../player/stats.ts';
-import { toggleDoors } from '../world/door.js';
+import { toggleDoors } from '../world/door.ts';
 import { nextTier, withTier, tierById } from '../weapons/upgrades.ts';
 import type { GameInstance, GameMap, GameMode, GameSetModeOptions } from './createGame.ts';
 import type { PlayerGunSnapshot } from '../weapons/playerGun.ts';

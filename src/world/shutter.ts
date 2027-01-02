@@ -6,10 +6,44 @@
 
 import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
-import { markCollidersChanged } from './collision.ts';
-import { shutters } from '../config/shutters.ts';
+import { markCollidersChanged, type ColliderList, type VaultCollider } from './collision.ts';
+import { shutters, type ShutterFinishConfig } from '../config/shutters.ts';
+import type { DoorBarrier, DoorOpenOptions } from './door.ts';
 
-export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, material, finish = shutters.finishes.public, colliders }) {
+export type ShutterState = 'closed' | 'opening' | 'open' | 'closing';
+
+export interface ShutterCollider extends VaultCollider {
+  noImpactMarks?: boolean;
+}
+
+export interface CreateShutterOptions {
+  name: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY?: number;
+  height: number;
+  material: THREE.Material;
+  finish?: ShutterFinishConfig;
+  colliders: ColliderList;
+}
+
+export interface Shutter extends DoorBarrier {
+  kind: 'shutter';
+  name: string;
+  mesh: THREE.Mesh;
+  frame: THREE.Group;
+  collider: ShutterCollider;
+  finish: ShutterFinishConfig;
+  readonly state: ShutterState;
+  readonly isOpen: boolean;
+  readonly raised: number;
+  readonly drawnRaise: number;
+  toggle(): void;
+}
+
+export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, material, finish = shutters.finishes.public, colliders }: CreateShutterOptions): Shutter {
   const width = maxX - minX;
   const depth = maxZ - minZ;
 
@@ -32,7 +66,7 @@ export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, 
   const trackMetal = new THREE.MeshStandardMaterial({ color: 0x9aa6a5, roughness: .5, metalness: .55 });
   const hardware = new THREE.MeshStandardMaterial({ color: finish.brass ? 0xb99a57 : 0x717d80, roughness: .4, metalness: .6 });
   const dark = new THREE.MeshStandardMaterial({ color: finish.ink, roughness: .8 });
-  function box(part, size, at, mat, parent) {
+  function box(part: string, size: [number, number, number], at: [number, number, number], mat: THREE.Material, parent: THREE.Object3D): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.BoxGeometry(...size), mat); m.name = part; m.position.set(...at); parent.add(m); return m;
   }
   const t = shutters.track, frameDepth = thickness + t.extraDepth;
@@ -51,7 +85,7 @@ export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, 
   for (const face of [-1, 1]) box('housing_trim', [span + 2 * t.housingOverhang, .035, .015],
     [0, height + .035, face * (frameDepth / 2 + .035)], hardware, frame);
   const bottomRail = box('shutter_bottom_rail', [span, shutters.bottomRailHeight, thickness * .5 + .035], [0, 0, 0], trackMetal, fittings);
-  const handles = [];
+  const handles: THREE.Mesh[] = [];
   for (const face of [-1, 1]) {
     const plate = box('shutter_handle_plate', [.32, .14, .014], [0, 0, face * (thickness * .25 + .012)], dark, fittings);
     const grip = box('shutter_lifting_handle', [.2, .028, .035], [0, 0, face * (thickness * .25 + .035)], hardware, fittings);
@@ -63,19 +97,19 @@ export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, 
   // frame on the always-drawn layer so room culling cannot hide the barrier from
   // someone standing on the opposite side of its closed portal.
   for (const part of [mesh, frame]) part.traverse((o) => {
-    if (o.isMesh) o.userData.alwaysVisible = true;
+    if (o instanceof THREE.Mesh) o.userData.alwaysVisible = true;
   });
   const positions = geometry.attributes.position, uv = geometry.attributes.uv;
   const closedY = Float32Array.from(positions.array.filter((_, i) => i % 3 === 1));
   const closedV = Float32Array.from(uv.array.filter((_, i) => i % 2 === 1));
 
   // The collider covers the full doorway thickness so the player can't wedge into it.
-  const collider = new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, minY + height, maxZ));
+  const collider: ShutterCollider = new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, minY + height, maxZ));
   collider.noImpactMarks = true; // rolling shutters are excluded from persistent cosmetic impacts
   colliders.push(collider);
   markCollidersChanged(colliders);
 
-  let state = 'closed'; // 'closed' | 'opening' | 'open' | 'closing'
+  let state: ShutterState = 'closed'; // 'closed' | 'opening' | 'open' | 'closing'
   let raised = 0; // meters the shutter has REALLY rolled up (the collider follows this, exactly as before the open sequence)
   // The open sequence (config/shutters.ts opening): how it is DRAWN. Cosmetic only.
   const opening = shutters.opening;
@@ -84,7 +118,7 @@ export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, 
   let shakeAge = Infinity, shakeScale = 1; // seconds since a rattle began (Infinity = still)
 
   /** Where the curtain is drawn for a real roll of `metres`: eased, and never below the real roll. */
-  function drawnRaise(metres) {
+  function drawnRaise(metres: number): number {
     const p = Math.min(1, Math.max(0, metres / height));
     return height * (1 - (1 - p) ** opening.rollEase);
   }
@@ -156,7 +190,7 @@ export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, 
     },
     // instant: snap fully open with no roll (a loaded save: that doorway was already open). light: a free connection
     // opening on its own (a smaller rattle). Only a shutter starting from fully closed rattles as its motor catches.
-    open({ instant = false, light = false } = {}) {
+    open({ instant = false, light = false }: DoorOpenOptions = {}) {
       if (instant) {
         state = 'open';
         raised = height;
@@ -182,7 +216,7 @@ export function createShutter({ name, minX, maxX, minZ, maxZ, minY = 0, height, 
       if (state === 'closed' || state === 'closing') this.open();
       else this.close();
     },
-    update(dt) {
+    update(dt: number) {
       const before = raised;
       const speed = height / feel.world.shutterOpenSeconds;
       const shaking = shakeAge < (profile.shake?.seconds ?? 0);

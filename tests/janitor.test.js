@@ -7,7 +7,7 @@ import { powerUps } from '../src/config/powerUps.ts';
 import { workshopHearts, workshopStuffings } from '../src/config/workshop.ts';
 import { feel } from '../src/config/feel.ts';
 import { save as saveConfig } from '../src/config/save.ts';
-import { seededRandom } from '../src/world/textures.js';
+import { seededRandom } from '../src/world/textures.ts';
 import { castShot } from '../src/weapons/hitscan.ts';
 import { computeClippedWaveSectors, testJumpableRingHit } from '../src/fx/groundWave.js';
 import { createEncounterCoordinator } from '../src/zombies/bosses/encounterCoord.ts';

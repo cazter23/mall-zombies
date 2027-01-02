@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createMapKit } from '../src/world/mapKit.js';
-import { createNeon, NEON_FONT, NEON_SHAPES, NEON_COLORS, measureText, layoutText } from '../src/world/neon.js';
+import { createMapKit } from '../src/world/mapKit.ts';
+import { createNeon, NEON_FONT, NEON_SHAPES, NEON_COLORS, measureText, layoutText } from '../src/world/neon.ts';
 import { neon as cfg } from '../src/config/neon.ts';
 
 const freshKit = () => createMapKit(new THREE.Group(), []);

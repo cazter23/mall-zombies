@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { createMapKit } from '../src/world/mapKit.js';
+import { createMapKit } from '../src/world/mapKit.ts';
 import { createMallProps } from '../src/maps/mall/props.js';
 import { buildLevelTwo } from '../src/maps/mall/levelTwo.js';
 import { markCollidersChanged, overlapsSolid } from '../src/world/collision.ts';
 import { feel } from '../src/config/feel.ts';
-import { seededRandom } from '../src/world/textures.js';
+import { seededRandom } from '../src/world/textures.ts';
 
 const Y = LAYOUT.hallway.height + .3;
 const contains = (b, x, y, z) => b.containsPoint(new THREE.Vector3(x, y, z));

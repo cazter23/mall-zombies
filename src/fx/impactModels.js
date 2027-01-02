@@ -2,8 +2,8 @@
 // price stickers use three small shared procedural textures rather than one texture per shot.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { seededRandom } from '../world/textures.js';
-import { drawType } from '../world/typeKit.js';
+import { seededRandom } from '../world/textures.ts';
+import { drawType } from '../world/typeKit.ts';
 
 export function buildImpactModel(kind, variant) {
   if (kind === 'sticker') {

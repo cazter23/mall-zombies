@@ -5,10 +5,10 @@
 // Used by tools/neonDemo.html (npm run dev, then open /tools/neonDemo.html). Not part of any map.
 // =============================================================================
 
-import { NEON_COLORS, NEON_SHAPES } from './neon.js';
+import { NEON_COLORS, NEON_SHAPES, type NeonBuilder } from './neon.ts';
 
-export function buildNeonSampleWall(neon, { x = 0, y = 0, z = 0 } = {}) {
-  const at = (dx, dy, extra = {}) => ({ x: x + dx, y: y + dy, z, ...extra });
+export function buildNeonSampleWall(neon: NeonBuilder, { x = 0, y = 0, z = 0 } = {}): void {
+  const at = (dx: number, dy: number, extra: Record<string, unknown> = {}) => ({ x: x + dx, y: y + dy, z, ...extra });
 
   // Headline sign with a border, a dead letter and a flickering one.
   neon.sign({ ...at(0, 4.3), text: 'SUNSET ★ GALLERIA', height: 0.55, color: NEON_COLORS.hotPink, border: NEON_COLORS.cyan,

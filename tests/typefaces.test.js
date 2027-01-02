@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { families, roles, tenantSigns, signKinds, posterTypography } from '../src/config/typefaces.ts';
-import { paintTenantSign } from '../src/world/tenantSigns.js';
-import { signStyles } from '../src/world/signStyles.js';
+import { paintTenantSign } from '../src/world/tenantSigns.ts';
+import { signStyles } from '../src/world/signStyles.ts';
 import { fonts } from '../src/config/fonts.ts';
-import { fontFor, drawType, fitSize, roleOf } from '../src/world/typeKit.js';
+import { fontFor, drawType, fitSize, roleOf } from '../src/world/typeKit.ts';
 
 const slug = (name) => name.toLowerCase().replaceAll(' ', '-');
 const walk = (dir, out = []) => {
@@ -69,7 +69,7 @@ test('every bundled family ships with its licence: the full text in src/fonts/li
 
 test('no module writes a raw font string: text asks for a role', () => {
   // HUD / minimap text (DOM + the minimap canvas) is outside the 3D-world type system.
-  const allowed = new Set(['src/config/typefaces.ts', 'src/config/fonts.ts', 'src/config/minimap.ts', 'src/world/typeKit.js', 'src/ui/minimap.ts']);
+  const allowed = new Set(['src/config/typefaces.ts', 'src/config/fonts.ts', 'src/config/minimap.ts', 'src/world/typeKit.ts', 'src/ui/minimap.ts']);
   const generic = /\b(Arial|Helvetica|Georgia|Times New Roman|Courier|Comic Sans|Impact|Trebuchet|monospace|sans-serif|cursive|Segoe)\b/;
   const names = Object.keys(families).map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   const literal = new RegExp(`['"\`][^'"\`\\n]*(\\d+px\\s|"(${names})")`);

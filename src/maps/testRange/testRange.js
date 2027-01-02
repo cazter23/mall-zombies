@@ -21,7 +21,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { makeTileTexture, makeSignTexture } from '../../world/textures.js';
+import { makeTileTexture, makeSignTexture } from '../../world/textures.ts';
 import { createDummy } from './dummy.js';
 import { createGallery } from './gallery.js';
 import { createArmory } from './armory.js';

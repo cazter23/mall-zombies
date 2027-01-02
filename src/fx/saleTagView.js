@@ -17,7 +17,7 @@ import {
 } from 'three';
 import { economy } from '../config/economy.ts';
 import { collectSaleSpots } from '../game/flashSales.ts';
-import { drawType } from '../world/typeKit.js';
+import { drawType } from '../world/typeKit.ts';
 import { createBeacon } from './beacon.js';
 
 function twoSidedCardGeometry(width, height) {

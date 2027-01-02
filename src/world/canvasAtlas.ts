@@ -11,8 +11,35 @@
 
 import * as THREE from 'three';
 
-export function createCanvasAtlas(cells, { width = 2048, rowHeight = 256, padding = 4 } = {}) {
-  const slots = [];
+export interface AtlasCell {
+  aspect: number;
+  draw(ctx: CanvasRenderingContext2D, w: number, h: number): void;
+}
+
+export interface CanvasAtlasOptions {
+  width?: number;
+  rowHeight?: number;
+  padding?: number;
+}
+
+export type AtlasUvRect = [number, number, number, number];
+
+export interface CanvasAtlas {
+  texture: THREE.CanvasTexture;
+  width: number;
+  height: number;
+  uv(i: number): AtlasUvRect;
+}
+
+interface AtlasSlot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function createCanvasAtlas(cells: AtlasCell[], { width = 2048, rowHeight = 256, padding = 4 }: CanvasAtlasOptions = {}): CanvasAtlas {
+  const slots: AtlasSlot[] = [];
   let x = 0, y = 0;
   for (const cell of cells) {
     const w = Math.min(width, Math.max(16, Math.round(rowHeight * cell.aspect)));
@@ -24,7 +51,7 @@ export function createCanvasAtlas(cells, { width = 2048, rowHeight = 256, paddin
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   cells.forEach((cell, i) => {
     const s = slots[i];
     ctx.save();
@@ -51,7 +78,7 @@ export function createCanvasAtlas(cells, { width = 2048, rowHeight = 256, paddin
 }
 
 /** A width x height plane facing +Z whose UVs show one atlas cell. */
-export function atlasQuad(width, height, [u0, v0, u1, v1]) {
+export function atlasQuad(width: number, height: number, [u0, v0, u1, v1]: AtlasUvRect): THREE.PlaneGeometry {
   const g = new THREE.PlaneGeometry(width, height);
   const uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) ? u1 : u0, uv.getY(i) ? v1 : v0);

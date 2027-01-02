@@ -15,7 +15,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 export const RESTOCK = {
   name: 'RESTOCK-O-MATIC',

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cinemaFinish } from '../../config/cinemaFinish.ts';
 import { cinemaDetails } from '../../config/cinemaDetails.ts';
 import { cinemaPrint } from './cinemaPrint.js';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
   const C = cinemaDetails.palette, D = cinemaFinish;

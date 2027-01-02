@@ -1,5 +1,5 @@
 // Original instant-film artwork. Each panel is painted once in its shop's print atlas.
-import { paintTenantSign } from '../../world/tenantSigns.js';
+import { paintTenantSign } from '../../world/tenantSigns.ts';
 
 function oval(c, x, y, rx, ry, color) {
   c.fillStyle = color;

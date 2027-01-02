@@ -7,7 +7,7 @@ import { retailUnease as cfg } from '../src/config/retailUnease.ts';
 import { look } from '../src/config/look.ts';
 import { atmosphere } from '../src/config/environment.ts';
 import { createAmbience } from '../src/game/ambience.ts';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 
 function scene() {
   const group = new THREE.Group();

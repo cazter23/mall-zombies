@@ -13,20 +13,27 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const kindOf = (m) => [m.roughness, m.metalness, m.flatShading, m.side, m.transparent, m.opacity, m.depthWrite].join('|');
+const kindOf = (m: THREE.MeshStandardMaterial): string =>
+  [m.roughness, m.metalness, m.flatShading, m.side, m.transparent, m.opacity, m.depthWrite].join('|');
 
-export function bakeParts(root) {
+function isPlainStandardMesh(object: THREE.Object3D): object is THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+  if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh || Array.isArray(object.material)) return false;
+  const mat = object.material;
+  return mat instanceof THREE.MeshStandardMaterial && !mat.map;
+}
+
+export function bakeParts<T extends THREE.Object3D>(root: T): T {
   root.updateMatrixWorld(true);
   const toRoot = root.matrixWorld.clone().invert();
-  const kinds = new Map();
-  const visit = (object) => {
+  const kinds = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]>();
+  const visit = (object: THREE.Object3D) => {
     for (const child of object.children) {
       if (child.userData.keep) continue;
-      if (child.isMesh && !child.isInstancedMesh && !Array.isArray(child.material) && child.material?.isMeshStandardMaterial
-        && !child.material.map) {
+      if (isPlainStandardMesh(child)) {
         const key = kindOf(child.material);
-        if (!kinds.has(key)) kinds.set(key, []);
-        kinds.get(key).push(child);
+        let list = kinds.get(key);
+        if (!list) { list = []; kinds.set(key, list); }
+        list.push(child);
       }
       visit(child);
     }

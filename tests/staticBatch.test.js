@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (it also stubs the browser globals the mall reads)
 import { buildMall } from '../src/maps/mall/mall.js';
-import { batchStatic, shadeAt, freezeStatic, movedWhileFrozen } from '../src/world/staticBatch.js';
+import { batchStatic, shadeAt, freezeStatic, movedWhileFrozen } from '../src/world/staticBatch.ts';
 import { weapons } from '../src/config/weapons.ts';
 
 const meshes = (root) => { const out = []; root.traverse((o) => { if (o.isMesh) out.push(o); }); return out; };

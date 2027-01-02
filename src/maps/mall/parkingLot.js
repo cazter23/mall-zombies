@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { parkingLot as config } from '../../config/parkingLot.ts';
 import { closingTime } from '../../config/closingTime.ts';
 import { economy } from '../../config/economy.ts';
-import { seededRandom } from '../../world/textures.js';
+import { seededRandom } from '../../world/textures.ts';
 import { buildParkingSurroundings } from './parkingSurroundings.js';
 import { buildParkingStreetDetails } from './parkingStreetDetails.js';
 

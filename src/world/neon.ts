@@ -28,7 +28,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { neon as cfg, NEON_COLORS } from '../config/neon.ts';
 import { neonStyles } from '../config/typefaces.ts';
-import { seededRandom } from './textures.js';
+import { seededRandom } from './textures.ts';
 
 export { NEON_COLORS };
 
@@ -37,13 +37,150 @@ export { NEON_COLORS };
 // `s` is a list of strokes, each a flat [x0, y0, x1, y1, ...] polyline. Chamfered corners keep it tube-like.
 // -----------------------------------------------------------------------------
 
+export interface NeonGlyph {
+  w: number;
+  s: number[][];
+}
+
+export type NeonPoint2D = [number, number];
+export type NeonPointInput = [number, number] | [number, number, number] | { x: number; y?: number; z: number };
+export type NeonFacing = 1 | -1 | 'z+' | 'z-' | 'x+' | 'x-';
+export type NeonFlickerStyle = keyof typeof cfg.flicker.styles;
+export type NeonFlickerOption = boolean | NeonFlickerStyle | null;
+export type NeonAlign = 'center' | 'left' | 'right';
+export type NeonRole = 'lit' | 'halo' | 'dead' | 'backing';
+
+export interface NeonLayoutLetter {
+  index: number;
+  char: string;
+  strokes: NeonPoint2D[][];
+}
+
+export interface NeonLayout {
+  width: number;
+  height: number;
+  letters: NeonLayoutLetter[];
+}
+
+export interface NeonPlacementOptions {
+  x?: number;
+  y?: number;
+  z?: number;
+  facing?: NeonFacing;
+}
+
+export interface NeonTubeOptions {
+  color?: THREE.ColorRepresentation;
+  radius?: number;
+  y?: number;
+  flicker?: NeonFlickerOption;
+  dead?: boolean;
+  closed?: boolean;
+}
+
+export interface NeonStyleOptions {
+  style?: string;
+  slant?: number;
+  spacing?: number;
+}
+
+export interface NeonTextOptions extends NeonPlacementOptions, NeonStyleOptions {
+  height?: number;
+  color?: THREE.ColorRepresentation;
+  radius?: number;
+  align?: NeonAlign;
+  deadLetters?: number[];
+  flickerLetters?: number[];
+  flicker?: NeonFlickerOption;
+  flickerStyle?: NeonFlickerStyle;
+}
+
+export interface NeonShapeOptions extends NeonPlacementOptions {
+  size?: number;
+  color?: THREE.ColorRepresentation;
+  accentColor?: THREE.ColorRepresentation;
+  radius?: number;
+  flicker?: NeonFlickerOption;
+  dead?: boolean;
+  dir?: 'right' | 'left' | 'up' | 'down';
+  width?: number;
+  height?: number;
+  corner?: number;
+}
+
+export interface NeonSignOptions extends NeonTextOptions {
+  text?: string;
+  backing?: boolean | THREE.ColorRepresentation;
+  border?: boolean | THREE.ColorRepresentation;
+}
+
+export interface NeonFlickerInfo {
+  style: NeonFlickerStyle;
+  level: number;
+  on: boolean;
+  failed: boolean;
+}
+
+export interface NeonBuilder {
+  group: THREE.Group;
+  tube(points: NeonPointInput[] | NeonPointInput[][], options?: NeonTubeOptions): THREE.Group;
+  text(string: string, opts?: NeonTextOptions): { group: THREE.Group; width: number; height: number };
+  shape(kind: string, opts?: NeonShapeOptions): THREE.Group;
+  sign(opts?: NeonSignOptions): { group: THREE.Group; width: number; height: number };
+  update(dt: number): void;
+  setQuality(opts?: { halo?: boolean; flicker?: boolean }): void;
+  setPower(level: number): void;
+  setFailures(fraction: number): void;
+  setBrownout(fraction: number): void;
+  stats(): { meshes: number; triangles: number };
+  compact(opts?: { cellSize?: number; upperY?: number }): void;
+  dispose(): void;
+  readonly power: number;
+  readonly brownout: number;
+  readonly failure: number;
+  readonly flickers: NeonFlickerInfo[];
+  readonly quality: { halo: boolean; flicker: boolean };
+  readonly owned: { geometries: number; materials: number };
+}
+
+interface NeonShapeLayer {
+  strokes: NeonPoint2D[][];
+  role: 'main' | 'accent';
+}
+
+interface NeonFlickerStyleCfg {
+  on: number[];
+  off: number[];
+  burst: number;
+}
+
+interface NeonFlickerPart {
+  style: NeonFlickerStyle;
+  styleCfg: NeonFlickerStyleCfg;
+  rand: () => number;
+  litMat: THREE.MeshBasicMaterial;
+  haloMat: THREE.MeshBasicMaterial;
+  baseColor: THREE.Color;
+  on: boolean;
+  timer: number;
+  level: number;
+  failRank: number;
+  failed: boolean;
+}
+
+interface StrokeBucket {
+  color: THREE.ColorRepresentation;
+  radius: number;
+  strokes: THREE.Vector3[][];
+}
+
 const O_SHAPE = [1, 0, 0, 1, 0, 5, 1, 6, 3, 6, 4, 5, 4, 1, 3, 0, 1, 0];
 const P_SHAPE = [0, 0, 0, 6, 3, 6, 4, 5, 4, 4, 3, 3, 0, 3];
 const S_SHAPE = [4, 5, 3, 6, 1, 6, 0, 5, 0, 4, 1, 3, 3, 3, 4, 2, 4, 1, 3, 0, 1, 0, 0, 1];
 
 /** A closed polyline of a five-pointed star centred at (cx, cy), flattened. */
-function starStroke(cx, cy, outer, inner, points = 5) {
-  const out = [];
+function starStroke(cx: number, cy: number, outer: number, inner: number, points = 5): number[] {
+  const out: number[] = [];
   for (let i = 0; i <= points * 2; i++) {
     const a = Math.PI / 2 + (i * Math.PI) / points;
     const r = i % 2 === 0 ? outer : inner;
@@ -53,8 +190,8 @@ function starStroke(cx, cy, outer, inner, points = 5) {
 }
 
 /** A closed heart outline centred at (cx, cy) with the given width, flattened (the classic parametric heart). */
-function heartStroke(cx, cy, width, segments = 28) {
-  const out = [];
+function heartStroke(cx: number, cy: number, width: number, segments = 28): number[] {
+  const out: number[] = [];
   const scale = width / 34;
   for (let i = 0; i <= segments; i++) {
     const t = (i / segments) * Math.PI * 2;
@@ -65,7 +202,7 @@ function heartStroke(cx, cy, width, segments = 28) {
   return out;
 }
 
-export const NEON_FONT = {
+export const NEON_FONT: Record<string, NeonGlyph> = {
   A: { w: 4, s: [[0, 0, 0, 4, 2, 6, 4, 4, 4, 0], [0, 3, 4, 3]] },
   B: { w: 4, s: [[0, 0, 0, 6, 3, 6, 4, 5, 4, 4, 3, 3, 0, 3], [3, 3, 4, 2, 4, 1, 3, 0, 0, 0]] },
   C: { w: 4, s: [[4, 5, 3, 6, 1, 6, 0, 5, 0, 1, 1, 0, 3, 0, 4, 1]] },
@@ -130,7 +267,7 @@ export const NEON_FONT = {
 const FONT_HEIGHT = 6;
 
 /** The glyph for one character (lower case reads as upper case). Unknown characters throw (a typo in map data). */
-function glyphFor(ch) {
+function glyphFor(ch: string): NeonGlyph {
   const g = Object.hasOwn(NEON_FONT, ch) ? NEON_FONT[ch] : Object.hasOwn(NEON_FONT, ch.toUpperCase()) ? NEON_FONT[ch.toUpperCase()] : null;
   if (!g) throw new Error(`neon font has no glyph for "${ch}"`);
   return g;
@@ -141,22 +278,25 @@ function glyphFor(ch) {
  * letters: [{ index, char, strokes: [[[x, y], ...]] }] } in metres, centred on (0, 0) with x right / y up.
  * `index` is the character's position in the ORIGINAL string (newlines and spaces count), for dead/flicker letters.
  */
-export function layoutText(string, { height = cfg.text.height, align = 'center', slant = 0, spacing = cfg.text.spacing } = {}) {
+export function layoutText(
+  string: string,
+  { height = cfg.text.height, align = 'center', slant = 0, spacing = cfg.text.spacing }: { height?: number; align?: NeonAlign; slant?: number; spacing?: number } = {},
+): NeonLayout {
   const unit = height / FONT_HEIGHT;
   const pitch = FONT_HEIGHT + cfg.text.lineGap;
-  const lines = [[]];
-  [...string].forEach((char, index) => (char === '\n' ? lines.push([]) : lines.at(-1).push({ char, index, glyph: glyphFor(char) })));
-  const lineWidth = (line) => (line.length ? line.reduce((sum, l) => sum + l.glyph.w, 0) + spacing * (line.length - 1) : 0);
+  const lines: { char: string; index: number; glyph: NeonGlyph }[][] = [[]];
+  [...string].forEach((char, index) => (char === '\n' ? lines.push([]) : lines[lines.length - 1].push({ char, index, glyph: glyphFor(char) })));
+  const lineWidth = (line: { glyph: NeonGlyph }[]) => (line.length ? line.reduce((sum, l) => sum + l.glyph.w, 0) + spacing * (line.length - 1) : 0);
   const widest = Math.max(...lines.map(lineWidth));
   const blockHeight = FONT_HEIGHT + (lines.length - 1) * pitch;
-  const letters = [];
+  const letters: NeonLayoutLetter[] = [];
   lines.forEach((line, row) => {
     const w = lineWidth(line);
     let cursor = align === 'left' ? -widest / 2 : align === 'right' ? widest / 2 - w : -w / 2;
     const baseline = blockHeight / 2 - FONT_HEIGHT - row * pitch;
     for (const { char, index, glyph } of line) {
       const strokes = glyph.s.map((flat) => {
-        const pts = [];
+        const pts: NeonPoint2D[] = [];
         for (let i = 0; i < flat.length; i += 2) {
           const y = flat[i + 1] + baseline;
           pts.push([(cursor + flat[i] + (flat[i + 1] - 3) * slant) * unit, y * unit]);
@@ -171,7 +311,11 @@ export function layoutText(string, { height = cfg.text.height, align = 'center',
 }
 
 /** Width and height (m) of a string at a cap height, without building anything. */
-export function measureText(string, height = cfg.text.height, options = {}) {
+export function measureText(
+  string: string,
+  height = cfg.text.height,
+  options: { align?: NeonAlign; slant?: number; spacing?: number } = {},
+): { width: number; height: number } {
   const { width, height: h } = layoutText(string, { ...options, height });
   return { width, height: h };
 }
@@ -182,8 +326,8 @@ export function measureText(string, height = cfg.text.height, options = {}) {
 // -----------------------------------------------------------------------------
 
 /** Points along a quadratic Bezier from a to b with control c (2D arrays). */
-function bezier(a, c, b, segments) {
-  const out = [];
+function bezier(a: NeonPoint2D, c: NeonPoint2D, b: NeonPoint2D, segments: number): NeonPoint2D[] {
+  const out: NeonPoint2D[] = [];
   for (let i = 0; i <= segments; i++) {
     const t = i / segments, u = 1 - t;
     out.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
@@ -191,21 +335,25 @@ function bezier(a, c, b, segments) {
   return out;
 }
 
-const pairs = (flat, scale = 1) => {
-  const out = [];
+const pairs = (flat: number[], scale = 1): NeonPoint2D[] => {
+  const out: NeonPoint2D[] = [];
   for (let i = 0; i < flat.length; i += 2) out.push([flat[i] * scale, flat[i + 1] * scale]);
   return out;
 };
 
-const SHAPES = {
+interface ShapeArgs extends NeonShapeOptions {
+  size: number;
+}
+
+const SHAPES: Record<string, (args: ShapeArgs) => NeonShapeLayer[]> = {
   // A leaning trunk (accent) and five drooping fronds (main).
   palm({ size }) {
     const s = size;
-    const crown = [0.12 * s, 0.28 * s];
+    const crown: NeonPoint2D = [0.12 * s, 0.28 * s];
     const trunk = bezier([-0.08 * s, -0.5 * s], [0.12 * s, -0.15 * s], crown, 10);
     const fronds = [[-0.42, 0.06], [-0.28, 0.42], [0.08, 0.5], [0.48, 0.38], [0.5, 0.0]].map(([tx, ty]) => {
-      const tip = [crown[0] + tx * s, crown[1] + (ty - 0.24) * s];
-      const ctrl = [crown[0] + tx * 0.5 * s, crown[1] + (ty * 0.5 + 0.22) * s];
+      const tip: NeonPoint2D = [crown[0] + tx * s, crown[1] + (ty - 0.24) * s];
+      const ctrl: NeonPoint2D = [crown[0] + tx * 0.5 * s, crown[1] + (ty * 0.5 + 0.22) * s];
       return bezier(crown, ctrl, tip, 8);
     });
     const coconuts = [[0.06, 0.22], [0.17, 0.21]].map(([x, y]) => pairs(starStroke(x, y, 0.025, 0.025, 4), s));
@@ -216,10 +364,10 @@ const SHAPES = {
   },
   // An outline arrow pointing `dir` ('right' default, 'left', 'up', 'down').
   arrow({ size, dir = 'right' }) {
-    const angle = { right: 0, up: Math.PI / 2, left: Math.PI, down: -Math.PI / 2 }[dir];
+    const angle = ({ right: 0, up: Math.PI / 2, left: Math.PI, down: -Math.PI / 2 } as Record<string, number>)[dir];
     if (angle === undefined) throw new Error(`neon arrow: unknown dir "${dir}"`);
     const c = Math.cos(angle), sn = Math.sin(angle);
-    const pts = pairs([-0.5, -0.1, 0.1, -0.1, 0.1, -0.25, 0.5, 0, 0.1, 0.25, 0.1, 0.1, -0.5, 0.1, -0.5, -0.1], size)
+    const pts: NeonPoint2D[] = pairs([-0.5, -0.1, 0.1, -0.1, 0.1, -0.25, 0.5, 0, 0.1, 0.25, 0.1, 0.1, -0.5, 0.1, -0.5, -0.1], size)
       .map(([x, y]) => [x * c - y * sn, x * sn + y * c]);
     return [{ strokes: [pts], role: 'main' }];
   },
@@ -232,9 +380,9 @@ const SHAPES = {
   // The vaporwave sunset: a half disc outline with horizontal bands (main) over a horizon line (accent).
   sun({ size }) {
     const r = size / 2;
-    const arc = [];
+    const arc: NeonPoint2D[] = [];
     for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI; arc.push([Math.cos(a) * r, Math.sin(a) * r - r / 2]); }
-    const bands = [0.18, 0.4, 0.62].map((f) => {
+    const bands: NeonPoint2D[][] = [0.18, 0.4, 0.62].map((f) => {
       const y = f * r, half = Math.sqrt(r * r - y * y) * 0.92;
       return [[-half, y - r / 2], [half, y - r / 2]];
     });
@@ -243,7 +391,7 @@ const SHAPES = {
   // An outline rectangle (width x height) with rounded corners of radius `corner`.
   rect({ width = 1, height = 0.5, corner = 0.06 }) {
     const hw = width / 2, hh = height / 2, r = Math.min(corner, hw, hh);
-    const pts = [];
+    const pts: NeonPoint2D[] = [];
     const corners = [[hw - r, hh - r, 0], [-hw + r, hh - r, 1], [-hw + r, -hh + r, 2], [hw - r, -hh + r, 3]];
     for (const [cx, cy, q] of corners) {
       for (let i = 0; i <= 3; i++) { const a = (q + i / 3) * (Math.PI / 2); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
@@ -253,9 +401,9 @@ const SHAPES = {
   },
 };
 
-export const NEON_SHAPES = Object.keys(SHAPES);
+export const NEON_SHAPES: string[] = Object.keys(SHAPES);
 
-const SHAPE_COLORS = {
+const SHAPE_COLORS: Record<string, string[]> = {
   palm: [NEON_COLORS.cyan, NEON_COLORS.hotPink],
   bolt: [NEON_COLORS.sunsetOrange],
   arrow: [NEON_COLORS.cyan],
@@ -269,15 +417,15 @@ const SHAPE_COLORS = {
 // Placement helpers
 // -----------------------------------------------------------------------------
 
-const FACING_YAW = { 1: 0, '-1': Math.PI, 'z+': 0, 'z-': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 };
+const FACING_YAW: Record<string, number> = { '1': 0, '-1': Math.PI, 'z+': 0, 'z-': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 };
 
-function yawOf(facing = 1) {
+function yawOf(facing: NeonFacing = 1): number {
   const yaw = FACING_YAW[String(facing)];
   if (yaw === undefined) throw new Error(`neon: unknown facing "${facing}" (use 1, -1, 'x+' or 'x-')`);
   return yaw;
 }
 
-function placed(name, { x = 0, y = 0, z = 0, facing = 1 } = {}) {
+function placed(name: string, { x = 0, y = 0, z = 0, facing = 1 }: NeonPlacementOptions = {}): THREE.Group {
   const g = new THREE.Group();
   g.name = name;
   g.position.set(x, y, z);
@@ -286,16 +434,16 @@ function placed(name, { x = 0, y = 0, z = 0, facing = 1 } = {}) {
 }
 
 /** Any point form -> Vector3: [x, z] (at height y), [x, y, z], or { x, y, z }. */
-function toVector(p, y) {
+function toVector(p: NeonPointInput, y: number): THREE.Vector3 {
   if (Array.isArray(p)) return p.length === 2 ? new THREE.Vector3(p[0], y, p[1]) : new THREE.Vector3(p[0], p[1] + y, p[2]);
   return new THREE.Vector3(p.x, (p.y ?? 0) + y, p.z);
 }
 
 /** One polyline or a list of them -> list of polylines. */
-function asStrokes(points) {
+function asStrokes(points: NeonPointInput[] | NeonPointInput[][]): NeonPointInput[][] {
   const first = points[0];
   const isStrokeList = Array.isArray(first) && first.length > 0 && typeof first[0] !== 'number';
-  return isStrokeList ? points : [points];
+  return isStrokeList ? (points as NeonPointInput[][]) : [points as NeonPointInput[]];
 }
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -304,9 +452,9 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
  * Geometry pieces for strokes (lists of Vector3): an open cylinder per segment and, unless `joints` is false, a small
  * ball at both ends and at each sharp bend (a closed loop's seam counts as a bend). Caller merges and disposes them.
  */
-function strokePieces(strokes, radius, radialSegments, joints) {
-  const pieces = [];
-  const ball = (p) => {
+function strokePieces(strokes: THREE.Vector3[][], radius: number, radialSegments: number, joints: boolean): THREE.BufferGeometry[] {
+  const pieces: THREE.BufferGeometry[] = [];
+  const ball = (p: THREE.Vector3) => {
     const g = new THREE.SphereGeometry(radius, cfg.tube.jointSegments.width, cfg.tube.jointSegments.height);
     g.translate(p.x, p.y, p.z);
     pieces.push(g);
@@ -316,7 +464,7 @@ function strokePieces(strokes, radius, radialSegments, joints) {
   for (const stroke of strokes) {
     const pts = stroke.filter((p, i) => i === 0 || p.distanceTo(stroke[i - 1]) > 1e-6);
     if (pts.length < 2) continue;
-    const closed = pts.length > 2 && pts[0].distanceTo(pts.at(-1)) < 1e-6;
+    const closed = pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-6;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
       dir.subVectors(b, a);
@@ -336,15 +484,16 @@ function strokePieces(strokes, radius, radialSegments, joints) {
       if (prevDir.dot(first) < cosLimit) ball(pts[0]);
     } else {
       ball(pts[0]);
-      ball(pts.at(-1));
+      ball(pts[pts.length - 1]);
     }
   }
   return pieces;
 }
 
-function merged(pieces) {
+function merged(pieces: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const geometry = mergeGeometries(pieces);
   pieces.forEach((g) => g.dispose());
+  if (!geometry) throw new Error('neon: failed to merge tube geometry');
   return geometry;
 }
 
@@ -356,17 +505,27 @@ function merged(pieces) {
  * createNeon(kit, { seed }) -> the neon builders (see the header). Everything goes into one 'neon' group inside
  * kit.group. `seed` changes every flicker pattern (default config/neon.js flicker.seed).
  */
-export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
+export function createNeon(kit: { group: THREE.Object3D }, { seed = cfg.flicker.seed }: { seed?: number } = {}): NeonBuilder {
   const root = new THREE.Group();
   root.name = 'neon';
   kit.group.add(root);
 
-  const geometries = new Set();
-  const materials = new Set();
-  const shared = { lit: new Map(), halo: new Map(), dead: new Map(), backing: new Map() };
-  const compacted = { lit: null, halo: null, dead: null, backing: null };
-  const halos = []; // every halo mesh (setQuality hides them)
-  const flickers = []; // flickering parts: { style, level, on, timer, rand, litMat, haloMat, baseColor }
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const shared = {
+    lit: new Map<THREE.ColorRepresentation, THREE.MeshBasicMaterial>(),
+    halo: new Map<THREE.ColorRepresentation, THREE.MeshBasicMaterial>(),
+    dead: new Map<THREE.ColorRepresentation, THREE.MeshStandardMaterial>(),
+    backing: new Map<THREE.ColorRepresentation, THREE.MeshStandardMaterial>(),
+  };
+  const compacted: {
+    lit: THREE.MeshBasicMaterial | null;
+    halo: THREE.MeshBasicMaterial | null;
+    dead: THREE.MeshStandardMaterial | null;
+    backing: THREE.MeshStandardMaterial | null;
+  } = { lit: null, halo: null, dead: null, backing: null };
+  const halos: THREE.Mesh[] = []; // every halo mesh (setQuality hides them)
+  const flickers: NeonFlickerPart[] = []; // flickering parts: { style, level, on, timer, rand, litMat, haloMat, baseColor }
   const quality = { halo: true, flicker: true };
   let power = 1; // the area's power (setPower: 0 = a power cut)
   let failure = 0; // the share of flickering parts that have died for good (setFailures)
@@ -374,34 +533,35 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
   let partCount = 0;
   let disposed = false;
 
-  const own = (thing, set) => { set.add(thing); return thing; };
+  const own = <T>(thing: T, set: Set<T>): T => { set.add(thing); return thing; };
 
-  function litMaterial(color) {
+  function litMaterial(color: THREE.ColorRepresentation): THREE.MeshBasicMaterial {
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(cfg.glow.intensity) });
     m.userData.neon = 'lit';
     m.userData.baseColor = m.color.clone(); // (setPower scales from it)
-    return own(m, materials);
+    return own<THREE.Material>(m, materials) as THREE.MeshBasicMaterial;
   }
-  function haloMaterial(color) {
+  function haloMaterial(color: THREE.ColorRepresentation): THREE.MeshBasicMaterial {
     const m = new THREE.MeshBasicMaterial({
       color, transparent: true, opacity: cfg.halo.opacity, blending: THREE.AdditiveBlending, depthWrite: false,
     });
     m.userData.neon = 'halo';
-    return own(m, materials);
+    return own<THREE.Material>(m, materials) as THREE.MeshBasicMaterial;
   }
-  function cached(map, key, make) {
-    if (!map.has(key)) map.set(key, make(key));
-    return map.get(key);
+  function cached<K, V>(map: Map<K, V>, key: K, make: (k: K) => V): V {
+    let v = map.get(key);
+    if (v === undefined) { v = make(key); map.set(key, v); }
+    return v;
   }
-  const deadMaterial = (color) => cached(shared.dead, color, () => {
+  const deadMaterial = (color: THREE.ColorRepresentation) => cached(shared.dead, color, () => {
     const m = new THREE.MeshStandardMaterial({
       color: new THREE.Color(color).multiplyScalar(cfg.dead.tint), roughness: cfg.dead.roughness, metalness: cfg.dead.metalness,
     });
     m.userData.neon = 'dead';
-    return own(m, materials);
+    return own<THREE.Material>(m, materials) as THREE.MeshStandardMaterial;
   });
 
-  function addMesh(parent, geometry, material, role) {
+  function addMesh(parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, role: string): THREE.Mesh {
     own(geometry, geometries);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `neon-${role}`;
@@ -416,12 +576,12 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
     return mesh;
   }
 
-  const haloPieces = (strokes, radius) => strokePieces(strokes, radius * cfg.halo.radiusScale, cfg.halo.radialSegments, false);
-  const glassPieces = (strokes, radius) => strokePieces(strokes, radius, cfg.tube.radialSegments, true);
+  const haloPieces = (strokes: THREE.Vector3[][], radius: number) => strokePieces(strokes, radius * cfg.halo.radiusScale, cfg.halo.radialSegments, false);
+  const glassPieces = (strokes: THREE.Vector3[][], radius: number) => strokePieces(strokes, radius, cfg.tube.radialSegments, true);
 
   /** A flickering part: its own glass + halo meshes and materials, and its own seeded state machine. */
-  function addFlicker(parent, strokes, color, radius, style) {
-    const styleCfg = cfg.flicker.styles[style];
+  function addFlicker(parent: THREE.Object3D, strokes: THREE.Vector3[][], color: THREE.ColorRepresentation, radius: number, style: NeonFlickerStyle): NeonFlickerPart | null {
+    const styleCfg: NeonFlickerStyleCfg | undefined = cfg.flicker.styles[style];
     if (!styleCfg) throw new Error(`neon: unknown flicker style "${style}"`);
     const glass = glassPieces(strokes, radius);
     if (!glass.length) return null;
@@ -431,20 +591,26 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
     addMesh(parent, merged(haloPieces(strokes, radius)), haloMat, 'flickerHalo');
     const rand = seededRandom(((seed * 7919 + ++partCount * 104729) % 2147483646) + 1);
     // failRank: where this part sits in the order parts die for good (setFailures), fixed when it's built
-    const part = { style, styleCfg, rand, litMat, haloMat, baseColor: litMat.color.clone(), on: style !== 'dying', timer: 0, level: 1, failRank: rand(), failed: false };
+    const part: NeonFlickerPart = { style, styleCfg, rand, litMat, haloMat, baseColor: litMat.color.clone(), on: style !== 'dying', timer: 0, level: 1, failRank: rand(), failed: false };
     part.timer = pick(rand, part.on ? styleCfg.on : styleCfg.off) * rand(); // random phase so parts don't sync
     applyLevel(part, part.on || !quality.flicker ? 1 : cfg.flicker.offLevel);
     flickers.push(part);
     return part;
   }
 
+  interface NeonBatch {
+    add(strokes: THREE.Vector3[][], opts: { color: THREE.ColorRepresentation; radius: number; dead?: boolean; flicker?: NeonFlickerOption }): void;
+    finish(): void;
+  }
+
   /**
    * One builder call's batch: lit tubes are bucketed by colour and merged in finish(); dead tubes too (by colour);
    * flickering ones become their own parts immediately.
    */
-  function batch(parent) {
-    const lit = new Map(), dead = new Map();
-    const bucket = (map, color, radius) => cached(map, `${color}|${radius}`, () => ({ color, radius, strokes: [] }));
+  function batch(parent: THREE.Object3D): NeonBatch {
+    const lit = new Map<string, StrokeBucket>(), dead = new Map<string, StrokeBucket>();
+    const bucket = (map: Map<string, StrokeBucket>, color: THREE.ColorRepresentation, radius: number) =>
+      cached(map, `${color}|${radius}`, () => ({ color, radius, strokes: [] }));
     return {
       add(strokes, { color, radius, dead: isDead = false, flicker = null }) {
         if (!strokes.length) return;
@@ -468,14 +634,14 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
   }
 
   const checkAlive = () => { if (disposed) throw new Error('neon: used after dispose()'); };
-  const to3 = (strokes2d, z = 0) => strokes2d.map((s) => s.map(([x, y]) => new THREE.Vector3(x, y, z)));
+  const to3 = (strokes2d: NeonPoint2D[][], z = 0) => strokes2d.map((s) => s.map(([x, y]) => new THREE.Vector3(x, y, z)));
 
   /**
    * A tube along a polyline (or a list of polylines) in WORLD coordinates. Points: [x, z] (at height `y`), [x, y, z]
    * (y added) or { x, y, z }. Options: color, radius, y, flicker (true | 'buzz' | 'dying' | 'blink'), dead, closed.
    * Returns its group.
    */
-  function tube(points, { color = NEON_COLORS.hotPink, radius = cfg.tube.radius, y = 0, flicker = null, dead = false, closed = false } = {}) {
+  function tube(points: NeonPointInput[] | NeonPointInput[][], { color = NEON_COLORS.hotPink, radius = cfg.tube.radius, y = 0, flicker = null, dead = false, closed = false }: NeonTubeOptions = {}): THREE.Group {
     checkAlive();
     const group = new THREE.Group();
     group.name = 'neon-tube';
@@ -492,9 +658,21 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
   }
 
   /** Adds laid-out letters to a batch, routing each letter to lit / dead / flicker. */
-  function addLetters(b, layout, { color, radius, depth = 0, deadLetters = [], flickerLetters = [], flicker = null, flickerStyle = 'buzz' }) {
+  function addLetters(
+    b: NeonBatch,
+    layout: NeonLayout,
+    { color, radius, depth = 0, deadLetters = [], flickerLetters = [], flicker = null, flickerStyle = 'buzz' }: {
+      color: THREE.ColorRepresentation;
+      radius: number;
+      depth?: number;
+      deadLetters?: number[];
+      flickerLetters?: number[];
+      flicker?: NeonFlickerOption;
+      flickerStyle?: NeonFlickerStyle;
+    },
+  ) {
     const deadSet = new Set(deadLetters), flickerSet = new Set(flickerLetters);
-    const whole = []; // with `flicker` set, every remaining letter flickers together as ONE part
+    const whole: THREE.Vector3[][] = []; // with `flicker` set, every remaining letter flickers together as ONE part
     for (const letter of layout.letters) {
       const strokes = to3(letter.strokes, depth);
       if (deadSet.has(letter.index)) b.add(strokes, { color, radius, dead: true });
@@ -506,13 +684,13 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
   }
 
   /** The lettering style of a sign (config/typefaces.js neonStyles): `style` names one, `slant` / `spacing` override it. */
-  function styleOf(opts) {
-    const named = opts.style ? neonStyles[opts.style] : null;
+  function styleOf(opts: NeonStyleOptions): { slant?: number; spacing?: number } {
+    const named = opts.style ? (neonStyles as Record<string, { slant: number; spacing: number }>)[opts.style] : null;
     if (opts.style && !named) throw new Error(`neon: unknown lettering style "${opts.style}"`);
     return { slant: opts.slant ?? named?.slant, spacing: opts.spacing ?? named?.spacing };
   }
 
-  const textRadius = (height, radius) => radius ?? Math.max(height * cfg.text.radiusPerHeight, cfg.tube.radius * 0.5);
+  const textRadius = (height: number, radius?: number) => radius ?? Math.max(height * cfg.text.radiusPerHeight, cfg.tube.radius * 0.5);
 
   /**
    * Neon text in the stroke font, centred on (x, y, z), facing `facing`. Options: height (cap height, m), color, radius,
@@ -520,7 +698,7 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
    * flickerLetters (character indices in the string), flickerStyle (for flickerLetters), flicker (the whole text).
    * Returns { group, width, height }.
    */
-  function text(string, opts = {}) {
+  function text(string: string, opts: NeonTextOptions = {}): { group: THREE.Group; width: number; height: number } {
     checkAlive();
     const { height = cfg.text.height, color = NEON_COLORS.hotPink, radius, align } = opts;
     const layout = layoutText(string, { height, align, ...styleOf(opts) });
@@ -537,7 +715,7 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
    * Options: size (m, overall height), color, accentColor (palm trunk / sun horizon), radius, flicker, dead,
    * dir (arrow), width / height / corner (rect). Returns its group.
    */
-  function shape(kind, opts = {}) {
+  function shape(kind: string, opts: NeonShapeOptions = {}): THREE.Group {
     checkAlive();
     if (!Object.hasOwn(SHAPES, kind)) throw new Error(`neon: unknown shape "${kind}"`);
     const [mainColor, accentColor = mainColor] = SHAPE_COLORS[kind];
@@ -560,7 +738,7 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
    * deadLetters / flickerLetters (character indices), flickerStyle, slant, align.
    * Returns { group, width, height } (the panel's size).
    */
-  function sign(opts = {}) {
+  function sign(opts: NeonSignOptions = {}): { group: THREE.Group; width: number; height: number } {
     checkAlive();
     const { text: string = '', height = cfg.text.height, color = NEON_COLORS.hotPink, backing = true, border = false, radius } = opts;
     const layout = layoutText(string, { height, align: opts.align, ...styleOf(opts) });
@@ -569,8 +747,9 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
     const group = placed('neon-sign', opts);
     root.add(group);
     if (backing) {
-      const backingColor = backing === true ? cfg.sign.backingColor : backing;
-      const m = cached(shared.backing, backingColor, () => own(new THREE.MeshStandardMaterial({ color: backingColor, roughness: 0.8 }), materials));
+      const backingColor: THREE.ColorRepresentation = backing === true ? cfg.sign.backingColor : backing;
+      const m = cached(shared.backing, backingColor, () =>
+        own<THREE.Material>(new THREE.MeshStandardMaterial({ color: backingColor, roughness: 0.8 }), materials) as THREE.MeshStandardMaterial);
       const panel = new THREE.Mesh(own(new THREE.BoxGeometry(width, panelHeight, cfg.sign.depth), geometries), m);
       panel.position.z = -cfg.sign.depth / 2;
       panel.name = 'neon-backing';
@@ -582,7 +761,7 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
     addLetters(b, layout, { ...opts, color, radius: r, depth: cfg.sign.standoff });
     if (border) {
       const inset = cfg.sign.borderInset;
-      const [outline] = SHAPES.rect({ width: width - inset * 2, height: panelHeight - inset * 2, corner: inset * 1.5 });
+      const [outline] = SHAPES.rect({ size: 1, width: width - inset * 2, height: panelHeight - inset * 2, corner: inset * 1.5 });
       b.add(to3(outline.strokes, cfg.sign.standoff), { color: border === true ? color : border, radius: r * 0.8 });
     }
     b.finish();
@@ -591,13 +770,13 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
 
   // ---- flicker ----
 
-  function pick(rand, [min, max]) {
+  function pick(rand: () => number, [min, max]: number[]): number {
     return min + (max - min) * rand();
   }
 
   const supply = () => power * (1 - brownout); // what reaches the tubes: the area's power, less the brownout
 
-  function applyLevel(part, level) {
+  function applyLevel(part: NeonFlickerPart, level: number): void {
     part.level = level;
     const shown = part.failed ? 0 : level * supply();
     part.litMat.color.copy(part.baseColor).multiplyScalar(Math.max(shown, part.failed ? cfg.flicker.offLevel * 0.25 : 0));
@@ -606,7 +785,7 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
 
   function relight() {
     const s = supply();
-    for (const m of shared.lit.values()) m.color.copy(m.userData.baseColor).multiplyScalar(s);
+    for (const m of shared.lit.values()) m.color.copy(m.userData.baseColor as THREE.Color).multiplyScalar(s);
     for (const m of shared.halo.values()) m.opacity = cfg.halo.opacity * s;
     if (compacted.lit) compacted.lit.color.setScalar(s);
     if (compacted.halo) compacted.halo.opacity = cfg.halo.opacity * s;
@@ -614,19 +793,19 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
   }
 
   /** The area's power, 0..1 (the horror layer's power cuts): scales every lit tube and halo, steady and flickering alike. */
-  function setPower(level) {
+  function setPower(level: number) {
     power = Math.min(1, Math.max(0, level));
     relight();
   }
 
   /** A share (0..1) of brightness every tube loses for good, steady ones too (the horror layer's late rounds); 0 = full. */
-  function setBrownout(fraction) {
+  function setBrownout(fraction: number) {
     brownout = Math.min(1, Math.max(0, fraction));
     relight();
   }
 
   /** Lets a share (0..1) of the flickering parts die for good, always the same ones first (slogans lose letters); 0 = all back. */
-  function setFailures(fraction) {
+  function setFailures(fraction: number) {
     failure = Math.min(1, Math.max(0, fraction));
     for (const part of flickers) {
       part.failed = part.failRank < failure;
@@ -635,7 +814,7 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
   }
 
   /** Advances every flickering part by dt seconds (nothing happens while flicker is off). */
-  function update(dt) {
+  function update(dt: number) {
     if (!quality.flicker || disposed) return;
     for (const part of flickers) {
       part.timer -= dt;
@@ -654,17 +833,17 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
   }
 
   /** Graphics quality: { halo: false } hides every halo, { flicker: false } holds every flickering part steadily lit. */
-  function setQuality({ halo = quality.halo, flicker = quality.flicker } = {}) {
+  function setQuality({ halo = quality.halo, flicker = quality.flicker }: { halo?: boolean; flicker?: boolean } = {}) {
     quality.halo = halo;
     quality.flicker = flicker;
     for (const mesh of halos) mesh.visible = halo;
     if (!flicker) for (const part of flickers) applyLevel(part, 1);
   }
 
-  function stats() {
+  function stats(): { meshes: number; triangles: number } {
     let meshes = 0, triangles = 0;
     root.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!(o instanceof THREE.Mesh)) return;
       meshes++;
       const g = o.geometry;
       triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -699,47 +878,51 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
     const matToRoot = new THREE.Matrix4();
     const box = new THREE.Box3();
     const center = new THREE.Vector3();
-    const buckets = new Map();
-    const steadyRoles = new Set(['lit', 'halo', 'dead', 'backing']);
+    const buckets = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>[]>();
+    const steadyRoles = new Set<string>(['lit', 'halo', 'dead', 'backing']);
 
     root.traverse((o) => {
-      if (!o.isMesh || !steadyRoles.has(o.userData.neon)) return;
+      if (!(o instanceof THREE.Mesh) || !steadyRoles.has(String(o.userData.neon))) return;
       box.setFromObject(o).getCenter(center);
-      const role = o.userData.neon;
+      const role = o.userData.neon as NeonRole;
       const key = `${role}|${Math.floor(center.x / cellSize)}|${Math.floor(center.z / cellSize)}|${center.y > upperY ? 1 : 0}`;
       let list = buckets.get(key);
       if (!list) { list = []; buckets.set(key, list); }
-      list.push(o);
+      list.push(o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>);
     });
 
-    function compactedMaterial(role) {
-      if (compacted[role]) return compacted[role];
+    function compactedMaterial(role: NeonRole): THREE.MeshBasicMaterial | THREE.MeshStandardMaterial {
+      const existing = compacted[role];
+      if (existing) return existing;
       const s = supply();
-      let m;
       if (role === 'lit') {
-        m = new THREE.MeshBasicMaterial({ color: new THREE.Color(s, s, s), vertexColors: true });
-      } else if (role === 'halo') {
-        m = new THREE.MeshBasicMaterial({
+        const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(s, s, s), vertexColors: true });
+        m.userData.neon = role;
+        compacted.lit = own<THREE.Material>(m, materials) as THREE.MeshBasicMaterial;
+        return compacted.lit;
+      }
+      if (role === 'halo') {
+        const m = new THREE.MeshBasicMaterial({
           color: 0xffffff, vertexColors: true, transparent: true, opacity: cfg.halo.opacity * s,
           blending: THREE.AdditiveBlending, depthWrite: false,
         });
-      } else if (role === 'dead') {
-        m = new THREE.MeshStandardMaterial({
-          color: 0xffffff, vertexColors: true, roughness: cfg.dead.roughness, metalness: cfg.dead.metalness,
-        });
-      } else {
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8 });
+        m.userData.neon = role;
+        compacted.halo = own<THREE.Material>(m, materials) as THREE.MeshBasicMaterial;
+        return compacted.halo;
       }
+      const m = role === 'dead'
+        ? new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: cfg.dead.roughness, metalness: cfg.dead.metalness })
+        : new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8 });
       m.userData.neon = role;
-      compacted[role] = own(m, materials);
-      return m;
+      compacted[role] = own<THREE.Material>(m, materials) as THREE.MeshStandardMaterial;
+      return compacted[role]!;
     }
 
-    const removedHalos = new Set();
+    const removedHalos = new Set<THREE.Mesh>();
     for (const list of buckets.values()) {
       if (list.length < 2) continue;
-      const role = list[0].userData.neon;
-      const pieces = [];
+      const role = list[0].userData.neon as NeonRole;
+      const pieces: THREE.BufferGeometry[] = [];
       for (const m of list) {
         const g = m.geometry.clone();
         for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
@@ -754,7 +937,7 @@ export function createNeon(kit, { seed = cfg.flicker.seed } = {}) {
         matToRoot.multiplyMatrices(invRoot, m.matrixWorld);
         g.applyMatrix4(matToRoot);
         // Bake the mesh's un-dimmed colour into vertex colours (HDR intensity included for 'lit'; supply() scales via material).
-        const col = role === 'lit' ? (m.material.userData.baseColor ?? m.material.color) : m.material.color;
+        const col = role === 'lit' ? ((m.material.userData.baseColor as THREE.Color | undefined) ?? m.material.color) : m.material.color;
         const vCount = g.attributes.position.count;
         const rgb = new Float32Array(vCount * 3);
         for (let i = 0; i < rgb.length; i += 3) {

@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { returnQuest as cfg } from '../../config/returnQuest.ts';
 import type { ReturnQuestSignSpotConfig } from '../../config/returnQuest.ts';
-import { makeSignTexture } from '../../world/textures.js';
-import { signPixels } from '../../world/mapKit.js';
+import { makeSignTexture } from '../../world/textures.ts';
+import { signPixels } from '../../world/mapKit.ts';
 import type { ReturnQuestController } from '../returnQuest.ts';
 import type { ShootableTarget, TargetHitInput, TargetHitResult } from '../../weapons/hitscan.ts';
 

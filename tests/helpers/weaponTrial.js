@@ -6,7 +6,7 @@ import { headlessGame } from './headlessGame.js';
 import { weapons } from '../../src/config/weapons.ts';
 import { zombieHealthFor } from '../../src/config/economy.ts';
 import { withTier } from '../../src/weapons/upgrades.ts';
-import { seededRandom } from '../../src/world/textures.js';
+import { seededRandom } from '../../src/world/textures.ts';
 
 export function createWeaponTrial() {
   const t = headlessGame(), { g, input } = t;

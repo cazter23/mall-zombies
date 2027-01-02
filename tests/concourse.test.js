@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (stubs <canvas>)
 import { buildMall } from '../src/maps/mall/mall.js';
-import { createCanvasAtlas, atlasQuad } from '../src/world/canvasAtlas.js';
+import { createCanvasAtlas, atlasQuad } from '../src/world/canvasAtlas.ts';
 import { concourse } from '../src/config/concourse.ts';
 
 const meshes = (root) => { const out = []; root.traverse((o) => { if (o.isMesh) out.push(o); }); return out; };

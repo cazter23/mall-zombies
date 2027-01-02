@@ -6,7 +6,7 @@ import { createAmbience } from '../src/game/ambience.ts';
 import { createContactShadows } from '../src/fx/contactShadows.js';
 import { createSound } from '../src/audio/sound.js';
 import { atmosphere } from '../src/config/environment.ts';
-import { createMapKit } from '../src/world/mapKit.js';
+import { createMapKit } from '../src/world/mapKit.ts';
 import { buildMallAtmosphere } from '../src/maps/mall/atmosphere.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { rampHeightAt, markCollidersChanged } from '../src/world/collision.ts';

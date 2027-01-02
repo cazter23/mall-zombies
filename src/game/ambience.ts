@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { atmosphere } from '../config/environment.ts';
 import { perf } from '../config/performance.ts';
-import { seededRandom } from '../world/textures.js';
+import { seededRandom } from '../world/textures.ts';
 import { look } from '../config/look.ts';
 import { raycastColliders } from '../world/colliderGrid.ts';
 import type { ColliderList } from '../world/collision.ts';

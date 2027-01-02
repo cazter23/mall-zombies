@@ -14,7 +14,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { buildProductModel } from '../world/kioskProducts.js';
+import { buildProductModel } from '../world/kioskProducts.ts';
 import { applyMetalSheen } from './metalSheen.js';
 import { kiosk } from '../config/kiosk.ts';
 

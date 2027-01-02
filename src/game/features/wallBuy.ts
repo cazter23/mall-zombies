@@ -13,7 +13,7 @@ import { weapons } from '../../config/weapons.ts';
 import { economy } from '../../config/economy.ts';
 import { ui } from '../../config/ui.ts';
 import { buildWeaponDisplay } from '../../weapons/models/index.js';
-import { createWallBuyDisplay } from '../../world/wallBuy.js';
+import { createWallBuyDisplay } from '../../world/wallBuy.ts';
 import type { WeaponDefinition } from '../../weapons/gunStats.ts';
 import type { PlayerGun } from '../../weapons/playerGun.ts';
 import type { Pricing } from '../pricing.ts';

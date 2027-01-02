@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS } from './palette.js';
 import { workshopHearts, workshopRitual, workshopStuffings } from '../../config/workshop.ts';
-import { seededRandom } from '../../world/textures.js';
+import { seededRandom } from '../../world/textures.ts';
 
 function checkerboard({ light, dark, grout, tileSize }, width, depth) {
   const canvas = document.createElement('canvas');

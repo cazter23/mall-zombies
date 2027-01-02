@@ -27,7 +27,7 @@ import { createLoanerTag } from './loanerTag.js';
 import { upgrades } from '../../config/upgrades.ts';
 import { attachmentVisuals } from '../../config/attachmentVisuals.ts';
 import { prepareShortBarrel } from './shortBarrel.js';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 // Colors in the shops' brand colors, so a part reads as "from that store".
 const C = {

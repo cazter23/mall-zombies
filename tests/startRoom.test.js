@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { createMapKit } from '../src/world/mapKit.js';
+import { createMapKit } from '../src/world/mapKit.ts';
 import { buildStartRoomDetails } from '../src/maps/mall/startRoomDetails.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 

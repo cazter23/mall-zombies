@@ -7,10 +7,10 @@ import * as THREE from 'three';
 import { shoppers, colors } from '../src/config/shoppers.ts';
 import { chooseShopperAppearance, appearanceForSeed, lookRandom, fitsPresentation } from '../src/zombies/shopperAppearance.js';
 import { bakedGeometryStats } from '../src/zombies/shopperBake.js';
-import { seededRandom } from '../src/world/textures.js';
+import { seededRandom } from '../src/world/textures.ts';
 import { createZombieModel, buildClerkFigure, ANATOMY_GEOMETRIES } from '../src/zombies/zombieModel.js';
 import { applyZombieRim } from '../src/zombies/zombieRim.js';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 import { Zombie } from '../src/zombies/zombie.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 

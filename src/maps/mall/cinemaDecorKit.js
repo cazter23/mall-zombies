@@ -1,8 +1,8 @@
 // Small map-owned primitives for cinema dressing. World coordinates keep the
 // existing coplanar checks meaningful; no collision is added by these helpers.
 import * as THREE from 'three';
-import { drawType } from '../../world/typeKit.js';
-import { printedMaterial } from '../../world/mapKit.js';
+import { drawType } from '../../world/typeKit.ts';
+import { printedMaterial } from '../../world/mapKit.ts';
 
 export function cinemaDecorKit(kit, palette, floorY = 0) {
   const y = h => floorY + h;

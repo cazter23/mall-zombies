@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { weapons } from '../src/config/weapons.ts';
 import { zombieHealthForRound, zombieCountForRound, economy } from '../src/config/economy.ts';
 import { sustainedDps, expectedShotDamage, shotsToKill, killsPerSecond, hitChance, magazineSeconds, reloadSeconds } from '../tools/balance.js';
-import { seededRandom } from '../src/world/textures.js';
+import { seededRandom } from '../src/world/textures.ts';
 import { hitDamage } from '../src/weapons/gunStats.ts';
 
 const style = (d) => ({ ads: !d.pellets && !d.akimbo, samples: 1500 }); // (an akimbo gun, the BOGO, never aims)

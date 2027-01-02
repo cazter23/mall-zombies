@@ -10,8 +10,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atmosphere } from '../../config/environment.ts';
-import { printedMaterial } from '../../world/mapKit.js';
-import { drawType } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.ts';
+import { drawType } from '../../world/typeKit.ts';
 
 function makeTrayReturnPlaque() {
   const c = document.createElement('canvas');

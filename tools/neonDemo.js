@@ -5,9 +5,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createMapKit } from '../src/world/mapKit.js';
-import { createNeon } from '../src/world/neon.js';
-import { buildNeonSampleWall } from '../src/world/neonDemo.js';
+import { createMapKit } from '../src/world/mapKit.ts';
+import { createNeon } from '../src/world/neon.ts';
+import { buildNeonSampleWall } from '../src/world/neonDemo.ts';
 import { atmosphere } from '../src/config/environment.ts';
 
 const post = atmosphere.postProcessing;

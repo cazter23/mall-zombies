@@ -6,7 +6,7 @@ import { parkingLot } from '../src/config/parkingLot.ts';
 import { economy } from '../src/config/economy.ts';
 import { buildTestRange } from '../src/maps/testRange/testRange.js';
 import { createRoomCulling } from '../src/fx/roomCulling.js';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 import { atmosphere } from '../src/config/environment.ts';
 
 function setup(withRange = false) {

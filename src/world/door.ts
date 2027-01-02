@@ -10,15 +10,54 @@
 // least one of its doors is open, and only locks again when all are closed.
 // =============================================================================
 
+import type * as THREE from 'three';
+import type { AreaDoor, AreaUnlocks, AreaZone } from './areaUnlocks.ts';
+
+export interface DoorBarrier {
+  collider: THREE.Box3;
+  open(options?: DoorOpenOptions): void;
+  close(): void;
+  update(dt: number): void;
+}
+
+export interface DoorOpenOptions {
+  instant?: boolean;
+  light?: boolean;
+}
+
+export interface DoorConfig<TBarrier extends DoorBarrier = DoorBarrier> {
+  id: string;
+  label: string;
+  price: number;
+  opensZone?: string;
+  opensZones?: string[];
+  zones: Record<string, AreaZone>;
+  barrier: TBarrier;
+  position: THREE.Vector3;
+  verb?: string;
+}
+
+export interface Door<TBarrier extends DoorBarrier = DoorBarrier> extends AreaDoor {
+  label: string;
+  price: number;
+  opensZone?: string;
+  opensZones: string[];
+  position: THREE.Vector3;
+  barrier: TBarrier;
+  verb: string;
+  toggle(): void;
+  update(dt: number): void;
+}
+
 // zone object -> Set of the door ids currently holding it open. Kept outside the zone
 // objects so the map's zone table stays a plain { label, open } per zone.
-const openedBy = new WeakMap();
+const openedBy = new WeakMap<AreaZone, Set<string>>();
 
 // Debug group toggle: a partly bought map opens completely; only an entirely open map closes.
 // Toggling doors individually would close purchased entrances and lock their shops.
-export function toggleDoors(doors) {
+export function toggleDoors(doors: Pick<AreaDoor, 'isOpen' | 'areaUnlocks' | 'open' | 'reset'>[]): void {
   const shouldOpen = doors.some((door) => !door.isOpen);
-  const areas = doors[0]?.areaUnlocks;
+  const areas: AreaUnlocks | undefined = doors[0]?.areaUnlocks;
   if (areas) {
     if (shouldOpen) areas.openAll();
     else areas.reset();
@@ -30,9 +69,10 @@ export function toggleDoors(doors) {
   }
 }
 
-function holders(zone) {
-  if (!openedBy.has(zone)) openedBy.set(zone, new Set());
-  return openedBy.get(zone);
+function holders(zone: AreaZone): Set<string> {
+  let set = openedBy.get(zone);
+  if (!set) { set = new Set(); openedBy.set(zone, set); }
+  return set;
 }
 
 /**
@@ -46,8 +86,10 @@ function holders(zone) {
  * @param verb       what buying it is called in the prompt (default 'open'; the escalator says 'repair')
  * @param position   THREE.Vector3 where the player interacts with it
  */
-export function createDoor({ id, label, price, opensZone, opensZones, zones, barrier, position, verb = 'open' }) {
-  const zoneIds = [...new Set(opensZones ?? [opensZone])];
+export function createDoor<TBarrier extends DoorBarrier = DoorBarrier>({
+  id, label, price, opensZone, opensZones, zones, barrier, position, verb = 'open',
+}: DoorConfig<TBarrier>): Door<TBarrier> {
+  const zoneIds = [...new Set(opensZones ?? (opensZone !== undefined ? [opensZone] : []))];
   if (!zoneIds.length) throw new Error(`Door "${id}" must open at least one zone`);
   const openedZones = zoneIds.map((zoneId) => {
     if (!Object.hasOwn(zones, zoneId)) throw new Error(`Door "${id}" opens unknown zone "${zoneId}"`);
@@ -70,7 +112,7 @@ export function createDoor({ id, label, price, opensZone, opensZones, zones, bar
     },
 
     // options go to the barrier: { instant } snaps it open (a loaded save), { light } is a free connection's smaller show.
-    open(options) {
+    open(options?: DoorOpenOptions) {
       if (isOpen) return;
       isOpen = true;
       for (const zone of openedZones) {
@@ -97,7 +139,7 @@ export function createDoor({ id, label, price, opensZone, opensZones, zones, bar
       barrier.close();
     },
 
-    update(dt) {
+    update(dt: number) {
       barrier.update(dt);
     },
   };

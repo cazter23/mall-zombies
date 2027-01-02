@@ -10,9 +10,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { look } from '../../config/look.ts';
-import { atlasQuad } from '../../world/canvasAtlas.js';
-import { printedMaterial } from '../../world/mapKit.js';
-import { drawType } from '../../world/typeKit.js';
+import { atlasQuad } from '../../world/canvasAtlas.ts';
+import { printedMaterial } from '../../world/mapKit.ts';
+import { drawType } from '../../world/typeKit.ts';
 import { drawParkerCrest, packExactAtlas } from './startRoomDetails.js';
 
 export function buildHallwayLook({ looks, kit, layout, keepClear = [] }) {

@@ -20,7 +20,7 @@
 
 import * as THREE from 'three';
 import { kiosk as cfg } from '../config/kiosk.ts';
-import { drawType } from '../world/typeKit.js';
+import { drawType } from '../world/typeKit.ts';
 
 const S = cfg.spectacle;
 const between = ([a, b]) => a + Math.random() * (b - a);

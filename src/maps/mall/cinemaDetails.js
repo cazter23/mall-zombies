@@ -2,15 +2,15 @@
 // colliders or extra real lights; static pieces participate in room batching.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { buildCinemaArchitecture } from './cinemaArchitecture.js';
-import { makeTileTexture } from '../../world/textures.js';
+import { makeTileTexture } from '../../world/textures.ts';
 import { buildCinemaLobbyDetails } from './cinemaLobbyDetails.js';
 import { buildCinemaAuditoriumDetails } from './cinemaAuditoriumDetails.js';
 import { buildCinemaStoryDetails } from './cinemaStoryDetails.js';
 import { cinemaDetails as detailConfig } from '../../config/cinemaDetails.ts';
-import { makeDustMoteTexture } from '../../world/atmosphereTextures.js';
+import { makeDustMoteTexture } from '../../world/atmosphereTextures.ts';
 import { buildCinemaPublicFinish } from './cinemaPublicFinish.js';
 
 export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {

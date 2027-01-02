@@ -3,7 +3,7 @@ import { retailUnease as cfg } from '../../config/retailUnease.ts';
 import { look } from '../../config/look.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { feel } from '../../config/feel.ts';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 interface UneaseScreenMaterial extends THREE.Material {
   map: THREE.Texture | null;

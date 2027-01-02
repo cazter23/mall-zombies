@@ -24,13 +24,103 @@
 import * as THREE from 'three';
 import { atmosphere } from '../config/environment.ts';
 import { look } from '../config/look.ts';
-import { makeTileRoughness, makeTileBump } from './atmosphereTextures.js';
-import { makeTileTexture, makeSignTexture, makeShutterTexture } from './textures.js';
-import { createShutter } from './shutter.js';
+import { makeTileRoughness, makeTileBump } from './atmosphereTextures.ts';
+import { makeTileTexture, makeSignTexture, makeShutterTexture, type TileTextureOptions, type SignTextureOptions } from './textures.ts';
+import { createShutter, type Shutter } from './shutter.ts';
 import { shutters, shutterFinish } from '../config/shutters.ts';
-import { createDoor } from './door.js';
-import { corridorLayout } from './corridor.js';
-import { markCollidersChanged, addRamp, removeRamp } from './collision.ts';
+import { createDoor, type Door } from './door.ts';
+import { corridorLayout, type CorridorLayout, type CorridorSpec } from './corridor.ts';
+import { markCollidersChanged, addRamp, removeRamp, type ColliderList, type VaultCollider, type VaultRamp } from './collision.ts';
+import type { AreaZone } from './areaUnlocks.ts';
+
+export interface WallOpeningSpec {
+  from: number;
+  to: number;
+  top?: number;
+}
+
+export interface WallSpec {
+  along: 'x' | 'z';
+  from: number;
+  to: number;
+  at0: number;
+  at1: number;
+  height: number;
+  bottom?: number;
+  openings?: WallOpeningSpec[];
+}
+
+export interface WallSegmentBox {
+  min: [number, number, number];
+  max: [number, number, number];
+  part: 'segment' | 'lintel';
+}
+
+export interface MapRect {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface MapSignOptions extends SignTextureOptions {
+  x: number;
+  y: number;
+  z: number;
+  width: number;
+  height: number;
+  facing?: 1 | -1 | 'x+' | 'x-';
+}
+
+export interface TiledFloorOptions {
+  top?: number;
+  thickness?: number;
+  collide?: boolean;
+}
+
+export interface DoorwaySpec {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY?: number;
+  height: number;
+}
+
+export interface ShutterDoorOptions {
+  id: string;
+  label: string;
+  price: number;
+  opensZone?: string;
+  opensZones?: string[];
+  zones: Record<string, AreaZone>;
+  doorway: DoorwaySpec;
+  text?: string;
+}
+
+export interface CorridorLookOptions {
+  floor?: TileTextureOptions;
+  wall: THREE.Material;
+  ceiling: THREE.Material;
+  name?: string;
+}
+
+export interface MapMarkerPoint {
+  name: string;
+  position: THREE.Vector3;
+}
+
+export interface MapWallBuyMarker {
+  name: string;
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
+export interface PrintedMaterialOptions {
+  glow?: number;
+  transparent?: boolean;
+  alphaTest?: number;
+}
 
 /**
  * The boxes making up one straight wall with openings (pure math, no three.js).
@@ -43,16 +133,16 @@ import { markCollidersChanged, addRamp, removeRamp } from './collision.ts';
  * Returns [{ min: [x, y, z], max: [x, y, z], part: 'segment' | 'lintel' }]: the solid pieces
  * left to right, then the lintels in the order of `openings`.
  */
-export function wallSegments({ along, from, to, at0, at1, height, bottom = 0, openings: rawOpenings = [] }) {
+export function wallSegments({ along, from, to, at0, at1, height, bottom = 0, openings: rawOpenings = [] }: WallSpec): WallSegmentBox[] {
   // Openings are clipped to the wall; ones entirely off it are ignored.
   const openings = rawOpenings
     .map((o) => ({ ...o, from: Math.max(from, o.from), to: Math.min(to, o.to) }))
     .filter((o) => o.to > o.from);
   const sorted = [...openings].sort((a, b) => a.from - b.from);
-  const toBox = (u0, u1, y0, y1, part) => (along === 'x' // (heights are relative to `bottom`: a wall standing on an upper floor)
+  const toBox = (u0: number, u1: number, y0: number, y1: number, part: 'segment' | 'lintel'): WallSegmentBox => (along === 'x' // (heights are relative to `bottom`: a wall standing on an upper floor)
     ? { min: [u0, bottom + y0, at0], max: [u1, bottom + y1, at1], part }
     : { min: [at0, bottom + y0, u0], max: [at1, bottom + y1, u1], part });
-  const boxes = [];
+  const boxes: WallSegmentBox[] = [];
   let cursor = from;
   for (const o of sorted) {
     if (o.from > cursor) boxes.push(toBox(cursor, o.from, 0, height, 'segment'));
@@ -78,9 +168,9 @@ export function wallSegments({ along, from, to, at0, at1, height, bottom = 0, op
  * strips left and right of the hole, then the pieces in front of and behind it. No hole (or one
  * entirely outside the slab) = just the slab.
  */
-export function slabPieces(rect, hole) {
+export function slabPieces(rect: MapRect, hole?: MapRect | null): MapRect[] {
   if (!hole) return [rect];
-  const h = {
+  const h: MapRect = {
     minX: Math.max(rect.minX, hole.minX), maxX: Math.min(rect.maxX, hole.maxX),
     minZ: Math.max(rect.minZ, hole.minZ), maxZ: Math.min(rect.maxZ, hole.maxZ),
   };
@@ -94,44 +184,52 @@ export function slabPieces(rect, hole) {
 }
 
 /** slabPieces with any number of holes (each cut from whatever pieces it overlaps). Holes must not overlap each other. */
-export function slabPiecesWithHoles(rect, holes = []) {
+export function slabPiecesWithHoles(rect: MapRect, holes: MapRect[] = []): MapRect[] {
   let pieces = [rect];
   for (const hole of holes) pieces = pieces.flatMap((piece) => slabPieces(piece, hole));
   return pieces;
 }
 
-export function createMapKit(group, colliders) {
-  const materials = new Map();
-  const ownColliders = []; // every Box3 this map put in `colliders` (shutters' too), for dispose()
-  const ownRamps = []; // every walkable ramp this map registered (world/collision.ts addRamp), for dispose()
+export function createMapKit(group: THREE.Group, colliders: ColliderList) {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const ownColliders: VaultCollider[] = []; // every Box3 this map put in `colliders` (shutters' too), for dispose()
+  const ownRamps: VaultRamp[] = []; // every walkable ramp this map registered (world/collision.ts addRamp), for dispose()
 
-  function mat(color, options = {}) {
+  function mat(color: THREE.ColorRepresentation, options: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
     const key = `${color}-${JSON.stringify(options)}`;
-    if (!materials.has(key)) {
-      materials.set(
-        key,
-        new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...options }),
-      );
+    let m = materials.get(key);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...options });
+      materials.set(key, m);
     }
-    return materials.get(key);
+    return m;
   }
 
-  function addCollider(minX, minY, minZ, maxX, maxY, maxZ) {
-    const b = new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, maxY, maxZ));
+  function addCollider(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number): VaultCollider {
+    const b: VaultCollider = new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, maxY, maxZ));
     colliders.push(b);
     ownColliders.push(b);
     return b;
   }
 
   /** A walkable ramp / stairs surface (see world/collision.ts: it only holds feet up; add boxes for walls and undersides). */
-  function ramp(spec) {
+  function ramp(spec: VaultRamp): VaultRamp {
     const r = addRamp(colliders, spec);
     ownRamps.push(r);
     return r;
   }
 
   /** Adds a box spanning min..max. Solid (collides) unless { collide: false }. */
-  function box(minX, minY, minZ, maxX, maxY, maxZ, material, { collide = true, name, vaultable = false } = {}) {
+  function box(
+    minX: number,
+    minY: number,
+    minZ: number,
+    maxX: number,
+    maxY: number,
+    maxZ: number,
+    material: THREE.Material,
+    { collide = true, name, vaultable = false }: { collide?: boolean; name?: string; vaultable?: boolean } = {},
+  ): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX, maxY - minY, maxZ - minZ), material);
     mesh.position.set((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
     if (name) mesh.name = name;
@@ -140,9 +238,9 @@ export function createMapKit(group, colliders) {
     return mesh;
   }
 
-  const signCache = new Map();
+  const signCache = new Map<string, { texture: THREE.CanvasTexture; material: THREE.MeshLambertMaterial }>();
   /** A flat sign. `facing` is +1 (faces +Z) or -1 (faces -Z); or 'x+'/'x-' for side walls. */
-  function sign(text, { x, y, z, width, height, facing, background, color, ...extra }) {
+  function sign(text: string, { x, y, z, width, height, facing, background, color, ...extra }: MapSignOptions): THREE.Mesh {
     const aspect = width / height;
     const pixelsWide = signPixels(width);
     const cacheKey = JSON.stringify([text, background ?? null, color ?? null, Math.round(aspect * 1000), pixelsWide, extra]);
@@ -162,15 +260,22 @@ export function createMapKit(group, colliders) {
     return mesh;
   }
 
-  let sharedTileRoughness = null;
-  let sharedTileBump = null;
-  const tileMaterials = new Map();
+  let sharedTileRoughness: THREE.CanvasTexture | null = null;
+  let sharedTileBump: THREE.CanvasTexture | null = null;
+  const tileMaterials = new Map<string, THREE.MeshStandardMaterial>();
   /**
    * A 0.2m floor slab (top at y = 0) with a procedural tile texture (1 texture repeat = 2m).
    * `top`, `thickness` and `collide` place it elsewhere: a thin tiled skin over an existing floor (collide: false).
    * `textureOptions.roughness` overrides the shared tile surface's (a matte floor has softer lamp glare).
    */
-  function tiledFloor(minX, minZ, maxX, maxZ, textureOptions, { top = 0, thickness = 0.2, collide = true } = {}) {
+  function tiledFloor(
+    minX: number,
+    minZ: number,
+    maxX: number,
+    maxZ: number,
+    textureOptions?: TileTextureOptions & { roughness?: number },
+    { top = 0, thickness = 0.2, collide = true }: TiledFloorOptions = {},
+  ): THREE.Mesh {
     const { roughness, ...tileOptions } = textureOptions ?? {};
     const key = JSON.stringify([roughness ?? null, tileOptions]);
     let material = tileMaterials.get(key);
@@ -195,7 +300,13 @@ export function createMapKit(group, colliders) {
   }
 
   /** A flat solid slab from y0 to y1 (a ceiling, say), optionally with a hole or several `holes` (see slabPieces). */
-  function slab(rect, y0, y1, material, { hole = null, holes = null, name = 'slab' } = {}) {
+  function slab(
+    rect: MapRect,
+    y0: number,
+    y1: number,
+    material: THREE.Material,
+    { hole = null, holes = null, name = 'slab' }: { hole?: MapRect | null; holes?: MapRect[] | null; name?: string } = {},
+  ): THREE.Mesh[] {
     return slabPiecesWithHoles(rect, holes ?? (hole ? [hole] : [])).map((r) => box(r.minX, y0, r.minZ, r.maxX, y1, r.maxZ, material, { name }));
   }
 
@@ -206,7 +317,7 @@ export function createMapKit(group, colliders) {
    * Returns the layout: use layout.pointAt(run, at, side) to place props, spawns and doors along it,
    * and layout.branchStart(run, at, side) to start a branch corridor through a side opening.
    */
-  function corridor(spec, { floor = {}, wall: wallMaterial, ceiling: ceilingMaterial, name = 'corridor' } = {}) {
+  function corridor(spec: CorridorSpec, { floor = {}, wall: wallMaterial, ceiling: ceilingMaterial, name = 'corridor' }: CorridorLookOptions): CorridorLayout {
     const layout = corridorLayout(spec);
     for (const f of layout.floors) tiledFloor(f.minX, f.minZ, f.maxX, f.maxZ, floor);
     for (const w of [...layout.walls, ...layout.caps]) wall(w, wallMaterial, { name: `${name}_wall` });
@@ -217,7 +328,7 @@ export function createMapKit(group, colliders) {
   }
 
   /** A straight wall with openings (see wallSegments for the options); every piece is solid. */
-  function wall(options, material, { name = 'wall' } = {}) {
+  function wall(options: WallSpec, material: THREE.Material, { name = 'wall' }: { name?: string } = {}): THREE.Mesh[] {
     return wallSegments(options).map((piece, i) => box(
       ...piece.min, ...piece.max, material,
       { name: piece.part === 'lintel' ? `${name}_lintel` : `${name}_${i}` },
@@ -231,7 +342,7 @@ export function createMapKit(group, colliders) {
    *   text: painted on the shutter ('CLOSED')
    * The player buys it standing near the middle of the doorway (1.5m up).
    */
-  function shutterDoor({ id, label, price, opensZone, opensZones, zones, doorway, text = 'CLOSED' }) {
+  function shutterDoor({ id, label, price, opensZone, opensZones, zones, doorway, text = 'CLOSED' }: ShutterDoorOptions): Door<Shutter> {
     const finish = shutterFinish(id);
     const width = Math.max(doorway.maxX - doorway.minX, doorway.maxZ - doorway.minZ);
     const material = new THREE.MeshStandardMaterial({ map: makeShutterTexture(text, { width, height: doorway.height, finish }), ...shutters.paint });
@@ -246,7 +357,7 @@ export function createMapKit(group, colliders) {
   }
 
   /** Debug markers: red pillars at spawn points, green boxes at wall-buy spots (hidden unless `visible`). */
-  function markers({ spawnPoints, wallBuys, visible }) {
+  function markers({ spawnPoints, wallBuys, visible }: { spawnPoints: MapMarkerPoint[]; wallBuys: MapWallBuyMarker[]; visible: boolean }): THREE.Group {
     const markerGroup = new THREE.Group();
     markerGroup.name = 'markers';
     markerGroup.visible = visible;
@@ -287,16 +398,20 @@ export function createMapKit(group, colliders) {
     for (const r of ownRamps) removeRamp(colliders, r);
     ownRamps.length = 0;
     if (removed) markCollidersChanged(colliders);
-    const geometries = new Set();
-    const mats = new Set();
+    const geometries = new Set<THREE.BufferGeometry>();
+    const mats = new Set<THREE.Material>();
     group.traverse((o) => {
-      if (o.geometry) geometries.add(o.geometry);
-      for (const m of [o.material].flat()) if (m) mats.add(m);
+      if (o instanceof THREE.Mesh) {
+        if (o.geometry) geometries.add(o.geometry);
+        for (const m of [o.material].flat()) if (m) mats.add(m);
+      }
     });
     for (const g of geometries) g.dispose();
-    const textures = new Set();
+    const textures = new Set<THREE.Texture>();
     for (const m of mats) {
-      for (const value of Object.values(m)) if (value?.isTexture && !value.userData?.sharedEnvMap) textures.add(value);
+      for (const value of Object.values(m)) {
+        if (value instanceof THREE.Texture && !value.userData?.sharedEnvMap) textures.add(value);
+      }
       m.dispose();
     }
     for (const texture of textures) texture.dispose();
@@ -312,12 +427,15 @@ export function createMapKit(group, colliders) {
  * readable (config/look.js print). Neon, screens and light boxes stay unlit; this is for paper, card and paint.
  */
 /** How many pixels across a sign's canvas gets for its width in metres (config/look.js signTexture). */
-export function signPixels(metres) {
+export function signPixels(metres: number): number {
   const { pixelsPerMetre, min, max } = look.signTexture;
   return Math.min(max, Math.max(min, Math.round(metres * pixelsPerMetre)));
 }
 
-export function printedMaterial(texture, { glow = look.print.glow, transparent = false, alphaTest = transparent ? 0.08 : 0 } = {}) {
+export function printedMaterial(
+  texture: THREE.Texture,
+  { glow = look.print.glow, transparent = false, alphaTest = transparent ? 0.08 : 0 }: PrintedMaterialOptions = {},
+): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({
     map: texture, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: glow,
     ...(transparent ? { transparent: true } : {}),

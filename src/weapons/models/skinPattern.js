@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { gunSkin, skinPatterns as cfg } from '../../config/skins.ts';
 import { resolveGunColors } from '../skinPalette.js';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 const css = color => '#' + color.toString(16).padStart(6, '0');
 const textures = new Map(); // 'gunId/skinId|layout' -> CanvasTexture

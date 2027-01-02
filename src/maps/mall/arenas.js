@@ -16,7 +16,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { createMapKit } from '../../world/mapKit.js';
+import { createMapKit } from '../../world/mapKit.ts';
 import { markCollidersChanged } from '../../world/collision.ts';
 import { arenas as config } from '../../config/arenas.ts';
 import { bossRush } from '../../config/bossRush.ts';

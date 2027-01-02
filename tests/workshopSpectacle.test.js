@@ -10,7 +10,7 @@ import { resolveGun } from '../src/weapons/gunStats.ts';
 import { buildModifiers } from '../src/weapons/upgrades.ts';
 import { audio } from '../src/config/audio.ts';
 import { collectPointLights } from '../src/fx/lightPool.js';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 
 const Y = LAYOUT.hallway.height + .3;
 

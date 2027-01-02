@@ -15,8 +15,8 @@
 // is decoration. Placement numbers come from config/wardrobe.ts (`at`); the survey that chose them is in docs/map.md.
 // =============================================================================
 import * as THREE from 'three';
-import { makeSignTexture } from '../../../world/textures.js';
-import { printedMaterial, signPixels } from '../../../world/mapKit.js';
+import { makeSignTexture } from '../../../world/textures.ts';
+import { printedMaterial, signPixels } from '../../../world/mapKit.ts';
 import { wardrobeItems } from '../../../config/wardrobe.ts';
 import { createShowpiece } from './showpiece.js';
 

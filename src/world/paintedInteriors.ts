@@ -9,11 +9,56 @@
 // Kinds: music, photo, jewelry, keys, electronics, toys, vacant. Painted flat and simple, like the rest of the mall.
 // =============================================================================
 
-const hex = (c) => (typeof c === 'number' ? `#${c.toString(16).padStart(6, '0')}` : c);
-import { drawType } from './typeKit.js';
-import { signStyles } from './signStyles.js';
+const hex = (c: number | string): string => (typeof c === 'number' ? `#${c.toString(16).padStart(6, '0')}` : c);
+import { drawType } from './typeKit.ts';
+import { signStyles } from './signStyles.ts';
 
-const ROOMS = {
+interface RoomPalette {
+  wall: string;
+  floor: string;
+  side: string;
+}
+
+interface BackWallRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type InteriorKind = keyof typeof ROOMS;
+
+export interface PaintInteriorOptions {
+  kind?: string;
+  light?: number | string;
+  lit?: boolean;
+  seed?: number;
+}
+
+export interface PaintShopSignOptions {
+  name: string;
+  sub?: string;
+  ground?: number | string;
+  ink?: number | string;
+  role?: string;
+  subRole?: string;
+  style?: string;
+}
+
+export interface CampaignArt {
+  colors: {
+    top: string;
+    bottom: string;
+    sun: string;
+    ink: string;
+  };
+  title: string;
+  title2: string;
+  year: string;
+  tag: string;
+}
+
+const ROOMS: Record<string, RoomPalette> = {
   music: { wall: '#2c3550', floor: '#3b3048', side: '#262c44' },
   photo: { wall: '#4a2c4c', floor: '#5a4252', side: '#3c2440' },
   jewelry: { wall: '#3d3528', floor: '#4a3f30', side: '#332b20' },
@@ -24,13 +69,13 @@ const ROOMS = {
 };
 
 // A tiny fixed random (the same art every load).
-function seeded(seed) {
+function seeded(seed: number): () => number {
   let s = seed % 2147483647 || 1;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 
 /** One-point perspective room filling w x h; returns the back wall rect { x, y, w, h } to paint the stock on. */
-function room(ctx, w, h, palette, light) {
+function room(ctx: CanvasRenderingContext2D, w: number, h: number, palette: RoomPalette, light: number | string): BackWallRect {
   const bx = w * 0.18, by = h * 0.16, bw = w * 0.64, bh = h * 0.56;
   ctx.fillStyle = palette.side; // side walls fill everything first
   ctx.fillRect(0, 0, w, h);
@@ -55,7 +100,9 @@ function room(ctx, w, h, palette, light) {
   return { x: bx, y: by, w: bw, h: bh };
 }
 
-const STOCK = {
+type StockPainter = (ctx: CanvasRenderingContext2D, b: BackWallRect, w: number, h: number, rand: () => number) => void;
+
+const STOCK: Record<string, StockPainter> = {
   music(ctx, b, w, h, rand) { // record bins along the floor, album covers on the back wall, a neon squiggle
     for (let i = 0; i < 7; i++) {
       ctx.fillStyle = ['#ff6fae', '#9fe3ff', '#ffd23f', '#c9b6e4', '#7fe0c4'][i % 5];
@@ -123,7 +170,7 @@ const STOCK = {
   },
 };
 
-export function paintInterior(ctx, w, h, { kind = 'vacant', light = 0xffffff, lit = true, seed = 7 } = {}) {
+export function paintInterior(ctx: CanvasRenderingContext2D, w: number, h: number, { kind = 'vacant', light = 0xffffff, lit = true, seed = 7 }: PaintInteriorOptions = {}): void {
   const palette = ROOMS[kind] ?? ROOMS.vacant;
   const back = room(ctx, w, h, palette, light);
   (STOCK[kind] ?? STOCK.vacant)(ctx, back, w, h, seeded(seed));
@@ -133,13 +180,19 @@ export function paintInterior(ctx, w, h, { kind = 'vacant', light = 0xffffff, li
   }
 }
 
-export function paintShopSign(ctx, w, h, { name, sub = '', ground = '#2b2233', ink = '#ffd6ec', role = 'mallBrand', subRole = 'wayfinding', style } = {}) {
-  if (style && signStyles[style]) {
+export function paintShopSign(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  { name, sub = '', ground = '#2b2233', ink = '#ffd6ec', role = 'mallBrand', subRole = 'wayfinding', style }: PaintShopSignOptions,
+): void {
+  const painter = style ? signStyles[style] : undefined;
+  if (painter) {
     const pw = 1024;
     const ph = Math.max(1, Math.round(pw * h / w));
     ctx.save();
     ctx.scale(w / pw, h / ph);
-    signStyles[style]({
+    painter({
       ctx, text: name, subtext: sub || undefined, width: pw, height: ph, cx: pw / 2, cy: ph / 2,
       background: hex(ground), color: ink ? hex(ink) : undefined, font: role, seed: `${style}:${name}`,
     });
@@ -152,7 +205,7 @@ export function paintShopSign(ctx, w, h, { name, sub = '', ground = '#2b2233', i
   if (sub) drawType(ctx, sub, w / 2, h * 0.78, { role: subRole, size: Math.round(h * 0.24), maxWidth: w * 0.92, fill: hex(ink), alpha: 0.8 });
 }
 
-export function paintCampaign(ctx, w, h, c) {
+export function paintCampaign(ctx: CanvasRenderingContext2D, w: number, h: number, c: CampaignArt): void {
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, c.colors.top);
   g.addColorStop(1, c.colors.bottom);
@@ -162,14 +215,14 @@ export function paintCampaign(ctx, w, h, c) {
   ctx.beginPath(); ctx.arc(w / 2, h * 0.36, w * 0.3, Math.PI, 0); ctx.fill();
   ctx.fillStyle = c.colors.top;
   for (let i = 1; i < 4; i++) ctx.fillRect(w * 0.18, h * 0.36 - i * w * 0.07, w * 0.64, w * 0.025);
-  const line = (text, y, size) => drawType(ctx, text, w / 2, y, { role: 'mallBrand', size, maxWidth: w * 0.86, fill: c.colors.ink });
+  const line = (text: string, y: number, size: number) => drawType(ctx, text, w / 2, y, { role: 'mallBrand', size, maxWidth: w * 0.86, fill: c.colors.ink });
   line(c.title, h * 0.52, w * 0.2);
   line(c.title2, h * 0.64, w * 0.24);
   line(c.year, h * 0.78, w * 0.3);
   drawType(ctx, c.tag, w / 2, h * 0.92, { role: 'wayfinding', size: Math.round(w * 0.09), maxWidth: w * 0.86, fill: c.colors.ink });
 }
 
-export function paintMedallion(ctx, size) {
+export function paintMedallion(ctx: CanvasRenderingContext2D, size: number): void {
   const c = size / 2;
   ctx.fillStyle = '#efe3d4';
   ctx.fillRect(0, 0, size, size);
@@ -184,7 +237,7 @@ export function paintMedallion(ctx, size) {
   for (const r of [0.32, 0.96]) { ctx.beginPath(); ctx.arc(c, c, c * r, 0, Math.PI * 2); ctx.stroke(); }
 }
 
-export function paintAccessible(ctx, size) {
+export function paintAccessible(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.fillStyle = '#2f62b0';
   ctx.fillRect(0, 0, size, size);
   ctx.strokeStyle = '#f2f2f2'; ctx.fillStyle = '#f2f2f2';

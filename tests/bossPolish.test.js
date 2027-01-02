@@ -6,7 +6,7 @@ import { bossTypes,bossVouchers,bossSpectacle } from '../src/config/bosses.ts';
 import { returnToSender } from '../src/weapons/returnToSender.js';
 import { weapons } from '../src/config/weapons.ts';
 import { audio } from '../src/config/audio.ts';
-import { seededRandom } from '../src/world/textures.js';
+import { seededRandom } from '../src/world/textures.ts';
 
 function fixture(t) {
   const game=headlessGame();const {g}=game;

@@ -10,7 +10,7 @@ import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { tierOf, renewalsOf } from '../src/weapons/upgrades.ts';
-import { createMapKit } from '../src/world/mapKit.js';
+import { createMapKit } from '../src/world/mapKit.ts';
 import { createMallProps } from '../src/maps/mall/props.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { overlapsSolid } from '../src/world/collision.ts';

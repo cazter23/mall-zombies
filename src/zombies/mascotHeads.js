@@ -13,7 +13,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { drawType } from '../world/typeKit.js';
+import { drawType } from '../world/typeKit.ts';
 
 const shared = new Map();
 function sharedOnce(key, make) {

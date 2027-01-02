@@ -23,7 +23,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { makeTileTexture } from '../../world/textures.js';
+import { makeTileTexture } from '../../world/textures.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { upgrades } from '../../config/upgrades.ts';
 import { storeFacades } from './storeFacades.js';

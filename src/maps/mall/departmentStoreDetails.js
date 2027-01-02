@@ -14,7 +14,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { seededRandom } from '../../world/textures.js';
+import { seededRandom } from '../../world/textures.ts';
 import { departmentStoreDetails as D } from '../../config/departmentStoreDetails.ts';
 
 export function buildDepartmentStoreDetails({ kit, layout: S }) {

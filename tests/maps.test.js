@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { wallSegments, slabPieces } from '../src/world/mapKit.js';
-import { createDoor, toggleDoors } from '../src/world/door.js';
-import { createShutter } from '../src/world/shutter.js';
+import { wallSegments, slabPieces } from '../src/world/mapKit.ts';
+import { createDoor, toggleDoors } from '../src/world/door.ts';
+import { createShutter } from '../src/world/shutter.ts';
 import { createNavigation } from '../src/zombies/navigation.ts';
 import { markCollidersChanged } from '../src/world/collision.ts';
 

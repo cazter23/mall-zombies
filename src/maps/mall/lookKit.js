@@ -20,14 +20,14 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { createNeon } from '../../world/neon.js';
-import { createDecorKit } from '../../world/decor.js';
-import { scatter } from '../../world/scatter.js';
-import { makeSoftFootprint } from '../../world/atmosphereTextures.js';
-import { makePosterTexture } from '../../world/posterTextures.js';
+import { createNeon } from '../../world/neon.ts';
+import { createDecorKit } from '../../world/decor.ts';
+import { scatter } from '../../world/scatter.ts';
+import { makeSoftFootprint } from '../../world/atmosphereTextures.ts';
+import { makePosterTexture } from '../../world/posterTextures.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { look } from '../../config/look.ts';
-import { printedMaterial } from '../../world/mapKit.js';
+import { printedMaterial } from '../../world/mapKit.ts';
 import { atmosphere } from '../../config/environment.ts';
 
 const facingRotation = (mesh, facing) => {

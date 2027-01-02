@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { seededRandom } from './textures.js';
+import { seededRandom } from './textures.ts';
 
 /** A soft footprint, also reused for dusty/leaked patches. No postprocessing. */
-export function makeSoftFootprint() {
+export function makeSoftFootprint(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
-  const c = canvas.getContext('2d');
+  const c = canvas.getContext('2d')!;
   const gradient = c.createRadialGradient(32, 32, 3, 32, 32, 32);
   gradient.addColorStop(0, 'rgba(255,255,255,0.9)');
   gradient.addColorStop(0.45, 'rgba(255,255,255,0.55)');
@@ -17,10 +17,10 @@ export function makeSoftFootprint() {
 }
 
 /** Soft radial pinpoint sprite for floating dust motes caught in overhead light beams. */
-export function makeDustMoteTexture() {
+export function makeDustMoteTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 32;
-  const c = canvas.getContext('2d');
+  const c = canvas.getContext('2d')!;
   const gradient = c.createRadialGradient(16, 16, 1, 16, 16, 15);
   gradient.addColorStop(0, 'rgba(255,255,255,1)');
   gradient.addColorStop(0.35, 'rgba(235,245,255,0.65)');
@@ -35,22 +35,22 @@ export function makeDustMoteTexture() {
 /** Linear data: grout stays matte while the broad waxed tile faces catch crisp specular light. */
 // Both tile maps below have fixed seeds, so every floor's copy is the same: built once, handed out as clones (a clone shares
 // the image and its GPU upload, and keeps its own repeat).
-let roughnessTemplate = null;
-let bumpTemplate = null;
-export function makeTileRoughness() {
+let roughnessTemplate: THREE.CanvasTexture | null = null;
+let bumpTemplate: THREE.CanvasTexture | null = null;
+export function makeTileRoughness(): THREE.CanvasTexture {
   roughnessTemplate ??= buildTileRoughness();
   return roughnessTemplate.clone();
 }
-export function makeTileBump() {
+export function makeTileBump(): THREE.CanvasTexture {
   bumpTemplate ??= buildTileBump();
   return bumpTemplate.clone();
 }
 
-function buildTileRoughness() {
+function buildTileRoughness(): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const c = canvas.getContext('2d'), random = seededRandom(89);
+  const c = canvas.getContext('2d')!, random = seededRandom(89);
   const tile = size / 2;
 
   // Base polished wax surface (low grayscale = glossy when multiplied by material roughness).
@@ -97,11 +97,11 @@ function buildTileRoughness() {
 }
 
 /** Linear heightmap: raised flat tile faces with beveled rims and recessed mortar channels. */
-function buildTileBump() {
+function buildTileBump(): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const c = canvas.getContext('2d'), random = seededRandom(137);
+  const c = canvas.getContext('2d')!, random = seededRandom(137);
   const tile = size / 2;
 
   // Raised tile plateau

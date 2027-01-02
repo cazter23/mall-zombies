@@ -2,8 +2,8 @@
 // returned mesh and are disposed with the map. No font downloads are needed.
 import { cinemaDecorKit } from './cinemaDecorKit.js';
 import * as THREE from 'three';
-import { drawType } from '../../world/typeKit.js';
-import { printedMaterial } from '../../world/mapKit.js';
+import { drawType } from '../../world/typeKit.ts';
+import { printedMaterial } from '../../world/mapKit.ts';
 
 const atlases = new WeakMap();
 

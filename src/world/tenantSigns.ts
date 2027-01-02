@@ -1,20 +1,20 @@
 // Painted once into the existing shop atlases or individual sign canvases.
 // Marks use a square local coordinate system, independent of the fascia aspect.
 import { tenantSigns } from '../config/typefaces.ts';
-import { drawType, fitSize, fontFor, roleOf } from './typeKit.js';
+import { drawType, fitSize, fontFor, roleOf } from './typeKit.ts';
 
-function emblem(c, mark, bg, ink, accent) {
-  const rect = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
-  const disc = (x, y, r, color) => {
+function emblem(c: CanvasRenderingContext2D, mark: string, bg: string, ink: string, accent: string): void {
+  const rect = (x: number, y: number, w: number, h: number, color: string) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+  const disc = (x: number, y: number, r: number, color: string) => {
     c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
   };
-  function path(color, points, stroke = 0) {
+  function path(color: string, points: [number, number][], stroke = 0) {
     c.beginPath();
     points.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
     if (stroke) { c.strokeStyle = color; c.lineWidth = stroke; c.stroke(); }
     else { c.fillStyle = color; c.closePath(); c.fill(); }
   }
-  const sparkle = (x, y, r) => path(ink, [[x-r,y],[x-r*.2,y-r*.2],[x,y-r],[x+r*.2,y-r*.2],
+  const sparkle = (x: number, y: number, r: number) => path(ink, [[x-r,y],[x-r*.2,y-r*.2],[x,y-r],[x+r*.2,y-r*.2],
     [x+r,y],[x+r*.2,y+r*.2],[x,y+r],[x-r*.2,y+r*.2]]);
   c.lineJoin = c.lineCap = 'round';
   switch (mark) {
@@ -93,8 +93,8 @@ function emblem(c, mark, bg, ink, accent) {
 }
 
 // Leave mall notices and generic signs on the standard sign painter.
-export function paintTenantSign(ctx, w, h, name, blade = false) {
-  const [mark, role, bg, ink, accent, title = name] = tenantSigns[name];
+export function paintTenantSign(ctx: CanvasRenderingContext2D, w: number, h: number, name: string, blade = false): void {
+  const [mark, role, bg, ink, accent, title = name] = (tenantSigns as Record<string, string[]>)[name];
   ctx.save();
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);

@@ -3,8 +3,8 @@ import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { look } from '../../config/look.ts';
 import { cinemaDecorKit } from './cinemaDecorKit.js';
-import { seededRandom } from '../../world/textures.js';
-import { batchStatic } from '../../world/staticBatch.js';
+import { seededRandom } from '../../world/textures.ts';
+import { batchStatic } from '../../world/staticBatch.ts';
 
 export function buildCinemaStoryDetails({ kit, layout: c, floorY: Y }) {
   const C = d.palette, { box, placard } = cinemaDecorKit(kit, C, Y);

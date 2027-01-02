@@ -1,5 +1,5 @@
 import { printTexture } from './hazardArt.ts';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 // =============================================================================
 // HAZARD SWITCHES (docs/archive/hazards-plan.md): the thing you walk up to and throw, one model per hazard
 // (config/hazards.ts `switchStyle`):

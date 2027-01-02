@@ -21,9 +21,9 @@ import { kiosk, productOf } from '../../config/kiosk.ts';
 import { economy } from '../../config/economy.ts';
 import { look } from '../../config/look.ts';
 import { createBeacon } from '../../fx/beacon.js';
-import { drawType } from '../../world/typeKit.js';
-import { printedMaterial } from '../../world/mapKit.js';
-import { buildProductDisplay } from '../../world/kioskProducts.js';
+import { drawType } from '../../world/typeKit.ts';
+import { printedMaterial } from '../../world/mapKit.ts';
+import { buildProductDisplay } from '../../world/kioskProducts.ts';
 import { buildKevin, buildSpeechBubble } from './kioskKevin.js';
 
 // World x/z from the cart's frame, per facing.

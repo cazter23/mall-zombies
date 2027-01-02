@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parkingLot } from '../../config/parkingLot.ts';
-import { drawType } from '../../world/typeKit.js';
+import { drawType } from '../../world/typeKit.ts';
 
 // Scenic streets and businesses sit beyond the fenced play space. No colliders
 // or real lights: distance, batching and the existing lighting keep this inexpensive.

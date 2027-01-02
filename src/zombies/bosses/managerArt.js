@@ -6,7 +6,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { fontFor } from '../../world/typeKit.js';
+import { fontFor } from '../../world/typeKit.ts';
 
 function createCanvasTex(w, h, draw, { repeatX = false, repeatY = false } = {}) {
   if (typeof document === 'undefined') return null;

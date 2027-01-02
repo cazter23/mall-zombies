@@ -9,35 +9,97 @@
 // =============================================================================
 import { families, roles } from '../config/typefaces.ts';
 
+export interface TypeOutline {
+  color: string;
+  width: number;
+}
+
+export interface TypeShadow {
+  color: string;
+  dx: number;
+  dy: number;
+}
+
+export interface TypeGlow {
+  color: string;
+  blur: number;
+}
+
+export interface TypeRoleDef {
+  family: string;
+  weight: number;
+  italic?: boolean;
+  caps?: 'upper' | 'lower';
+  tracking?: number;
+  slant?: number;
+  outline?: TypeOutline;
+  shadow?: TypeShadow;
+  glow?: TypeGlow;
+}
+
+export type TypeRole = keyof typeof roles;
+
+export interface FontOptions {
+  weight?: number;
+  italic?: boolean;
+}
+
+export interface FitSizeOptions extends FontOptions {
+  min?: number;
+  tracking?: number;
+  caps?: 'upper' | 'lower';
+}
+
+export interface DrawTypeOptions extends FitSizeOptions {
+  role: string;
+  size: number;
+  maxWidth?: number;
+  fill?: string | CanvasGradient | CanvasPattern | string[];
+  align?: CanvasTextAlign;
+  baseline?: CanvasTextBaseline;
+  slant?: number;
+  outline?: TypeOutline | false | null;
+  shadow?: TypeShadow | false | null;
+  glow?: TypeGlow | false | null;
+  alpha?: number;
+}
+
+interface TrackableContext {
+  letterSpacing?: string;
+}
+
 /** The role's definition; an unknown role is a typo, so it throws (tests/typefaces.test.js also scans for them). */
-export function roleOf(role) {
-  const def = roles[role];
+export function roleOf(role: string): TypeRoleDef {
+  const def = (roles as Record<string, TypeRoleDef>)[role];
   if (!def) throw new Error(`typeKit: unknown type role "${role}"`);
   return def;
 }
 
 /** The CSS font-family list for a role: the family, then its fallbacks. */
-export function familyOf(role) {
+export function familyOf(role: string): string {
   const def = roleOf(role);
   return `"${def.family}", ${families[def.family].fallback}`;
 }
 
 /** A canvas font string for a role at `px`. `weight` / `italic` override the role for one-off emphasis. */
-export function fontFor(role, px, { weight, italic } = {}) {
+export function fontFor(role: string, px: number, { weight, italic }: FontOptions = {}): string {
   const def = roleOf(role);
   const w = weight ?? def.weight;
   const it = italic ?? def.italic;
   return `${it ? 'italic ' : ''}${w} ${Math.round(px * 10) / 10}px ${familyOf(role)}`;
 }
 
-const applyCase = (text, caps) => (caps === 'upper' ? String(text).toUpperCase() : caps === 'lower' ? String(text).toLowerCase() : String(text));
+const applyCase = (text: unknown, caps?: string): string =>
+  (caps === 'upper' ? String(text).toUpperCase() : caps === 'lower' ? String(text).toLowerCase() : String(text));
 
-function setTracking(ctx, em, size) {
-  if (em && 'letterSpacing' in ctx) ctx.letterSpacing = `${(em * size).toFixed(2)}px`;
+function setTracking(ctx: CanvasRenderingContext2D, em: number, size: number): void {
+  if (em && 'letterSpacing' in ctx) (ctx as TrackableContext).letterSpacing = `${(em * size).toFixed(2)}px`;
 }
-const clearTracking = (ctx) => { if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; };
+const clearTracking = (ctx: CanvasRenderingContext2D): void => {
+  if ('letterSpacing' in ctx) (ctx as TrackableContext).letterSpacing = '0px';
+};
 
-function widthOf(ctx, text) {
+function widthOf(ctx: CanvasRenderingContext2D, text: string): number {
   const m = ctx.measureText(text);
   return typeof m?.width === 'number' && !Number.isNaN(m.width) ? m.width : 0;
 }
@@ -51,11 +113,18 @@ function widthOf(ctx, text) {
  * (docs/history.md, 17 November 2026). Same answer as the step-by-step walk (tests/typefaces.test.js compares them); the
  * context is left with the returned size's font, as that walk left it.
  */
-export function fitSize(ctx, text, role, size, maxWidth, { min = 6, tracking, caps, weight, italic } = {}) {
+export function fitSize(
+  ctx: CanvasRenderingContext2D,
+  text: unknown,
+  role: string,
+  size: number,
+  maxWidth: number,
+  { min = 6, tracking, caps, weight, italic }: FitSizeOptions = {},
+): number {
   const def = roleOf(role);
   const shown = applyCase(text, caps ?? def.caps);
   const em = tracking ?? def.tracking ?? 0;
-  const widthAt = (s) => {
+  const widthAt = (s: number) => {
     ctx.font = fontFor(role, s, { weight, italic });
     setTracking(ctx, em, s);
     const w = widthOf(ctx, shown);
@@ -66,13 +135,13 @@ export function fitSize(ctx, text, role, size, maxWidth, { min = 6, tracking, ca
   if (fullWidth <= maxWidth || size <= min) return size;
   // The rungs, made the way the walk makes them (repeated "- 2", floored at min), so each is the very same number.
   const rungs = [size];
-  while (rungs.at(-1) > min) rungs.push(Math.max(min, rungs.at(-1) - 2));
+  while (rungs[rungs.length - 1] > min) rungs.push(Math.max(min, rungs[rungs.length - 1] - 2));
   const last = rungs.length - 1;
   // Predicted: the highest rung at or below the size that would just fit.
   const target = (size * maxWidth) / fullWidth;
   let i = rungs.findIndex((s) => s <= target);
   if (i < 1) i = i === 0 ? 1 : last; // (rung 0 is known not to fit)
-  const fits = (k) => k === last || widthAt(rungs[k]) <= maxWidth; // (the last rung is returned whether it fits or not)
+  const fits = (k: number) => k === last || widthAt(rungs[k]) <= maxWidth; // (the last rung is returned whether it fits or not)
   while (!fits(i)) i++; // too wide: down a rung
   while (i > 1 && fits(i - 1)) i--; // the rung above fits too: up a rung
   ctx.font = fontFor(role, rungs[i], { weight, italic }); // (a size already measured: cheap)
@@ -86,7 +155,7 @@ export function fitSize(ctx, text, role, size, maxWidth, { min = 6, tracking, ca
  *   glow { color, blur (em) } | false (color 'currentColor' = the fill), weight, italic, alpha.
  * The context is saved and restored, so drawing never leaks a font, shadow or transform to the next call.
  */
-export function drawType(ctx, text, x, y, o) {
+export function drawType(ctx: CanvasRenderingContext2D, text: unknown, x: number, y: number, o: DrawTypeOptions): number {
   const def = roleOf(o.role);
   const caps = o.caps ?? def.caps;
   const shown = applyCase(text, caps);
@@ -111,13 +180,14 @@ export function drawType(ctx, text, x, y, o) {
   if (slant) ctx.transform(1, 0, -slant, 1, 0, 0);
   if (o.alpha !== undefined) ctx.globalAlpha *= o.alpha;
 
-  const fillStyle = Array.isArray(o.fill)
+  const fillInput = o.fill;
+  const fillStyle: string | CanvasGradient | CanvasPattern = Array.isArray(fillInput)
     ? (() => {
         const g = ctx.createLinearGradient(0, -size * 0.5, 0, size * 0.5);
-        o.fill.forEach((c, i) => g.addColorStop(o.fill.length === 1 ? 0 : i / (o.fill.length - 1), c));
+        fillInput.forEach((c, i) => g.addColorStop(fillInput.length === 1 ? 0 : i / (fillInput.length - 1), c));
         return g;
       })()
-    : (o.fill ?? '#ffffff');
+    : (fillInput ?? '#ffffff');
 
   ctx.lineJoin = 'round';
   if (shadow) {
@@ -132,7 +202,9 @@ export function drawType(ctx, text, x, y, o) {
     ctx.strokeText(shown, 0, 0);
   }
   if (glow) {
-    ctx.shadowColor = glow.color === 'currentColor' ? (Array.isArray(o.fill) ? o.fill[0] : fillStyle) : glow.color;
+    ctx.shadowColor = glow.color === 'currentColor'
+      ? (Array.isArray(fillInput) ? fillInput[0] : (typeof fillStyle === 'string' ? fillStyle : '#ffffff'))
+      : glow.color;
     ctx.shadowBlur = glow.blur * size;
   }
   ctx.fillStyle = fillStyle;

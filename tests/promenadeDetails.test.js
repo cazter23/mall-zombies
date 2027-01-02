@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
-import { createMapKit } from '../src/world/mapKit.js';
+import { createMapKit } from '../src/world/mapKit.ts';
 import { createLookKit } from '../src/maps/mall/lookKit.js';
 import { buildPromenadeDetails } from '../src/maps/mall/promenadeDetails.js';
-import { batchStatic } from '../src/world/staticBatch.js';
+import { batchStatic } from '../src/world/staticBatch.ts';
 import { areaAt, visibleAreas } from '../src/fx/roomCulling.js';
 import { headlessGame } from './helpers/headlessGame.js';
 

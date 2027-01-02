@@ -1,8 +1,8 @@
 // A single sheet for the entire store. Art is drawn in 256-unit squares with
 // a bleed around each print so adjacent designs stay separate under mipmapping.
 import * as THREE from 'three';
-import { printedMaterial } from '../../world/mapKit.js';
-import { fontFor } from '../../world/typeKit.js';
+import { printedMaterial } from '../../world/mapKit.ts';
+import { fontFor } from '../../world/typeKit.ts';
 
 const ink = '#202345', milk = '#fff2cf', gold = '#ffce39', red = '#d63238';
 const prints = {
