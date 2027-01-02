@@ -22,19 +22,19 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { buildStapleGunModel, buildStapleGunDisplay } from './stapleGun.js';
-import { buildPriceGunModel, buildPriceGunDisplay } from './priceGun.js';
-import { buildNailGunModel, buildNailGunDisplay } from './nailGun.js';
-import { buildRivetRifleModel, buildRivetRifleDisplay } from './rivetRifle.js';
+import { buildStapleGunModel, buildStapleGunDisplay } from './stapleGun.ts';
+import { buildPriceGunModel, buildPriceGunDisplay } from './priceGun.ts';
+import { buildNailGunModel, buildNailGunDisplay } from './nailGun.ts';
+import { buildRivetRifleModel, buildRivetRifleDisplay } from './rivetRifle.ts';
 import { buildCoilNailerModel, buildCoilNailerDisplay } from './coilNailer.js';
 import { buildBarcodeScannerModel, buildBarcodeScannerDisplay } from './barcodeScanner.js';
 
 import { buildFoamDartBlasterModel, buildFoamDartBlasterDisplay } from './foamDartBlaster.js';
 import { buildConfettiCannonModel, buildConfettiCannonDisplay } from './confettiCannon.js';
 import { buildLeafBlowerModel, buildLeafBlowerDisplay } from './leafBlower.js';
-import { buildTennisBallLauncherModel, buildTennisBallLauncherDisplay } from './tennisBallLauncher.js';
-import { buildReturnToSenderModel, buildReturnToSenderDisplay } from './returnToSender.js';
-import { buildStargazerModel, buildStargazerDisplay } from './stargazer.js';
+import { buildTennisBallLauncherModel, buildTennisBallLauncherDisplay } from './tennisBallLauncher.ts';
+import { buildReturnToSenderModel, buildReturnToSenderDisplay } from './returnToSender.ts';
+import { buildStargazerModel, buildStargazerDisplay } from './stargazer.ts';
 import { buildBottleRocketModel, buildBottleRocketDisplay } from './bottleRocket.js';
 import { buildBalloonLauncherModel, buildBalloonLauncherDisplay } from './balloonLauncher.js';
 import { buildBogoModel, buildBogoDisplay } from './bogo.js';

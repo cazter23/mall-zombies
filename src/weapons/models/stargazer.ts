@@ -13,15 +13,45 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey, Vec3Tuple } from '../../core/keyframes.ts';
 import { buildPistolArms } from './arms.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
+
+interface StargazerFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+  boltDelay: number;
+  boltSeconds: number;
+  boltLiftDegrees: number;
+  boltTravel: number;
+}
+
+interface StargazerReloadConfig {
+  boltHandPivot: Vec3Tuple;
+  stripInPalm: Vec3Tuple;
+  boltKeys: readonly PoseKey[];
+  handKeys: readonly PoseKey[];
+  boltHandKeys: readonly PoseKey[];
+  portFilledFrom: number;
+  stripVisible: readonly (readonly [number, number])[];
+  stripPress: readonly [number, number];
+  stripPressDepth: number;
+}
+
+interface StargazerViewmodel {
+  fire: StargazerFireConfig;
+  reload: StargazerReloadConfig;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 
-function buildGun(colors) {
+function buildGun(colors: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (key) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (key: string): THREE.MeshStandardMaterial => {
     if (!materials.has(key)) {
       const metal = key === 'metalColor' || key === 'accentColor';
       const lens = key === 'lensColor';
@@ -34,16 +64,16 @@ function buildGun(colors) {
         flatShading: true,
       }));
     }
-    return materials.get(key);
+    return materials.get(key)!;
   };
-  const box = (name, size, at, key, parent = gun) => {
+  const box = (name: string, size: Vec3Tuple, at: Vec3Tuple, key: string, parent: THREE.Object3D = gun): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat(key));
     mesh.name = name;
     mesh.position.set(...at);
     parent.add(mesh);
     return mesh;
   };
-  const tube = (name, radius, length, at, key, parent = gun, segments = 14, radiusBack = radius) => {
+  const tube = (name: string, radius: number, length: number, at: Vec3Tuple, key: string, parent: THREE.Object3D = gun, segments = 14, radiusBack = radius): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radiusBack, length, segments), mat(key));
     mesh.name = name;
     mesh.rotation.x = Math.PI / 2; // along Z (the cylinder's top end points to -Z)
@@ -51,14 +81,14 @@ function buildGun(colors) {
     parent.add(mesh);
     return mesh;
   };
-  const post = (name, radius, height, at, key, parent = gun, segments = 12) => { // an upright cylinder (along Y)
+  const post = (name: string, radius: number, height: number, at: Vec3Tuple, key: string, parent: THREE.Object3D = gun, segments = 12): THREE.Mesh => { // an upright cylinder (along Y)
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, segments), mat(key));
     mesh.name = name;
     mesh.position.set(...at);
     parent.add(mesh);
     return mesh;
   };
-  const ball = (name, radius, at, key, parent = gun) => {
+  const ball = (name: string, radius: number, at: Vec3Tuple, key: string, parent: THREE.Object3D = gun): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 7), mat(key));
     mesh.name = name;
     mesh.position.set(...at);
@@ -66,7 +96,7 @@ function buildGun(colors) {
     return mesh;
   };
   // A four-point star: two thin crossed bars, flat against a side of the gun (x = the face it sits on, 2 mm proud).
-  const star = (x, y, z, size, parent = gun) => {
+  const star = (x: number, y: number, z: number, size: number, parent: THREE.Object3D = gun): void => {
     box('star', [0.002, size, size * 0.28], [x, y, z], 'starColor', parent);
     box('star', [0.002, size * 0.28, size], [x, y, z], 'starColor', parent);
   };
@@ -190,7 +220,7 @@ function buildGun(colors) {
   muzzle.position.set(0, 0.004, -0.596);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, 0.004, -0.593], radius: 0.026, size: { w: 0.06, h: 0.06 } },
     top: { position: [0.02, 0.05, -0.32] }, // on the fore-end's top, clear of the telescope
     side: { position: [0.03, -0.03, -0.27] }, // the fore-end's right side
@@ -201,10 +231,10 @@ function buildGun(colors) {
   return { gun, muzzle, trigger, bolt, handle, portBearings, strip, stripBearings, mounts };
 }
 
-export function buildStargazerDisplay(def) { return buildGun(resolveGunColors(def)).gun; }
+export function buildStargazerDisplay(def: SkinColorWeaponDef): THREE.Group { return buildGun(resolveGunColors(def)).gun; }
 
-export function buildStargazerModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildStargazerModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as StargazerViewmodel;
   const { gun, muzzle, trigger, bolt, handle, portBearings, strip, stripBearings, mounts } = buildGun(resolveGunColors(def, skinId));
   const before = new Set(gun.children);
   const { leftArm } = buildPistolArms(gun, {
@@ -234,7 +264,7 @@ export function buildStargazerModel(def, skinId) {
   const pose = { pos: new THREE.Vector3(), rot: new THREE.Euler() };
 
   // How far the bolt is worked after a shot (0 closed .. 1 lifted and fully back), from the time since the shot.
-  function boltCycle(sinceFire, f) {
+  function boltCycle(sinceFire: number, f: StargazerFireConfig): { lift: number; back: number } {
     const t = (sinceFire - f.boltDelay) / f.boltSeconds;
     if (t <= 0 || t >= 1) return { lift: 0, back: 0 };
     // Lift (0-0.2), back (0.2-0.5), forward (0.5-0.8), drop (0.8-1).
@@ -242,7 +272,7 @@ export function buildStargazerModel(def, skinId) {
     const back = t < 0.2 ? 0 : t < 0.5 ? (t - 0.2) / 0.3 : t < 0.8 ? 1 - (t - 0.5) / 0.3 : 0;
     return { lift, back };
   }
-  const during = (windows, p) => windows.some(([a, b]) => p > a && p < b);
+  const during = (windows: readonly (readonly [number, number])[], p: number): boolean => windows.some(([a, b]) => p > a && p < b);
 
   return {
     mounts, // where upgrade parts go (models/upgradeParts.js)
@@ -277,6 +307,6 @@ export function buildStargazerModel(def, skinId) {
       stripBearings.position.y = press * r.stripPressDepth; // (the strip is turned: its +Y is the gun's +X)
       stripBearings.visible = press < 1;
     },
-    set leftHandVisible(visible) { leftArm.visible = visible; },
+    set leftHandVisible(visible: boolean) { leftArm.visible = visible; },
   };
 }

@@ -11,17 +11,63 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey, Vec3Tuple } from '../../core/keyframes.ts';
 import { buildPistolArms } from './arms.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
+
+interface ReturnToSenderFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+}
+
+interface ReturnToSenderReloadConfig {
+  handKeys: readonly PoseKey[];
+  lidKeys: readonly PoseKey[];
+  lidOpenDegrees: number;
+  stampKeys: readonly PoseKey[];
+  stampTravel: number;
+  canisterInHand: Vec3Tuple;
+  canisterOut: readonly [number, number];
+  spentVisible: readonly (readonly [number, number])[];
+  freshVisible: readonly (readonly [number, number])[];
+}
+
+interface ReturnToSenderViewmodel {
+  fire: ReturnToSenderFireConfig;
+  reload: ReturnToSenderReloadConfig;
+}
+
+type MeshFn = (
+  name: string,
+  geometry: THREE.BufferGeometry,
+  at: Vec3Tuple,
+  color: string,
+  parent?: THREE.Object3D,
+  options?: { inside?: boolean },
+) => THREE.Mesh;
+
+type TubeFn = (
+  name: string,
+  radiusFront: number,
+  radiusBack: number,
+  length: number,
+  at: Vec3Tuple,
+  color: string,
+  parent?: THREE.Object3D,
+  options?: { segments?: number; open?: boolean; inside?: boolean },
+) => THREE.Mesh;
 
 const DEG_TO_RAD = Math.PI / 180;
 const RAINBOW = ['stripeRedColor', 'stripeOrangeColor', 'stripeYellowColor', 'stripeGreenColor', 'stripeBlueColor', 'stripePurpleColor'];
 const CHAMBER = { y: 0.072, z: 0.02, radius: 0.033, length: 0.14 }; // the glass chamber on top (its axis along Z)
 
-function buildGun(vm) {
+function buildGun(vm: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (color, { inside = false } = {}) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (color: string, { inside = false }: { inside?: boolean } = {}): THREE.MeshStandardMaterial => {
     const key = color + (inside ? ':inside' : '');
     if (!materials.has(key)) {
       const isMetal = color === 'metalColor';
@@ -38,23 +84,25 @@ function buildGun(vm) {
         flatShading: true,
       }));
     }
-    return materials.get(key);
+    return materials.get(key)!;
   };
-  const mesh = (name, geometry, at, color, parent = gun, options) => {
+  const mesh: MeshFn = (name, geometry, at, color, parent = gun, options) => {
     const m = new THREE.Mesh(geometry, mat(color, options));
     m.name = name;
     m.position.set(...at);
     parent.add(m);
     return m;
   };
-  const box = (name, size, at, color, parent = gun) => mesh(name, new THREE.BoxGeometry(...size), at, color, parent);
+  const box = (name: string, size: Vec3Tuple, at: Vec3Tuple, color: string, parent: THREE.Object3D = gun): THREE.Mesh =>
+    mesh(name, new THREE.BoxGeometry(...size), at, color, parent);
   // A cylinder along Z: radiusFront at -Z (the muzzle end), radiusBack at +Z.
-  const tube = (name, radiusFront, radiusBack, length, at, color, parent = gun, { segments = 14, open = false, inside = false } = {}) => {
+  const tube: TubeFn = (name, radiusFront, radiusBack, length, at, color, parent = gun, { segments = 14, open = false, inside = false } = {}) => {
     const m = mesh(name, new THREE.CylinderGeometry(radiusFront, radiusBack, length, segments, 1, open), at, color, parent, { inside });
     m.rotation.x = Math.PI / 2;
     return m;
   };
-  const ring = (name, radius, thickness, at, color, parent = gun) => mesh(name, new THREE.TorusGeometry(radius, thickness, 5, 18), at, color, parent);
+  const ring = (name: string, radius: number, thickness: number, at: Vec3Tuple, color: string, parent: THREE.Object3D = gun): THREE.Mesh =>
+    mesh(name, new THREE.TorusGeometry(radius, thickness, 5, 18), at, color, parent);
 
   // The body, a white trim line along its foot, the rainbow label down the right (the left is the warranty sticker's), parcel tape over the top.
   box('returnBody', [0.1, 0.08, 0.18], [0, -0.004, 0.02], 'bodyColor');
@@ -138,7 +186,7 @@ function buildGun(vm) {
   muzzle.position.set(0, -0.004, -0.262);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, -0.004, -0.262], radius: 0.08, size: { w: 0.16, h: 0.16 } },
     top: { position: [-0.026, 0.04, -0.055] }, // the top front, left of the sight line (the stamp is on the right)
     side: { position: [0.052, -0.004, -0.04] },
@@ -151,7 +199,7 @@ function buildGun(vm) {
 }
 
 // A parcel canister lying along Z: a body of `color`, a parcel-tape band, white end caps.
-function buildCanister(mesh, tube, color) {
+function buildCanister(_mesh: MeshFn, tube: TubeFn, color: string): THREE.Group {
   const group = new THREE.Group();
   tube('canisterBody', 0.024, 0.024, 0.1, [0, 0, 0], color, group, { segments: 10 });
   tube('canisterBand', 0.0245, 0.0245, 0.018, [0, 0, 0.01], 'batteryColor', group, { segments: 10 });
@@ -159,10 +207,10 @@ function buildCanister(mesh, tube, color) {
   return group;
 }
 
-export function buildReturnToSenderDisplay(def) { return buildGun(resolveGunColors(def)).gun; }
+export function buildReturnToSenderDisplay(def: SkinColorWeaponDef): THREE.Group { return buildGun(resolveGunColors(def)).gun; }
 
-export function buildReturnToSenderModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildReturnToSenderModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as ReturnToSenderViewmodel;
   const { gun, muzzle, trigger, lid, stamp, seated, spent, fresh, mounts } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun, {
     leftOffset: new THREE.Vector3(-0.028, -0.027, 0),
@@ -178,7 +226,7 @@ export function buildReturnToSenderModel(def, skinId) {
   }
   const stampRestY = stamp.position.y;
   const pose = { pos: new THREE.Vector3(), rot: new THREE.Euler() };
-  const during = (windows, p) => windows.some(([a, b]) => p > a && p < b);
+  const during = (windows: readonly (readonly [number, number])[], p: number): boolean => windows.some(([a, b]) => p > a && p < b);
   return {
     mounts, // where upgrade parts go (models/upgradeParts.js)
     root: gun, muzzle,
@@ -202,6 +250,6 @@ export function buildReturnToSenderModel(def, skinId) {
       spent.visible = reloading && during(r.spentVisible, reloadProgress);
       fresh.visible = reloading && during(r.freshVisible, reloadProgress);
     },
-    set leftHandVisible(visible) { leftArm.visible = visible; },
+    set leftHandVisible(visible: boolean) { leftArm.visible = visible; },
   };
 }

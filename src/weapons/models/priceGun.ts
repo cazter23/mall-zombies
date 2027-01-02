@@ -12,10 +12,31 @@
 
 import * as THREE from 'three';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
+
+interface PriceGunFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  leverDegrees: number;
+}
+
+interface PriceGunReloadConfig {
+  handKeys: readonly PoseKey[];
+  oldRollVisible: readonly [number, number];
+  newRollVisible: readonly [number, number];
+  rollGone: readonly [number, number];
+}
+
+interface PriceGunViewmodel {
+  fire: PriceGunFireConfig;
+  reload: PriceGunReloadConfig;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -43,8 +64,8 @@ const housingGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
 });
 housingGeo.userData.shared = true;
 
-let cachedBrandTex = null;
-function getBrandTexture() {
+let cachedBrandTex: THREE.CanvasTexture | null = null;
+function getBrandTexture(): THREE.CanvasTexture | null {
   if (cachedBrandTex) return cachedBrandTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -65,10 +86,10 @@ function getBrandTexture() {
 }
 
 /** A label roll: white stickers with red retail edge bands around a notched orange core, axis along X. */
-function buildRoll(colors, radius, width) {
+function buildRoll(colors: GunColors, radius: number, width: number): THREE.Group {
   const roll = new THREE.Group();
   roll.name = 'priceLabelRoll';
-  const mat = (color, roughness = 0.68, metalness = 0.08) =>
+  const mat = (color: number | undefined, roughness = 0.68, metalness = 0.08): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
 
   const labels = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 12), mat(colors.labelColor, 0.72));
@@ -105,9 +126,9 @@ function buildRoll(colors, radius, width) {
 }
 
 /** The gun itself. Points down -Z (the way the camera looks). */
-function buildGun(colors) {
+function buildGun(colors: GunColors) {
   const gun = new THREE.Group();
-  const mat = (color, opts = {}) =>
+  const mat = (color: number | undefined, opts: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.08, flatShading: true, ...opts });
   const body = mat(colors.bodyColor, { roughness: 0.34, metalness: 0.08 });
   const bodyShade = mat(colors.bodyShadeColor, { roughness: 0.42, metalness: 0.08 });
@@ -117,7 +138,7 @@ function buildGun(colors) {
   const saleRed = mat(colors.saleColor, { roughness: 0.55, metalness: 0.06 });
   const sight = mat(colors.sightColor, { emissive: colors.sightColor, emissiveIntensity: 0.7, roughness: 0.2 });
 
-  function part(w, h, d, x, y, z, material, geo = null, parent = gun) {
+  function part(w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material, geo: THREE.BufferGeometry | null = null, parent: THREE.Object3D = gun): THREE.Mesh {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), material);
     if (geo) mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
@@ -219,7 +240,7 @@ function buildGun(colors) {
   gun.add(muzzle);
 
   // Where upgrade parts go (models/upgradeParts.js).
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, -0.012, -0.168], size: { w: 0.05, h: 0.048 } },
     top: { position: [-0.03, 0.049, -0.07] }, // off to the left: clear of the sight when aiming
     side: { position: [0.034, -0.012, -0.1] },
@@ -231,12 +252,12 @@ function buildGun(colors) {
 }
 
 /** Just the gun, no hands (for the wall-buy display). */
-export function buildPriceGunDisplay(def) {
+export function buildPriceGunDisplay(def: SkinColorWeaponDef): THREE.Group {
   return buildGun(resolveGunColors(def)).gun;
 }
 
-export function buildPriceGunModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildPriceGunModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as PriceGunViewmodel;
   const colors = resolveGunColors(def, skinId);
   const { gun, muzzle, lever, roll, roller, emergingLabel, mounts } = buildGun(colors);
   const { leftArm } = buildPistolArms(gun);
@@ -246,7 +267,8 @@ export function buildPriceGunModel(def, skinId) {
   newRoll.name = 'heldPriceRoll';
   const pressAt = vm.reload.rollGone[1];
   const pressed = vm.reload.handKeys.reduce((a, b) => (Math.abs(b.t - pressAt) < Math.abs(a.t - pressAt) ? b : a));
-  newRoll.position.set(roll.position.x - pressed.pos[0], roll.position.y - pressed.pos[1], roll.position.z - pressed.pos[2]);
+  const pressedPos = pressed.pos ?? [0, 0, 0];
+  newRoll.position.set(roll.position.x - pressedPos[0], roll.position.y - pressedPos[1], roll.position.z - pressedPos[2]);
   newRoll.visible = false;
   leftArm.add(newRoll);
 
@@ -290,7 +312,7 @@ export function buildPriceGunModel(def, skinId) {
       roll.visible = !(mid && reloadProgress > r.rollGone[0] && reloadProgress < r.rollGone[1]);
     },
 
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };

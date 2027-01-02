@@ -10,10 +10,29 @@
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
+
+interface TennisBallLauncherFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+}
+
+interface TennisBallLauncherReloadConfig {
+  handKeys: readonly PoseKey[];
+  ballVisible: readonly (readonly [number, number])[];
+}
+
+interface TennisBallLauncherViewmodel {
+  fire: TennisBallLauncherFireConfig;
+  reload: TennisBallLauncherReloadConfig;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -49,8 +68,8 @@ gripGeo.userData.shared = true;
 const ballSeamGeo = new THREE.TorusGeometry(0.0292, 0.0018, 4, 10);
 ballSeamGeo.userData.shared = true;
 
-let cachedCourtDecalTex = null;
-function getCourtDecalTexture() {
+let cachedCourtDecalTex: THREE.CanvasTexture | null = null;
+function getCourtDecalTexture(): THREE.CanvasTexture | null {
   if (cachedCourtDecalTex) return cachedCourtDecalTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -76,10 +95,10 @@ function getCourtDecalTexture() {
   return cachedCourtDecalTex;
 }
 
-function buildGun(vm) {
+function buildGun(vm: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (color) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (color: string): THREE.MeshStandardMaterial => {
     if (!materials.has(color)) {
       const isMetal = color === 'metalColor';
       const isDark = color === 'darkColor' || color === 'gripColor';
@@ -93,10 +112,10 @@ function buildGun(vm) {
         flatShading: true,
       }));
     }
-    return materials.get(color);
+    return materials.get(color)!;
   };
 
-  const box = (w, h, d, x, y, z, color, parent = gun, geo = null) => {
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, parent: THREE.Object3D = gun, geo: THREE.BufferGeometry | null = null): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), mat(color));
     if (geo) mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
@@ -104,7 +123,7 @@ function buildGun(vm) {
     return mesh;
   };
 
-  const tube = (radius, length, x, y, z, color, parent = gun, axis = 'z', segs = 12) => {
+  const tube = (radius: number, length: number, x: number, y: number, z: number, color: string, parent: THREE.Object3D = gun, axis: 'x' | 'y' | 'z' = 'z', segs = 12): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, segs, 1, false), mat(color));
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
     else if (axis === 'x') mesh.rotation.z = Math.PI / 2;
@@ -113,7 +132,7 @@ function buildGun(vm) {
     return mesh;
   };
 
-  const ball = (radius, x, y, z, parent = gun) => {
+  const ball = (radius: number, x: number, y: number, z: number, parent: THREE.Object3D = gun): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 7), mat('ballColor'));
     mesh.position.set(x, y, z);
     const seam = new THREE.Mesh(ballSeamGeo, mat('accentColor'));
@@ -223,7 +242,7 @@ function buildGun(vm) {
   muzzle.position.set(0, -0.004, -0.338);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, -0.004, -0.336], radius: 0.045, size: { w: 0.1, h: 0.1 } },
     top: { position: [-0.03, 0.036, -0.08] }, // on the barrel's top, left of the bead: clear of the sights
     side: { position: [0.052, -0.004, -0.06] },
@@ -235,12 +254,12 @@ function buildGun(vm) {
   return { gun, muzzle, trigger, mounts, ball, cap, topBall };
 }
 
-export function buildTennisBallLauncherDisplay(def) {
+export function buildTennisBallLauncherDisplay(def: SkinColorWeaponDef): THREE.Group {
   return buildGun(resolveGunColors(def)).gun;
 }
 
-export function buildTennisBallLauncherModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildTennisBallLauncherModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as TennisBallLauncherViewmodel;
   const { gun, muzzle, trigger, mounts, ball, cap, topBall } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun, {
     leftOffset: new THREE.Vector3(-0.028, -0.027, 0),
@@ -280,7 +299,7 @@ export function buildTennisBallLauncherModel(def, skinId) {
       topBall.visible = !(reloadWeight > 0.5 && reloadProgress > 0.2 && reloadProgress < r.ballVisible[0][1]);
       held.visible = reloadWeight > 0.5 && r.ballVisible.some(([a, b]) => reloadProgress > a && reloadProgress < b);
     },
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };

@@ -12,10 +12,38 @@
 
 import * as THREE from 'three';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
+
+interface StapleBrandLabel {
+  paper: string;
+  stripe: string;
+  title: string;
+  ink: string;
+  fallbackColor: number;
+}
+
+interface StapleGunFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  leverDegrees: number;
+}
+
+interface StapleGunReloadConfig {
+  handKeys: readonly PoseKey[];
+  stripVisible: readonly [number, number];
+}
+
+interface StapleGunViewmodel {
+  brandLabel: StapleBrandLabel;
+  fire: StapleGunFireConfig;
+  reload: StapleGunReloadConfig;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -36,8 +64,8 @@ const stapleBodyGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
 });
 stapleBodyGeo.userData.shared = true;
 
-let cachedOfficeTex = null;
-function getOfficeBrandTexture(label) {
+let cachedOfficeTex: THREE.CanvasTexture | null = null;
+function getOfficeBrandTexture(label: StapleBrandLabel): THREE.CanvasTexture | null {
   if (cachedOfficeTex) return cachedOfficeTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -59,7 +87,7 @@ function getOfficeBrandTexture(label) {
 }
 
 /** Builds a recognizable U-channel strip of collated office staples. */
-function buildStapleStrip(metalMat, crownMat) {
+function buildStapleStrip(metalMat: THREE.Material, crownMat: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   g.name = 'stapleStrip';
   const crown = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.004, 0.12), crownMat);
@@ -73,9 +101,9 @@ function buildStapleStrip(metalMat, crownMat) {
 }
 
 /** The gun itself. Points down -Z (the way the camera looks). */
-function buildGun(colors, brandLabel) {
+function buildGun(colors: GunColors, brandLabel: StapleBrandLabel) {
   const gun = new THREE.Group();
-  const mat = (color, opts = {}) =>
+  const mat = (color: number | undefined, opts: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.08, flatShading: true, ...opts });
   const body = mat(colors.bodyColor, { roughness: 0.32, metalness: 0.14 });
   const bodyDark = mat(colors.darkColor, { roughness: 0.4, metalness: 0.14 });
@@ -84,7 +112,7 @@ function buildGun(colors, brandLabel) {
   const grip = mat(colors.gripColor, { roughness: 0.82, metalness: 0.04 });
   const sight = mat(colors.sightColor, { emissive: colors.sightColor, emissiveIntensity: 0.7, roughness: 0.2 });
 
-  function part(w, h, d, x, y, z, material, geo = null, parent = gun) {
+  function part(w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material, geo: THREE.BufferGeometry | null = null, parent: THREE.Object3D = gun): THREE.Mesh {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), material);
     if (geo) mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
@@ -174,7 +202,7 @@ function buildGun(colors, brandLabel) {
   gun.add(muzzle);
 
   // Where upgrade parts go (models/upgradeParts.js).
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, -0.012, -0.153], size: { w: 0.06, h: 0.05 } },
     top: { position: [-0.03, 0.049, -0.03] }, // off to the left: clear of the sight when aiming
     side: { position: [0.036, -0.012, -0.09] },
@@ -186,12 +214,13 @@ function buildGun(colors, brandLabel) {
 }
 
 /** Just the gun, no hands (for the wall-buy display). */
-export function buildStapleGunDisplay(def) {
-  return buildGun(resolveGunColors(def), def.viewmodel.brandLabel).gun;
+export function buildStapleGunDisplay(def: SkinColorWeaponDef): THREE.Group {
+  const vm = def.viewmodel as unknown as StapleGunViewmodel;
+  return buildGun(resolveGunColors(def), vm.brandLabel).gun;
 }
 
-export function buildStapleGunModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildStapleGunModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as StapleGunViewmodel;
   const { gun, muzzle, lever, upperLever, pusherRod, windowStaples, metal, chromeBright, mounts } = buildGun(resolveGunColors(def, skinId), vm.brandLabel);
   const { leftArm } = buildPistolArms(gun);
   // A fresh U-channel strip of staples, only visible in the left hand mid-reload.
@@ -242,7 +271,7 @@ export function buildStapleGunModel(def, skinId) {
     },
 
     // Hide the bracing hand (e.g. while it's busy with the box cutter).
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };

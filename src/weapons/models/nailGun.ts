@@ -11,10 +11,31 @@
 
 import * as THREE from 'three';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
+
+interface NailGunFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+  nosePunch: number;
+}
+
+interface NailGunReloadConfig {
+  handKeys: readonly PoseKey[];
+  stripVisible: readonly [number, number];
+  magEmpty: readonly [number, number];
+}
+
+interface NailGunViewmodel {
+  fire: NailGunFireConfig;
+  reload: NailGunReloadConfig;
+}
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -36,8 +57,8 @@ const chamberGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
 });
 chamberGeo.userData.shared = true;
 
-let cachedWarningTex = null;
-function getWarningTexture() {
+let cachedWarningTex: THREE.CanvasTexture | null = null;
+function getWarningTexture(): THREE.CanvasTexture | null {
   if (cachedWarningTex) return cachedWarningTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -49,7 +70,7 @@ function getWarningTexture() {
   ctx.fillRect(0, 0, 128, 48);
   ctx.fillStyle = '#f2c12e';
   ctx.fillRect(3, 3, 122, 15);
-  const left = { role: 'wayfinding', size: 12, align: 'left', baseline: 'alphabetic', maxWidth: 112 };
+  const left = { role: 'wayfinding' as const, size: 12, align: 'left' as const, baseline: 'alphabetic' as const, maxWidth: 112 };
   drawType(ctx, '! CAUTION 120 PSI', 8, 15, { ...left, role: 'hazard', size: 13, fill: '#1d1d22' });
   drawType(ctx, 'CONTACT TRIP FIRE', 8, 32, { ...left, fill: '#f1faee' });
   drawType(ctx, 'WEAR EYE SHIELD', 8, 43, { ...left, fill: '#ff5a2e' });
@@ -60,7 +81,7 @@ function getWarningTexture() {
 }
 
 /** Builds a recognizable collated stick of framing nails (nail heads, shanks, and collation tape). */
-function buildCollatedNails(metalMat, brassMat, length = 0.115, count = 8) {
+function buildCollatedNails(metalMat: THREE.Material, brassMat: THREE.Material, length = 0.115, count = 8): THREE.Group {
   const group = new THREE.Group();
   group.name = 'collatedNailStrip';
   // Top rail of overlapping nail heads
@@ -84,9 +105,9 @@ function buildCollatedNails(metalMat, brassMat, length = 0.115, count = 8) {
 }
 
 /** The gun itself. Points down -Z (the way the camera looks). */
-function buildGun(colors) {
+function buildGun(colors: GunColors) {
   const gun = new THREE.Group();
-  const mat = (color, opts = {}) =>
+  const mat = (color: number | undefined, opts: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.1, flatShading: true, ...opts });
   const body = mat(colors.bodyColor, { roughness: 0.32, metalness: 0.14 });
   const bodyShade = mat(colors.bodyShadeColor, { roughness: 0.42, metalness: 0.16 });
@@ -95,7 +116,7 @@ function buildGun(colors) {
   const brass = mat(colors.brassColor, { roughness: 0.3, metalness: 0.72 });
   const sight = mat(colors.sightColor, { emissive: colors.sightColor, emissiveIntensity: 0.7, roughness: 0.2 });
 
-  function part(w, h, d, x, y, z, material, parent = gun, geo = null) {
+  function part(w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material, parent: THREE.Object3D = gun, geo: THREE.BufferGeometry | null = null): THREE.Mesh {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), material);
     if (geo) mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
@@ -103,7 +124,7 @@ function buildGun(colors) {
     return mesh;
   }
 
-  function cyl(rTop, rBot, h, segs, x, y, z, material, parent = gun, axis = 'y') {
+  function cyl(rTop: number, rBot: number, h: number, segs: number, x: number, y: number, z: number, material: THREE.Material, parent: THREE.Object3D = gun, axis: 'x' | 'y' | 'z' = 'y'): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, segs), material);
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
     else if (axis === 'x') mesh.rotation.z = Math.PI / 2;
@@ -205,7 +226,7 @@ function buildGun(colors) {
   gun.add(muzzle);
 
   // Where upgrade parts go (models/upgradeParts.js). The barrel parts ride on the punching nose.
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { parent: nose, position: [0, -0.035, -0.062], size: { w: 0.02, h: 0.022 } },
     top: { position: [-0.026, 0.045, -0.09] },
     side: { position: [0.039, -0.01, -0.11] },
@@ -217,22 +238,23 @@ function buildGun(colors) {
 }
 
 /** Just the gun, no hands (for the wall-buy display). */
-export function buildNailGunDisplay(def) {
+export function buildNailGunDisplay(def: SkinColorWeaponDef): THREE.Group {
   return buildGun(resolveGunColors(def)).gun;
 }
 
-export function buildNailGunModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildNailGunModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as NailGunViewmodel;
   const { gun, muzzle, trigger, nose, cap, nails, follower, metal, brass, mounts } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun);
   // The fresh collated nail strip the left hand brings during a reload.
   const strip = buildCollatedNails(metal, brass, 0.15, 10);
   strip.name = 'heldNailStrip';
   // Match the angled rail at the instant the loose strip becomes the loaded one.
-  const seated = vm.reload.handKeys.find(key => key.t === vm.reload.magEmpty[1]);
+  const seated = vm.reload.handKeys.find(key => key.t === vm.reload.magEmpty[1])!;
   strip.position.set(-0.025, -0.06, 0.02);
-  const aligned = nails.position.clone().applyEuler(nails.parent.rotation).add(nails.parent.position)
-    .sub(new THREE.Vector3(...seated.pos));
+  const nailParent = nails.parent!;
+  const aligned = nails.position.clone().applyEuler(nailParent.rotation).add(nailParent.position)
+    .sub(new THREE.Vector3(...(seated.pos ?? [0, 0, 0])));
   strip.visible = false;
   leftArm.add(strip);
 
@@ -267,7 +289,7 @@ export function buildNailGunModel(def, skinId) {
       strip.visible = mid && reloadProgress > r.stripVisible[0] && reloadProgress < r.stripVisible[1];
       if (strip.visible) {
         strip.position.copy(aligned);
-        strip.rotation.copy(nails.parent.rotation);
+        strip.rotation.copy(nailParent.rotation);
         strip.scale.z = .115 / .15;
       }
       nails.visible = !(mid && reloadProgress > r.magEmpty[0] && reloadProgress < r.magEmpty[1]);
@@ -276,7 +298,7 @@ export function buildNailGunModel(def, skinId) {
       follower.position.z = .03 - .07 * (open - close) * reloadWeight;
     },
 
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };

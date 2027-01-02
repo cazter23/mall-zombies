@@ -9,10 +9,32 @@
 
 import * as THREE from 'three';
 import { samplePose } from '../../core/keyframes.ts';
+import type { PoseKey, Vec3Tuple } from '../../core/keyframes.ts';
 import { resolveGunColors } from '../skinPalette.ts';
+import type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WeaponModel, WeaponMounts } from './index.ts';
+
+interface RivetRifleFireConfig {
+  pressSeconds: number;
+  releaseSeconds: number;
+  triggerDegrees: number;
+  boltTravel: number;
+}
+
+interface RivetRifleReloadConfig {
+  handKeys: readonly PoseKey[];
+  magazineGone: readonly [number, number];
+  oldMagazineVisible: readonly [number, number];
+  newMagazineVisible: readonly [number, number];
+}
+
+interface RivetRifleViewmodel {
+  fire: RivetRifleFireConfig;
+  reload: RivetRifleReloadConfig;
+}
 
 // Sculpted industrial receiver: slight nose taper toward -Z and bevelled outer edges
 // while keeping the top flat along mounts.top (x = -0.025) for build-seam stitching.
@@ -64,8 +86,8 @@ const airHoseGeo = new THREE.TubeGeometry(
 );
 airHoseGeo.userData.shared = true;
 
-let cachedRivetDecalTex = null;
-function getRivetDecalTexture() {
+let cachedRivetDecalTex: THREE.CanvasTexture | null = null;
+function getRivetDecalTexture(): THREE.CanvasTexture | null {
   if (cachedRivetDecalTex) return cachedRivetDecalTex;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -91,10 +113,10 @@ function getRivetDecalTexture() {
   return cachedRivetDecalTex;
 }
 
-function buildGun(colors) {
+function buildGun(colors: GunColors) {
   const gun = new THREE.Group();
-  const materials = new Map();
-  const mat = (key) => {
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (key: string): THREE.MeshStandardMaterial => {
     if (!materials.has(key)) {
       const isMetal = key === 'metalColor';
       const isSight = key === 'sightColor';
@@ -107,10 +129,10 @@ function buildGun(colors) {
         flatShading: true,
       }));
     }
-    return materials.get(key);
+    return materials.get(key)!;
   };
 
-  function box(name, size, at, key, parent = gun, geo = null) {
+  function box(name: string, size: Vec3Tuple, at: Vec3Tuple, key: string, parent: THREE.Object3D = gun, geo: THREE.BufferGeometry | null = null): THREE.Mesh {
     const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(...size), mat(key));
     if (geo) mesh.scale.set(...size);
     mesh.name = name;
@@ -119,7 +141,7 @@ function buildGun(colors) {
     return mesh;
   }
 
-  function tube(name, radius, length, at, key, parent = gun, axis = 'z', segs = 10) {
+  function tube(name: string, radius: number, length: number, at: Vec3Tuple, key: string, parent: THREE.Object3D = gun, axis: 'x' | 'y' | 'z' = 'z', segs = 10): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, segs), mat(key));
     mesh.name = name;
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
@@ -227,7 +249,7 @@ function buildGun(colors) {
   muzzle.position.set(0, 0.003, -0.411);
   gun.add(muzzle);
 
-  const mounts = {
+  const mounts: WeaponMounts = {
     barrel: { position: [0, 0.003, -0.407], radius: 0.03, size: { w: 0.068, h: 0.068 } },
     top: { position: [-0.025, 0.046, -0.035] },
     side: { position: [0.078, -0.01, -0.12] },
@@ -238,12 +260,12 @@ function buildGun(colors) {
   return { gun, muzzle, trigger, bolt, magazine, mounts };
 }
 
-export function buildRivetRifleDisplay(def) {
+export function buildRivetRifleDisplay(def: SkinColorWeaponDef): THREE.Group {
   return buildGun(resolveGunColors(def)).gun;
 }
 
-export function buildRivetRifleModel(def, skinId) {
-  const vm = def.viewmodel;
+export function buildRivetRifleModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
+  const vm = def.viewmodel as unknown as RivetRifleViewmodel;
   const { gun, muzzle, trigger, bolt, magazine, mounts } = buildGun(resolveGunColors(def, skinId));
   const { leftArm } = buildPistolArms(gun, {
     leftOffset: new THREE.Vector3(-0.008, -0.06, -0.16),
@@ -274,12 +296,12 @@ export function buildRivetRifleModel(def, skinId) {
         leftArm.rotation.y * reloadWeight,
         leftArm.rotation.z * reloadWeight,
       );
-      const during = ([a, b]) => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
+      const during = ([a, b]: readonly [number, number]): boolean => reloadWeight > 0.5 && reloadProgress > a && reloadProgress < b;
       magazine.visible = !during(r.magazineGone);
       if (reloadWeight > 0) heldMagazine.position.set(-0.03, -0.09, -0.18);
       heldMagazine.visible = during(r.oldMagazineVisible) || during(r.newMagazineVisible);
     },
-    set leftHandVisible(visible) {
+    set leftHandVisible(visible: boolean) {
       leftArm.visible = visible;
     },
   };
