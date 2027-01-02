@@ -5,7 +5,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { createMallProps } from '../src/maps/mall/props.js';
-import { buildLevelTwo } from '../src/maps/mall/levelTwo.js';
+import { buildLevelTwo } from '../src/maps/mall/levelTwo.ts';
 import { markCollidersChanged, overlapsSolid } from '../src/world/collision.ts';
 import { feel } from '../src/config/feel.ts';
 import { seededRandom } from '../src/world/textures.ts';

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { parkingDetails as D } from '../../config/parkingDetails.ts';
 import { parkingLot as P } from '../../config/parkingLot.ts';
-import { createParkingDetailKit } from './parkingDetailKit.ts';
+import { createParkingDetailKit, type ParkingDetailMapKit } from './parkingDetailKit.ts';
 
-export function buildParkingStreetDetails(kit) {
+export function buildParkingStreetDetails(kit: ParkingDetailMapKit): void {
   const { box, rod, sign, plane, mat } = createParkingDetailKit(kit, 'parking_street');
   const metal = mat(0x727d85, { metalness: .35 }), dark = mat(0x303740), cream = mat(0xc2b49c);
   const teal = mat(0x668e88), coral = mat(0xaf7f6e), glass = mat(0x6f8f98, { transparent: true, opacity: .22, depthWrite: false });
@@ -85,10 +85,33 @@ export function buildParkingStreetDetails(kit) {
 
   const C = D.street.stoppedCar, car = new THREE.Group();
   car.name = 'parking_street_stopped_car'; car.position.set(C.x, 0, C.z); car.rotation.y = C.yaw; kit.group.add(car);
-  function carBox(name, x, y, z, w, h, depth, material, rotation = null) {
+  function carBox(
+    name: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    depth: number,
+    material: THREE.Material,
+    rotation: [number, number, number] | null = null,
+  ): THREE.Mesh {
     const mesh = box(name, x, y, z, w, h, depth, material, rotation); car.add(mesh); return mesh;
   }
-  function carCyl(name, rt, rb, h, segs, x, y, z, material, rx = 0, ry = 0, rz = 0) {
+  function carCyl(
+    name: string,
+    rt: number,
+    rb: number,
+    h: number,
+    segs: number,
+    x: number,
+    y: number,
+    z: number,
+    material: THREE.Material,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), material);
     m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.name = `parking_street_${name}`; car.add(m); return m;
   }

@@ -3,11 +3,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails } from '../../config/atrium.ts';
 import { parkingLot } from '../../config/parkingLot.ts';
 
+export interface MallExteriorLayout {
+  atrium: { rect: { minX: number; maxX: number; minZ: number; maxZ: number }; upperHeight: number };
+  hallway: { height: number };
+  megaMart: { height: number };
+}
+
 // An opaque outer shell closes the Atrium's shop backs and upper floor when viewed
 // from customer parking. Interior room culling can then hide the contents safely.
 // All static shell geometry merges into a single vertex-colored alwaysVisible mesh so
 // detailed pilasters, bay panels, roof parapets, skylight monitor & HVAC clusters cost 1 draw call.
-export function buildMallExterior(kit, layout) {
+export function buildMallExterior(kit: { group: THREE.Group; sign: (text: string, options: Record<string, unknown>) => THREE.Mesh }, layout: MallExteriorLayout): void {
   const E = parkingLot.exterior, A = layout.atrium.rect, T = E.thickness;
   const upperY = layout.hallway.height + .3;
   const height = upperY + layout.atrium.upperHeight + .3;
@@ -17,8 +23,8 @@ export function buildMallExterior(kit, layout) {
   const south = parkingLot.rect.maxZ;
   const martTop = layout.megaMart.height + .32;
   const C_WALL = E.wall, C_TRIM = E.trim, C_CAP = 0xb7aaa6, C_DARK = 0x3a3d46, C_GLASS = 0xcadbe4, C_GLOW = 0xf4dcac;
-  const geos = [];
-  function pushGeo(geo, hex) {
+  const geos: THREE.BufferGeometry[] = [];
+  function pushGeo(geo: THREE.BufferGeometry, hex: number): void {
     const g = geo.index ? geo.toNonIndexed() : geo;
     if (g !== geo) geo.dispose();
     const col = new THREE.Color(hex), n = g.attributes.position.count, arr = new Float32Array(n * 3);
@@ -26,14 +32,14 @@ export function buildMallExterior(kit, layout) {
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     geos.push(g);
   }
-  function piece(_name, x0, y0, z0, x1, y1, z1, hex) {
+  function piece(_name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, hex: number): void {
     const w = x1 - x0, h = y1 - y0, d = z1 - z0;
     if (w <= 0 || h <= 0 || d <= 0) return;
     const g = new THREE.BoxGeometry(w, h, d);
     g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     pushGeo(g, hex);
   }
-  function cyl(_name, rt, rb, h, segs, x, y, z, hex) {
+  function cyl(_name: string, rt: number, rb: number, h: number, segs: number, x: number, y: number, z: number, hex: number): void {
     const g = new THREE.CylinderGeometry(rt, rb, h, segs);
     g.translate(x, y, z);
     pushGeo(g, hex);
@@ -55,9 +61,9 @@ export function buildMallExterior(kit, layout) {
   const northFace = north + T;
   const westFace = west - T;
   const southFace = south + .02;
-  const pilasterStep = (name, along, u, y0, y1, face, dir) => {
+  const pilasterStep = (name: string, along: 'x' | 'z', u: number, y0: number, y1: number, face: number, dir: number): void => {
     const d0 = face, d1 = face + dir * .20, d2 = face + dir * .32;
-    const put = (u0, a, b, yy0, yy1, hex) => (along === 'z'
+    const put = (u0: number, a: number, b: number, yy0: number, yy1: number, hex: number) => (along === 'z'
       ? piece(name, Math.min(a, b), yy0, u0, Math.max(a, b), yy1, u0 + (u - u0) * 2, hex)
       : piece(name, u0, yy0, Math.min(a, b), u0 + (u - u0) * 2, yy1, Math.max(a, b), hex));
     put(u - .24, d0, d1, y0, y1, C_WALL);
@@ -65,10 +71,10 @@ export function buildMallExterior(kit, layout) {
     put(u - .28, d0, d2 + dir * .03, y0, Math.min(y0 + .45, y1), C_CAP); // plinth base
     put(u - .28, d0, d2 + dir * .03, Math.max(y0, y1 - .32), y1, C_CAP); // capital head
   };
-  const bayPanel = (name, along, u0, u1, y0, y1, face, dir) => {
+  const bayPanel = (name: string, along: 'x' | 'z', u0: number, u1: number, y0: number, y1: number, face: number, dir: number): void => {
     if (u1 - u0 < 1.2) return;
     const d0 = face, d1 = face + dir * .11;
-    const put = (a0, a1, yy0, yy1, hex) => (along === 'z'
+    const put = (a0: number, a1: number, yy0: number, yy1: number, hex: number) => (along === 'z'
       ? piece(name, Math.min(d0, d1), yy0, a0, Math.max(d0, d1), yy1, a1, hex)
       : piece(name, a0, yy0, Math.min(d0, d1), a1, yy1, Math.max(d0, d1), hex));
     // Raised concrete panel borders around a recessed tilt-up center reveal.

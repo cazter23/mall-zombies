@@ -1,8 +1,50 @@
+import type { createMapKit, MapRect } from '../../world/mapKit.ts';
+
+export interface PromenadeShopRect {
+  maxZ: number;
+}
+
+export interface PromenadeShopLayout {
+  rect: MapRect;
+  wallThickness: number;
+  height: number;
+  shoeStore: {
+    from: number;
+    to: number;
+    depth: number;
+    entrances: { from: number; to: number; top: number }[];
+    floor: Parameters<ReturnType<typeof createMapKit>['tiledFloor']>[4];
+    colors: {
+      wall: number;
+      ceiling: number;
+      trim: number;
+      sole: number;
+      lamp: number;
+      shoes: number[];
+      cabinet: number;
+      display: number;
+      mirror: number;
+      bench: number;
+      boxes: number[];
+    };
+    shelfHeights: number[];
+    pairs: number;
+    island: { width: number; depth: number; offsetZ: number; height: number };
+  };
+}
+
+export interface BuildPromenadeShopOptions {
+  kit: ReturnType<typeof createMapKit>;
+  floorY: number;
+  rect: PromenadeShopRect;
+  layout: PromenadeShopLayout;
+}
+
 // Small two-entrance shoe-store loop. Walls/floor sections are authored by the
 // Promenade shell; this builder owns its interior, roof and fixed merchandise.
-export function buildPromenadeShop({ kit, floorY, rect, layout }) {
+export function buildPromenadeShop({ kit, floorY, rect, layout }: BuildPromenadeShopOptions): void {
   const { box, mat, sign } = kit;
-  const s = layout.shoeStore, T = layout.wallThickness, y = h => floorY + h;
+  const s = layout.shoeStore, T = layout.wallThickness, y = (h: number) => floorY + h;
   const front = rect.maxZ, back = front + s.depth;
   const c = s.colors, mid = (s.from + s.to) / 2;
   const decor = { collide: false };
@@ -41,7 +83,7 @@ export function buildPromenadeShop({ kit, floorY, rect, layout }) {
   sign('SHOE-PER SALE', { x: mid, y: y(2.95), z: front + T + .035,
     width: s.to - s.from - .3, height: .48, facing: 1, tenant: true, background: '#35263e', color: '#e0c6f4', style: 'shoe' });
 
-  function shoe(x, h, z, color, reversed = false) {
+  function shoe(x: number, h: number, z: number, color: number, reversed = false): void {
     const d = reversed ? -1 : 1;
     box(x - .07, y(h), z - .15, x + .07, y(h + .035), z + .15, mat(c.sole), decor);
     box(x - .065, y(h + .035), z - .13, x + .065, y(h + .12), z + .12, mat(color), decor);

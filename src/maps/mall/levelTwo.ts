@@ -18,23 +18,81 @@
 
 import * as THREE from 'three';
 import { concourse } from '../../config/concourse.ts';
-import { slabPiecesWithHoles } from '../../world/mapKit.ts';
+import { slabPiecesWithHoles, type createMapKit, type MapRect } from '../../world/mapKit.ts';
 import { COLORS } from './palette.ts';
-import { buildPromenadeShop } from './promenadeShop.js';
-import { buildWorkshopRoom } from './workshopRoom.js';
+import { buildPromenadeShop, type PromenadeShopLayout } from './promenadeShop.ts';
+import { buildWorkshopRoom, type WorkshopRoomLayout, type WorkshopRoomResult } from './workshopRoom.ts';
 import { promenadeShopOpenings } from './promenadeStorefronts.ts';
 
 const WALL = 0xf4dcc8; // warm peach
 const STRIPE = 0xff8a5c; // sunset coral
 const TRIM = 0x6b3f5e; // dusk purple
 
-export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = supportRect ? [supportRect] : [], hole, layout }) {
+interface LevelTwoProps {
+  railing(x0: number, z0: number, x1: number, z1: number, floorY: number): unknown;
+  lightPanel(x0: number, z0: number, x1: number, z1: number, y: number, options?: Record<string, unknown>): unknown;
+}
+
+export interface LevelTwoExpansionConnection {
+  id: string;
+  wall: 'north' | 'west' | 'east';
+  from: number;
+  to: number;
+  top: number;
+  door?: boolean;
+  label: string;
+}
+
+export interface LevelTwoLayout extends PromenadeShopLayout, WorkshopRoomLayout {
+  slabThickness: number;
+  floor: Parameters<ReturnType<typeof createMapKit>['tiledFloor']>[4];
+  sections: (MapRect & { id: string })[];
+  voids?: MapRect[];
+  atriumLink?: { from: number; to: number; top: number };
+  expansionConnections: LevelTwoExpansionConnection[];
+  seating: {
+    planterX: number;
+    planterZ: number;
+    landmark: { halfWidth: number; halfDepth: number; height: number };
+    loungeBenches: [number, number, number, number][];
+    wallBenches: [number, number][];
+  };
+  details: { colors: { brass: number } };
+  vents: { id: string; wall: 'south' | 'north' | 'east'; at: number }[];
+  lamps: { x: number; z: number }[];
+}
+
+export interface BuildLevelTwoOptions {
+  kit: ReturnType<typeof createMapKit>;
+  props: LevelTwoProps;
+  floorY: number;
+  supportRect?: MapRect;
+  supportRects?: MapRect[];
+  hole: MapRect;
+  layout: LevelTwoLayout;
+}
+
+export interface LevelTwoResult {
+  spawns: { name: string; zone: 'upstairs'; position: THREE.Vector3 }[];
+  workshop: WorkshopRoomResult;
+  lamps: { x: number; y: number; z: number }[];
+}
+
+export function buildLevelTwo({
+  kit,
+  props,
+  floorY,
+  supportRect,
+  supportRects = supportRect ? [supportRect] : [],
+  hole,
+  layout,
+}: BuildLevelTwoOptions): LevelTwoResult {
   const { box, mat, sign, addCollider } = kit;
   const rect = layout.rect;
   const T = layout.wallThickness;
   const top = floorY + layout.height; // underside of the roof
   const zMid = (rect.minZ + rect.maxZ) / 2;
-  const y = (h) => floorY + h; // a height above the floor
+  const y = (h: number) => floorY + h; // a height above the floor
 
   // --- Floor: a thin tiled skin over the slab (the slab itself is the collider), with the well left open -------------------
   const voids = layout.voids ?? [];
@@ -56,7 +114,8 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   const wallMat = mat(WALL);
   const link = layout.atriumLink;
   const reserved = layout.expansionConnections;
-  const openings = side => reserved.filter(c => c.wall === side).map(c => ({ from: c.from, to: c.to, top: c.top }));
+  const openings = (side: 'north' | 'west' | 'east') =>
+    reserved.filter(c => c.wall === side).map(c => ({ from: c.from, to: c.to, top: c.top }));
   const southShopOpenings = promenadeShopOpenings('south');
   const northShopOpenings = promenadeShopOpenings('north');
   const pretzelOpening = { from: 4.22, to: 9.78, top: 2.48 };
@@ -74,19 +133,19 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   }, wallMat, { name: 'level2_wall_south' });
   // Continuous sealed-glass barriers for the recessed Concourse shops (solid, non-vaultable, shots blocked).
   for (const o of southShopOpenings) {
-    const b = addCollider(o.from, floorY, rect.minZ - T, o.to, y(o.top), rect.minZ);
+    const b: { name?: string; vaultable?: boolean } = addCollider(o.from, floorY, rect.minZ - T, o.to, y(o.top), rect.minZ);
     b.name = 'level2_sealed_shop'; b.vaultable = false;
   }
   for (const o of northShopOpenings) {
-    const b = addCollider(o.from, floorY, rect.maxZ, o.to, y(o.top), rect.maxZ + T);
+    const b: { name?: string; vaultable?: boolean } = addCollider(o.from, floorY, rect.maxZ, o.to, y(o.top), rect.maxZ + T);
     b.name = 'level2_sealed_shop'; b.vaultable = false;
   }
   // Solid non-vaultable barriers sealing the recessed Pretzel Palace and vacant storefront bays.
-  for (const [o, name] of [[pretzelOpening, 'level2_sealed_pretzel'], [vacantOpening, 'level2_sealed_vacant']]) {
-    const b = addCollider(o.from, floorY, rect.maxZ, o.to, y(o.top), rect.maxZ + T);
+  for (const [o, name] of [[pretzelOpening, 'level2_sealed_pretzel'], [vacantOpening, 'level2_sealed_vacant']] as const) {
+    const b: { name?: string; vaultable?: boolean } = addCollider(o.from, floorY, rect.maxZ, o.to, y(o.top), rect.maxZ + T);
     b.name = name; b.vaultable = false;
   }
-  for (const side of ['west', 'east']) kit.wall({
+  for (const side of ['west', 'east'] as const) kit.wall({
     along: 'z', from: rect.minZ, to: rect.maxZ, at0: side === 'west' ? rect.minX - T : rect.maxX,
     at1: side === 'west' ? rect.minX : rect.maxX + T, bottom: floorY, height: layout.height, openings: openings(side),
   }, wallMat, { name: `level2_wall_${side}` });
@@ -101,11 +160,11 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
       box(c.from, floorY, at, c.to, y(c.top), at + T, mat(TRIM), { name: `level2_reserved_${c.id}` });
     } else {
       // Solid non-vaultable closure collider preserved; dressed visually as a 1986 mall construction hoarding.
-      const col = addCollider(a, floorY, c.from, a + T, y(c.top), c.to);
+      const col: { name?: string; vaultable?: boolean } = addCollider(a, floorY, c.from, a + T, y(c.top), c.to);
       col.name = `level2_reserved_${c.id}`;
       const dir = c.wall === 'west' ? 1 : -1; // direction into the Promenade
-      const dx = (d0, d1) => [Math.min(at + dir * d0, at + dir * d1), Math.max(at + dir * d0, at + dir * d1)];
-      const hbox = (d0, h0, z0, d1, h1, z1, m, name) => {
+      const dx = (d0: number, d1: number): [number, number] => [Math.min(at + dir * d0, at + dir * d1), Math.max(at + dir * d0, at + dir * d1)];
+      const hbox = (d0: number, h0: number, z0: number, d1: number, h1: number, z1: number, m: THREE.Material, name?: string) => {
         const [x0, x1] = dx(d0, d1);
         return box(x0, y(h0), z0, x1, y(h1), z1, m, { collide: false, ...(name ? { name } : {}) });
       };
@@ -240,7 +299,7 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
 
   // --- Railings round the escalator well (solid to walking, not to bullets) ----------------------------------------------------
   // The well's west end is the way on and off the escalator, so it stays open; the other three sides are fenced.
-  const rail = (x0, z0, x1, z1) => props.railing(x0, z0, x1, z1, floorY); // (1.5m glass: taller than a jump peaks)
+  const rail = (x0: number, z0: number, x1: number, z1: number) => props.railing(x0, z0, x1, z1, floorY); // (1.5m glass: taller than a jump peaks)
   const edge = 0.12; // the rails stand on the slab, just outside the hole
   rail(hole.minX, hole.minZ - edge, hole.maxX + edge, hole.minZ); // south side
   rail(hole.minX, hole.maxZ, hole.maxX + edge, hole.maxZ + edge); // north side
@@ -259,7 +318,7 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   // --- Seating: a bench ring round a landmark (east), benches along the south wall (west) --------------------------------
   const wood = mat(COLORS.wood);
   const legs = mat(COLORS.metal);
-  const bench = (x0, z0, x1, z1) => {
+  const bench = (x0: number, z0: number, x1: number, z1: number): void => {
     const alongX = x1 - x0 > z1 - z0;
     if (alongX) {
       for (const lx of [x0 + 0.12, x1 - 0.24]) {
@@ -294,7 +353,7 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   const landmark = seating.landmark;
   const lhw = landmark.halfWidth, lhd = landmark.halfDepth, lh = landmark.height;
   // Low central landmark plinth: stepped base, recessed side coffers, brass corner pilasters, moulded coping cap.
-  addCollider(px - lhw, floorY, pz - lhd, px + lhw, y(lh), pz + lhd).name = 'level2_landmark';
+  (addCollider(px - lhw, floorY, pz - lhd, px + lhw, y(lh), pz + lhd) as { name?: string }).name = 'level2_landmark';
   const brassMat = mat(layout.details.colors.brass, { roughness: 0.4, metalness: 0.45 });
   const cofferDark = mat(0x472a43);
   const trimPlum = mat(TRIM);
@@ -377,12 +436,12 @@ export function buildLevelTwo({ kit, props, floorY, supportRect, supportRects = 
   const ventFrame = mat(COLORS.metal);
   const louverMat = mat(COLORS.lockerVent);
   const nailMat = mat(COLORS.shopFrame);
-  const spawns = [];
+  const spawns: { name: string; zone: 'upstairs'; position: THREE.Vector3 }[] = [];
   for (const v of layout.vents) {
     const alongX = v.wall === 'south' || v.wall === 'north';
     const out = v.wall === 'south' ? rect.minZ : v.wall === 'north' ? rect.maxZ : rect.maxX;
     const facing = v.wall === 'north' || v.wall === 'east' ? -1 : 1; // direction into the room
-    const place = (u0, h0, u1, h1, d0, d1, m) => (alongX
+    const place = (u0: number, h0: number, u1: number, h1: number, d0: number, d1: number, m: THREE.Material) => (alongX
       ? box(u0, y(h0), Math.min(out + facing * d0, out + facing * d1), u1, y(h1), Math.max(out + facing * d0, out + facing * d1), m, { collide: false })
       : box(Math.min(out + facing * d0, out + facing * d1), y(h0), u0, Math.max(out + facing * d0, out + facing * d1), y(h1), u1, m, { collide: false }));
     const half = 0.78, vy0 = 0.30, vy1 = 1.48;

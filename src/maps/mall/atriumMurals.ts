@@ -10,12 +10,34 @@
 
 import * as THREE from 'three';
 import { atriumDetails } from '../../config/atrium.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { drawType } from '../../world/typeKit.ts';
 
+export interface MuralPanelSpec {
+  title: string;
+  sub?: string;
+  seed?: number;
+  sunAt?: number;
+}
+
+export interface AtriumMuralsLayout {
+  rect: { minZ: number };
+}
+
+export interface BuildAtriumMuralsOptions {
+  kit: ReturnType<typeof createMapKit>;
+  layout: AtriumMuralsLayout;
+}
+
 /** Paints one mural panel onto a canvas context (pixels). Pure drawing: no textures, no scene. */
-export function paintMural(ctx, w, h, { title, sub, seed = 1, sunAt = 0.5 }) {
+export function paintMural(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  { title, sub, seed = 1, sunAt = 0.5 }: MuralPanelSpec,
+): void {
   const rand = seededRandom(seed);
   const horizon = h * 0.64;
   // Sky: dusk purple down to a hot orange horizon.
@@ -87,7 +109,7 @@ export function paintMural(ctx, w, h, { title, sub, seed = 1, sunAt = 0.5 }) {
   if (sub) drawType(ctx, sub, w / 2, h * 0.45, { role: 'wayfinding', size: h * 0.1, maxWidth: w * 0.7, fill: '#ffe9b8' });
 }
 
-export function buildAtriumMurals({ kit, layout }) {
+export function buildAtriumMurals({ kit, layout }: BuildAtriumMuralsOptions): THREE.Group {
   const M = atriumDetails.murals;
   const A = layout.rect;
   const group = new THREE.Group();
@@ -103,7 +125,8 @@ export function buildAtriumMurals({ kit, layout }) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.min(2048, Math.round(w * M.pixelsPerMetre));
     canvas.height = Math.round(h * M.pixelsPerMetre);
-    paintMural(canvas.getContext('2d'), canvas.width, canvas.height, { ...panel, seed: 1986 + i });
+    const ctx = canvas.getContext('2d');
+    if (ctx) paintMural(ctx, canvas.width, canvas.height, { ...panel, seed: 1986 + i });
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;

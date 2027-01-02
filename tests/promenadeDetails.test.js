@@ -5,7 +5,7 @@ import './helpers/headlessGame.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { createLookKit } from '../src/maps/mall/lookKit.js';
-import { buildPromenadeDetails } from '../src/maps/mall/promenadeDetails.js';
+import { buildPromenadeDetails } from '../src/maps/mall/promenadeDetails.ts';
 import { batchStatic } from '../src/world/staticBatch.ts';
 import { areaAt, visibleAreas } from '../src/fx/roomCulling.ts';
 import { headlessGame } from './helpers/headlessGame.js';

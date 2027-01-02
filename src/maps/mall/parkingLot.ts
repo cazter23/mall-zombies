@@ -3,23 +3,45 @@ import { parkingLot as config } from '../../config/parkingLot.ts';
 import { closingTime } from '../../config/closingTime.ts';
 import { economy } from '../../config/economy.ts';
 import { seededRandom } from '../../world/textures.ts';
-import { buildParkingSurroundings } from './parkingSurroundings.js';
-import { buildParkingStreetDetails } from './parkingStreetDetails.js';
+import { buildParkingSurroundings } from './parkingSurroundings.ts';
+import { buildParkingStreetDetails } from './parkingStreetDetails.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+
+type ParkingVehicle = (typeof config.vehicles)[number];
+
+export interface BuildParkingLotOptions {
+  zones: Parameters<ReturnType<typeof createMapKit>['shutterDoor']>[0]['zones'];
+  mallWallX: number;
+  wallThickness: number;
+}
 
 // All geometry, lights and textures belong to the mall kit and unload with it.
-export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
+export function buildParkingLot(kit: ReturnType<typeof createMapKit>, { zones, mallWallX, wallThickness }: BuildParkingLotOptions) {
   const P = config, R = P.rect, C = P.palette, G = P.gate;
   const { box, mat, sign, group } = kit;
-  const solid = (name, x0, y0, z0, x1, y1, z1, material) =>
+  const solid = (name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, material: THREE.Material) =>
     box(x0, y0, z0, x1, y1, z1, material, { name: `parking_${name}` });
-  const detail = (name, x, y, z, w, h, d, material) =>
+  const detail = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material) =>
     box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2,
       material, { name: `parking_${name}`, collide: false });
   const concrete = mat(C.concrete), paint = mat(C.stripe), metal = mat(C.fence, { metalness: .45 });
   const darkTrim = mat(0x343741), teal = mat(0x628c8c), warmGlow = mat(0xffe6b8);
   const rubber = mat(C.rubber), chrome = mat(C.chrome, { roughness: .4, metalness: .65 });
   const glass = mat(C.glass, { roughness: .3, metalness: .35 }), rimSteel = mat(0x3a3d46);
-  const cyl = (name, rt, rb, h, segs, x, y, z, material, rx = 0, ry = 0, rz = 0) => {
+  const cyl = (
+    name: string,
+    rt: number,
+    rb: number,
+    h: number,
+    segs: number,
+    x: number,
+    y: number,
+    z: number,
+    material: THREE.Material,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), material);
     m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.name = `parking_${name}`; group.add(m); return m;
   };
@@ -103,7 +125,7 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
   fence('north', R.minX, R.maxZ, R.maxX, R.maxZ + B.thickness);
   fence('south', R.minX, R.minZ - B.thickness, R.maxX, R.minZ);
   fence('east', R.maxX, R.minZ - B.thickness, R.maxX + B.thickness, R.maxZ + B.thickness);
-  function fence(id, x0, z0, x1, z1) {
+  function fence(id: string, x0: number, z0: number, x1: number, z1: number): void {
     // Closely spaced bars match the boundary volume; bullets pass through the gaps.
     const collider = kit.addCollider(x0, 0, z0, x1, B.height, z1);
     collider.ignoreShots = true;
@@ -139,7 +161,7 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
   for (let z = -20; z < -14; z += .6) detail('crosswalk', 36.5, .026, z, 3.2, .012, .28, paint);
   for (const vehicle of P.vehicles) buildVehicle(vehicle);
 
-  function buildVehicle(v) {
+  function buildVehicle(v: ParkingVehicle): void {
     const { x, z, width: w, length: d, height: h } = v;
     const front = z + d / 2, back = z - d / 2, hoodLen = .28;
     const body = mat(v.color, { roughness: .66, metalness: .18 }), trim = mat(v.stripe);
@@ -209,7 +231,7 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
   }
   // The ticket machine rides on the van's west side, opposite the east-side start prompt. It adds no solid in the
   // gaps between vans, the routes around their ends, the Mega Mart exit approach or any fence spawn.
-  const van = P.vehicles.find(({ id }) => id === 'abandoned');
+  const van = P.vehicles.find(({ id }) => id === 'abandoned')!;
   const machine = closingTime.validation;
   const machineX = van.x - van.width / 2;
   for (const { name, min, max, color } of machine.parts) {
@@ -257,7 +279,7 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
 
   function asphaltMaterial() {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext('2d'), random = seededRandom(863);
+    const ctx = canvas.getContext('2d')!, random = seededRandom(863);
     ctx.fillStyle = C.asphalt; ctx.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 2400; i++) {
       ctx.fillStyle = random() > .5 ? '#57535d' : '#3c3a46';
@@ -274,7 +296,7 @@ export function buildParkingLot(kit, { zones, mallWallX, wallThickness }) {
     const W = 512, H = 256;
     canvas.width = W;
     canvas.height = H;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d')!;
     const rand = seededRandom(198609);
 
     // Multi-stop sunset gradient from horizon (y = H * 0.5) up to zenith (y = 0) and dusk ground below.

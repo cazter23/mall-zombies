@@ -14,11 +14,74 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS } from './palette.ts';
 import { workshopHearts, workshopRitual, workshopStuffings } from '../../config/workshop.ts';
 import { seededRandom } from '../../world/textures.ts';
+import type { createMapKit, MapRect, MapSignOptions } from '../../world/mapKit.ts';
 
-function checkerboard({ light, dark, grout, tileSize }, width, depth) {
+interface WorkshopFloorSpec {
+  light: string;
+  dark: string;
+  grout: string;
+  tileSize: number;
+}
+
+interface WorkshopProps {
+  lightPanel(x0: number, z0: number, x1: number, z1: number, y: number, options?: Record<string, unknown>): unknown;
+}
+
+export interface WorkshopRoomLayout {
+  rect: MapRect;
+  wallThickness: number;
+  height: number;
+  sections: (MapRect & { id: string })[];
+  workshop: {
+    from: number;
+    to: number;
+    depth: number;
+    floor: WorkshopFloorSpec;
+    window: { from: number; to: number; sill: number; top: number };
+    entrances: { from: number; to: number; top: number }[];
+    bench: { offsetZ: number; depth: number; halfWidth: number; height: number; promptHeight: number; promptInset: number };
+    colors: Record<string, number>;
+    bins: { firstOffsetZ: number; spacing: number; sill: number; top: number; width: number; promptHeight: number };
+    hearts: { firstOffsetZ: number; spacing: number; size: number; height: number; promptHeight: number };
+    rideHeight: number;
+    lamp: { x: number; height: number; offsetZ: number; [key: string]: unknown };
+    hall: MapRect & {
+      height: number;
+      mouthTop: number;
+      chute: { x: number; width: number; sill: number; top: number; slideAngle: number; spawnInset: number };
+      panels: [number, number][];
+      island: MapRect & { solidHeight: number };
+      conveyor: { inset: number; width: number; height: number; slatMeters: number };
+      tank: { x: number; z: number; radius: number; height: number; gaugeBase: number; gaugeTop: number; fluffCount: number };
+      booth: MapRect & { height: number; counterHeight: number; promptHeight: number };
+      lever: { depth: number; height: number; z: number; upAngle: number; downAngle: number };
+      arm: { railHeight: number; carryHeight: number };
+      bulbs: { height: number; spacing: number; idleColor: number };
+      lamps: { x: number; z: number }[];
+      lampLight: { height: number; [key: string]: unknown };
+    };
+  };
+}
+
+export interface BuildWorkshopRoomOptions {
+  kit: ReturnType<typeof createMapKit>;
+  props: WorkshopProps;
+  floorY: number;
+  layout: WorkshopRoomLayout;
+}
+
+export interface WorkshopRoomResult {
+  purchasePosition: THREE.Vector3;
+  arrival: { position: THREE.Vector3; yaw: number };
+  stations: Record<string, unknown>;
+  light: Record<string, unknown>;
+  lamps: Record<string, unknown>[];
+}
+
+function checkerboard({ light, dark, grout, tileSize }: WorkshopFloorSpec, width: number, depth: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = grout;
   ctx.fillRect(0, 0, 128, 128);
   for (let row = 0; row < 2; row++) for (let column = 0; column < 2; column++) {
@@ -41,7 +104,7 @@ function checkerboard({ light, dark, grout, tileSize }, width, depth) {
 function beltTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 64; canvas.height = 8;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#2a2d36';
   ctx.fillRect(0, 0, 64, 8);
   ctx.fillStyle = '#4a4f5e';
@@ -52,18 +115,36 @@ function beltTexture() {
   return map;
 }
 
-export function buildWorkshopRoom({ kit, props, floorY, layout }) {
+export function buildWorkshopRoom({ kit, props, floorY, layout }: BuildWorkshopRoomOptions): WorkshopRoomResult {
   const { workshop: shop, rect, wallThickness: t, height } = layout;
   const { from, to, window, bench, colors: c, hall } = shop;
   const front = rect.maxZ, back = front + shop.depth, center = (from + to) / 2;
   const benchFront = front + bench.offsetZ, benchBack = benchFront + bench.depth;
-  const box = (name, x0, h0, z0, x1, h1, z1, color, { collide = false, ...material } = {}) =>
-    kit.box(x0, floorY + h0, z0, x1, floorY + h1, z1, kit.mat(color, material),
-      { collide, name: 'workshop_' + name });
-  const sign = (text, x, h, z, width, signHeight, background = '#523a54', color = '#fff1d7', facing = -1) =>
-    kit.sign(text, { x, y: floorY + h, z, width, height: signHeight, facing, background, color, font: 'toyBrand' });
+  const box = (
+    name: string,
+    x0: number,
+    h0: number,
+    z0: number,
+    x1: number,
+    h1: number,
+    z1: number,
+    color: number,
+    { collide = false, ...material }: THREE.MeshStandardMaterialParameters & { collide?: boolean } = {},
+  ) => kit.box(x0, floorY + h0, z0, x1, floorY + h1, z1, kit.mat(color, material),
+    { collide, name: 'workshop_' + name });
+  const sign = (
+    text: string,
+    x: number,
+    h: number,
+    z: number,
+    width: number,
+    signHeight: number,
+    background = '#523a54',
+    color = '#fff1d7',
+    facing: MapSignOptions['facing'] = -1,
+  ) => kit.sign(text, { x, y: floorY + h, z, width, height: signHeight, facing, background, color, font: 'toyBrand' });
   const solid = { collide: true };
-  const addFloor = (name, x0, z0, x1, z1) => {
+  const addFloor = (name: string, x0: number, z0: number, x1: number, z1: number): void => {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0),
       new THREE.MeshStandardMaterial({ map: checkerboard(shop.floor, x1 - x0, z1 - z0), roughness: .74,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
@@ -87,7 +168,7 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   box('window_jamb_east', window.to - .055, window.sill + .016, front + .035, window.to, window.top, front + t - .02, c.plum);
   box('window_head', window.from + .055, window.top - .06, front + .035, window.to - .055, window.top, front + t - .02, c.plum);
   box('window_sill_ledge', window.from - .035, window.sill - .04, front - .04, window.to + .035, window.sill + .016, front + t + .04, c.cabinet);
-  const glassGeos = [];
+  const glassGeos: THREE.BufferGeometry[] = [];
   const mainGlass = new THREE.BoxGeometry((window.to - .056) - (window.from + .056), (window.top - .062) - (window.sill + .018), .04);
   mainGlass.translate((window.from + window.to) / 2, floorY + (window.sill + .018 + window.top - .062) / 2, front + .13);
   glassGeos.push(mainGlass.index ? mainGlass.toNonIndexed() : mainGlass);
@@ -231,7 +312,7 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   const heartNicheGlow = kit.mat(0xff9eb5, { emissive: 0xff6fae, emissiveIntensity: .45 });
   const heartBrass = 0xc9a14a;
   const heartStemGeo = new THREE.CylinderGeometry(.012, .018, .08, 6);
-  const hearts = Object.keys(workshopHearts).map((id, i) => {
+  const hearts = (Object.keys(workshopHearts) as (keyof typeof workshopHearts)[]).map((id, i) => {
     const z = front + HW.firstOffsetZ + i * HW.spacing, half = HW.size / 2;
     const ny0 = HW.height - half - .02, ny1 = HW.height + half + .05;
     const nz0 = z - half - .06, nz1 = z + half + .06;
@@ -308,7 +389,7 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   // Open tubular legs, circular footplates, and cross-braces under the three conveyor runs
   const legGeo = new THREE.CylinderGeometry(.032, .032, bedBot, 8);
   const footGeo = new THREE.CylinderGeometry(.06, .068, .024, 8);
-  const addLegPair = (xA, zA, xB, zB) => {
+  const addLegPair = (xA: number, zA: number, xB: number, zB: number): void => {
     for (const [lx, lz] of [[xA, zA], [xB, zB]]) {
       const leg = new THREE.Mesh(legGeo, kit.mat(c.metal));
       leg.name = 'workshop_conveyor_leg';
@@ -358,7 +439,7 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   beltRig.userData.dynamic = true; // (its texture slides: keep it out of static batching)
   kit.group.add(beltRig);
   const beltY = floorY + belt.height + .012;
-  const addBelt = (length, x, z, angle) => {
+  const addBelt = (length: number, x: number, z: number, angle: number): void => {
     const geometry = new THREE.PlaneGeometry(length, belt.width - .1);
     const uv = geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * length / belt.slatMeters);
@@ -376,7 +457,16 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   // The Stuffing Tank: a glass drum with the quality marks painted up it, filling as the room does. A mascot on the lid, for the kids.
   const tank = H.tank, gaugeRange = tank.gaugeTop - tank.gaugeBase;
   kit.addCollider(tank.x - tank.radius, floorY, tank.z - tank.radius, tank.x + tank.radius, floorY + tank.height, tank.z + tank.radius);
-  const cylinder = (name, r, h, y, color, options = {}, x = tank.x, z = tank.z) => {
+  const cylinder = (
+    name: string,
+    r: number,
+    h: number,
+    y: number,
+    color: number,
+    options: THREE.MeshStandardMaterialParameters = {},
+    x = tank.x,
+    z = tank.z,
+  ) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), kit.mat(color, options));
     mesh.name = 'workshop_' + name;
     mesh.position.set(x, floorY + y, z);
@@ -397,17 +487,18 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
       tank.x + Math.cos(a) * (tank.radius - .04), tank.z + Math.sin(a) * (tank.radius - .04));
   }
   // The marks: a painted line at each quality's kill count, its name facing the room on both sides.
-  const topKills = workshopRitual.qualities.at(-1).minKills;
+  const topKills = workshopRitual.qualities.at(-1)!.minKills;
   for (const quality of workshopRitual.qualities.slice(1)) {
     const y = tank.gaugeBase + (quality.minKills / topKills) * gaugeRange;
     cylinder('tank_mark', tank.radius - .065, .035, y, c.red);
-    for (const [side, facing] of [[-1, -1], [1, 1]]) {
+    for (const [side, facing] of [[-1, -1], [1, 1]] as const) {
       kit.sign(quality.name.toUpperCase(), { x: tank.x, y: floorY + y + .09, z: tank.z + side * (tank.radius - .05), width: .95, height: .14, facing, background: 'transparent', color: '#c64140', font: 'toyBody' });
     }
   }
   sign('STUFFING TANK', tank.x, tank.gaugeBase / 2 + .06, tank.z - tank.radius - .03, 1.5, .28, '#ffe39b', '#253c87');
   sign('STUFF-O-MATIC', tank.x, tank.gaugeBase / 2 + .06, tank.z + tank.radius + .03, 1.5, .28, '#ffe39b', '#253c87', 1);
-  const mascotAt = tank.height + .22, mascotColor = 0xf0b854, mascot = (name, r, dx, dy, dz, sx = 1, sy = 1, sz = 1, color = mascotColor) => {
+  const mascotAt = tank.height + .22, mascotColor = 0xf0b854;
+  const mascot = (name: string, r: number, dx: number, dy: number, dz: number, sx = 1, sy = 1, sz = 1, color = mascotColor): void => {
     const part = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), kit.mat(color));
     part.name = 'workshop_' + name;
     part.position.set(tank.x + dx, floorY + mascotAt + dy, tank.z + dz);
@@ -537,7 +628,7 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
   arm.userData.dynamic = true;
   arm.position.set(armStartX, floorY + A.railHeight, boothZ);
   const armMaterial = kit.mat(c.metal), clawMaterial = kit.mat(c.red);
-  const addArmPart = (w, h, d, x, y, z, material) => {
+  const addArmPart = (w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material) => {
     const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     part.position.set(x, y, z);
     arm.add(part);
@@ -681,6 +772,6 @@ export function buildWorkshopRoom({ kit, props, floorY, layout }) {
       chuteMouth: new THREE.Vector3(C.x, floorY + C.top - .3, H.maxZ - .3),
     },
     light: { ...lamp, x: center + lamp.x, y: floorY + lamp.height, z: front + lamp.offsetZ },
-    lamps: H.lamps.map(l => ({ ...H.lampLight, x: l.x, y: floorY + H.lampLight.height, z: l.z })),
+    lamps: H.lamps.map((l) => ({ ...H.lampLight, x: l.x, y: floorY + H.lampLight.height, z: l.z })),
   };
 }
