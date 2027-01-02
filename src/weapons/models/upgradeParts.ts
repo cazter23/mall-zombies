@@ -20,14 +20,75 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { createBuildVisual } from './buildVisual.js';
-import { createWarrantyTrim } from './warrantyTrim.js';
+import { createBuildVisual } from './buildVisual.ts';
+import { createWarrantyTrim } from './warrantyTrim.ts';
 import { gunStyle } from '../../config/gunStyle.ts';
-import { createLoanerTag } from './loanerTag.js';
+import { createLoanerTag } from './loanerTag.ts';
 import { upgrades } from '../../config/upgrades.ts';
 import { attachmentVisuals } from '../../config/attachmentVisuals.ts';
-import { prepareShortBarrel } from './shortBarrel.js';
+import { prepareShortBarrel } from './shortBarrel.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { WorkshopBuildConfig } from '../../config/workshop.ts';
+
+export interface WeaponMountSpec {
+  position: readonly number[];
+  rotation?: readonly number[];
+  scale?: number;
+  size?: { w: number; h: number; d?: number };
+  radius?: number;
+  twin?: number;
+  parent?: THREE.Object3D;
+  gunId?: string;
+}
+
+export interface WeaponMounts {
+  barrel?: WeaponMountSpec;
+  top?: WeaponMountSpec;
+  side?: WeaponMountSpec;
+  grip?: WeaponMountSpec;
+  magazine?: WeaponMountSpec;
+  sticker?: WeaponMountSpec;
+  build?: WeaponMountSpec;
+  [key: string]: WeaponMountSpec | undefined;
+}
+
+export type PartialWeaponMountSpec = Partial<WeaponMountSpec>;
+
+export interface AttachmentPartOptions {
+  display?: boolean;
+}
+
+export interface UpgradeVisualModel {
+  root: THREE.Object3D;
+  muzzle: THREE.Object3D;
+  mounts?: WeaponMounts;
+}
+
+export interface UpgradeVisualState {
+  tier?: string;
+  renewals?: number;
+  attachments?: Record<string, string>;
+  build?: WorkshopBuildConfig | null;
+  loaner?: boolean;
+  time?: number;
+}
+
+export interface UpgradeVisuals {
+  parts: Record<string, THREE.Group>;
+  show(state?: UpgradeVisualState): void;
+}
+
+interface AttachmentVisualProfile {
+  laserX: number;
+  opticX?: number;
+  span: number;
+  optic: number;
+  laser: number;
+  pack: number;
+  held?: string;
+}
+
+const attachmentProfiles: Record<string, AttachmentVisualProfile | undefined> = attachmentVisuals.profiles;
 
 // Colors in the shops' brand colors, so a part reads as "from that store".
 const C = {
@@ -51,18 +112,18 @@ const C = {
   pink: 0xff5ea8,
 };
 
-const materials = new Map();
-function mat(color, basic = false) {
+const materials = new Map<string, THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>();
+function mat(color: number, basic = false): THREE.MeshBasicMaterial | THREE.MeshStandardMaterial {
   const key = `${color}|${basic}`;
   if (!materials.has(key)) {
     materials.set(key, basic
       ? new THREE.MeshBasicMaterial({ color })
       : new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.2, flatShading: true }));
   }
-  return materials.get(key);
+  return materials.get(key)!;
 }
 
-function box(group, w, h, d, x, y, z, color, basic) {
+function box(group: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, color: number, basic?: boolean): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, basic));
   mesh.position.set(x, y, z);
   group.add(mesh);
@@ -70,7 +131,7 @@ function box(group, w, h, d, x, y, z, color, basic) {
 }
 
 // A tube along -Z starting at z0 (toward the front).
-function tube(group, radius, length, x, y, z0, color, basic, segs = 10) {
+function tube(group: THREE.Object3D, radius: number, length: number, x: number, y: number, z0: number, color: number, basic?: boolean, segs = 10): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, segs), mat(color, basic));
   mesh.rotation.x = Math.PI / 2;
   mesh.position.set(x, y, z0 - length / 2);
@@ -79,7 +140,7 @@ function tube(group, radius, length, x, y, z0, color, basic, segs = 10) {
 }
 
 // A vertical cylinder along Y centered at (x, y, z).
-function cylY(group, radiusTop, radiusBottom, height, x, y, z, color, basic, segs = 10) {
+function cylY(group: THREE.Object3D, radiusTop: number, radiusBottom: number, height: number, x: number, y: number, z: number, color: number, basic?: boolean, segs = 10): THREE.Mesh {
   const mesh = new THREE.Mesh(
     new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segs),
     mat(color, basic),
@@ -89,14 +150,15 @@ function cylY(group, radiusTop, radiusBottom, height, x, y, z, color, basic, seg
   return mesh;
 }
 
-let warrantySealTex = null;
-function getWarrantySealTexture() {
+let warrantySealTex: THREE.CanvasTexture | null = null;
+function getWarrantySealTexture(): THREE.CanvasTexture | null {
   if (warrantySealTex) return warrantySealTex;
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 96;
   const ctx = c.getContext('2d');
+  if (!ctx) return null;
   // Bright neutral base so face.material.color tints the seal cleanly per tier
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 128, 96);
@@ -120,7 +182,7 @@ function getWarrantySealTexture() {
 
 const NOZZLE_LENGTH = 0.095; // visible extension; also moves the tracer/flash origin
 
-function buildJumboPackForGun(g, gunId) {
+function buildJumboPackForGun(g: THREE.Group, gunId?: string): void {
   if (gunId === 'priceGun') {
     // Auxiliary twin label-roll feeder cassette mounted under the frame
     box(g, 0.036, 0.012, 0.052, 0, -0.005, 0, C.dark); // top mounting bracket
@@ -208,8 +270,8 @@ function buildJumboPackForGun(g, gunId) {
 }
 
 // Each builder: (mount) -> Group in mount space (origin = the mount, -Z = forward).
-const PARTS = {
-  extendedNozzle(m) {
+const PARTS: Record<string, (mount?: PartialWeaponMountSpec) => THREE.Group> = {
+  extendedNozzle(m = {}) {
     const g = new THREE.Group();
     const r = m.radius ?? 0.017;
     for (const x of m.twin ? [-m.twin, m.twin] : [0]) {
@@ -227,7 +289,7 @@ const PARTS = {
     }
     return g;
   },
-  sawnOff(m) {
+  sawnOff(m = {}) {
     const g = new THREE.Group();
     const w = (m.size?.w ?? 0.05) + 0.008;
     const h = (m.size?.h ?? 0.045) + 0.008;
@@ -316,12 +378,12 @@ const PARTS = {
     box(g, .0045, .006, .02, -.046, 0, .006, C.sportsOrange);
     return g;
   },
-  jumboPack(m = {}) {
+  jumboPack(m: PartialWeaponMountSpec = {}) {
     const g = new THREE.Group();
     buildJumboPackForGun(g, m.gunId);
     return g;
   },
-  speedLoader(m = {}) {
+  speedLoader(m: PartialWeaponMountSpec = {}) {
     const g = new THREE.Group();
     // Quick-release baseplate collar + spring cam latch
     box(g, 0.032, 0.01, 0.034, 0, -0.005, 0, C.dark);
@@ -357,7 +419,7 @@ const PARTS = {
   },
 };
 
-const MOUNT_OF = {
+const MOUNT_OF: Record<string, string> = {
   extendedNozzle: 'barrel', sawnOff: 'barrel', laserPointer: 'side', zoomLens: 'top',
   gripTape: 'grip', wristband: 'wrist', jumboPack: 'magazine', speedLoader: 'magazine',
 };
@@ -372,7 +434,7 @@ const WRIST = (() => {
 })();
 
 /** Just the part (pistol-sized). `display`: for a shop display (no laser beam across the shop). */
-export function buildAttachmentPart(id, mount = {}, { display = false } = {}) {
+export function buildAttachmentPart(id: string, mount: PartialWeaponMountSpec = {}, { display = false }: AttachmentPartOptions = {}): THREE.Group {
   if (!Object.hasOwn(PARTS, id)) throw new Error(`upgradeParts: no part for attachment "${id}"`);
   const part = PARTS[id](mount);
   if (display) part.getObjectByName('laserBeam')?.removeFromParent();
@@ -384,18 +446,19 @@ export function buildAttachmentPart(id, mount = {}, { display = false } = {}) {
  * model = { root, muzzle, mounts }. Returns { show({ tier, attachments }), parts } where attachments is
  * attachmentsOf() ({ barrel: 'sawnOff', ... }) and tier a tier id. Parts the gun has no mount for are skipped.
  */
-export function createUpgradeVisuals(model, gun = model.root) {
-  const mounts = model.mounts ?? {};
-  const profile = attachmentVisuals.profiles[mounts.magazine?.gunId];
+export function createUpgradeVisuals(model: UpgradeVisualModel, gun: THREE.Object3D = model.root): UpgradeVisuals {
+  const mounts: WeaponMounts = model.mounts ?? {};
+  const gunId = mounts.magazine?.gunId;
+  const profile = gunId ? attachmentProfiles[gunId] : undefined;
   const short = profile ? prepareShortBarrel(model, profile.span, attachmentVisuals.shortFactor) : null;
   const barrelParent = mounts.barrel?.parent ?? gun;
   if (model.muzzle.parent !== barrelParent) { gun.updateWorldMatrix(true, true); barrelParent.attach(model.muzzle); }
-  const parts = {};
-  const reloadParts = [];
-  const place = (object, mount) => {
+  const parts: Record<string, THREE.Group> = {};
+  const reloadParts: { id: string; copy: THREE.Group }[] = [];
+  const place = (object: THREE.Object3D, mount: WeaponMountSpec): THREE.Group => {
     const holder = new THREE.Group();
     holder.position.fromArray(mount.position);
-    if (mount.rotation) holder.rotation.set(...mount.rotation);
+    if (mount.rotation) holder.rotation.set(mount.rotation[0], mount.rotation[1], mount.rotation[2]);
     holder.scale.setScalar(mount.scale ?? 1);
     holder.add(object);
     (mount.parent ?? gun).add(holder);
@@ -420,14 +483,15 @@ export function createUpgradeVisuals(model, gun = model.root) {
     }
     const mount = mounts[MOUNT_OF[id]];
     if (mount) {
-      const adjusted = { ...mount, position: [...mount.position] };
+      const pos: [number, number, number] = [mount.position[0], mount.position[1], mount.position[2]];
+      const adjusted: WeaponMountSpec = { ...mount, position: pos };
       const scale = profile ? (id === 'zoomLens' ? profile.optic : id === 'laserPointer' ? profile.laser : ['jumboPack', 'speedLoader'].includes(id) ? profile.pack : 1) : 1;
       adjusted.scale = (mount.scale ?? 1) * scale * gunStyle.attachmentScale; // (very stylized: chunkier than the shop designs)
-      if (id === 'zoomLens' && profile?.opticX) adjusted.position[0] = profile.opticX;
-      if (id === 'laserPointer') adjusted.position[0] = profile?.laserX ?? -mount.position[0]; // visible near-side rail
+      if (id === 'zoomLens' && profile?.opticX) pos[0] = profile.opticX;
+      if (id === 'laserPointer') pos[0] = profile?.laserX ?? -mount.position[0]; // visible near-side rail
       const part = buildAttachmentPart(id, mount);
       if (id === 'zoomLens' && profile?.opticX) {
-        const reach = (mount.position[0] - adjusted.position[0]) / adjusted.scale;
+        const reach = (mount.position[0] - pos[0]) / adjusted.scale;
         box(part, Math.abs(reach) + .016, .008, .04, reach / 2, .002, 0, C.charcoal);
       }
       const holder = place(part, adjusted);
@@ -443,7 +507,7 @@ export function createUpgradeVisuals(model, gun = model.root) {
 
   // Branded Extended Warranty service seal: foil seal backing + tier-colored certificate face.
   // Keep `s.children.length === 2` (backing + face) so existing model inspection checks match.
-  let sticker = null;
+  let sticker: { holder: THREE.Group; faceMat: THREE.MeshBasicMaterial } | null = null;
   if (mounts.sticker) {
     const s = new THREE.Group();
     const backing = box(s, 0.0016, 0.032, 0.04, 0, 0, 0, C.brass);
@@ -460,11 +524,12 @@ export function createUpgradeVisuals(model, gun = model.root) {
 
     const sealTex = getWarrantySealTexture();
     const face = box(s, 0.002, 0.025, 0.033, -0.0006, 0, 0, upgrades.tiers[0].color, true);
-    face.material = new THREE.MeshBasicMaterial({
+    const faceMat = new THREE.MeshBasicMaterial({
       color: upgrades.tiers[0].color,
       ...(sealTex ? { map: sealTex } : {}),
     });
-    sticker = { holder: place(s, mounts.sticker), face };
+    face.material = faceMat;
+    sticker = { holder: place(s, mounts.sticker), faceMat };
   }
 
   const buildVisual = createBuildVisual(gun, mounts);
@@ -475,11 +540,11 @@ export function createUpgradeVisuals(model, gun = model.root) {
   const muzzleHome = model.muzzle.position.clone();
   const nozzleScale = (mounts.barrel?.scale ?? 1) * gunStyle.attachmentScale;
   const nozzleMovesMuzzle = (mounts.barrel?.parent ?? gun) === model.muzzle.parent;
-  let shownKey = null;
+  let shownKey: string | null = null;
 
   return {
     parts,
-    show({ tier = 'standard', renewals = 0, attachments = {}, build = null, loaner = false, time = 0 } = {}) {
+    show({ tier = 'standard', renewals = 0, attachments = {}, build = null, loaner = false, time = 0 }: UpgradeVisualState = {}) {
       buildVisual.animate(time);
       warrantyTrim.animate(time);
       loanerTag.animate(time);
@@ -493,14 +558,14 @@ export function createUpgradeVisuals(model, gun = model.root) {
       for (const [id, holder] of Object.entries(parts)) holder.visible = fitted.has(id);
       for (const { id, copy } of reloadParts) copy.visible = fitted.has(id);
       short?.show(fitted.has('sawnOff'));
-      if (parts.sawnOff) parts.sawnOff.position.z = mounts.barrel.position[2] + (fitted.has('sawnOff') ? short?.shift ?? 0 : 0);
+      if (parts.sawnOff && mounts.barrel) parts.sawnOff.position.z = mounts.barrel.position[2] + (fitted.has('sawnOff') ? short?.shift ?? 0 : 0);
       model.muzzle.position.copy(muzzleHome);
       if (fitted.has('sawnOff')) model.muzzle.position.z += short?.shift ?? 0;
       if (parts.extendedNozzle?.visible && nozzleMovesMuzzle) model.muzzle.position.z -= NOZZLE_LENGTH * nozzleScale;
       if (sticker) {
         const t = upgrades.tiers.find((x) => x.id === tier);
         sticker.holder.visible = !!t && t.id !== 'standard';
-        if (t) sticker.face.material.color.setHex(t.color);
+        if (t) sticker.faceMat.color.setHex(t.color);
       }
     },
   };

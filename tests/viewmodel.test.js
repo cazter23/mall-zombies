@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame, dt } from './helpers/headlessGame.js';
 import { weapons, melee } from '../src/config/weapons.ts';
-import { createViewmodel } from '../src/weapons/viewmodel.js';
+import { createViewmodel } from '../src/weapons/viewmodel.ts';
 import { withAttachment } from '../src/weapons/upgrades.ts';
 import { skins } from '../src/config/skins.ts';
-import { buildWeaponModel } from '../src/weapons/models/index.js';
+import { buildWeaponModel } from '../src/weapons/models/index.ts';
 
 const defs = Object.values(weapons);
 

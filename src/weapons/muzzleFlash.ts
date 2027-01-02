@@ -23,10 +23,48 @@ const BURST_SPECS = [
 ];
 const JET_SEEDS = [5, 17, 29, 43];
 
-let sharedTextures = null;
-let sharedJetGeo = null;
+export interface MuzzleFlashConfig {
+  forwardOffset: number;
+  outerColor: number;
+  coreColor: number;
+  lightColor: number;
+  handLightRange: number;
+  worldLightRange: number;
+  handLightIntensity: number;
+  worldLightIntensity: number;
+  seconds: number;
+  size: number;
+  coreSize: number;
+  sizeJitter: number;
+  adsWidth: number;
+  adsHeight: number;
+  adsTwistFraction: number;
+  outerOpacity: number;
+}
 
-function getFlashTextures() {
+export interface MuzzleFlashLights {
+  handLight: THREE.PointLight;
+  worldLight: THREE.PointLight;
+}
+
+export interface MuzzleFlash {
+  object: THREE.Group;
+  worldLight: THREE.PointLight;
+  trigger(aimAmount?: number, tint?: number | null): void;
+  update(dt: number): void;
+  reset(): void;
+}
+
+interface FlashTextures {
+  bursts: THREE.CanvasTexture[];
+  jets: THREE.CanvasTexture[];
+  core: THREE.CanvasTexture;
+}
+
+let sharedTextures: FlashTextures | null = null;
+let sharedJetGeo: THREE.PlaneGeometry | null = null;
+
+function getFlashTextures(): FlashTextures {
   if (!sharedTextures) {
     sharedTextures = {
       bursts: BURST_SPECS.map((spec) => makeFlashTexture(spec)),
@@ -38,7 +76,7 @@ function getFlashTextures() {
 }
 
 // Unit plane in the YZ plane stretching from z = 0 (u = 0, barrel mouth) to z = -1 (u = 1, forward).
-function getJetGeometry() {
+function getJetGeometry(): THREE.PlaneGeometry {
   if (!sharedJetGeo) {
     const geo = new THREE.PlaneGeometry(1, 1);
     geo.translate(0.5, 0, 0);
@@ -50,13 +88,13 @@ function getJetGeometry() {
 
 // `lights` (optional): { handLight, worldLight } shared by every gun's flash, so switching guns
 // never changes how many lights exist (see the note above). The flash recolors them when it fires.
-export function createMuzzleFlash(cfg, lights = null) {
+export function createMuzzleFlash(cfg: MuzzleFlashConfig, lights: MuzzleFlashLights | null = null): MuzzleFlash {
   const textures = getFlashTextures();
   const jetGeo = getJetGeometry();
 
   // The outer burst is drawn normally so its color holds up against bright walls; the core glows
   // (additive) on top of it.
-  const sprite = (map, color, blending, renderOrder) => {
+  const sprite = (map: THREE.Texture, color: number, blending: THREE.Blending, renderOrder: number): THREE.Sprite => {
     const material = new THREE.SpriteMaterial({
       map,
       color,
@@ -127,7 +165,7 @@ export function createMuzzleFlash(cfg, lights = null) {
   let lastBurstIdx = -1;
   let lastJetIdx = -1;
 
-  const pickIndex = (count, prev) => {
+  const pickIndex = (count: number, prev: number): number => {
     const idx = Math.floor(Math.random() * (count - 1));
     return idx >= prev && prev >= 0 ? idx + 1 : idx;
   };
@@ -138,7 +176,7 @@ export function createMuzzleFlash(cfg, lights = null) {
 
     // A shot just fired. `aimAmount` 0..1: down the sights the burst is wide and flat, so it
     // blasts out both sides of the gun's nose and stays below the crosshair.
-    trigger(aimAmount = 0, tint = null) {
+    trigger(aimAmount = 0, tint: number | null = null) {
       life = duration;
       const outerHex = tint ?? cfg.outerColor; // (a Build-A-Blaster gun's flash takes its stuffing's colour)
       outer.material.color.setHex(outerHex);
@@ -167,7 +205,7 @@ export function createMuzzleFlash(cfg, lights = null) {
     },
 
     // Call every rendered frame. Frame 1 pops white-hot; core collapses fast while outer plume expands and cools.
-    update(dt) {
+    update(dt: number) {
       if (life <= 0) {
         burst.visible = false;
         handLight.intensity = 0;

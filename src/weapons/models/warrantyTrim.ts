@@ -7,21 +7,63 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { upgrades } from '../../config/upgrades.ts';
 import { gunStyle } from '../../config/gunStyle.ts';
+import type { WeaponMounts } from './upgradeParts.ts';
 
-const materials = new Map();
-function material(color, { basic = false, metal = false } = {}) {
+export interface WarrantyTrimVisual {
+  show(tier?: string, renewals?: number): void;
+  animate(time: number): void;
+}
+
+interface CollarTierSpec {
+  rings?: number;
+  ringDepth: number;
+  gap?: number;
+  stripes?: number;
+  gem?: boolean;
+}
+
+interface ShimmerSpec {
+  speed: number;
+  hue: readonly number[];
+  saturation: number;
+  lightness: number;
+}
+
+interface FinishSpec {
+  metal: number;
+  rough: number;
+  sheen: number;
+  shimmer?: ShimmerSpec;
+}
+
+interface ShimmerEntry {
+  tierId: string;
+  material: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
+  emissive: boolean;
+}
+
+const finishMap: Record<string, FinishSpec | undefined> = gunStyle.finish;
+const collarTierMap: Record<string, CollarTierSpec | undefined> = gunStyle.collar.tiers;
+
+const materials = new Map<string, THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>();
+function material(color: number, { basic = false, metal = false }: { basic?: boolean; metal?: boolean } = {}): THREE.MeshBasicMaterial | THREE.MeshStandardMaterial {
   const key = `${color}|${basic}|${metal}`;
   if (!materials.has(key)) {
     materials.set(key, basic
       ? new THREE.MeshBasicMaterial({ color })
       : new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.3 : 0.55, metalness: metal ? 0.7 : 0.15, flatShading: true }));
   }
-  return materials.get(key);
+  return materials.get(key)!;
 }
 
 /** A hollow rectangle of four bars, `w` x `h` outside, `depth` long (along Z), centred on the origin. */
-function ring(group, w, h, depth, bar, mat, z = 0) {
-  const parts = [[w, bar, 0, (h - bar) / 2], [w, bar, 0, -(h - bar) / 2], [bar, h - 2 * bar, (w - bar) / 2, 0], [bar, h - 2 * bar, -(w - bar) / 2, 0]];
+function ring(group: THREE.Group, w: number, h: number, depth: number, bar: number, mat: THREE.Material, z = 0): void {
+  const parts: [number, number, number, number][] = [
+    [w, bar, 0, (h - bar) / 2],
+    [w, bar, 0, -(h - bar) / 2],
+    [bar, h - 2 * bar, (w - bar) / 2, 0],
+    [bar, h - 2 * bar, -(w - bar) / 2, 0],
+  ];
   for (const [pw, ph, x, y] of parts) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, depth), mat);
     mesh.position.set(x, y, z);
@@ -30,27 +72,35 @@ function ring(group, w, h, depth, bar, mat, z = 0) {
 }
 
 /** The bars of a hollow rectangle (as ring() lays them out), as box geometries for merging. */
-function ringBars(w, h, depth, bar, z = 0) {
-  return [[w, bar, 0, (h - bar) / 2], [w, bar, 0, -(h - bar) / 2], [bar, h - 2 * bar, (w - bar) / 2, 0], [bar, h - 2 * bar, -(w - bar) / 2, 0]]
-    .map(([pw, ph, x, y]) => new THREE.BoxGeometry(pw, ph, depth).translate(x, y, z));
+function ringBars(w: number, h: number, depth: number, bar: number, z = 0): THREE.BufferGeometry[] {
+  const parts: [number, number, number, number][] = [
+    [w, bar, 0, (h - bar) / 2],
+    [w, bar, 0, -(h - bar) / 2],
+    [bar, h - 2 * bar, (w - bar) / 2, 0],
+    [bar, h - 2 * bar, -(w - bar) / 2, 0],
+  ];
+  return parts.map(([pw, ph, x, y]) => new THREE.BoxGeometry(pw, ph, depth).translate(x, y, z));
 }
 
 /** The metal a tier is made of (config/gunStyle.js finish): its own material, so a shimmering Platinum never changes another gun's. */
-function metalMaterial(tierId, color) {
-  const f = gunStyle.finish[tierId] ?? gunStyle.finish.deluxe;
+function metalMaterial(tierId: string, color: number): THREE.MeshStandardMaterial {
+  const f = finishMap[tierId] ?? gunStyle.finish.deluxe;
   const paint = new THREE.MeshStandardMaterial({ color, roughness: f.rough, metalness: f.metal, flatShading: true });
   paint.emissive.setHex(color).multiplyScalar(f.sheen); // (no reflections here, so the metal gives off a little of its own colour)
   return paint;
 }
 
-export function createWarrantyTrim(gun, mounts = {}) {
+export function createWarrantyTrim(gun: THREE.Object3D, mounts: WeaponMounts = {}): WarrantyTrimVisual {
   const style = gunStyle;
-  const shimmers = []; // the Platinum materials, which drift between pearl tints (animate())
-  const shimmerOf = (tierId, materialToShimmer, emissive = true) => { if (gunStyle.finish[tierId]?.shimmer) shimmers.push({ tierId, material: materialToShimmer, emissive }); return materialToShimmer; };
+  const shimmers: ShimmerEntry[] = []; // the Platinum materials, which drift between pearl tints (animate())
+  const shimmerOf = <T extends THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(tierId: string, materialToShimmer: T, emissive = true): T => {
+    if (finishMap[tierId]?.shimmer) shimmers.push({ tierId, material: materialToShimmer, emissive });
+    return materialToShimmer;
+  };
   const c = style.collar;
   const barrel = mounts.barrel, grip = mounts.grip;
-  const collars = new Map(); // tier id -> its group
-  const studs = [];
+  const collars = new Map<string, THREE.Group>(); // tier id -> its group
+  const studs: THREE.Mesh[] = [];
   let collarTop = 0;
 
   if (barrel) {
@@ -62,7 +112,7 @@ export function createWarrantyTrim(gun, mounts = {}) {
     holder.name = 'warrantyCollar';
     holder.position.set(barrel.position[0], barrel.position[1], barrel.position[2] + c.back);
     for (const tier of upgrades.tiers) {
-      const spec = c.tiers[tier.id];
+      const spec = collarTierMap[tier.id];
       if (!spec) continue;
       const group = new THREE.Group();
       group.visible = false;
@@ -71,7 +121,7 @@ export function createWarrantyTrim(gun, mounts = {}) {
       for (let i = 0; i < rings; i++) ring(group, w, h, spec.ringDepth, c.bar, paint, i * (spec.ringDepth + (spec.gap ?? 0)));
       // The rim: one dark ring just inside each metal ring and a little longer, so a dark edge shows at both ends (config/gunStyle.js rim). One mesh.
       const r = style.rim.width;
-      const rimParts = [];
+      const rimParts: THREE.BufferGeometry[] = [];
       for (let i = 0; i < rings; i++) rimParts.push(...ringBars(w - 0.001, h - 0.001, spec.ringDepth + 2 * r, c.bar, i * (spec.ringDepth + (spec.gap ?? 0))));
       const rimMesh = new THREE.Mesh(mergeGeometries(rimParts), material(style.rim.color));
       rimMesh.name = 'warrantyRim';
@@ -108,8 +158,13 @@ export function createWarrantyTrim(gun, mounts = {}) {
   const pivot = new THREE.Group();
   pivot.name = 'warrantyTag';
   pivot.visible = false;
-  const cardMaterials = new Map(upgrades.tiers.map((t) => [t.id, shimmerOf(t.id, new THREE.MeshBasicMaterial({ color: t.color }), false)]));
-  const card = new THREE.Mesh(new THREE.BoxGeometry(t.size[0], t.size[1], t.thickness), material(0xffffff, { basic: true }));
+  const cardMaterials = new Map<string, THREE.MeshBasicMaterial>(
+    upgrades.tiers.map((tier) => [tier.id, shimmerOf(tier.id, new THREE.MeshBasicMaterial({ color: tier.color }), false)]),
+  );
+  const card = new THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>(
+    new THREE.BoxGeometry(t.size[0], t.size[1], t.thickness),
+    material(0xffffff, { basic: true }) as THREE.MeshBasicMaterial,
+  );
   const string = new THREE.Mesh(new THREE.BoxGeometry(0.0016, t.string, 0.0016), material(t.stringColor, { basic: true }));
   string.position.y = -t.string / 2;
   card.position.y = -t.string - t.size[1] / 2 + 0.004;
@@ -139,16 +194,21 @@ export function createWarrantyTrim(gun, mounts = {}) {
       const cfg = upgrades.tiers.find((x) => x.id === tier);
       pivot.visible = !!grip && !!cfg && tier !== 'standard';
       if (!pivot.visible) return;
-      card.material = cardMaterials.get(tier);
+      const cardMat = cardMaterials.get(tier);
+      if (cardMat) card.material = cardMat;
       pivot.scale.setScalar(tier === 'platinum' ? t.platinumScale : 1);
     },
     /** The tag swings, and Platinum shimmers. `time` in seconds. */
-    animate(time) {
+    animate(time: number) {
       for (const { tierId, material: m, emissive } of shimmers) {
-        const { speed, hue, saturation, lightness } = gunStyle.finish[tierId].shimmer;
+        const finish = finishMap[tierId];
+        if (!finish?.shimmer) continue;
+        const { speed, hue, saturation, lightness } = finish.shimmer;
         const wave = (Math.sin(time * speed) + 1) / 2;
         m.color.setHSL(hue[0] + (hue[1] - hue[0]) * wave, saturation, lightness);
-        if (emissive) m.emissive.copy(m.color).multiplyScalar(gunStyle.finish[tierId].sheen);
+        if (emissive && (m as THREE.MeshStandardMaterial).emissive) {
+          (m as THREE.MeshStandardMaterial).emissive.copy(m.color).multiplyScalar(finish.sheen);
+        }
       }
       if (!pivot.visible) return;
       pivot.rotation.z = Math.sin(time * t.speed) * t.sway;

@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { skins, skinPatterns } from '../src/config/skins.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
-import { printedSide, blankUv, sideUv, keepOuts } from '../src/weapons/models/skinPattern.js';
-import { resolveGunColors } from '../src/weapons/skinPalette.js';
+import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.ts';
+import { printedSide, blankUv, sideUv, keepOuts } from '../src/weapons/models/skinPattern.ts';
+import { resolveGunColors } from '../src/weapons/skinPalette.ts';
 
 const patterned = Object.entries(skins).flatMap(([gunId, entries]) => entries.filter(skin => skin.pattern).map(skin => ({ gunId, skin })));
 

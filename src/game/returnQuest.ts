@@ -9,7 +9,8 @@ import { returnQuest as cfg, returnLabel } from '../config/returnQuest.ts';
 import { weapons } from '../config/weapons.ts';
 import type { WeaponDefinition } from '../weapons/gunStats.ts';
 import { isReturnable } from '../weapons/gunStats.ts';
-import { returnToSender } from '../weapons/returnToSender.js';
+import { returnToSender } from '../weapons/returnToSender.ts';
+import type { ReturnToSenderTarget } from '../weapons/returnToSender.ts';
 import type { EventBus } from './events.ts';
 import type { PlayerGun } from '../weapons/playerGun.ts';
 import type { Wallet } from './wallet.ts';
@@ -61,7 +62,7 @@ export interface ReturnQuestOptions {
   events: EventBus;
   state: { over: boolean };
   player: { position: THREE.Vector3 };
-  zombies: { readonly zombies: readonly ReturnQuestZombie[] };
+  zombies: { readonly zombies: readonly (ReturnQuestZombie & ReturnToSenderTarget)[] };
   gun: PlayerGun;
   wallet: Pick<Wallet, 'award'>;
   effects: ReturnQuestEffects;
@@ -150,14 +151,14 @@ export function createReturnQuest({ events, state, player, zombies, gun, wallet,
   events.on('shot', ({ weaponId }) => { if (weaponId === cfg.weaponId) blastDone(); });
 
   const kindOf = (zombie: ReturnQuestZombie): string => `${zombie.type?.variant ?? zombie.type?.id}${zombie.type?.gold ? '+gold' : ''}`;
-  function nearby(origin: ReturnQuestZombie, radius: number, test: (z: ReturnQuestZombie) => boolean = () => true): ReturnQuestZombie[] {
+  function nearby(origin: ReturnQuestZombie, radius: number, test: (z: ReturnQuestZombie) => boolean = () => true): (ReturnQuestZombie & ReturnToSenderTarget)[] {
     return zombies.zombies
       .filter((z) => z !== origin && z.isAlive && isReturnable(z) && test(z)
         && Math.abs(z.position.y - origin.position.y) <= cfg.levelTolerance
         && Math.hypot(z.position.x - origin.position.x, z.position.z - origin.position.z) <= radius)
       .sort((a, b) => a.position.distanceToSquared(origin.position) - b.position.distanceToSquared(origin.position));
   }
-  function alsoReturn(list: readonly ReturnQuestZombie[]): void {
+  function alsoReturn(list: readonly (ReturnQuestZombie & ReturnToSenderTarget)[]): void {
     for (const zombie of list) {
       const point = zombie.position.clone();
       point.y += (zombie.type?.height ?? 0) * 0.6;

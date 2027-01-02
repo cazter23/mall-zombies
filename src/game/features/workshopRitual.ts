@@ -19,7 +19,7 @@
 //   stations (from the map feature): { rooms: [rects], lever, booth, chute: [spawn markers], path: [Vector3...], bins: [{ id, position, lamp }], hearts: [{ id, position }] }
 // =============================================================================
 
-import { buildWeaponDisplay } from '../../weapons/models/index.js';
+import { buildWeaponDisplay } from '../../weapons/models/index.ts';
 import { buildModifiers } from '../../weapons/upgrades.ts';
 import { weapons } from '../../config/weapons.ts';
 import { workshopRitual as cfg, workshopStuffings, stuffingById, workshopHearts, heartBlockReason, workshopNames, todayCount, buildOf, comboName, qualityFor, nextQualityFor, stageFor, paLine } from '../../config/workshop.ts';

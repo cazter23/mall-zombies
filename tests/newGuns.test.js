@@ -11,7 +11,7 @@ import { audio } from '../src/config/audio.ts';
 import { feel } from '../src/config/feel.ts';
 import { economy, zombieHealthForRound } from '../src/config/economy.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
-import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
+import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.ts';
 import { createRunStats } from '../src/game/runStats.ts';
 import { pointsForHit, createWallet } from '../src/game/wallet.ts';
 import { createInteractions } from '../src/game/interactions.ts';

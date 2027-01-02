@@ -105,6 +105,7 @@ export interface BossDirectorMap {
 /** The visual-effect calls boss encounters make. */
 export interface BossDirectorEffects {
   splat(point: THREE.Vector3, normal: THREE.Vector3, colors: readonly number[] | undefined, count?: number): void;
+  confetti?(point: THREE.Vector3, normal: THREE.Vector3, spec: Record<string, unknown>): void;
 }
 
 /** The sound calls the director and boss behaviours make. */

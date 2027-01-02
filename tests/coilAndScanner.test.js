@@ -10,7 +10,7 @@ import { createPlayerStats } from '../src/player/stats.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
 import { sustainedDps } from '../tools/balance.js';
-import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
+import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.ts';
 
 const { coilNailer, barcodeScanner } = weapons;
 const dt = 1 / 60;

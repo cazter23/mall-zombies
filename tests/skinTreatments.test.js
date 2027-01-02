@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { skins, skinTreatments } from '../src/config/skins.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
-import { peakGlow, roleColors } from '../src/weapons/models/skinTreatments.js';
+import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.ts';
+import { peakGlow, roleColors } from '../src/weapons/models/skinTreatments.ts';
 
 const feats = Object.entries(skins).map(([gunId, entries]) => ({ gunId, skin: entries.find(skin => skin.slot === 3) }));
 const meshes = root => { const list = []; root.traverse(node => { if (node.isMesh) list.push(node); }); return list; };

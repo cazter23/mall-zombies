@@ -2,7 +2,7 @@
 // the eye off the eyepiece (weapons/aim.ts onShot). Alone, on made-up numbers; the gun's own test checks it in the real game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scopeOverlay, scopeSwayOffset, createScopeSway } from '../src/weapons/scope.js';
+import { scopeOverlay, scopeSwayOffset, createScopeSway } from '../src/weapons/scope.ts';
 import { createAim } from '../src/weapons/aim.ts';
 import { weapons } from '../src/config/weapons.ts';
 

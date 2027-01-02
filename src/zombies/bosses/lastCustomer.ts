@@ -24,7 +24,7 @@ import type {
   LastCustomerWallCrashConfig,
 } from '../../config/bosses.ts';
 import type { BossBehavior, BossBehaviorOptions } from '../../game/bossDirector.ts';
-import { returnToSender } from '../../weapons/returnToSender.js';
+import { returnToSender } from '../../weapons/returnToSender.ts';
 import { testJumpableRingHit } from '../../fx/groundWave.ts';
 import type { Zombie } from '../zombie.ts';
 import type { ZombieManagerPlayer } from '../zombieManager.ts';

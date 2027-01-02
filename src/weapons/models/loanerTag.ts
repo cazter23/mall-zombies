@@ -1,18 +1,24 @@
 // The Courtesy Loaner's look: a shop security tag clamped to the top of the gun, with a paper "property of" tag swinging from it. Reversible, like
 // the other upgrade visuals: show(false) hides it and the model itself is never changed. (Top of the gun: on the Staple Gun the hand covers the side.)
 import * as THREE from 'three';
+import type { WeaponMounts } from './upgradeParts.ts';
+
+export interface LoanerTagVisual {
+  show(on: boolean): void;
+  animate(time: number): void;
+}
 
 const CLAMP = { width: .026, height: .014, length: .05, dotRadius: .0045 };
 const CORD = { length: .012, width: .0016, out: .018 };
 const CARD = { width: .034, height: .026, thickness: .001, swing: .28, speed: 3.4 };
 
-export function createLoanerTag(gun, mounts = {}) {
+export function createLoanerTag(gun: THREE.Object3D, mounts: WeaponMounts = {}): LoanerTagVisual {
   const anchor = mounts.top;
   if (!anchor) return { show() {}, animate() {} };
   const root = new THREE.Group();
   root.name = 'loanerTag';
   root.visible = false;
-  root.position.set(...anchor.position);
+  root.position.set(anchor.position[0], anchor.position[1], anchor.position[2]);
   root.position.y += CLAMP.height / 2;
 
   const plastic = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: .45 });
@@ -37,9 +43,9 @@ export function createLoanerTag(gun, mounts = {}) {
   gun.add(root);
 
   return {
-    show(on) { root.visible = on; },
+    show(on: boolean) { root.visible = on; },
     /** The card swings as you move. `time` in seconds. */
-    animate(time) {
+    animate(time: number) {
       if (root.visible) hanger.rotation.z = Math.sin(time * CARD.speed) * CARD.swing;
     },
   };

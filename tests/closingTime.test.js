@@ -13,7 +13,7 @@ import { feel } from '../src/config/feel.ts';
 import { hazards } from '../src/config/hazards.ts';
 import { dealHazardDamage } from '../src/game/features/hazards.ts';
 import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
-import { returnToSender } from '../src/weapons/returnToSender.js';
+import { returnToSender } from '../src/weapons/returnToSender.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual } from '../src/config/workshop.ts';

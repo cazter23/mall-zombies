@@ -21,6 +21,7 @@
 // A display builder returns just the gun (no hands), for the wall-buy display.
 // =============================================================================
 
+import * as THREE from 'three';
 import { buildStapleGunModel, buildStapleGunDisplay } from './stapleGun.js';
 import { buildPriceGunModel, buildPriceGunDisplay } from './priceGun.js';
 import { buildNailGunModel, buildNailGunDisplay } from './nailGun.js';
@@ -37,13 +38,51 @@ import { buildStargazerModel, buildStargazerDisplay } from './stargazer.js';
 import { buildBottleRocketModel, buildBottleRocketDisplay } from './bottleRocket.js';
 import { buildBalloonLauncherModel, buildBalloonLauncherDisplay } from './balloonLauncher.js';
 import { buildBogoModel, buildBogoDisplay } from './bogo.js';
-import { resolveGunColors } from '../skinPalette.js';
-import { applySkinPattern } from './skinPattern.js';
-import { applySkinTreatment } from './skinTreatments.js';
-import { applySkinBadge } from './skinBadge.js';
+import { resolveGunColors } from '../skinPalette.ts';
+import type { SkinColorWeaponDef } from '../skinPalette.ts';
+import { applySkinPattern } from './skinPattern.ts';
+import { applySkinTreatment } from './skinTreatments.ts';
+import { applySkinBadge } from './skinBadge.ts';
 import { gunSkin } from '../../config/skins.ts';
+import type { UpgradeVisuals, WeaponMounts } from './upgradeParts.ts';
 
-const builders = {
+export type { WeaponMountSpec, WeaponMounts, UpgradeVisuals, UpgradeVisualState } from './upgradeParts.ts';
+export type { GunColors, SkinColorWeaponDef } from '../skinPalette.ts';
+
+export interface WeaponModelAnimationState {
+  sinceFire: number;
+  reloadProgress: number;
+  reloadWeight: number;
+  chargeProgress: number;
+  time: number;
+  loaded: boolean;
+  aimAmount: number;
+  inspectTime?: number;
+  inspectWeight?: number;
+}
+
+export interface WeaponSkinTarget {
+  root: THREE.Object3D;
+  mounts?: WeaponMounts;
+}
+
+export interface WeaponModel {
+  root: THREE.Object3D;
+  muzzle: THREE.Object3D;
+  mounts?: WeaponMounts;
+  animate(state: WeaponModelAnimationState): void;
+  leftHandVisible: boolean;
+  onFire?: (flash: THREE.Object3D, side?: 'left' | 'right' | null) => void;
+  createUpgradeVisuals?: () => UpgradeVisuals;
+  skinTargets?: WeaponSkinTarget[];
+}
+
+export interface WeaponModelBuilder {
+  model: (def: SkinColorWeaponDef, skinId?: string | null) => WeaponModel;
+  display: (def: SkinColorWeaponDef) => THREE.Group;
+}
+
+const builders: Record<string, WeaponModelBuilder> = {
   rivetRifle: { model: buildRivetRifleModel, display: buildRivetRifleDisplay },
   coilNailer: { model: buildCoilNailerModel, display: buildCoilNailerDisplay },
   barcodeScanner: { model: buildBarcodeScannerModel, display: buildBarcodeScannerDisplay },
@@ -61,42 +100,45 @@ const builders = {
   nailGun: { model: buildNailGunModel, display: buildNailGunDisplay },
 };
 
-function builderFor(def) {
-  const b = builders[def.viewmodel.model];
-  if (!b) throw new Error(`Unknown weapon model "${def.viewmodel.model}" (weapons.${def.id}.viewmodel.model)`);
+function builderFor(def: SkinColorWeaponDef): WeaponModelBuilder {
+  const name = typeof def.viewmodel?.model === 'string' ? def.viewmodel.model : '';
+  const b = builders[name];
+  if (!b) throw new Error(`Unknown weapon model "${String(def.viewmodel?.model)}" (weapons.${def.id}.viewmodel.model)`);
   return b;
 }
 
 // A slot 2 skin's printed pattern, a slot 3 skin's treatment and the Employee of the Month badge go on after the build (models/skinPattern.js,
 // models/skinTreatments.js, models/skinBadge.js); other skins and the default are untouched. A treatment runs from the model's own animate().
-export function buildWeaponModel(def, skinId) {
+export function buildWeaponModel(def: SkinColorWeaponDef, skinId?: string | null): WeaponModel {
   const model = builderFor(def).model(def, skinId);
-  const targets = model.skinTargets ?? [{ root: model.root, mounts: model.mounts }];
+  const targets: WeaponSkinTarget[] = model.skinTargets ?? [{ root: model.root, mounts: model.mounts }];
   for (const t of targets) applySkinPattern(t.root, def, skinId, t.mounts);
   const treatment = applySkinTreatment(model.root, def, skinId);
   applySkinBadge(targets[0].root, def, skinId, targets[0].mounts); // (one badge: a pair wears it on the right gun)
   if (treatment) {
     const animate = model.animate;
-    model.animate = state => { animate?.call(model, state); treatment.animate(state?.time ?? 0); };
+    model.animate = (state) => { animate?.call(model, state); treatment.animate(state?.time ?? 0); };
   }
   return model;
 }
 
-export function buildWeaponDisplay(def, skinId) {
+export function buildWeaponDisplay(def: SkinColorWeaponDef, skinId?: string | null): THREE.Group {
   // Display builders already resolve their defaults. Supply a copy of the chosen
   // colour set only for the locker and YOUR conveyor gun; world displays omit it.
-  const painted = skinId ? { ...def, viewmodel: { ...def.viewmodel, ...resolveGunColors(def, skinId) } } : def;
+  const painted: SkinColorWeaponDef = skinId ? { ...def, viewmodel: { ...def.viewmodel, ...resolveGunColors(def, skinId) } } : def;
   const display = builderFor(def).display(painted);
-  const targets = display.userData.skinTargets ?? [{ root: display, mounts: mountsOf(def) }]; // (a pair: each gun)
-  if (gunSkin(def.id, skinId)?.pattern) for (const t of targets) applySkinPattern(t.root, def, skinId, t.mounts);
+  const skinTargets = display.userData.skinTargets as WeaponSkinTarget[] | undefined;
+  const targets: WeaponSkinTarget[] = skinTargets ?? [{ root: display, mounts: mountsOf(def) }]; // (a pair: each gun)
+  const skin = skinId ? gunSkin(def.id, skinId) : undefined;
+  if (skin?.pattern) for (const t of targets) applySkinPattern(t.root, def, skinId, t.mounts);
   applySkinTreatment(display, def, skinId); // (display.userData.skinTreatment: the locker preview animates it; elsewhere it holds still)
-  if (gunSkin(def.id, skinId)?.badge) applySkinBadge(targets[0].root, def, skinId, targets[0].mounts);
+  if (skin?.badge) applySkinBadge(targets[0].root, def, skinId, targets[0].mounts);
   return display;
 }
 
 // A display has no mounts of its own; a printed one borrows the model's (where its keep-outs go). One default model per gun, built once.
-const mountCache = new Map();
-function mountsOf(def) {
+const mountCache = new Map<string, WeaponMounts>();
+function mountsOf(def: SkinColorWeaponDef): WeaponMounts {
   if (!mountCache.has(def.id)) mountCache.set(def.id, builderFor(def).model(def).mounts ?? {});
-  return mountCache.get(def.id);
+  return mountCache.get(def.id)!;
 }

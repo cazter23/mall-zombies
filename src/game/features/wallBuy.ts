@@ -12,7 +12,7 @@ import { feel } from '../../config/feel.ts';
 import { weapons } from '../../config/weapons.ts';
 import { economy } from '../../config/economy.ts';
 import { ui } from '../../config/ui.ts';
-import { buildWeaponDisplay } from '../../weapons/models/index.js';
+import { buildWeaponDisplay } from '../../weapons/models/index.ts';
 import { createWallBuyDisplay } from '../../world/wallBuy.ts';
 import type { WeaponDefinition } from '../../weapons/gunStats.ts';
 import type { PlayerGun } from '../../weapons/playerGun.ts';

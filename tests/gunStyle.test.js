@@ -7,8 +7,8 @@ import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { gunStyle } from '../src/config/gunStyle.ts';
 import { workshopRitual } from '../src/config/workshop.ts';
-import { buildWeaponModel } from '../src/weapons/models/index.js';
-import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
+import { buildWeaponModel } from '../src/weapons/models/index.ts';
+import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.ts';
 
 const TIERS = ['deluxe', 'premium', 'platinum'];
 const ATTACHMENTS = { barrel: 'extendedNozzle', sight: 'zoomLens', magazine: 'jumboPack', grip: 'gripTape' };

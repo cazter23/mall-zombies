@@ -9,10 +9,10 @@ import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
 import { clawMachine } from '../src/config/clawMachine.ts';
 import { buildWallBuy } from '../src/game/features/wallBuy.ts';
-import { scopeOverlay } from '../src/weapons/scope.js';
+import { scopeOverlay } from '../src/weapons/scope.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
-import { buildWeaponModel } from '../src/weapons/models/index.js';
-import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
+import { buildWeaponModel } from '../src/weapons/models/index.ts';
+import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.ts';
 
 const sg = weapons.stargazer;
 

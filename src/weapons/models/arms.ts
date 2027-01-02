@@ -16,13 +16,32 @@ import {
   makeFacetedLimbMesh,
   buildDeformedBoxGeometry,
 } from '../../player/body.ts';
+import type { StandardMesh } from '../../player/body.ts';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export interface CuffedArmSegments {
+  forearm: StandardMesh;
+  sleeve: StandardMesh;
+  cuff: StandardMesh;
+  stripe: StandardMesh;
+}
+
+export interface PistolArmsOptions {
+  leftOffset?: THREE.Vector3 | null;
+  thumbOffset?: THREE.Vector3 | null;
+  fingerSize?: THREE.Vector3 | null;
+  fingerOffset?: THREE.Vector3 | null;
+}
+
+export interface PistolArmsResult {
+  leftArm: THREE.Group;
+}
+
+const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
 /**
  * Merges an array of non-indexed BufferGeometries into a single BufferGeometry.
  */
-function mergeNonIndexedGeometries(geometries) {
+function mergeNonIndexedGeometries(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
   let totalVertices = 0;
   for (const g of geometries) totalVertices += g.attributes.position.count;
   const positions = new Float32Array(totalVertices * 3);
@@ -142,7 +161,7 @@ const unitGripFingersGeo = (() => {
   return mergeNonIndexedGeometries(parts);
 })();
 
-function makeSkinMesh(geo, color, roughness = 0.76) {
+function makeSkinMesh(geo: THREE.BufferGeometry, color: number, roughness = 0.76): StandardMesh {
   return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness, flatShading: true }));
 }
 
@@ -150,7 +169,14 @@ function makeSkinMesh(geo, color, roughness = 0.76) {
  * Adds a tapered forearm + cuffed employee polo sleeve (with ribbed cuff collar
  * and cream tipping stripe) from `wristPos` -> `elbowPos` -> `shoulderPos`.
  */
-export function buildCuffedArmSegment(parent, wristPos, elbowPos, shoulderPos, forearmW = 0.058, forearmD = 0.054) {
+export function buildCuffedArmSegment(
+  parent: THREE.Object3D,
+  wristPos: THREE.Vector3,
+  elbowPos: THREE.Vector3,
+  shoulderPos: THREE.Vector3,
+  forearmW = 0.058,
+  forearmD = 0.054,
+): CuffedArmSegments {
   const c = feel.body.colors;
 
   // Tapered forearm: slimmer at wrist, fuller at elbow
@@ -221,7 +247,7 @@ export function buildCuffedArmSegment(parent, wristPos, elbowPos, shoulderPos, f
 }
 
 /** A skin/sleeve-colored box at (x, y, z) inside `parent`. */
-export function block(color, w, h, d, x, y, z, parent) {
+export function block(color: number, w: number, h: number, d: number, x: number, y: number, z: number, parent: THREE.Object3D): StandardMesh {
   const mesh = makeBoxMesh(color);
   mesh.scale.set(w, h, d);
   mesh.position.set(x, y, z);
@@ -233,9 +259,9 @@ export function block(color, w, h, d, x, y, z, parent) {
  * Adds both arms to `gun`. Returns { leftArm } (a group: move/hide it to animate the left hand).
  * Anything the left hand should carry during a reload can be added to `leftArm` by the caller.
  */
-export function buildPistolArms(gun, {
+export function buildPistolArms(gun: THREE.Object3D, {
   leftOffset = null, thumbOffset = null, fingerSize = null, fingerOffset = null,
-} = {}) {
+}: PistolArmsOptions = {}): PistolArmsResult {
   const c = feel.body.colors;
 
   // --- Right arm: faceted palm, grouped grip fingers, trigger index finger, thumb, tapered forearm + polo cuff ---

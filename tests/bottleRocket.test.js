@@ -11,7 +11,7 @@ import { economy } from '../src/config/economy.ts';
 import { clawMachine } from '../src/config/clawMachine.ts';
 import { buildWallBuy } from '../src/game/features/wallBuy.ts';
 import { getDeathReport, deathReports } from '../src/config/deathReports.ts';
-import { buildWeaponModel } from '../src/weapons/models/index.js';
+import { buildWeaponModel } from '../src/weapons/models/index.ts';
 
 const rk = weapons.bottleRocket;
 const FLIGHT_TICKS = Math.ceil(rk.flight.lifeSeconds / dt) + 5;

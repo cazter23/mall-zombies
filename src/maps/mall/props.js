@@ -35,7 +35,7 @@ import { concourse } from '../../config/concourse.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { buildServiceBooth } from './serviceDesk.js';
 import { stallThemes } from './stallThemes.js';
-import { buildAttachmentPart } from '../../weapons/models/upgradeParts.js';
+import { buildAttachmentPart } from '../../weapons/models/upgradeParts.ts';
 import { buildClerkFigure } from '../../zombies/zombieModel.ts';
 
 const METAL_COLORS = new Set([

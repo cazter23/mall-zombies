@@ -7,7 +7,27 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { workshopStuffings, qualityById } from '../../config/workshop.ts';
+import type { WorkshopBuildConfig } from '../../config/workshop.ts';
 import { gunStyle } from '../../config/gunStyle.ts';
+import type { WeaponMountSpec, WeaponMounts } from './upgradeParts.ts';
+
+export interface BuildVisual {
+  show(build: WorkshopBuildConfig | null | undefined): void;
+  animate(time: number): void;
+}
+
+interface PuffSpec {
+  out: number;
+  h: number;
+  len: number;
+  rise: number;
+}
+
+interface QualityLookSpec {
+  saturation: number;
+  glow: number;
+  seamHot: number;
+}
 
 const PATCH = { height: .03, length: .05, thickness: .002 };
 const STITCH = { count: 5, spacing: .0115, length: .012, width: .0016, offsetY: .02, proud: .0018 };
@@ -22,27 +42,29 @@ const hsl = { h: 0, s: 0, l: 0 };
 
 // The Heart badge's shapes, each ONE merged geometry (so a built gun stays cheap): bars lying on the plate, in the plate's (up, along-the-gun) plane.
 const INK = gunStyle.heart.thickness * 0.7;
-const bar = (up, along, h, l, turn = 0) => {
+const bar = (up: number, along: number, h: number, l: number, turn = 0): THREE.BufferGeometry => {
   const geometry = new THREE.BoxGeometry(INK, h, l);
   if (turn) geometry.rotateX(turn);
   return geometry.translate(0, up, along);
 };
-const HEART_SHAPES = {
+const HEART_SHAPES: Record<string, THREE.BufferGeometry[]> = {
   crosshair: [bar(.0075, 0, .006, .002), bar(-.0075, 0, .006, .002), bar(0, .0075, .002, .006), bar(0, -.0075, .002, .006), bar(0, 0, .002, .002)],
   bullet: [bar(-.0015, 0, .01, .005), bar(.0055, 0, .004, .003), bar(-.0085, 0, .0018, .009)],
   ring: [bar(.007, 0, .002, .015), bar(-.007, 0, .002, .015), bar(0, .007, .015, .002), bar(0, -.007, .015, .002)],
   star: [bar(0, 0, .016, .002), bar(0, 0, .002, .016), bar(0, 0, .015, .002, Math.PI / 4), bar(0, 0, .015, .002, -Math.PI / 4)],
 };
-const heartGeometries = Object.fromEntries(Object.entries(HEART_SHAPES).map(([name, parts]) => [name, mergeGeometries(parts)]));
+const heartGeometries: Record<string, THREE.BufferGeometry> = Object.fromEntries(
+  Object.entries(HEART_SHAPES).map(([name, parts]) => [name, mergeGeometries(parts)]),
+);
 
 // Not the gun: the hands and arms (models/arms.js), and anything hidden (attachments not fitted).
 const NOT_GUN = /arm|palm|finger|thumb|cuff|wrist|sleeve|watch|hand/i;
-const gunMeshes = (gun) => {
-  const out = [];
+const gunMeshes = (gun: THREE.Object3D): THREE.Mesh[] => {
+  const out: THREE.Mesh[] = [];
   gun.traverse((o) => {
-    if (!o.isMesh) return;
-    for (let p = o; p && p !== gun.parent; p = p.parent) if (!p.visible || NOT_GUN.test(p.name)) return;
-    out.push(o);
+    if (!(o as THREE.Mesh).isMesh) return;
+    for (let p: THREE.Object3D | null = o; p && p !== gun.parent; p = p.parent) if (!p.visible || NOT_GUN.test(p.name)) return;
+    out.push(o as THREE.Mesh);
   });
   return out;
 };
@@ -54,7 +76,7 @@ const gunMeshes = (gun) => {
  * the start), so the seam follows the top as it rises and falls and never wanders down the side. It ends where the top drops away or something stands up (a barrel, a
  * hopper). Fewer than SEAM.min stitches found (or no surface at all): SEAM.count stitches straight along the line at the mount, as before.
  */
-function seamStitches(gun, start) {
+function seamStitches(gun: THREE.Object3D, start: WeaponMountSpec): THREE.Vector3[] {
   const [sx, sy, sz] = start.position;
   const straight = () => Array.from({ length: SEAM.count }, (_, i) => new THREE.Vector3(sx, sy + SEAM.lift, sz + (i - (SEAM.count - 1) / 2) * SEAM.spacing));
   const meshes = gunMeshes(gun);
@@ -66,18 +88,18 @@ function seamStitches(gun, start) {
   bounds.applyMatrix4(toLocal);
   const down = new THREE.Vector3(0, -1, 0).transformDirection(gun.matrixWorld);
   const ray = new THREE.Raycaster();
-  const sides = meshes.map((m) => m.material.side);
-  meshes.forEach((m) => { m.material.side = THREE.DoubleSide; }); // (a ray must stop at the first surface, whichever way it faces)
+  const materialStates = meshes.flatMap((m) => (Array.isArray(m.material) ? m.material : [m.material]).map((mat) => ({ mat, side: mat.side })));
+  for (const { mat } of materialStates) mat.side = THREE.DoubleSide; // (a ray must stop at the first surface, whichever way it faces)
   const xs = [sx];
   for (let x = sx - Math.sign(sx) * SEAM.inward; Math.abs(x) >= SEAM.centre; x -= Math.sign(sx) * SEAM.inward) xs.push(x);
   // The surface under this step nearest in height to `near` (the outermost on a tie), within `reach` of it and of the start's height.
-  const heightAt = (x, z) => {
+  const heightAt = (x: number, z: number): number | null => {
     ray.set(gun.localToWorld(new THREE.Vector3(x, bounds.max.y + .05, z)), down);
     const hit = ray.intersectObjects(meshes, false)[0];
     return hit ? hit.point.clone().applyMatrix4(toLocal).y : null;
   };
-  const surfaceAt = (z, near, reach) => {
-    let best = null;
+  const surfaceAt = (z: number, near: number, reach: number): THREE.Vector3 | null => {
+    let best: { off: number; at: THREE.Vector3 } | null = null;
     for (const x of xs) {
       const y = heightAt(x, z);
       if (y === null) continue;
@@ -89,7 +111,7 @@ function seamStitches(gun, start) {
     }
     return best?.at ?? null;
   };
-  const run = [];
+  const run: THREE.Vector3[] = [];
   for (const dir of [-1, 1]) { // from the start forward (-z), then back (+z)
     let last = sy;
     let found = false;
@@ -106,11 +128,11 @@ function seamStitches(gun, start) {
       run.push(at);
     }
   }
-  meshes.forEach((m, i) => { m.material.side = sides[i]; });
+  for (const { mat, side } of materialStates) mat.side = side;
   return run.length >= SEAM.min ? run.sort((a, b) => a.z - b.z) : straight();
 }
 
-export function createBuildVisual(gun, mounts = {}) {
+export function createBuildVisual(gun: THREE.Object3D, mounts: WeaponMounts = {}): BuildVisual {
   const anchor = mounts.build ?? mounts.sticker;
   if (!anchor) return { show() {}, animate() {} };
   const [ax, ay, az] = anchor.position;
@@ -219,31 +241,42 @@ export function createBuildVisual(gun, mounts = {}) {
     bulge.add(lump);
   }
   const tuftGeometry = new THREE.IcosahedronGeometry(TUFT_SIZE, 0);
-  const tufts = [];
+  const tufts: THREE.Mesh[] = [];
   for (let i = 0; i < TUFTS; i++) {
     const tuft = new THREE.Mesh(tuftGeometry, stuffingMaterial);
     tuft.name = 'buildTuft';
     tuft.userData.home = new THREE.Vector3(outward * .014, -.018, (i - 1) * .018);
-    tuft.position.copy(tuft.userData.home);
+    tuft.position.copy(tuft.userData.home as THREE.Vector3);
     tufts.push(tuft);
     bulge.add(tuft);
   }
   root.add(bulge);
   gun.add(root);
 
+  const puffMap: Record<string, PuffSpec | undefined> = {
+    understuffed: puffStyle.understuffed,
+    regular: puffStyle.regular,
+    extraStuffed: puffStyle.extraStuffed,
+    overstuffed: puffStyle.overstuffed,
+  };
+  const qualityMap: Record<string, QualityLookSpec | undefined> = gunStyle.quality;
+  const heartShapes: Record<string, string | undefined> = badgeStyle.shapes;
+  const heartColors: Record<string, number | undefined> = badgeStyle.colors;
+  const stuffings: Record<string, { color: number } | undefined> = workshopStuffings;
+
   let leaking = false;
   return {
-    show(build) {
+    show(build: WorkshopBuildConfig | null | undefined) {
       root.visible = !!build;
       if (!build) return;
-      const color = workshopStuffings[build.stuffing]?.color ?? 0xffffff;
+      const color = stuffings[build.stuffing]?.color ?? 0xffffff;
       patchMaterial.color.setHex(color);
       seamMaterial.color.setHex(color);
       leaking = !!qualityById(build.quality)?.bulge;
       bulge.visible = leaking;
-      const puff = puffStyle[build.quality] ?? puffStyle.regular;
+      const puff = puffMap[build.quality] ?? puffStyle.regular;
       // The pillow's colour: the stuffing's, more or less vivid and lit from within by the quality (config/gunStyle.js quality).
-      const look = gunStyle.quality[build.quality] ?? gunStyle.quality.regular;
+      const look = qualityMap[build.quality] ?? gunStyle.quality.regular;
       pillowMaterial.color.setHex(color);
       if (look.saturation !== 1) {
         pillowMaterial.color.getHSL(hsl);
@@ -252,11 +285,11 @@ export function createBuildVisual(gun, mounts = {}) {
       pillowMaterial.emissive.copy(pillowMaterial.color).multiplyScalar(look.glow);
       pillowMaterial.color.lerp(WHITE, puffStyle.tint);
       seamMaterial.color.setHex(color).lerp(WHITE, look.seamHot); // (the best builds' seams run hot)
-      const heart = badgeStyle.shapes[build.heart];
+      const heart = heartShapes[build.heart];
       badge.visible = !!heart;
       if (heart) {
         shape.geometry = heartGeometries[heart];
-        plateMaterial.color.setHex(badgeStyle.colors[build.heart]);
+        plateMaterial.color.setHex(heartColors[build.heart] ?? 0xffffff);
       }
       for (const { pillow, side } of pillows) {
         const left = side === outward;
@@ -268,11 +301,11 @@ export function createBuildVisual(gun, mounts = {}) {
       face.position.y = puff.rise;
     },
     /** Tufts of stuffing drift down out of the seam. `time` in seconds. */
-    animate(time) {
+    animate(time: number) {
       if (!root.visible || !leaking) return;
       tufts.forEach((tuft, i) => {
         const t = (time * TUFT_SPEED + i / TUFTS) % 1;
-        tuft.position.copy(tuft.userData.home);
+        tuft.position.copy(tuft.userData.home as THREE.Vector3);
         tuft.position.y -= t * TUFT_FALL;
         tuft.position.x += outward * t * TUFT_DRIFT;
         tuft.scale.setScalar(1 - t * .6);

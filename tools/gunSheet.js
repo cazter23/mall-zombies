@@ -3,8 +3,8 @@
 // gun = any id in config/weapons.ts; view = left | right | front | top; stuffing = a stuffing id (the build's colour); heart = a Heart id (its badge).
 import * as THREE from 'three';
 import { weapons } from '../src/config/weapons.ts';
-import { buildWeaponModel } from '../src/weapons/models/index.js';
-import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
+import { buildWeaponModel } from '../src/weapons/models/index.ts';
+import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.ts';
 import { workshopStuffings } from '../src/config/workshop.ts';
 
 const params = new URLSearchParams(location.search);

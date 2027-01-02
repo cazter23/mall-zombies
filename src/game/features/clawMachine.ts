@@ -48,7 +48,7 @@
 import * as THREE from 'three';
 import { clawMachine as cfg } from '../../config/clawMachine.ts';
 import { weapons } from '../../config/weapons.ts';
-import { buildWeaponDisplay } from '../../weapons/models/index.js';
+import { buildWeaponDisplay } from '../../weapons/models/index.ts';
 import { attachmentById, attachmentFits, attachmentsOf, tierById, tierOf, withAttachment } from '../../weapons/upgrades.ts';
 import type { UpgradeMod } from '../../weapons/upgrades.ts';
 import { upgrades } from '../../config/upgrades.ts';

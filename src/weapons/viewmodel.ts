@@ -31,19 +31,158 @@ import { gunSkin } from '../config/skins.ts';
 import { makeBoxMesh, buildDeformedBoxGeometry } from '../player/body.ts';
 import { wardrobeLook, wardrobeItems } from '../config/wardrobe.ts';
 import { createSleeveStyler } from '../player/wardrobeAppearance.ts';
-import { buildCuffedArmSegment } from './models/arms.js';
+import { buildCuffedArmSegment } from './models/arms.ts';
 import { createSpring, createSpring3 } from '../core/spring.ts';
 import { samplePose } from '../core/keyframes.ts';
-import { buildWeaponModel } from './models/index.js';
-import { createMuzzleFlash } from './muzzleFlash.js';
+import type { PoseKey, Vec3Like } from '../core/keyframes.ts';
+import { buildWeaponModel } from './models/index.ts';
+import type { WeaponModel } from './models/index.ts';
+import { createMuzzleFlash } from './muzzleFlash.ts';
+import type { MuzzleFlash, MuzzleFlashConfig } from './muzzleFlash.ts';
 import { buildOf, workshopStuffings } from '../config/workshop.ts';
 import { kiosk } from '../config/kiosk.ts';
-import { createUpgradeVisuals } from './models/upgradeParts.js';
+import { createUpgradeVisuals } from './models/upgradeParts.ts';
+import type { UpgradeVisuals } from './models/upgradeParts.ts';
 import { tierOf, attachmentsOf, renewalsOf } from './upgrades.ts';
+import type { UpgradeMod } from './upgrades.ts';
 import { applyMetalSheen } from '../fx/metalSheen.ts';
+import type { MetalSheenConfig } from '../fx/metalSheen.ts';
+import type { SleeveStyler } from '../player/wardrobeAppearance.ts';
+import type { WeaponRecoilModel } from './gunStats.ts';
+
+export interface ViewmodelPoseKey {
+  t: number;
+  pos?: readonly number[];
+  rot?: readonly number[];
+}
+
+export interface ViewmodelMeleeColors {
+  handle: number;
+  blade: number;
+  grip: number;
+}
+
+export interface ViewmodelMeleeDef {
+  colors: ViewmodelMeleeColors;
+  impactProgress: number;
+}
+
+export interface ViewmodelReloadSpec {
+  gunKeys?: readonly ViewmodelPoseKey[];
+  cameraDipDegrees?: number;
+  [key: string]: unknown;
+}
+
+export interface ViewmodelGunViewmodel {
+  model?: string;
+  hipOffset?: { x: number; y: number; z: number };
+  hipPitchDegrees?: number;
+  aimYawDegrees?: number;
+  hipRollDegrees?: number;
+  reload: ViewmodelReloadSpec;
+  [key: string]: unknown;
+}
+
+export interface ViewmodelWeaponDef {
+  id: string;
+  muzzleFlash?: MuzzleFlashConfig | Record<string, unknown>;
+  recoil: { model: WeaponRecoilModel };
+  ads: { offset: { x: number; y: number; z: number } };
+  viewmodel: ViewmodelGunViewmodel;
+  modList?: readonly UpgradeMod[];
+  loaner?: boolean;
+}
+
+export interface ViewmodelWeaponInitDef extends ViewmodelWeaponDef {
+  muzzleFlash: MuzzleFlashConfig;
+}
+
+function sampleViewmodelPose(keys: readonly ViewmodelPoseKey[], t: number, outPos: Vec3Like, outRot: Vec3Like): void {
+  samplePose(keys as readonly PoseKey[], t, outPos, outRot);
+}
+
+export interface ViewmodelWeaponState {
+  def: { id: string };
+  reloadProgress: number | null;
+  chargeProgress?: number;
+  magazine: number;
+}
+
+export interface ViewmodelPlayerState {
+  yaw: number;
+  pitch: number;
+  velocity: { x: number; y: number; z: number };
+  grounded: boolean;
+  stance: string;
+  stats: { walkSpeed: number };
+  sprintAmount: number;
+  bobPhase: number;
+  vault: { progress: number | null };
+}
+
+export interface ViewmodelUpdateState {
+  weapon: ViewmodelWeaponState;
+  shownDef?: ViewmodelWeaponDef;
+  switchLower?: number;
+  aimAmount: number;
+  meleeProgress?: number | null;
+  meleeReverse?: boolean;
+  meleeContact?: boolean;
+  throwBusy?: boolean;
+  player: ViewmodelPlayerState;
+  inspectProgress?: number | null;
+}
+
+export interface ViewmodelLightingGrade {
+  exposure?: number;
+  tint?: readonly [number, number, number];
+}
+
+export interface ViewmodelOptions {
+  skinFor?: (gunId: string) => string | null | undefined;
+}
+
+export interface ViewmodelWarmupExtras {
+  roots: THREE.Group[];
+  dispose(): void;
+}
+
+export interface ViewmodelJolt {
+  back?: number;
+  up?: number;
+  pitchDegrees?: number;
+  rollDegrees?: number;
+}
+
+export interface Viewmodel {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  worldLight: THREE.PointLight;
+  setSleeves: SleeveStyler;
+  setMeleeWear(item: string | null): void;
+  fire(aimAmount?: number, def?: ViewmodelWeaponDef, side?: 'left' | 'right' | null): void;
+  dryFire(def?: ViewmodelWeaponDef): void;
+  jolt(jolt: ViewmodelJolt): void;
+  update(frameTime: number, worldCamera: THREE.PerspectiveCamera, state: ViewmodelUpdateState): void;
+  getMuzzleWorldPosition(out: THREE.Vector3): THREE.Vector3;
+  setMeleeColors(colors: Pick<ViewmodelMeleeColors, 'handle' | 'blade'>): void;
+  warmupExtras(): ViewmodelWarmupExtras;
+  setEnvironment(nextEnv: THREE.Texture, cfg: MetalSheenConfig): void;
+  setLighting(grade: ViewmodelLightingGrade | null | undefined): void;
+  reset(): void;
+}
+
+interface GunEntry {
+  def: ViewmodelWeaponDef;
+  model: WeaponModel;
+  flash: MuzzleFlash;
+  upgrades: UpgradeVisuals;
+}
+
+const stuffingsTable: Record<string, { color: number } | undefined> = workshopStuffings;
 
 const DEG_TO_RAD = Math.PI / 180;
-const clamp = (v, max) => Math.max(-max, Math.min(max, v));
+const clamp = (v: number, max: number): number => Math.max(-max, Math.min(max, v));
 
 const meleeFistGeo = buildDeformedBoxGeometry(2, 2, 2, (x, y, z) => {
   let nx = x;
@@ -66,15 +205,15 @@ const meleeBladeGeo = buildDeformedBoxGeometry(1, 1, 2, (x, y, z) => {
 });
 
 /** Left forearm + faceted hand holding a yellow snap-off box cutter, pointing -Z. Hidden until a melee swing. */
-function buildMeleeArm(meleeColors) {
+function buildMeleeArm(meleeColors: ViewmodelMeleeColors) {
   const c = feel.body.colors;
   const arm = new THREE.Group();
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
   const fist = new THREE.Group();
   const wrist = new THREE.Group();
   arm.add(wrist);
   wrist.add(fist);
-  const add = (mesh) => (fist.add(mesh), mesh);
+  const add = <T extends THREE.Object3D>(mesh: T): T => (fist.add(mesh), mesh);
 
   // Faceted fist + curled fingers + thumb bracing the cutter spine
   const skinMat = new THREE.MeshStandardMaterial({ color: c.skin, roughness: 0.76, flatShading: true });
@@ -96,7 +235,18 @@ function buildMeleeArm(meleeColors) {
   const cutter = new THREE.Group();
   cutter.rotation.x = 1.0;
   fist.add(cutter);
-  const part = (color, sx, sy, sz, x, y, z, geo = null, metalness = 0.15, roughness = 0.55) => {
+  const part = (
+    color: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    x: number,
+    y: number,
+    z: number,
+    geo: THREE.BufferGeometry | null = null,
+    metalness = 0.15,
+    roughness = 0.55,
+  ): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> => {
     const mesh = geo
       ? new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true }))
       : makeBoxMesh(color);
@@ -111,10 +261,11 @@ function buildMeleeArm(meleeColors) {
   const bladeMesh = part(meleeColors.blade, 0.005, 0.03, 0.062, 0, 0.008, -0.165, meleeBladeGeo, 0.78, 0.25);
   bladeMesh.name = 'cutterBlade';
   // The Customer Service tiers recolour the handle and blade (config/upgrades.ts melee colors; createGame calls setMeleeColors).
-  arm.userData.setColors = ({ handle, blade }) => {
+  const setColors = ({ handle, blade }: Pick<ViewmodelMeleeColors, 'handle' | 'blade'>): void => {
     handleMesh.material.color.setHex(handle);
     bladeMesh.material.color.setHex(blade);
   };
+  arm.userData.setColors = setColors;
 
   const outline = new THREE.Shape([
     [-.076, -.08], [-.083, .033], [-.055, .09], [-.022, .073], [-.022, .192],
@@ -137,7 +288,7 @@ function buildMeleeArm(meleeColors) {
   wrist.add(foam);
   foam.visible = false;
   arm.visible = false;
-  return { arm, wrist, setFoam(worn) { foam.visible = worn; fist.visible = !worn; } };
+  return { arm, wrist, setFoam(worn: boolean) { foam.visible = worn; fist.visible = !worn; }, setColors };
 }
 
 /**
@@ -146,12 +297,11 @@ function buildMeleeArm(meleeColors) {
  * @param options.skinFor the base coat a gun wears (checked when it becomes active). A skinned model is built the first
  *                        time its gun is held in that skin, not at start-up: only the default looks are built up front.
  */
-/**
- * @param {unknown[]} weaponDefs
- * @param {unknown} meleeDef
- * @param {{ skinFor?: (gunId: string) => unknown }} [options]
- */
-export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefined } = {}) {
+export function createViewmodel(
+  weaponDefs: readonly ViewmodelWeaponInitDef[],
+  meleeDef: ViewmodelMeleeDef,
+  { skinFor = () => undefined }: ViewmodelOptions = {},
+): Viewmodel {
   const scene = new THREE.Scene();
   const baseHemiSky = new THREE.Color(0xfff6e6);
   const baseHemiGround = new THREE.Color(0x4a3f55);
@@ -169,8 +319,8 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
   rig.add(keyLight);
   rig.add(keyLight.target);
   const tintColor = new THREE.Color();
-  let envMap = null;
-  let envCfg = null;
+  let envMap: THREE.Texture | null = null;
+  let envCfg: MetalSheenConfig | null = null;
 
   const holder = new THREE.Group(); // rest pose + every animation layer, recomputed each frame
   rig.add(holder);
@@ -182,24 +332,24 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
   // One model + flash per gun in its default look, built now; a skinned one is added by variantFor() when first held.
   // Only the gun in hand hangs on the holder (setActive swaps them): 15 hidden models were 3,800 objects whose matrices
   // the renderer and getMuzzleWorldPosition still walked every frame.
-  const guns = new Map();
-  const variantKey = (gunId, skinId) => skinId ? `${gunId}:${skinId}` : gunId;
-  function addGun(def, skinId) {
+  const guns = new Map<string, GunEntry>();
+  const variantKey = (gunId: string, skinId?: string | null): string => skinId ? `${gunId}:${skinId}` : gunId;
+  function addGun(def: ViewmodelWeaponInitDef, skinId?: string | null): GunEntry {
     const model = buildWeaponModel(def, skinId);
     const flash = createMuzzleFlash(def.muzzleFlash, { handLight, worldLight });
     model.muzzle.add(flash.object);
     const upgrades = model.createUpgradeVisuals?.() ?? createUpgradeVisuals(model); // attachment parts + tier sticker, all hidden for now (a pair of guns fits its own)
     if (envMap && envCfg) applyMetalSheen(model.root, envMap, envCfg);
-    const entry = { def, model, flash, upgrades };
+    const entry: GunEntry = { def, model, flash, upgrades };
     guns.set(variantKey(def.id, skinId), entry);
     return entry;
   }
   for (const def of weaponDefs) addGun(def);
-  let active = guns.get(weaponDefs[0].id);
+  let active = guns.get(weaponDefs[0].id)!;
   holder.add(active.model.root);
   rig.add(handLight); // permanently on rig (always visible) so hiding a gun hand never drops it from the scene's light list
 
-  const { arm: meleeArm, wrist, setFoam } = buildMeleeArm(meleeDef.colors);
+  const { arm: meleeArm, wrist, setFoam, setColors: setMeleeArmColors } = buildMeleeArm(meleeDef.colors);
   rig.add(meleeArm);
   // The sleeve styler scans the rig (the gun in hand, the box cutter arm); every model waiting off the rig is handed to it too.
   const setSleeves = createSleeveStyler(rig);
@@ -221,8 +371,8 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
   let reloadWeight = 0; // 1 while reloading; eases to 0 if a reload is cancelled
   let throwWeight = 0; // 1 while throwing equipment; eases in/out smoothly
   let reloadShown = 0; // reload progress being shown (kept after a cancel so it can ease out)
-  let prevYaw = null;
-  let prevPitch = null;
+  let prevYaw: number | null = null;
+  let prevPitch: number | null = null;
   let yawRate = 0; // smoothed turn speeds (radians/second) for sway
   let pitchRate = 0;
   let walkBlend = 0;
@@ -240,16 +390,19 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
 
   // The model for this gun in the skin it wears: the default one, or its skinned twin (built once, on first use, and
   // given the sleeves being worn: the styler only knew the models that existed when it was made).
-  function variantFor(def) {
+  function variantFor(def: ViewmodelWeaponDef): GunEntry | undefined {
     const skinId = skinFor(def.id);
     if (!skinId || !gunSkin(def.id, skinId)) return guns.get(def.id);
     const key = variantKey(def.id, skinId);
-    if (!guns.has(key)) setSleeves.add(addGun(def, skinId).model.root);
+    if (!guns.has(key)) {
+      const base = guns.get(def.id);
+      if (base) setSleeves.add(addGun(base.def as ViewmodelWeaponInitDef, skinId).model.root);
+    }
     return guns.get(key);
   }
 
   // Reuse the model, but keep its stats current when upgrades re-resolve the same gun.
-  function setActive(def) {
+  function setActive(def: ViewmodelWeaponDef): void {
     const next = variantFor(def);
     if (!next || (next === active && active.def === def)) return;
     if (next !== active) {
@@ -279,12 +432,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     },
 
     // A shot just fired. `aimAmount` 0..1 (ADS kicks the model much less).
-    /**
-     * @param {number} [aimAmount]
-     * @param {unknown} [def]
-     * @param {'left' | 'right' | null} [side]
-     */
-    fire(aimAmount = 0, def = active.def, side = null) {
+    fire(aimAmount = 0, def: ViewmodelWeaponDef = active.def, side: 'left' | 'right' | null = null) {
       // A purchase and shot can happen in one fixed tick, before update() sees the new definition.
       setActive(def);
       const rk = active.def.recoil.model;
@@ -296,7 +444,8 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
         rk.rollDegrees * DEG_TO_RAD * m * randomSide(),
       );
       active.model.onFire?.(active.flash.object, side); // (a pair of guns: that one, 'left' / 'right', fires, and the flash moves onto it)
-      active.flash.trigger(aimAmount, workshopStuffings[buildOf(def.modList ?? [])?.stuffing]?.color ?? null); // (a built gun's flash is its stuffing's colour)
+      const stuffing = buildOf(def.modList ?? [])?.stuffing;
+      active.flash.trigger(aimAmount, stuffing ? (stuffingsTable[stuffing]?.color ?? null) : null); // (a built gun's flash is its stuffing's colour)
       sinceFire = 0;
       // A shot ends any reload pose at once (a shell-by-shell gun fired mid-reload: barrels snap shut
       // for the shot instead of easing closed over reloadBlendOutSeconds with the flash showing open).
@@ -305,14 +454,14 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     },
 
     // Trigger squeezed on an empty gun: the trigger moves, the gun barely does, no flash.
-    dryFire(def = active.def) {
+    dryFire(def: ViewmodelWeaponDef = active.def) {
       setActive(def);
       kickRot.kick(active.def.recoil.model.pitchDegrees * DEG_TO_RAD * vm.dryFireKick, 0, 0);
       sinceFire = 0;
     },
 
     // A bump from an animation event (e.g. slapping in a new magazine). Meters / degrees.
-    jolt({ back = 0, up = 0, pitchDegrees = 0, rollDegrees = 0 }) {
+    jolt({ back = 0, up = 0, pitchDegrees = 0, rollDegrees = 0 }: ViewmodelJolt) {
       kickPos.kick(0, up, back);
       kickRot.kick(pitchDegrees * DEG_TO_RAD, 0, rollDegrees * DEG_TO_RAD);
     },
@@ -324,12 +473,11 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
      * `aimAmount` 0 (hip) .. 1 (fully aimed). `meleeProgress` 0..1 through a box cutter
      * swing, or null. `player` gives look angles, movement and footstep phase.
      */
-    /**
-     * @param {number} frameTime
-     * @param {unknown} worldCamera
-     * @param {{ weapon: unknown; shownDef?: unknown; switchLower?: number; aimAmount: number; meleeProgress?: number | null; meleeReverse?: boolean; meleeContact?: boolean; throwBusy?: boolean; player: unknown; inspectProgress?: number | null }} state
-     */
-    update(frameTime, worldCamera, { weapon, shownDef = weapon.def, switchLower = 0, aimAmount, meleeProgress = null, meleeReverse = false, meleeContact = false, throwBusy = false, player, inspectProgress = null }) {
+    update(
+      frameTime: number,
+      worldCamera: THREE.PerspectiveCamera,
+      { weapon, shownDef = weapon.def as ViewmodelWeaponDef, switchLower = 0, aimAmount, meleeProgress = null, meleeReverse = false, meleeContact = false, throwBusy = false, player, inspectProgress = null }: ViewmodelUpdateState,
+    ) {
       const dt = frameTime;
       setActive(shownDef);
       const { model, flash } = active;
@@ -347,7 +495,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
         camera.aspect = worldCamera.aspect;
         camera.updateProjectionMatrix();
       }
-      const adsScale = (multiplier) => 1 + (multiplier - 1) * aimAmount;
+      const adsScale = (multiplier: number): number => 1 + (multiplier - 1) * aimAmount;
 
       time += dt;
       sinceFire += dt;
@@ -365,7 +513,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       } else if (dt > 0) {
         reloadWeight = Math.max(0, reloadWeight - dt / vm.reloadBlendOutSeconds);
       }
-      samplePose(look.reload.gunKeys, reloadShown, reloadPos, reloadRot);
+      if (look.reload.gunKeys) sampleViewmodelPose(look.reload.gunKeys, reloadShown, reloadPos, reloadRot);
       const rw = reloadWeight;
       // Small nod on heavier reloads, confined to the hands camera so aim stays fixed.
       if (rw && look.reload.cameraDipDegrees) {
@@ -423,17 +571,17 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       wasGrounded = player.grounded;
 
       // --- Add the layers up ---
-      const lerp = (a, b) => a + (b - a) * aimAmount;
-      const hip = look.hipOffset;
+      const lerp = (a: number, b: number): number => a + (b - a) * aimAmount;
+      const hip = look.hipOffset ?? { x: 0, y: 0, z: 0 };
       holder.position.set(
         lerp(hip.x, ads.x) + reloadPos.x * rw + kickPos.x + swayX + bobX,
         lerp(hip.y, ads.y) + reloadPos.y * rw + kickPos.y + landY.value + swayY + bobY + breathY,
         lerp(hip.z, ads.z) + reloadPos.z * rw + kickPos.z,
       );
       holder.rotation.set(
-        lerp(look.hipPitchDegrees, 0) * DEG_TO_RAD + reloadRot.x * rw + kickRot.x + landPitch.value + swayPitch + breathPitch,
-        lerp(look.aimYawDegrees, 0) * DEG_TO_RAD + reloadRot.y * rw + kickRot.y + swayYaw,
-        lerp(look.hipRollDegrees, 0) * DEG_TO_RAD + reloadRot.z * rw + kickRot.z + swayRoll + bobRoll,
+        lerp(look.hipPitchDegrees ?? 0, 0) * DEG_TO_RAD + reloadRot.x * rw + kickRot.x + landPitch.value + swayPitch + breathPitch,
+        lerp(look.aimYawDegrees ?? 0, 0) * DEG_TO_RAD + reloadRot.y * rw + kickRot.y + swayYaw,
+        lerp(look.hipRollDegrees ?? 0, 0) * DEG_TO_RAD + reloadRot.z * rw + kickRot.z + swayRoll + bobRoll,
       );
 
       // Sprinting: lower the gun and turn it across the body, swinging with each step.
@@ -499,7 +647,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       }
       const inspectBlend = inspectWeight * (1 - aimAmount);
       if (inspectBlend && look.model !== 'bogo') {
-        samplePose(vm.inspectKeys, inspectTime, inspectPos, inspectRot);
+        sampleViewmodelPose(vm.inspectKeys, inspectTime, inspectPos, inspectRot);
         holder.position.addScaledVector(inspectPos, inspectBlend);
         holder.rotation.x += inspectRot.x * inspectBlend;
         holder.rotation.y += inspectRot.y * inspectBlend;
@@ -529,7 +677,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
         const recovery = Math.max(0, (p - meleeDef.impactProgress) / (1 - meleeDef.impactProgress));
         const drag = meleeContact ? .07 * (1 - Math.exp(-9 * recovery)) * (1 - recovery) ** 2 : 0;
         const phase = p - drag;
-        samplePose(meleeReverse ? mel.back : mel.across, phase, meleeArm.position, meleeArm.rotation);
+        sampleViewmodelPose(meleeReverse ? mel.back : mel.across, phase, meleeArm.position, meleeArm.rotation);
         if (wearingFoam) meleeArm.position.y -= wardrobeLook.foamDrop;
         const turn = Math.tanh((phase - meleeDef.impactProgress) * 10) * (meleeReverse ? -1 : 1);
         wrist.rotation.set(-.14 - .14 * turn, -.23 * turn, -.26 * turn);
@@ -545,15 +693,15 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     },
 
     // World-space position of the gun's muzzle (where tracers start).
-    getMuzzleWorldPosition(out) {
+    getMuzzleWorldPosition(out: THREE.Vector3) {
       rig.updateMatrixWorld(true);
       return active.model.muzzle.getWorldPosition(out);
     },
 
     // New run: everything settled.
     /** Recolour the box cutter: { handle, blade } (a Customer Service tier). reset() puts the plain colours back. */
-    setMeleeColors(colors) {
-      meleeArm.userData.setColors(colors);
+    setMeleeColors(colors: Pick<ViewmodelMeleeColors, 'handle' | 'blade'>) {
+      setMeleeArmColors(colors);
     },
 
     /** Temporarily attach unequipped gun models (hidden) to viewmodel.scene so shader warm-up compiles every gun upfront. */
@@ -561,7 +709,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
       const warmupGroup = new THREE.Group();
       warmupGroup.name = 'viewmodel_warmup';
       warmupGroup.visible = false;
-      const borrowed = [];
+      const borrowed: THREE.Object3D[] = [];
       for (const entry of guns.values()) {
         if (entry === active || entry.model.root.parent) continue;
         borrowed.push(entry.model.root);
@@ -579,7 +727,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     },
 
     /** Apply the shared metal-sheen environment map to every built gun, future skinned variants, and the melee arm. */
-    setEnvironment(nextEnv, cfg) {
+    setEnvironment(nextEnv: THREE.Texture, cfg: MetalSheenConfig) {
       envMap = nextEnv;
       envCfg = cfg;
       for (const entry of guns.values()) applyMetalSheen(entry.model.root, envMap, envCfg);
@@ -587,7 +735,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     },
 
     /** Couple the viewmodel lights to the active room grade & horror state while staying readable in dark corridors. */
-    setLighting(grade) {
+    setLighting(grade: ViewmodelLightingGrade | null | undefined) {
       if (!grade) return;
       const scale = Math.max(0.64, Math.min(1.15, grade.exposure ?? 1));
       vmHemi.intensity = baseHemiIntensity * scale;
@@ -607,7 +755,7 @@ export function createViewmodel(weaponDefs, meleeDef, { skinFor = () => undefine
     },
 
     reset() {
-      meleeArm.userData.setColors(meleeDef.colors);
+      setMeleeArmColors(meleeDef.colors);
       kickPos.reset();
       kickRot.reset();
       landY.reset();

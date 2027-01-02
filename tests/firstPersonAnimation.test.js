@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { weapons, melee } from '../src/config/weapons.ts';
-import { buildWeaponModel } from '../src/weapons/models/index.js';
-import { createViewmodel } from '../src/weapons/viewmodel.js';
+import { buildWeaponModel } from '../src/weapons/models/index.ts';
+import { createViewmodel } from '../src/weapons/viewmodel.ts';
 
 test('reload props meet their mounted counterparts at both handoffs', () => {
   for (const [id, held, mounted, interval] of [

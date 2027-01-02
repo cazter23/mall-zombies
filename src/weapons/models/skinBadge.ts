@@ -12,16 +12,18 @@
 // =============================================================================
 import * as THREE from 'three';
 import { gunSkin, skinBadges as cfg } from '../../config/skins.ts';
+import type { SkinConfig } from '../../config/skins.ts';
+import type { WeaponMounts } from './upgradeParts.ts';
 
-const css = color => '#' + color.toString(16).padStart(6, '0');
-const textures = new Map(); // skin id -> CanvasTexture, shared by every gun and every preview
+const css = (color: number): string => '#' + color.toString(16).padStart(6, '0');
+const textures = new Map<string, THREE.CanvasTexture | null>(); // skin id -> CanvasTexture, shared by every gun and every preview
 
-function printedPlate(skin) {
-  if (textures.has(skin.id)) return textures.get(skin.id);
-  let texture = null;
+function printedPlate(skin: SkinConfig): THREE.CanvasTexture | null {
+  if (textures.has(skin.id)) return textures.get(skin.id) ?? null;
+  let texture: THREE.CanvasTexture | null = null;
   const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
   const ctx = canvas?.getContext?.('2d');
-  if (ctx) {
+  if (canvas && ctx && skin.badge) {
     const { width, height, stripe, lines } = cfg.canvas, { plate, stripe: band, ink } = skin.badge;
     canvas.width = width; canvas.height = height;
     ctx.fillStyle = css(plate); ctx.fillRect(0, 0, width, height);
@@ -38,21 +40,29 @@ function printedPlate(skin) {
   return texture;
 }
 
-const visibleChain = object => { for (let node = object; node; node = node.parent) if (!node.visible) return false; return true; };
+const visibleChain = (object: THREE.Object3D | null): boolean => {
+  for (let node = object; node; node = node.parent) if (!node.visible) return false;
+  return true;
+};
 
 // The build mount, when a gun has its own (models/buildVisual.js): the patch's pillow covers about this much round it (the biggest, Overstuffed).
-const onBuildSpot = (at, mounts) => {
+const onBuildSpot = (at: THREE.Vector3, mounts?: WeaponMounts): boolean => {
   const spot = mounts?.build?.position;
   return !!spot && Math.abs(at.z - spot[2]) < cfg.buildKeepOut[0] && Math.abs(at.y - spot[1]) < cfg.buildKeepOut[1];
 };
 
-export function applySkinBadge(root, def, skinId, mounts) {
-  const skin = gunSkin(def.id, skinId);
+export function applySkinBadge(
+  root: THREE.Object3D | null | undefined,
+  def: { id: string },
+  skinId?: string | null,
+  mounts?: WeaponMounts,
+): THREE.Mesh | null {
+  const skin = skinId ? gunSkin(def.id, skinId) : undefined;
   const anchor = mounts?.sticker?.position;
   if (!skin?.badge || !root || !anchor) return null;
   root.updateMatrixWorld(true);
-  const meshes = [];
-  root.traverse(node => { if (node.isMesh && visibleChain(node)) meshes.push(node); });
+  const meshes: THREE.Mesh[] = [];
+  root.traverse((node) => { if ((node as THREE.Mesh).isMesh && visibleChain(node)) meshes.push(node as THREE.Mesh); });
   const toWorld = new THREE.Vector3(1, 0, 0).transformDirection(root.matrixWorld);
   const raycaster = new THREE.Raycaster();
   for (const [back, up] of cfg.tries) {

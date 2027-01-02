@@ -8,7 +8,7 @@ import { weapons, melee } from '../src/config/weapons.ts';
 import { workshopStuffings, workshopHearts } from '../src/config/workshop.ts';
 import { createPlayerBody } from '../src/player/body.ts';
 import { connectWardrobeAppearance } from '../src/player/wardrobeAppearance.ts';
-import { createViewmodel } from '../src/weapons/viewmodel.js';
+import { createViewmodel } from '../src/weapons/viewmodel.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { createEvents } from '../src/game/events.ts';

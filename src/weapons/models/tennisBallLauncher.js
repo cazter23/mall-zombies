@@ -9,10 +9,10 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { resolveGunColors } from '../skinPalette.js';
+import { resolveGunColors } from '../skinPalette.ts';
 import { samplePose } from '../../core/keyframes.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
-import { buildPistolArms } from './arms.js';
+import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
 
 const DEG_TO_RAD = Math.PI / 180;

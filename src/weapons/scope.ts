@@ -17,18 +17,60 @@
 
 const DEG_TO_RAD = Math.PI / 180;
 
+export interface ScopeSwayConfig {
+  degrees: number;
+  periodSeconds: number;
+  pitchShare: number;
+  crouchMultiplier: number;
+}
+
+export interface ScopeConfig {
+  overlayFrom?: number;
+  sway?: ScopeSwayConfig;
+  look?: Record<string, unknown>;
+}
+
+export type ScopeInput = ScopeConfig | { look?: Record<string, unknown>; [key: string]: unknown } | null | undefined;
+
+export interface ScopeSwayOffset {
+  yaw: number;
+  pitch: number;
+}
+
+export interface ScopeSwayController {
+  update(dt: number, scope: ScopeInput, aimAmount: number, crouched?: boolean): ScopeSwayOffset;
+  readonly offset: ScopeSwayOffset;
+  reset(): void;
+}
+
+function readOverlayFrom(scope: ScopeInput): number {
+  if (!scope || !('overlayFrom' in scope)) return 0;
+  return typeof scope.overlayFrom === 'number' ? scope.overlayFrom : 0;
+}
+
+function readSway(scope: ScopeInput): ScopeSwayConfig | undefined {
+  if (!scope || !('sway' in scope)) return undefined;
+  const sway = scope.sway;
+  if (!sway || typeof sway !== 'object') return undefined;
+  const s = sway as Partial<ScopeSwayConfig>;
+  if (typeof s.degrees !== 'number' || typeof s.periodSeconds !== 'number' || typeof s.pitchShare !== 'number' || typeof s.crouchMultiplier !== 'number') {
+    return undefined;
+  }
+  return s as ScopeSwayConfig;
+}
+
 /** 0..1: how much of the view the eyepiece covers at this ADS amount. A gun without a scope never shows one. */
-export function scopeOverlay(scope, aimAmount) {
+export function scopeOverlay(scope: ScopeInput, aimAmount: number): number {
   if (!scope) return 0;
-  const from = scope.overlayFrom;
+  const from = readOverlayFrom(scope);
   if (aimAmount <= from) return 0;
   if (aimAmount >= 1) return 1;
   return (aimAmount - from) / (1 - from);
 }
 
 /** The sway at time `t` (s): a figure eight, `sway.degrees` wide each way, scaled by aimAmount (0 at the hip). */
-export function scopeSwayOffset(scope, t, aimAmount, crouched = false) {
-  const sway = scope?.sway;
+export function scopeSwayOffset(scope: ScopeInput, t: number, aimAmount: number, crouched = false): ScopeSwayOffset {
+  const sway = readSway(scope);
   if (!sway || aimAmount <= 0) return { yaw: 0, pitch: 0 };
   const size = sway.degrees * DEG_TO_RAD * aimAmount * (crouched ? sway.crouchMultiplier : 1);
   const phase = (2 * Math.PI * t) / sway.periodSeconds;
@@ -39,13 +81,13 @@ export function scopeSwayOffset(scope, t, aimAmount, crouched = false) {
  * Per-tick sway changes. update(dt, scope, aimAmount, crouched) -> { yaw, pitch }: what to ADD to the view this tick.
  * The clock only runs while there is sway, so every aim starts from the middle of the eight.
  */
-export function createScopeSway() {
+export function createScopeSway(): ScopeSwayController {
   let time = 0;
-  let applied = { yaw: 0, pitch: 0 }; // the offset already added to the view
-  const change = { yaw: 0, pitch: 0 };
+  let applied: ScopeSwayOffset = { yaw: 0, pitch: 0 }; // the offset already added to the view
+  const change: ScopeSwayOffset = { yaw: 0, pitch: 0 };
   return {
-    update(dt, scope, aimAmount, crouched = false) {
-      if (scope?.sway && aimAmount > 0) time += dt;
+    update(dt: number, scope: ScopeInput, aimAmount: number, crouched = false): ScopeSwayOffset {
+      if (readSway(scope) && aimAmount > 0) time += dt;
       else time = 0;
       const next = scopeSwayOffset(scope, time, aimAmount, crouched);
       change.yaw = next.yaw - applied.yaw;
@@ -54,11 +96,11 @@ export function createScopeSway() {
       return change;
     },
     /** The offset the view carries right now (radians). */
-    get offset() {
+    get offset(): ScopeSwayOffset {
       return applied;
     },
     /** New run (or a gun swap that already reset the view): forget the offset without handing it back. */
-    reset() {
+    reset(): void {
       time = 0;
       applied = { yaw: 0, pitch: 0 };
     },

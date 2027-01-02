@@ -8,8 +8,8 @@ import { weapons, melee } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { gunStyle } from '../src/config/gunStyle.ts';
 import { workshopStuffings, workshopRitual } from '../src/config/workshop.ts';
-import { createViewmodel } from '../src/weapons/viewmodel.js';
-import { buildWeaponDisplay } from '../src/weapons/models/index.js';
+import { createViewmodel } from '../src/weapons/viewmodel.ts';
+import { buildWeaponDisplay } from '../src/weapons/models/index.ts';
 import { receiptLinesFor } from '../src/ui/screens.ts';
 
 function memory() {

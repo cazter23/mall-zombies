@@ -9,9 +9,9 @@
 
 import * as THREE from 'three';
 import { samplePose } from '../../core/keyframes.ts';
-import { resolveGunColors } from '../skinPalette.js';
+import { resolveGunColors } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
-import { buildPistolArms } from './arms.js';
+import { buildPistolArms } from './arms.ts';
 import { drawType } from '../../world/typeKit.ts';
 
 // Sculpted industrial receiver: slight nose taper toward -Z and bevelled outer edges

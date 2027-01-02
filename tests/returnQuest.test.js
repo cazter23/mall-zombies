@@ -12,7 +12,7 @@ import { feel } from '../src/config/feel.ts';
 import { audio } from '../src/config/audio.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createReturnQuest } from '../src/game/returnQuest.ts';
-import { returnToSender } from '../src/weapons/returnToSender.js';
+import { returnToSender } from '../src/weapons/returnToSender.ts';
 import { featuresOf } from '../src/game/features/index.ts';
 import { PRICE_CATEGORIES } from '../src/game/pricing.ts';
 import { headlessGame, dt } from './helpers/headlessGame.js';

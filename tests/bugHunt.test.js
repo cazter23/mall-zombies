@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { weapons } from '../src/config/weapons.ts';
-import { returnToSender } from '../src/weapons/returnToSender.js';
+import { returnToSender } from '../src/weapons/returnToSender.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { withTier } from '../src/weapons/upgrades.ts';
 import { buildOf } from '../src/config/workshop.ts';

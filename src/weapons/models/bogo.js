@@ -10,10 +10,10 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { resolveGunColors } from '../skinPalette.js';
+import { resolveGunColors } from '../skinPalette.ts';
 import { buildDeformedBoxGeometry } from '../../player/body.ts';
-import { buildPistolArms } from './arms.js';
-import { createUpgradeVisuals } from './upgradeParts.js';
+import { buildPistolArms } from './arms.ts';
+import { createUpgradeVisuals } from './upgradeParts.ts';
 
 const DEG_TO_RAD = Math.PI / 180;
 const smooth = t => t * t * (3 - 2 * t);
@@ -217,7 +217,11 @@ export function buildBogoModel(def, skinId) {
     mounts: sides[0].mounts,
     skinTargets: sides.map(s => ({ root: s.gun, mounts: s.mounts })),
 
-    /** A gun fires ('left' / 'right'; none: the next one): it becomes the muzzle and takes the flash (Object3D.add moves it off the other gun). */
+    /**
+     * A gun fires ('left' / 'right'; none: the next one): it becomes the muzzle and takes the flash (Object3D.add moves it off the other gun).
+     * @param {import('three').Object3D} flashObject
+     * @param {'left' | 'right' | null} [side]
+     */
     onFire(flashObject, side = null) {
       current = side === 'right' ? 0 : side === 'left' ? 1 : 1 - current;
       sides[current].since = 0;

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals the gun models' canvases need)
 import { mergeByMaterial } from '../src/world/wallBuy.ts';
-import { buildWeaponDisplay } from '../src/weapons/models/index.js';
+import { buildWeaponDisplay } from '../src/weapons/models/index.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { economy } from '../src/config/economy.ts';
 

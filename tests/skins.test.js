@@ -7,10 +7,10 @@ import { skins } from '../src/config/skins.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { workshopStuffings } from '../src/config/workshop.ts';
-import { buildWeaponDisplay, buildWeaponModel } from '../src/weapons/models/index.js';
-import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.js';
-import { resolveGunColors } from '../src/weapons/skinPalette.js';
-import { createViewmodel } from '../src/weapons/viewmodel.js';
+import { buildWeaponDisplay, buildWeaponModel } from '../src/weapons/models/index.ts';
+import { createUpgradeVisuals } from '../src/weapons/models/upgradeParts.ts';
+import { resolveGunColors } from '../src/weapons/skinPalette.ts';
+import { createViewmodel } from '../src/weapons/viewmodel.ts';
 
 // Captured from ec36907. Each index selects a colour (optionally /emissive)
 // for one mesh in traversal order, including the arms and hidden reload props.

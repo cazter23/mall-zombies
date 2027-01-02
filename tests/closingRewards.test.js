@@ -11,8 +11,8 @@ import { createEvents } from '../src/game/events.ts';
 import { createSkinSave } from '../src/game/skinSave.ts';
 import { createChallenges } from '../src/game/challenges.ts';
 import { challengeCatalog, catalogEntry, skinPinId } from '../src/game/challengeCatalog.ts';
-import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.js';
-import { peakGlow } from '../src/weapons/models/skinTreatments.js';
+import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.ts';
+import { peakGlow } from '../src/weapons/models/skinTreatments.ts';
 import { receiptLinesFor } from '../src/ui/screens.ts';
 
 const [employee, afterHours] = closingRewards;

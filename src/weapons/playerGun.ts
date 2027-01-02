@@ -19,7 +19,7 @@
 // or aiming until it's up, and a reload in progress is cancelled.
 // =============================================================================
 
-import { returnToSender } from './returnToSender.js';
+import { returnToSender } from './returnToSender.ts';
 import * as THREE from 'three';
 import { feel } from '../config/feel.ts';
 import { gunWeights } from '../config/weapons.ts';
@@ -35,7 +35,7 @@ import { hitDamage, resolveGun, isReturnable } from './gunStats.ts';
 import type { HitPart, HitTarget, ResolvedGunStats, WeaponDefinition, WeaponImpact, WeaponRecoil, WeaponSounds, WeaponViewmodel, WeaponWeight } from './gunStats.ts';
 import { findInCone, blowAway, createBlastPay } from './coneBlast.ts';
 import type { BlastPay } from './coneBlast.ts';
-import { createScopeSway } from './scope.js';
+import { createScopeSway } from './scope.ts';
 import { findInBlast, selfBlastDamage } from './blast.ts';
 import { impacts } from '../config/impacts.ts';
 import { soundVariantOf } from './upgrades.ts';
