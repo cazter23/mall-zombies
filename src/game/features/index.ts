@@ -90,7 +90,6 @@ export interface FeatureZone {
 /** One arena's group as arena features read it. */
 export interface FeatureArena {
   group: THREE.Group;
-  [key: string]: unknown;
 }
 
 /** The map fields feature builders read. */

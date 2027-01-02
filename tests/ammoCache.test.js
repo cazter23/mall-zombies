@@ -19,7 +19,7 @@ const ctx = new Proxy({}, {
   set: (target, key, value) => { target[key] = value; return true; },
 });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
-const { buildMall, LAYOUT } = await import('../src/maps/mall/mall.js');
+const { buildMall, LAYOUT } = await import('../src/maps/mall/mall.ts');
 
 const dt = 1 / feel.simulation.tickRate;
 

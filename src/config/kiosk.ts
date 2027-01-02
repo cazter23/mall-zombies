@@ -13,7 +13,7 @@ export interface KioskSiteConfig {
   where: string;
   x: number;
   z: number;
-  faces: string;
+  faces: '+z' | '-z' | '+x' | '-x';
   floorY: number;
 }
 

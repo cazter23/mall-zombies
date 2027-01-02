@@ -49,7 +49,7 @@ import type { BenchFormViewData } from '../ui/benchForm.ts';
 import { mascotGold, zombieSoundCues } from '../config/zombies.ts';
 import { weapons, melee as meleeWeapons } from '../config/weapons.ts';
 import type { WeaponId } from '../config/weapons.ts';
-import { loadMap } from '../maps/index.js';
+import { loadMap } from '../maps/index.ts';
 import { createPlayerStats, resetPlayerStats } from '../player/stats.ts';
 import type { PlayerStats } from '../player/stats.ts';
 import { PlayerController } from '../player/controller.ts';
@@ -260,10 +260,10 @@ export interface GameMapDoor {
   opensZones?: readonly string[];
   barrier: {
     collider: THREE.Box3;
+    kind?: string;
     isOpen?: boolean;
     state?: string;
     finish?: { profile?: string };
-    [key: string]: unknown;
   };
   open(options?: { instant?: boolean }): unknown;
   reset(): void;
@@ -285,7 +285,6 @@ export interface GameMapAreaUnlocks {
 export interface GameMapArenaDef {
   group: THREE.Group;
   playerSpawn?: PlayerTeleportTarget;
-  [key: string]: unknown;
 }
 
 export interface GameMapFeature {

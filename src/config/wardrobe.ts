@@ -30,7 +30,7 @@ export interface WardrobeItemConfig {
   lines: EffectDescribeLineConfig[];
   zone: string;
   at: [number, number];
-  facing: number | string;
+  facing: 1 | -1 | 'x+' | 'x-';
   pa: WardrobeItemPaConfig;
   motif: string;
 }

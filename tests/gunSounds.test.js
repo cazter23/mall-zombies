@@ -81,7 +81,7 @@ test('automatic and burst guns cap their fire sound at 4 voices or fewer; hit so
 });
 
 test('every area of the mall has a room, and every room impulse is finite, unit energy and dies away', async () => {
-  const { buildMall } = await import('../src/maps/mall/mall.js');
+  const { buildMall } = await import('../src/maps/mall/mall.ts');
   const map = buildMall(new THREE.Scene(), []);
   const ids = new Set([...map.gradeZones.map((z) => z.grade), 'front']);
   for (const id of ids) assert.ok(audio.rooms[audio.roomOf[id]], `grade zone ${id} maps to a room`);

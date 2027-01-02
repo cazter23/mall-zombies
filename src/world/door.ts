@@ -15,6 +15,10 @@ import type { AreaDoor, AreaUnlocks, AreaZone } from './areaUnlocks.ts';
 
 export interface DoorBarrier {
   collider: THREE.Box3;
+  kind?: string;
+  isOpen?: boolean;
+  state?: string;
+  finish?: { profile?: string };
   open(options?: DoorOpenOptions): void;
   close(): void;
   update(dt: number): void;

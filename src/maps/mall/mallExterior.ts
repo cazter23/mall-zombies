@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atriumDetails } from '../../config/atrium.ts';
 import { parkingLot } from '../../config/parkingLot.ts';
+import type { MapSignOptions } from '../../world/mapKit.ts';
 
 export interface MallExteriorLayout {
   atrium: { rect: { minX: number; maxX: number; minZ: number; maxZ: number }; upperHeight: number };
@@ -13,7 +14,7 @@ export interface MallExteriorLayout {
 // from customer parking. Interior room culling can then hide the contents safely.
 // All static shell geometry merges into a single vertex-colored alwaysVisible mesh so
 // detailed pilasters, bay panels, roof parapets, skylight monitor & HVAC clusters cost 1 draw call.
-export function buildMallExterior(kit: { group: THREE.Group; sign: (text: string, options: Record<string, unknown>) => THREE.Mesh }, layout: MallExteriorLayout): void {
+export function buildMallExterior(kit: { group: THREE.Group; sign: (text: string, options: MapSignOptions) => THREE.Mesh }, layout: MallExteriorLayout): void {
   const E = parkingLot.exterior, A = layout.atrium.rect, T = E.thickness;
   const upperY = layout.hallway.height + .3;
   const height = upperY + layout.atrium.upperHeight + .3;

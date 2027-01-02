@@ -240,7 +240,7 @@ export function buildMegaMartLook({ looks, kit, layout, keepClear = [] }: { look
  * The Service Corridor (back of house): green-and-cream two-tone, a dying sick-green tube, a red EXIT, staff notices.
  * corridor = the corridor builder's layout (mall.js `service`), for the west wall and the dead end.
  */
-export function buildServiceCorridorLook({ looks, kit, layout, corridor, keepClear = [] }: { looks: ZoneLooks; kit: ZoneMapKit; layout: MallLayout; corridor: { points: { x: number; z: number }[]; pointAt: (seg: number, at: number, side?: string) => { x: number; z: number } }; keepClear?: Rect2D[] }): void {
+export function buildServiceCorridorLook({ looks, kit, layout, corridor, keepClear = [] }: { looks: ZoneLooks; kit: ZoneMapKit; layout: MallLayout; corridor: { points: { x: number; z: number }[]; pointAt: (seg: number, at: number, side?: 'left' | 'right' | 'center') => { x: number; z: number } }; keepClear?: Rect2D[] }): void {
   const L = look.serviceCorridor;
   const SC = layout.serviceCorridor;
   const SF = layout.serviceCorridorFoodCourtDoorway;

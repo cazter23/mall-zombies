@@ -29,9 +29,12 @@
 
 import * as THREE from 'three';
 import { createMapKit } from '../../world/mapKit.ts';
+import type { MapRect } from '../../world/mapKit.ts';
 import { createDoor } from '../../world/door.ts';
+import type { DoorBarrier } from '../../world/door.ts';
 import { createAreaUnlocks } from '../../world/areaUnlocks.ts';
 import { markCollidersChanged } from '../../world/collision.ts';
+import type { ColliderList, VaultCollider } from '../../world/collision.ts';
 import { createMallProps } from './props.ts';
 import { COLORS } from './palette.ts';
 import { debug } from '../../config/debug.ts';
@@ -40,10 +43,14 @@ import { economy } from '../../config/economy.ts';
 import { lostFound } from '../../config/lostFound.ts';
 import { returnQuest } from '../../config/returnQuest.ts';
 import { wardrobeItems, wardrobeAnchor } from '../../config/wardrobe.ts';
+import type { WardrobeItemConfig } from '../../config/wardrobe.ts';
 import { buildWardrobeDisplay } from './wardrobeDisplays.ts';
+import type { WardrobeDisplayId } from './wardrobeDisplays.ts';
 import { foodCourtShowpieces } from './wardrobeShowpieces/foodCourt.ts';
 import { groundFloorShowpieces } from './wardrobeShowpieces/groundFloor.ts';
 import { upperFloorShowpieces } from './wardrobeShowpieces/upperFloor.ts';
+import type { ShowpieceHandle, ShowpieceSpot } from './wardrobeShowpieces/showpiece.ts';
+import type { TitleShot } from '../../ui/titleCamera.ts';
 import { upgrades } from '../../config/upgrades.ts';
 import { shutters } from '../../config/shutters.ts';
 import { hazards } from '../../config/hazards.ts';
@@ -89,7 +96,44 @@ import { buildParkingDetails } from './parkingDetails.ts';
 import { buildArenas } from './arenas.ts';
 import { parkingDetails } from '../../config/parkingDetails.ts';
 
-const wardrobeShowpieces = { ...foodCourtShowpieces, ...groundFloorShowpieces, ...upperFloorShowpieces };
+type MallMapKit = ReturnType<typeof createMapKit>;
+type ShowpieceBuilderFn = (kit: MallMapKit, spot: ShowpieceSpot, floorY: number) => ShowpieceHandle;
+
+export interface AtriumStageLightSpec {
+  dusk?: number;
+  skylightColor?: THREE.ColorRepresentation;
+  skylightEmissive?: THREE.ColorRepresentation;
+  skylightIntensity?: number;
+  shaftColor?: THREE.ColorRepresentation;
+  shaftOpacity?: number;
+  lampColor?: THREE.ColorRepresentation;
+  lampIntensity?: number;
+}
+
+export interface MallFeature {
+  kind: string;
+  name: string;
+  zone: string;
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+  [key: string]: unknown;
+}
+
+export interface MallLampSpec {
+  color: THREE.ColorRepresentation;
+  intensity: number;
+  distance: number;
+}
+
+export interface MallCullArea extends MapRect {
+  id: string;
+  minY: number;
+  maxY: number;
+}
+
+export type MallMap = ReturnType<typeof buildMall>;
+
+const wardrobeShowpieces: Partial<Record<string, ShowpieceBuilderFn>> = { ...foodCourtShowpieces, ...groundFloorShowpieces, ...upperFloorShowpieces };
 
 export const LAYOUT = {
   parkingLot,
@@ -106,7 +150,7 @@ export const LAYOUT = {
   serviceCorridorFoodCourtDoorway: { minZ: -13.4, maxZ: -11, height: 3 }, // opposite the cannon, beyond the lockers
   // Escalator in the hallway's west half: bottom end at x -4 (facing the hub), rising west to level 2
   // (the top of the hallway ceiling, y 6.3). 2m wide. Sealed for now.
-  escalator: { bottomX: -4, dir: -1, minZ: 1, maxZ: 3 },
+  escalator: { bottomX: -4, dir: -1 as const, minZ: 1, maxZ: 3 },
   elevator: { centerX: 10.5 }, // doors in the hallway's north wall (sealed for now)
   // Level 2 (maps/mall/levelTwo.js): the Sunset Promenade, reached by the repaired escalator. config/promenade.js independently
   // owns its bounds/floor sections, shoe-store loop and reserved connections. shops = remaining north-wall frontages, seating = the planter ring + wall benches, vents =
@@ -126,40 +170,40 @@ export const LAYOUT = {
       { minX: 2.5, maxX: 10, minZ: 0.5, maxZ: 3.5 },
     ],
     vents: [
-      { id: 'southWest', wall: 'south', at: -13 },
-      { id: 'southMiddle', wall: 'south', at: 8 },
-      { id: 'east', wall: 'east', at: 4.2 },
-      { id: 'northEast', wall: 'north', at: 16 },
+      { id: 'southWest', wall: 'south' as const, at: -13 },
+      { id: 'southMiddle', wall: 'south' as const, at: 8 },
+      { id: 'east', wall: 'east' as const, at: 4.2 },
+      { id: 'northEast', wall: 'north' as const, at: 16 },
     ],
     lamps: [{ x: -8, z: 2 }, { x: 10, z: 2 }],
     atriumLink: { from: 11.5, to: 14.5, top: 2.7 }, // the opening in its north wall into the Grand Atrium's ring (= atrium.link)
   },
   // Customer Service desk (Extended Warranty tiers): on the hallway's north wall between the start doorway
   // and the elevator. Move it by changing this one entry (the prop, its collider and its buy spot follow).
-  serviceDesk: { along: 'x', center: 7, wallAt: 6, facing: -1, secondChanceOffset: 1.25, zone: 'hallway' },
+  serviceDesk: { along: 'x' as const, center: 7, wallAt: 6, facing: -1 as const, secondChanceOffset: 1.25, zone: 'hallway' },
   // The four Food Court stores, each a real walk-in room selling one gun-attachment slot (see maps/mall/stores.js
   // for the fields). Two are RECESSED into the south wall (rooms behind it), two are PODS standing against the
   // hallway wall (3.5-4.5m into the Food Court). Move or resize a store by changing its entry.
   stores: [
     {
-      id: 'goodSports', name: 'GOOD SPORTS', slot: 'grip', side: 'south', from: -17, to: -9, depth: 6, doorWidth: 3, theme: 'goodSports',
+      id: 'goodSports', name: 'GOOD SPORTS', slot: 'grip', side: 'south' as const, from: -17, to: -9, depth: 6, doorWidth: 3, theme: 'goodSports',
       color: 0xff8a3d, signColor: '#ff8a3d', wall: 0xf3e3c5, floor: { base: '#c79a62', grout: '#8a6438', variation: 14, seed: 41 },
       apron: 0xff8a3d, title: 'GOOD SPORTS · GRIPS', titleColor: '#ff8a3d', signStyle: 'varsity',
     },
     {
-      id: 'nutsAndBolts', name: 'NUTS & BOLTS', slot: 'barrel', side: 'south', from: 9, to: 17, depth: 6, doorWidth: 3, theme: 'nutsAndBolts',
+      id: 'nutsAndBolts', name: 'NUTS & BOLTS', slot: 'barrel', side: 'south' as const, from: 9, to: 17, depth: 6, doorWidth: 3, theme: 'nutsAndBolts',
       color: 0xd9483b, signColor: '#ff6b5b', wall: 0x8a5a44, floor: { base: '#6b5b53', grout: '#4d423c', variation: 12, seed: 43 },
       apron: 0xd9483b, title: 'NUTS & BOLTS · BARRELS', titleColor: '#ffd23f', signStyle: 'industrial',
     },
     {
-      id: 'playTimeToys', name: 'PLAY TIME TOYS', slot: 'magazine', side: 'north', from: -16.4, to: -10.6, depth: 4.5, doorWidth: 3, theme: 'playTimeToys',
+      id: 'playTimeToys', name: 'PLAY TIME TOYS', slot: 'magazine', side: 'north' as const, from: -16.4, to: -10.6, depth: 4.5, doorWidth: 3, theme: 'playTimeToys',
       color: 0xffc83d, signColor: '#ffd23f', wall: 0xfff1a8, floor: { base: '#f4b6d2', grout: '#ffd6e7', variation: 8, seed: 45 },
       apron: 0xff7bd5, title: 'PLAY TIME TOYS · MAGAZINES', titleColor: '#ffd23f', signStyle: 'toy',
       // Its east side wall faces the seating: an ad board and giant alphabet blocks instead of bare yellow (stores.js).
-      exterior: { side: 'east', sign: 'PLAY TIME! · TOYS · GAMES · PLUSH', blocks: [['A', 0xe63946, -3.25, 0], ['B', 0x3a86ff, -3.25, 1], ['C', 0xffd23f, -3.8, 0]] },
+      exterior: { side: 'east' as const, sign: 'PLAY TIME! · TOYS · GAMES · PLUSH', blocks: [['A', 0xe63946, -3.25, 0], ['B', 0x3a86ff, -3.25, 1], ['C', 0xffd23f, -3.8, 0]] as [string, number, number, number][] },
     },
     {
-      id: 'byteMe', name: 'BYTE ME ELECTRONICS', slot: 'sight', side: 'north', from: 10.6, to: 16.4, depth: 4.5, doorWidth: 3, theme: 'byteMe',
+      id: 'byteMe', name: 'BYTE ME ELECTRONICS', slot: 'sight', side: 'north' as const, from: 10.6, to: 16.4, depth: 4.5, doorWidth: 3, theme: 'byteMe',
       color: 0x3d7fd9, signColor: '#63b3ff', wall: 0x2c3a5c, floor: { base: '#243457', grout: '#16213d', variation: 10, seed: 47 },
       apron: 0x3d7fd9, title: 'BYTE ME · SIGHTS', titleColor: '#63b3ff', signStyle: 'tech',
     },
@@ -182,14 +226,14 @@ export const LAYOUT = {
       { x: 12.6, z: 14.8, name: 'CELL-OUT', color: 0x2ec4b6, signColor: '#7dffe0' },
       { x: 27.4, z: 14.5, name: 'SHADE SHACK', color: 0xff8a3d, signColor: '#ffd23f' },
     ],
-    planters: [[13.4, 11.8], [26.6, 11.8], [13.2, 21], [26.8, 21]],
-    benches: [[15.6, 17.6, 16.1, 19.6], [23.9, 17.6, 24.4, 19.6], [19, 13.6, 21, 14.1]],
+    planters: [[13.4, 11.8], [26.6, 11.8], [13.2, 21], [26.8, 21]] as [number, number][],
+    benches: [[15.6, 17.6, 16.1, 19.6], [23.9, 17.6, 24.4, 19.6], [19, 13.6, 21, 14.1]] as [number, number, number, number][],
     vents: [
-      { id: 'northWest', wall: 'north', at: 13 },
-      { id: 'northEast', wall: 'north', at: 27 },
-      { id: 'west', wall: 'west', at: 16 },
-      { id: 'east', wall: 'east', at: 12 },
-      { id: 'ringNorth', wall: 'north', at: 20, upper: true },
+      { id: 'northWest', wall: 'north' as const, at: 13 },
+      { id: 'northEast', wall: 'north' as const, at: 27 },
+      { id: 'west', wall: 'west' as const, at: 16 },
+      { id: 'east', wall: 'east' as const, at: 12 },
+      { id: 'ringNorth', wall: 'north' as const, at: 20, upper: true },
     ],
   },
   restockMachine: { x: 4.95 }, // the RESTOCK-O-MATIC on the Food Court's north wall (its x; the front faces south)
@@ -197,7 +241,7 @@ export const LAYOUT = {
   departmentStore,
 };
 
-export function buildMall(scene, colliders) {
+export function buildMall(scene: THREE.Scene, colliders: ColliderList) {
   const group = new THREE.Group();
   group.name = 'mall';
   scene.add(group);
@@ -207,7 +251,7 @@ export function buildMall(scene, colliders) {
   const props = createMallProps(kit);
 
   // Zones: areas the player unlocks by buying doors. Zombies only spawn in open zones.
-  const zones = {
+  const zones: Record<string, { label: string; open: boolean }> = {
     startRoom: { label: 'Start Room', open: true },
     hallway: { label: 'Main Hallway', open: false },
     megaMart: { label: 'Mega Mart', open: false },
@@ -242,7 +286,7 @@ export function buildMall(scene, colliders) {
   // grid when other loaded geometry (the debug range, future areas) shifts its cell centres.
   tiledFloor(F.minX - T, F.minZ, F.maxX, H.minZ, look.foodCourt.floor); // (config/look.js)
   const startMats = createStartRoomMaterials(kit);
-  const scaleBoxUV = (mesh, rx, rz) => {
+  const scaleBoxUV = (mesh: THREE.Mesh, rx: number, rz: number): THREE.Mesh => {
     const uv = mesh.geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rx, uv.getY(i) * rz);
     uv.needsUpdate = true;
@@ -364,8 +408,10 @@ export function buildMall(scene, colliders) {
   });
 
   // Owning Hallway and Promenade removes both landing barriers, through any purchase route.
-  const escalatorGate = {
-    collider: escalator.barrier,
+  if (!escalator.barrier) throw new Error('Escalator barrier collider is missing');
+  const escalatorBarrier: VaultCollider = escalator.barrier;
+  const escalatorGate: DoorBarrier = {
+    collider: escalatorBarrier,
     open() {
       for (const barrier of escalator.barriers) {
         const i = colliders.indexOf(barrier);
@@ -530,7 +576,8 @@ export function buildMall(scene, colliders) {
     box(rx0 + 0.12, 0, rz, rx1 - 0.12, 0.022, rz + 0.22, rSteel, { collide: false, name: 'restrooms_sill' });
     // Center dividing mullion + two recessed restroom doors (MEN & WOMEN)
     box(rmid - 0.045, 0.022, rz + 0.035, rmid + 0.045, 2.38, rz + 0.16, rDark, { collide: false, name: 'restrooms_mullion' });
-    for (const [d0, d1, glowMat] of [[rx0 + 0.16, rmid - 0.06, menGlow], [rmid + 0.06, rx1 - 0.16, womenGlow]]) {
+    const restroomDoors: [number, number, THREE.MeshStandardMaterial][] = [[rx0 + 0.16, rmid - 0.06, menGlow], [rmid + 0.06, rx1 - 0.16, womenGlow]];
+    for (const [d0, d1, glowMat] of restroomDoors) {
       const dc = (d0 + d1) / 2;
       box(d0, 0.022, rz + 0.04, d1, 2.24, rz + 0.09, doorWood, { collide: false, name: 'restrooms_door' });
       box(d0 + 0.02, 0.022, rz + 0.09, d1 - 0.02, 0.24, rz + 0.105, rSteel, { collide: false, name: 'restrooms_kickplate' });
@@ -679,7 +726,7 @@ export function buildMall(scene, colliders) {
 
   // Food stalls along the south wall, between Good Sports and Nuts & Bolts. Each is one solid
   // 1.2m block from the wall to its counter (too tall to climb onto or hide behind).
-  const stallWall = { along: 'x', wallAt: F.minZ, facing: 1 };
+  const stallWall = { along: 'x' as const, wallAt: F.minZ, facing: 1 as const };
   props.foodStall({
     ...stallWall, from: -8.4, to: -3.1, name: 'BURGER BARN', menu: 'BURGERS · FRIES · SHAKES',
     colors: { main: 0xd62839, accent: 0x8d1c26, awning: [0xd62839, 0xf1faee], signBackground: '#2b1a12', signText: '#ffd23f' },
@@ -745,8 +792,8 @@ export function buildMall(scene, colliders) {
   const cinemaConnection = buildCinemaStairs({ kit, layout: LAYOUT.cinemaStairs, cinema: LAYOUT.cinema,
     floorY: upperY, zones, price: economy.doors.cinema });
   // Dressing along the south run's west wall ('left', walking south). `at` = meters from the turn.
-  const westWall = { along: 'z', wallAt: service.pointAt(1, 0, 'left').x, facing: 1 };
-  const zAt = (at) => service.pointAt(1, at).z;
+  const westWall = { along: 'z' as const, wallAt: service.pointAt(1, 0, 'left').x, facing: 1 as const };
+  const zAt = (at: number): number => service.pointAt(1, at).z;
   sign('EMPLOYEES MUST WASH HANDS', { x: westWall.wallAt + 0.02, y: 1.7, z: zAt(2.5), width: 1.3, height: 0.3, facing: 'x+', background: '#f1faee', color: '#1d1626' });
   props.boardedVent({ ...westWall, center: zAt(4) });
   props.electricalPanel({ ...westWall, center: zAt(6.5) });
@@ -833,10 +880,10 @@ export function buildMall(scene, colliders) {
 
   // Mega Mart's navy and orange stripe, above door height.
   const martInnerWalls = [
-    { along: 'x', from: M.minX + T, to: M.maxX, wallAt: M.maxZ, facing: -1 }, // north
-    { along: 'z', from: M.minZ, to: M.maxZ, wallAt: M.maxX, facing: -1 }, // east
-    { along: 'x', from: M.minX + T, to: M.maxX, wallAt: M.minZ, facing: 1 }, // south
-    { along: 'z', from: M.minZ, to: M.maxZ, wallAt: M.minX + T, facing: 1 }, // west
+    { along: 'x' as const, from: M.minX + T, to: M.maxX, wallAt: M.maxZ, facing: -1 as const }, // north
+    { along: 'z' as const, from: M.minZ, to: M.maxZ, wallAt: M.maxX, facing: -1 as const }, // east
+    { along: 'x' as const, from: M.minX + T, to: M.maxX, wallAt: M.minZ, facing: 1 as const }, // south
+    { along: 'z' as const, from: M.minZ, to: M.maxZ, wallAt: M.minX + T, facing: 1 as const }, // west
   ];
   for (const w of martInnerWalls) {
     props.wallStripe({ ...w, y0: 3.3, y1: 3.6, color: look.megaMart.wainscot });
@@ -863,7 +910,7 @@ export function buildMall(scene, colliders) {
       background: '#e63946', color: '#ffffff',
     });
   });
-  const aisles = [
+  const aisles: [number, string][] = [
     [21.9, 'OUTDOOR'],
     [25.75, 'SNACKS'],
     [29.25, 'ALL HOLIDAYS'],
@@ -882,7 +929,7 @@ export function buildMall(scene, colliders) {
       group.add(rod);
       box(x + dx - 0.045, M.height - 0.04, -7.645, x + dx + 0.045, M.height, -7.555, martHousing, { collide: false, name: 'mart_aisle_flange' });
     }
-    for (const facing of [1, -1]) {
+    for (const facing of [1, -1] as const) {
       sign(`AISLE 0${i + 1}`, {
         x, y: 3.4, z: -7.6 + facing * 0.025, width: 2.2, height: .62, facing,
         style: 'martBrand', subtext: department,
@@ -956,7 +1003,7 @@ export function buildMall(scene, colliders) {
     parkingSky: new THREE.Color(DUSK.parkingSky),
   };
   const white = new THREE.Color(0xffffff);
-  function setDusk(t) {
+  function setDusk(t: number): void {
     const k = Math.min(1, Math.max(0, t));
     skyLight.color.copy(day.sky).lerp(night.sky, k);
     skyLight.intensity = atmosphere.hemisphere.intensity + (DUSK.hemisphere.intensity - atmosphere.hemisphere.intensity) * k;
@@ -972,8 +1019,8 @@ export function buildMall(scene, colliders) {
     parking.sky.material.color.copy(white).lerp(night.parkingSky, k);
   }
 
-  const lamps = []; // (the horror layer lets some of these die: game/features/horror.js)
-  const lamp = ({ color, intensity, distance }, x, y, z) => {
+  const lamps: THREE.PointLight[] = []; // (the horror layer lets some of these die: game/features/horror.js)
+  const lamp = ({ color, intensity, distance }: MallLampSpec, x: number, y: number, z: number): THREE.PointLight => {
     const light = new THREE.PointLight(color, intensity, distance, 2);
     light.position.set(x, y, z);
     group.add(light);
@@ -999,7 +1046,7 @@ export function buildMall(scene, colliders) {
 
   // Boss Rush live 3D stage lighting: tints the unbatched Atrium skylight, volumetric sun shafts, Atrium point lights,
   // and mall dusk with zero new real lights and zero shader rebuilds. Pass null to restore normal mall lighting.
-  function setAtriumStageLight(spec) {
+  function setAtriumStageLight(spec: AtriumStageLightSpec | null): void {
     if (!spec) {
       if (!atriumStageActive) return;
       atriumStageActive = false;
@@ -1047,7 +1094,7 @@ export function buildMall(scene, colliders) {
     { name: 'spawn_megaMart_eastWall', zone: 'megaMart', position: new THREE.Vector3(33.2, 0, -2) },
     ...parking.spawns,
     // Service Corridor: in front of its two wall vents and the vent in its dead end
-    ...[['ventNorth', 4], ['ventSouth', 9]].map(([name, at]) => {
+    ...([['ventNorth', 4], ['ventSouth', 9]] as const).map(([name, at]) => {
       const p = service.pointAt(1, at, 'left', 0.8);
       return { name: `spawn_serviceCorridor_${name}`, zone: 'serviceCorridor', position: new THREE.Vector3(p.x, 0, p.z) };
     }),
@@ -1070,6 +1117,7 @@ export function buildMall(scene, colliders) {
     // The Service Corridor's west wall near its dead end (between the lockers and the crates).
     (() => {
       const p = service.pointAt(1, 14.2, 'left', 0.02);
+      if (!p.normal) throw new Error('Service corridor wall buy point is missing a wall normal');
       return { name: 'wallbuy_serviceCorridor', zone: 'serviceCorridor', weapon: 'confettiCannon', position: new THREE.Vector3(p.x, 1.5, p.z), normal: new THREE.Vector3(p.normal.x, 0, p.normal.z) };
     })(),
     // Mid/late guns in the Atrium, Cinema and department-store branches.
@@ -1091,7 +1139,7 @@ export function buildMall(scene, colliders) {
   // The main menu's flyover (ui/titleCamera.ts): slow camera glides through every major area and floor of the mall.
   // Each: name, from -> to (the camera), lookFrom -> lookTo (where it looks). Keep every path clear of walls, shutters,
   // ceilings, pillars and props (>= 0.3 m, checked by tests/titleCamera.test.js).
-  const titleShots = [
+  const titleShots: TitleShot[] = [
     { name: 'Main Hallway', from: [16, 2.4, 4.2], to: [6, 2.0, 3.0], lookFrom: [0, 2.0, 1.5], lookTo: [-12, 2.6, 2.0] },
     { name: 'Grand Atrium', from: [14.5, 3.8, 12.8], to: [24.5, 4.4, 11.4], lookFrom: [21.0, 2.2, 18.6], lookTo: [19.0, 5.2, 22.0] },
     { name: 'Atrium Upper Ring', from: [15.5, 8.2, 8.2], to: [26.0, 8.3, 8.6], lookFrom: [21.5, 3.0, 18.6], lookTo: [19.5, 6.2, 27.5] },
@@ -1111,7 +1159,7 @@ export function buildMall(scene, colliders) {
 
   // The benchmark route (fx/benchmark.js, debug Shift+B): long views through every area at eye height, the worst cases
   // for drawing. Same shape as titleShots, plus a name for the report. Keep them clear of walls and shutters.
-  const benchmarkShots = [
+  const benchmarkShots: TitleShot[] = [
     parkingLot.benchmark,
     { name: 'hallway', from: [18, 1.7, 2], to: [8, 1.7, 2], lookFrom: [-18, 2, 2], lookTo: [-18, 2.5, 2] },
     // (z -8.5: clear end to end. At z -4 the dolly ran through the Play Time Toys and Byte Me stores, inside their walls.)
@@ -1130,22 +1178,24 @@ export function buildMall(scene, colliders) {
   ];
 
   // Everything (besides doors) the player interacts with, by kind: game/features/ builds each one.
-  function wardrobeSpot(kind, id, { at: [x, z], zone, facing }, title) {
+  function wardrobeSpot(kind: string, id: string, { at: [x, z], zone, facing }: WardrobeItemConfig, title: string): MallFeature {
     const floorY = zone === 'upstairs' || zone === 'cinema' ? upperY : 0;
     const { heightAboveFloor, standOff } = wardrobeAnchor;
     const normal = new THREE.Vector3(facing === 'x+' ? 1 : facing === 'x-' ? -1 : 0, 0, typeof facing === 'number' ? facing : 0);
     const position = new THREE.Vector3(x, floorY + heightAboveFloor, z).addScaledVector(normal, standOff);
-    const spot = { kind, name: `${kind}_${id}`, zone, item: id, position, normal };
+    const spot: MallFeature & { item: string; showpiece?: ShowpieceHandle } = { kind, name: `${kind}_${id}`, zone, item: id, position, normal };
     // A showpiece (maps/mall/wardrobeShowpieces/) replaces the plain rack; its handle rides on the feature for the rack builder.
-    if (kind === 'wardrobeRack' && wardrobeShowpieces[id]) spot.showpiece = wardrobeShowpieces[id](kit, spot, floorY);
-    else buildWardrobeDisplay(kit, spot, facing, floorY, title);
+    const showpiece = wardrobeShowpieces[id];
+    if (kind === 'wardrobeRack' && showpiece) spot.showpiece = showpiece(kit, spot, floorY);
+    else buildWardrobeDisplay(kit, { ...spot, item: id as WardrobeDisplayId }, facing, floorY, title);
     return spot;
   }
   const van = parkingLot.vehicles.find(({ id }) => id === 'abandoned');
+  if (!van) throw new Error('Missing abandoned escape van in parkingLot.vehicles');
   const escapeVanPosition = new THREE.Vector3(
     van.x + van.width / 2 + closingTime.van.clearance, closingTime.van.promptHeight, van.z,
   );
-  const features = [
+  const features: MallFeature[] = [
     ...Object.entries(wardrobeItems).map(([id, item]) => wardrobeSpot('wardrobeRack', id, item, item.shortName)),
     { kind: 'workshop', name: 'buildABlaster', zone: 'upstairs',
       position: levelTwo.workshop.purchasePosition,
@@ -1197,7 +1247,7 @@ export function buildMall(scene, colliders) {
 
   // The hallway's new look (the visual overhaul's reference room): neon, painted light, two-tone walls, clutter.
   // Clutter keeps clear of every doorway, spawn point, buy spot and the escalator's foot.
-  const around = (p, r) => ({ minX: p.x - r, maxX: p.x + r, minZ: p.z - r, maxZ: p.z + r });
+  const around = (p: { x: number; z: number }, r: number): MapRect => ({ minX: p.x - r, maxX: p.x + r, minZ: p.z - r, maxZ: p.z + r });
   const hallwayClear = [
     ...spawnPoints.map((s) => around(s.position, 1.2)),
     ...features.map((f) => around(f.position, 2.0)),
@@ -1266,6 +1316,11 @@ export function buildMall(scene, colliders) {
 
   // ARENA SURVIVAL (maps/mall/arenas.js, config/arenas.ts): each arena's own fixtures, spawns and start, hidden in a normal run.
   const arenas = buildArenas({ group, colliders, zones, areaUnlocks, spawnPoints, features });
+  const requireLevelTwoSection = (id: string): MapRect & { id: string } => {
+    const section = LAYOUT.level2.sections.find((s) => s.id === id);
+    if (!section) throw new Error(`Missing level2 section: ${id}`);
+    return section;
+  };
 
   return {
     id: 'mall',
@@ -1296,11 +1351,11 @@ export function buildMall(scene, colliders) {
         minZ: LAYOUT.level2.rect.maxZ + T, maxZ: LAYOUT.level2.rect.maxZ + concourse.shopfronts.interiorDepth + T + 0.1 },
       { id: 'level2Pretzel', minX: 4.0, maxX: AT.rect.minX - atriumDetails.shopInterior.depth - 0.1, minY: upperY, maxY: upperY + LAYOUT.level2.height + 0.3,
         minZ: LAYOUT.level2.rect.maxZ + T, maxZ: LAYOUT.level2.rect.maxZ + 2.5 },
-      { id: 'shoePer', ...LAYOUT.level2.sections.find(s => s.id === 'shoePer'), minZ: LAYOUT.level2.rect.maxZ + T,
+      { ...requireLevelTwoSection('shoePer'), minZ: LAYOUT.level2.rect.maxZ + T,
         minY: upperY, maxY: upperY + LAYOUT.level2.height + 0.3 },
-      { id: 'workshop', ...LAYOUT.level2.sections.find(s => s.id === 'workshop'), minZ: LAYOUT.level2.rect.maxZ + T,
+      { ...requireLevelTwoSection('workshop'), minZ: LAYOUT.level2.rect.maxZ + T,
         minY: upperY, maxY: upperY + LAYOUT.level2.height + T },
-      { id: 'workshopHall', ...LAYOUT.level2.sections.find(s => s.id === 'workshopHall'),
+      { ...requireLevelTwoSection('workshopHall'),
         maxZ: LAYOUT.level2.workshop.hall.maxZ + 1.5, // covers the 1.38 m recessed Returns Chute tunnel behind hall_north
         minY: upperY, maxY: upperY + LAYOUT.level2.workshop.hall.height + T },
       { id: 'foodCourt', minX: F.minX, maxX: F.maxX, minY: 0, maxY: F.height + 0.3, minZ: F.minZ - 6, maxZ: F.maxZ }, // (+ the recessed stores)
@@ -1329,7 +1384,7 @@ export function buildMall(scene, colliders) {
       { a: 'level2', b: 'level2Pretzel', minX: 4.22, maxX: 7.55, minY: upperY, maxY: upperY + 2.5,
         minZ: LAYOUT.level2.rect.maxZ, maxZ: LAYOUT.level2.rect.maxZ + T },
       ...[...LAYOUT.level2.workshop.entrances, LAYOUT.level2.workshop.window].map(e => ({ a: 'level2', b: 'workshop',
-        minX: e.from, maxX: e.to, minY: upperY + (e.sill ?? 0), maxY: upperY + e.top,
+        minX: e.from, maxX: e.to, minY: upperY + ('sill' in e && typeof e.sill === 'number' ? e.sill : 0), maxY: upperY + e.top,
         minZ: LAYOUT.level2.rect.maxZ, maxZ: LAYOUT.level2.rect.maxZ + T })),
       { a: 'workshop', b: 'workshopHall', minX: LAYOUT.level2.workshop.from, maxX: LAYOUT.level2.workshop.to, minY: upperY,
         maxY: upperY + LAYOUT.level2.workshop.hall.mouthTop, minZ: LAYOUT.level2.workshop.hall.minZ - T, maxZ: LAYOUT.level2.workshop.hall.minZ },
@@ -1356,7 +1411,7 @@ export function buildMall(scene, colliders) {
         { id: 'upper', label: 'Level 2',
           rooms: ['level2', 'shoePer', 'workshop', 'workshopHall', 'atrium', 'cinemaLobby', 'cinemaScreen', 'cinemaPassage', 'cinemaStairwell'] },
       ],
-      shapes: { atrium: AT.rect, workshopHall: LAYOUT.level2.sections.find(s => s.id === 'workshopHall') },
+      shapes: { atrium: AT.rect, workshopHall: requireLevelTwoSection('workshopHall') },
       voids: [
         ...[escalator.hole, ...LAYOUT.level2.voids].map((r) => ({ floor: 'upper', ...r })),
         { floor: 'upper', minX: AT.rect.minX + AT.ringDepth, maxX: AT.rect.maxX - AT.ringDepth, minZ: AT.rect.minZ + AT.ringDepth, maxZ: AT.rect.maxZ - AT.ringDepth },
@@ -1397,7 +1452,7 @@ export function buildMall(scene, colliders) {
       workshop: levelTwo.workshop.arrival, // for the debug "workshop" command
     },
     setAtriumStageLight,
-    update(dt) {
+    update(dt: number) {
       for (const door of doors) door.update(dt);
       dressing.update(dt);
       atrium.update(dt);

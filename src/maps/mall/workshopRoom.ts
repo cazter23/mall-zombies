@@ -44,7 +44,7 @@ export interface WorkshopRoomLayout {
     bins: { firstOffsetZ: number; spacing: number; sill: number; top: number; width: number; promptHeight: number };
     hearts: { firstOffsetZ: number; spacing: number; size: number; height: number; promptHeight: number };
     rideHeight: number;
-    lamp: { x: number; height: number; offsetZ: number; [key: string]: unknown };
+    lamp: { x: number; height: number; offsetZ: number; color: number; intensity: number; distance: number };
     hall: MapRect & {
       height: number;
       mouthTop: number;
@@ -58,7 +58,7 @@ export interface WorkshopRoomLayout {
       arm: { railHeight: number; carryHeight: number };
       bulbs: { height: number; spacing: number; idleColor: number };
       lamps: { x: number; z: number }[];
-      lampLight: { height: number; [key: string]: unknown };
+      lampLight: { height: number; color: number; intensity: number; distance: number };
     };
   };
 }
@@ -70,12 +70,21 @@ export interface BuildWorkshopRoomOptions {
   layout: WorkshopRoomLayout;
 }
 
+export interface WorkshopLampSpec {
+  x: number;
+  y: number;
+  z: number;
+  color: number;
+  intensity: number;
+  distance: number;
+}
+
 export interface WorkshopRoomResult {
   purchasePosition: THREE.Vector3;
   arrival: { position: THREE.Vector3; yaw: number };
   stations: Record<string, unknown>;
-  light: Record<string, unknown>;
-  lamps: Record<string, unknown>[];
+  light: WorkshopLampSpec;
+  lamps: WorkshopLampSpec[];
 }
 
 function checkerboard({ light, dark, grout, tileSize }: WorkshopFloorSpec, width: number, depth: number): THREE.CanvasTexture {

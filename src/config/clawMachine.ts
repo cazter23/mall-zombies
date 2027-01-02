@@ -66,7 +66,7 @@ export interface ClawSiteConfig {
   id: string;
   zone: string;
   back: { x: number; z: number };
-  faces: string;
+  faces: '+z' | '-z' | '+x' | '-x';
   floorY: number;
 }
 

@@ -14,6 +14,7 @@ import { cellFor, covers, indexAfter } from './colliderGrid.ts';
 
 /** A world collider box, optionally tagged as vaultable or as a balcony rail. */
 export interface VaultCollider extends THREE.Box3 {
+  name?: string;
   vaultable?: boolean;
   ledge?: boolean;
   ignoreShots?: boolean;

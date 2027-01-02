@@ -9,17 +9,16 @@ import { concourse } from '../../config/concourse.ts';
 import { zombieTypes } from '../../config/zombies.ts';
 import { buildCart } from '../../zombies/cartModel.ts';
 import type { createMapKit } from '../../world/mapKit.ts';
-import type { ParkingDetailFacing } from './parkingDetailKit.ts';
 
 type ParkingVehicle = (typeof P.vehicles)[number];
 
 interface ParkingLooks {
-  pool(x: number, y: number, z: number, w: number, h: number, facing: ParkingDetailFacing, color: number, opacity: number): unknown;
+  pool(x: number, y: number, z: number, w: number, h: number, facing: 1 | -1 | 'x+' | 'x-' | 'floor', color: number, opacity: number): unknown;
   neon(zone: string): {
     sign(options: Record<string, unknown>): unknown;
     shape(kind: string, options: Record<string, unknown>): unknown;
   };
-  poster(kind: string, content: Record<string, unknown>, x: number, y: number, z: number, w: number, h: number, facing: ParkingDetailFacing): unknown;
+  poster(kind: string, content: Record<string, unknown>, x: number, y: number, z: number, w: number, h: number, facing: 1 | -1 | 'x+' | 'x-' | 'floor'): unknown;
 }
 
 export interface BuildParkingDetailsOptions {

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildMall } from '../src/maps/mall/mall.js';
+import { buildMall } from '../src/maps/mall/mall.ts';
 import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { economy } from '../src/config/economy.ts';
@@ -12,7 +12,7 @@ import { feel } from '../src/config/feel.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
 import { PlayerController } from '../src/player/controller.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
-import { LAYOUT } from '../src/maps/mall/mall.js';
+import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { featuresOf } from '../src/game/features/index.ts';
 import { buildTestRange } from '../src/maps/testRange/testRange.ts';
 

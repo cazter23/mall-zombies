@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (it also stubs the browser globals the mall reads)
-import { buildMall } from '../src/maps/mall/mall.js';
+import { buildMall } from '../src/maps/mall/mall.ts';
 import { batchStatic, shadeAt, freezeStatic, movedWhileFrozen } from '../src/world/staticBatch.ts';
 import { weapons } from '../src/config/weapons.ts';
 

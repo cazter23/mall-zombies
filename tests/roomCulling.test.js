@@ -8,7 +8,7 @@ import './helpers/headlessGame.js'; // (stubs <canvas>)
 import { createRoomCulling, visibleAreas, areaAt } from '../src/fx/roomCulling.ts';
 import { batchStatic } from '../src/world/staticBatch.ts';
 
-const { buildMall } = await import('../src/maps/mall/mall.js');
+const { buildMall } = await import('../src/maps/mall/mall.ts');
 
 function camera(at, lookAt) {
   const c = new THREE.PerspectiveCamera(75, 16 / 9, 0.05, 200);

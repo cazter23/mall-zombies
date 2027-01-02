@@ -8,7 +8,7 @@ import { createSound } from '../src/audio/sound.ts';
 import { atmosphere } from '../src/config/environment.ts';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { buildMallAtmosphere } from '../src/maps/mall/atmosphere.ts';
-import { LAYOUT } from '../src/maps/mall/mall.js';
+import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { rampHeightAt, markCollidersChanged } from '../src/world/collision.ts';
 
 const bounds = (a, b) => new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b));

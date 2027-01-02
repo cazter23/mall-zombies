@@ -46,8 +46,8 @@ export const parkingLot = {
     poles: [[82.5, -45], [82.5, -20], [82.5, 8], [82.5, 36]],
     pylon: { x: 65.8, z: -25.2, height: 8.5 },
   },
-  benchmark: { name: 'parking lot', from: [38, 1.7, 2.5], to: [59, 1.7, 2.5],
-    lookFrom: [49, 2, -12], lookTo: [49, 2, -12] },
+  benchmark: { name: 'parking lot', from: [38, 1.7, 2.5] as [number, number, number], to: [59, 1.7, 2.5] as [number, number, number],
+    lookFrom: [49, 2, -12] as [number, number, number], lookTo: [49, 2, -12] as [number, number, number] },
   ambience: [
     { id: 'parking_wind', kind: 'wind', zone: 'parkingLot', position: [51, 3, -9], range: 35 },
     { id: 'parking_electrics', kind: 'fluorescentBuzz', zone: 'parkingLot', position: [38.8, 4, -19.8], range: 12 },

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
-import { LAYOUT } from '../src/maps/mall/mall.js';
+import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual, workshopStuffings, workshopHearts, stuffingLook, todayCount, buildOf } from '../src/config/workshop.ts';
 import { economy, zombieHealthForRound } from '../src/config/economy.ts';

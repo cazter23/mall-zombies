@@ -9,7 +9,7 @@ import { printedMaterial, type createMapKit, type MapRect, type MapSignOptions }
 import type { PromenadeShopLayout } from './promenadeShop.ts';
 
 interface PromenadeLookKit {
-  pool(x: number, y: number, z: number, w: number, d: number, facing: string, color: string, opacity: number): unknown;
+  pool(x: number, y: number, z: number, w: number, d: number, facing: 1 | -1 | 'x+' | 'x-' | 'floor', color: string | number, opacity: number): unknown;
 }
 
 export interface PromenadeDetailsLayout extends PromenadeShopLayout {

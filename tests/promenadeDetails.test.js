@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './helpers/headlessGame.js';
-import { LAYOUT } from '../src/maps/mall/mall.js';
+import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { createLookKit } from '../src/maps/mall/lookKit.ts';
 import { buildPromenadeDetails } from '../src/maps/mall/promenadeDetails.ts';

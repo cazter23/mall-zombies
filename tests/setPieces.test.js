@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import './helpers/headlessGame.js'; // (stubs <canvas>)
 import { atmosphere } from '../src/config/environment.ts';
 
-const { buildMall } = await import('../src/maps/mall/mall.js');
+const { buildMall } = await import('../src/maps/mall/mall.ts');
 const { SET_PIECES } = await import('../src/maps/mall/setPieces.ts');
 
 function build() {

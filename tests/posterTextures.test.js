@@ -13,7 +13,7 @@ test('every poster kind builds; unknown kinds throw', () => {
 });
 
 test('the hallway hangs its satire posters on the walls, 3 cm proud, and the copy lives in config', async () => {
-  const { buildMall, LAYOUT } = await import('../src/maps/mall/mall.js');
+  const { buildMall, LAYOUT } = await import('../src/maps/mall/mall.ts');
   const map = buildMall(new THREE.Scene(), []);
   const posters = [];
   const H = LAYOUT.hallway;

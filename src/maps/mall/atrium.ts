@@ -26,6 +26,7 @@ import { atriumShopOpenings } from './atriumStorefronts.ts';
 import { atriumDetails } from '../../config/atrium.ts';
 import { wayfinding } from '../../config/concourse.ts';
 import { retailUnease } from '../../config/retailUnease.ts';
+import type { NavigationLink } from '../../zombies/navigation.ts';
 
 const WALL = 0xf6e7d2; // warm cream
 const STRIPE = 0xff8a5c; // sunset coral (as on the Promenade)
@@ -42,7 +43,7 @@ interface AtriumOpening {
 interface AtriumProps {
   escalator(options: Record<string, unknown>): {
     hole: MapRect;
-    link: unknown;
+    link: NavigationLink;
     ramp: unknown;
   };
   railing(x0: number, z0: number, x1: number, z1: number, floorY: number): unknown;

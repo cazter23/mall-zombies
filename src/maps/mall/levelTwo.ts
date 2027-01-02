@@ -39,7 +39,7 @@ export interface LevelTwoExpansionConnection {
   from: number;
   to: number;
   top: number;
-  door?: boolean;
+  door?: string | boolean;
   label: string;
 }
 

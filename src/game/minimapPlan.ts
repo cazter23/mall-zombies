@@ -13,7 +13,7 @@ import { minimap as config } from '../config/minimap.ts';
 import type { MinimapIndexGroupConfig } from '../config/minimap.ts';
 import { weapons } from '../config/weapons.ts';
 import type { WeaponDefinition } from '../weapons/gunStats.ts';
-import { zoneForRoom } from '../maps/areaBarriers.js';
+import { zoneForRoom } from '../maps/areaBarriers.ts';
 import { collectSaleSpots } from './flashSales.ts';
 import type { FlashSaleEquipment, FlashSaleFeatures, FlashSaleGun, FlashSaleHealth, FlashSalePendingState, FlashSaleSelection, FlashSaleState, FlashSaleWarranty, FlashSaleWardrobe } from './flashSales.ts';
 

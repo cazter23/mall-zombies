@@ -8,7 +8,7 @@ import { createZoneGrading, gradeZoneAt, NEUTRAL_GRADE } from '../src/fx/zoneGra
 import { look } from '../src/config/look.ts';
 
 test('the real mall gives every area its grade (small areas before the big ones they sit in)', async () => {
-  const { buildMall } = await import('../src/maps/mall/mall.js');
+  const { buildMall } = await import('../src/maps/mall/mall.ts');
   const map = buildMall(new THREE.Scene(), []);
   const at = (x, y, z) => gradeZoneAt(map.gradeZones, { x, y, z });
   assert.equal(at(0, 1.6, 12), 'startRoom');

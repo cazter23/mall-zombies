@@ -129,8 +129,8 @@ export interface BuildArenasOptions {
   colliders: VaultCollider[];
   zones: Record<string, { open?: boolean }>;
   areaUnlocks?: { sealed?: boolean } | null;
-  spawnPoints: ArenaSpawnPoint[];
-  features: ArenaFeatureEntry[];
+  spawnPoints: { name: string; zone: string; position: THREE.Vector3; arena?: string }[];
+  features: { kind: string; name?: string; zone: string; arena?: string; [key: string]: unknown }[];
   build?: (kit: ArenaMapKit, arena: ArenaConfigEntry) => ArenaFixtureBase[];
   extraStages?: readonly ArenaConfigEntry[];
 }

@@ -13,7 +13,7 @@ const ctx = new Proxy({}, {
   set: (target, key, value) => { target[key] = value; return true; },
 });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
-const { buildMall } = await import('../src/maps/mall/mall.js');
+const { buildMall } = await import('../src/maps/mall/mall.ts');
 
 const shots = [
   { from: [0, 2, 0], to: [10, 2, 0], lookFrom: [0, 2, -5], lookTo: [10, 2, -5] },

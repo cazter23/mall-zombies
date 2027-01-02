@@ -60,7 +60,7 @@ test('cancel ends the run with what it has; the mall has a named route through e
   assert.equal(report.cancelled, true);
   assert.equal(report.frames, 10);
 
-  const { buildMall } = await import('../src/maps/mall/mall.js');
+  const { buildMall } = await import('../src/maps/mall/mall.ts');
   const colliders = [];
   const map = buildMall(new THREE.Scene(), colliders);
   const names = map.benchmarkShots.map((s) => s.name);

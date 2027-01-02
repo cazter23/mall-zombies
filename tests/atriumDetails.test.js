@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { buildAtriumDetails } from '../src/maps/mall/atriumDetails.ts';
-import { LAYOUT } from '../src/maps/mall/mall.js';
+import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { atriumDetails } from '../src/config/atrium.ts';
 import { atmosphere } from '../src/config/environment.ts';
 import { batchStatic } from '../src/world/staticBatch.ts';

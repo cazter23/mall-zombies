@@ -48,7 +48,7 @@ const urlAssetPlugin = {
 };
 
 // `src/fonts/fonts.css` is linked directly in <head> so its relative `./files/*.woff2`
-// URLs stream straight from disk; stub its import when bundling `src/boot.js`.
+// URLs stream straight from disk; stub its import when bundling `src/boot.ts`.
 const externalFontsCssPlugin = {
   name: 'external-fonts-css',
   setup(build) {
@@ -90,7 +90,7 @@ const commonBuild = {
 
 const t0 = Date.now();
 const [bootCtx, mainCtx, workerCtx] = await Promise.all([
-  esbuild.context({ ...commonBuild, plugins: [externalFontsCssPlugin, urlAssetPlugin], entryPoints: { boot: join(root, 'src', 'boot.js') } }),
+  esbuild.context({ ...commonBuild, plugins: [externalFontsCssPlugin, urlAssetPlugin], entryPoints: { boot: join(root, 'src', 'boot.ts') } }),
   esbuild.context({ ...commonBuild, entryPoints: { main: join(root, 'src', 'main.ts') } }),
   esbuild.context({ ...commonBuild, entryPoints: { musicWorker: join(root, 'src', 'audio', 'musicWorker.ts') } }),
 ]);
@@ -126,7 +126,7 @@ function renderIndex() {
       `    <link rel="stylesheet" href="/src/fonts/fonts.css" />\n    <link id="dev-boot-css" rel="stylesheet" href="/__dev/boot.css" />\n    <link id="dev-main-css" rel="stylesheet" href="/__dev/main.css" />\n  </head>`,
     )
     .replace(
-      /<script[^>]*src="\/src\/boot\.js"[^>]*><\/script>/i,
+      /<script[^>]*src="\/src\/boot\.ts"[^>]*><\/script>/i,
       `<script type="module" src="/__dev/boot.js"></script>`,
     )
     .replace(

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
-import { LAYOUT } from '../src/maps/mall/mall.js';
+import { LAYOUT } from '../src/maps/mall/mall.ts';
 
 const E = LAYOUT.escalator;
 const UPPER_Y = LAYOUT.hallway.height + 0.3; // level 2's floor: the top of the hallway ceiling slab

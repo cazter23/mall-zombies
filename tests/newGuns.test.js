@@ -279,7 +279,7 @@ test('tracer pool preserves all eight pellet tracers and clears safely',()=>{
 test('real mall: new wall buys require their zones, buy/refill into the loadout, and reject the far side',async()=>{
   const ctx=new Proxy({}, {get:(t,k)=>(k in t?t[k]:(t[k]=()=>ctx)),set:(t,k,v)=>(t[k]=v,true)});
   globalThis.document??={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
-  const {buildMall}=await import('../src/maps/mall/mall.js');
+  const {buildMall}=await import('../src/maps/mall/mall.ts');
   for(const [id,doorId] of [['foamDartBlaster','megaMart'],['confettiCannon','serviceCorridor']]){
     const colliders=[],map=buildMall(new THREE.Scene(),colliders),wb=featuresOf(map,'wallBuy').find(w=>w.weapon===id);
     assert.ok(wb,id+' marker reserved');

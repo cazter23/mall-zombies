@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildMall, LAYOUT } from '../src/maps/mall/mall.js';
+import { buildMall, LAYOUT } from '../src/maps/mall/mall.ts';
 import { storeRoom } from '../src/maps/mall/stores.ts';
 import { clawMachine } from '../src/config/clawMachine.ts';
 import { kiosk } from '../src/config/kiosk.ts';

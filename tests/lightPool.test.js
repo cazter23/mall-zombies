@@ -99,7 +99,7 @@ test('the Lamps setting: costed, defaults to all, each preset picks a count; the
   assert.equal(set, 6);
   assert.doesNotThrow(() => def.apply(4, {}), 'headless: no pool');
 
-  const { buildMall } = await import('../src/maps/mall/mall.js');
+  const { buildMall } = await import('../src/maps/mall/mall.ts');
   const map = buildMall(new THREE.Scene(), []);
   assert.ok(collectPointLights(map.group).length > 12, 'enough lamps that the pool matters');
   map.dispose();

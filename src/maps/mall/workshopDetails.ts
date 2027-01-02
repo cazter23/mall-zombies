@@ -20,6 +20,8 @@ import { workshopStuffings, workshopNames } from '../../config/workshop.ts';
 import { seededRandom } from '../../world/textures.ts';
 import type { createMapKit, MapSignOptions } from '../../world/mapKit.ts';
 import type { WorkshopRoomLayout } from './workshopRoom.ts';
+import type { promenade } from '../../config/promenade.ts';
+import type { LookBandOptions } from './lookKit.ts';
 
 interface WorkshopDetailPlacement {
   x: number;
@@ -32,14 +34,14 @@ interface WorkshopDetailPlacement {
 }
 
 interface WorkshopDetailsLooks {
-  bands(options: Record<string, unknown>): unknown;
+  bands(options: LookBandOptions): unknown;
   neon(zone: string): { text(content: string, options: Record<string, unknown>): unknown };
-  poster(kind: string, options: Record<string, unknown>, x: number, y: number, z: number, w: number, h: number, facing: MapSignOptions['facing']): unknown;
+  poster(kind: string, options: Record<string, unknown>, x: number, y: number, z: number, w: number, h: number, facing: 1 | -1 | 'x+' | 'x-' | 'floor'): unknown;
 }
 
 interface WorkshopDetailsSpec {
   seed: number;
-  colors: Record<string, number> & { fabric: number[] };
+  colors: (typeof promenade)['workshop']['details']['colors'];
   skins: { bottom: number; top: number; z0: number; z1: number; rows: number[]; perRow: number };
   heartShelf: { depth: number; height: number; z0: number; z1: number; accessories: number };
   till: { x0: number; x1: number; z0: number; z1: number };

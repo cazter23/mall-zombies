@@ -9,7 +9,7 @@ import { headlessGame } from './helpers/headlessGame.js';
 import { featuresOf } from '../src/game/features/index.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { LAYOUT } from '../src/maps/mall/mall.js';
+import { LAYOUT } from '../src/maps/mall/mall.ts';
 
 const UPPER_Y = LAYOUT.hallway.height + 0.3;
 // stand = where a player really stands (1.2-1.4 m from the wall); yawDeg faces the wall (yaw 0 faces -Z)

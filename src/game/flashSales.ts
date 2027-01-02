@@ -24,7 +24,7 @@ import { kiosk as kioskConfig } from '../config/kiosk.ts';
 import { featuresOf } from './features/index.ts';
 import { ownsAttachment } from './features/attachmentCounter.ts';
 import { attachmentFits } from '../weapons/upgrades.ts';
-import { zoneForRoom } from '../maps/areaBarriers.js';
+import { zoneForRoom } from '../maps/areaBarriers.ts';
 import { pickPaLine, paRandom } from './announcer.ts';
 import type { EventBus, FlashSaleKind, FlashSaleEndReason, PaAnnouncement, PurchaseEvent } from './events.ts';
 import type { Pricing } from './pricing.ts';

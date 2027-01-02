@@ -11,7 +11,7 @@ import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { attachmentsOf } from '../src/weapons/upgrades.ts';
-import { LAYOUT } from '../src/maps/mall/mall.js';
+import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
 
 const spotOf = (g, id) => featuresOf(g.map, 'attachmentCounter').find((f) => f.attachment === id);

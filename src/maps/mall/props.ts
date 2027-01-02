@@ -813,7 +813,7 @@ export function createMallProps(kit: PropsMapKit) {
       id: 'escalator',
       lower: { x: xAt(0), z: zMid, floor: 0 }, upper: { x: xAt(length), z: zMid, floor: 1 },
       halfWidth: (laneMax - laneMin) / 2,
-      profile: [[0, plate], [landing, plate], [slopeEnd, upperY], [length, upperY]], // the surface height along it
+      profile: [[0, plate], [landing, plate], [slopeEnd, upperY], [length, upperY]] as [number, number][], // the surface height along it
     };
 
     // (It runs 0.4 m past the top of the slope: a rider's body reaches ahead of their feet, and must not meet the slab's edge

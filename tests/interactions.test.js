@@ -13,7 +13,7 @@ const ctx = new Proxy({}, {
   set: (target, key, value) => { target[key] = value; return true; },
 });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
-const { buildMall } = await import('../src/maps/mall/mall.js');
+const { buildMall } = await import('../src/maps/mall/mall.ts');
 
 const dt = 1 / feel.simulation.tickRate;
 const FACE = { toward: { posX: -Math.PI / 2, negX: Math.PI / 2, posZ: Math.PI, negZ: 0 } }; // yaw 0 faces -Z
