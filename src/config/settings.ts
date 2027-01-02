@@ -35,7 +35,6 @@ import { atmosphere } from './environment.js';
 import { look } from './look.js';
 import { bossComfort } from './bosses.ts';
 import { idle } from './idle.ts';
-import type { IdleDelayId } from './idle.ts';
 import { closingTime } from './closingTime.ts';
 import { spatialAudio } from './spatialAudio.ts';
 import type { SpatialAudioMode, SpatialAudioQuality } from './spatialAudio.ts';
@@ -45,7 +44,7 @@ import type { SettingDefinition, SettingsContext, SettingValue } from '../game/s
 
 export type { SettingDefinition, SettingsContext };
 
-export const settingsTabs: string[] = ['Graphics', 'Controls', 'Audio', 'Comfort'];
+export const settingsTabs: string[] = ['Graphics', 'Audio', 'Mouse & keyboard', 'Controller', 'Gameplay', 'Interface', 'Comfort'];
 
 export interface MenuFeelConfig {
   confirmSeconds: number;
@@ -78,13 +77,15 @@ const nativeRatio = nativeRenderRatio();
 export const settingDefs: SettingDefinition[] = [
   // ---- Graphics (was Video) ----
   {
-    id: 'renderScale', tab: 'Graphics', label: 'Render resolution', type: 'slider',
-    min: 0.5, max: 2, step: 0.05, default: nativeRatio, cost: 'high',
+    id: 'renderScale', section: 'Display', tab: 'Graphics', label: 'Render resolution', type: 'slider',
+    hint: 'Lower the 3D resolution to improve performance. Menus stay sharp.',
+    min: 0.5, max: 2, step: 0.05, default: nativeRatio, cost: 'high', deferApply: true,
     format: (v: number) => `${percent(v / displayPixelRatio())} native`,
     apply: (v: number, ctx: SettingsContext) => ctx.renderer.setPixelRatio(v),
   },
   {
     id: 'fov', tab: 'Graphics', label: 'Field of view', type: 'slider',
+    hint: 'A wider field of view shows more of the mall at the edges of the screen.',
     min: 60, max: 110, step: 1, default: feel.camera.fov,
     format: (v: number) => `${v}°`,
     apply: (v: number) => { feel.camera.fov = v; }, // render() reads this every frame (ADS zoom scales from it)
@@ -92,7 +93,8 @@ export const settingDefs: SettingDefinition[] = [
   {
     // The VHS tape look (fx/postProcessing.js VhsShader): a style choice, so no cost tag and no preset changes it.
     // One cheap full-screen pass; with Visual effects Off it still shows (that frame is drawn like Low).
-    id: 'vhsFilter', tab: 'Graphics', label: 'VHS filter', type: 'select', default: 'off',
+    id: 'vhsFilter', section: 'Screen effects & stats', tab: 'Graphics', label: 'VHS filter', type: 'select', default: 'off',
+    hint: 'Choose how strongly the picture resembles an old videotape.',
     options: [
       { value: 'off', label: 'Off' },
       { value: 'subtle', label: 'Subtle' },
@@ -102,11 +104,12 @@ export const settingDefs: SettingDefinition[] = [
   },
   {
     id: 'showFps', tab: 'Graphics', label: 'FPS counter', type: 'toggle', default: false,
+    hint: 'Show frames per second during play.',
     apply: (v: boolean, ctx: SettingsContext) => ctx.hud.setFpsVisible(v),
   },
 
   {
-    id: 'visualEffects', tab: 'Graphics', advanced: true, label: 'Visual effects', type: 'select', default: 'high', cost: 'high',
+    id: 'visualEffects', section: 'Lighting & effects', tab: 'Graphics', advanced: true, label: 'Visual effects', type: 'select', default: 'high', cost: 'high',
     options: [
       { value: 'high', label: 'High' }, // bloom glow, lens vignette / colour fringing, smooth edges
       { value: 'low', label: 'Low' }, // no bloom or lens, no anti-aliasing
@@ -135,8 +138,13 @@ export const settingDefs: SettingDefinition[] = [
     apply: (v: boolean) => { look.runtime.neonGlow = v; },
   },
   {
+    // Zone lighting: each area's colour grade (dark, sickly back of house; fx/zoneGrading.js). One cheap full-screen pass.
+    id: 'zoneGrading', tab: 'Graphics', advanced: true, label: 'Zone lighting', type: 'toggle', default: true, cost: 'low',
+    apply: (v: boolean) => { look.runtime.zoneGrading = v; },
+  },
+  {
     // Scattered trash, receipts, puddles... (world/scatter.js; read every tick).
-    id: 'clutter', tab: 'Graphics', advanced: true, label: 'Clutter', type: 'select', default: 'full', cost: 'medium',
+    id: 'clutter', section: 'World detail', tab: 'Graphics', advanced: true, label: 'Clutter', type: 'select', default: 'full', cost: 'medium',
     options: [
       { value: 'full', label: 'Full' },
       { value: 'some', label: 'Some' },
@@ -166,39 +174,25 @@ export const settingDefs: SettingDefinition[] = [
     ],
     apply: (v: string) => { look.runtime.propDistance = v; },
   },
-  {
-    // Zone lighting: each area's colour grade (dark, sickly back of house; fx/zoneGrading.js). One cheap full-screen pass.
-    id: 'zoneGrading', tab: 'Graphics', advanced: true, label: 'Zone lighting', type: 'toggle', default: true, cost: 'low',
-    apply: (v: boolean) => { look.runtime.zoneGrading = v; },
-  },
-  {
-    // Zombie sounds placed in 3D (config/spatialAudio.ts quality). Fewer: plain stereo panning whatever Settings > Audio > 3D
-    // sound says, half the voices and no extra rooms (the horde's crowd bed covers the rest). The Potato preset picks it.
-    id: 'soundVoices', tab: 'Graphics', advanced: true, label: 'Zombie sound voices', type: 'select', default: spatialAudio.quality, cost: 'medium',
-    options: [
-      { value: 'full', label: `Full (${spatialAudio.voices.full}, 3D)` },
-      { value: 'fewer', label: `Fewer (${spatialAudio.voices.fewer}, stereo only)` },
-    ],
-    apply: (v: SpatialAudioQuality, ctx: SettingsContext) => { spatialAudio.quality = v; ctx.sound?.setSpatial?.(); },
-  },
 
   // ---- Controls (Mouse, Controller, and input toggles) ----
   {
-    id: 'mouseSensitivity', tab: 'Controls', label: 'Mouse sensitivity', type: 'slider',
+    id: 'mouseSensitivity', section: 'Mouse look', tab: 'Mouse & keyboard', label: 'Mouse sensitivity', type: 'slider',
+    hint: 'Adjust how quickly the camera turns with the mouse.',
     min: 0.2, max: 3, step: 0.05, default: 1, format: times,
     apply: (v: number) => { feel.look.mouseSensitivity = base.mouseSensitivity * v; },
   },
   {
-    id: 'mouseInvertY', tab: 'Controls', label: 'Invert Y axis (mouse)', type: 'toggle', default: feel.look.invertY,
+    id: 'mouseInvertY', tab: 'Mouse & keyboard', label: 'Invert Y axis (mouse)', type: 'toggle', default: feel.look.invertY,
     apply: (v: boolean) => { feel.look.invertY = v; },
   },
   {
-    id: 'adsSensitivityScales', tab: 'Controls', label: 'Slower mouse when zoomed in', type: 'toggle',
+    id: 'adsSensitivityScales', tab: 'Mouse & keyboard', label: 'Slower mouse when zoomed in', type: 'toggle',
     default: feel.ads.sensitivityFollowsZoom,
     apply: (v: boolean) => { feel.ads.sensitivityFollowsZoom = v; },
   },
   {
-    id: 'padLookSpeed', tab: 'Controls', label: 'Controller look speed', type: 'slider',
+    id: 'padLookSpeed', section: 'Look & aim', tab: 'Controller', label: 'Controller look speed', type: 'slider',
     min: 0.5, max: 2, step: 0.05, default: 1, format: times,
     apply: (v: number) => {
       gamepad.yawDegreesPerSecond = base.yawSpeed * v;
@@ -206,43 +200,45 @@ export const settingDefs: SettingDefinition[] = [
     },
   },
   {
-    id: 'padInvertY', tab: 'Controls', label: 'Invert Y axis (controller)', type: 'toggle', default: gamepad.invertY,
+    id: 'padInvertY', tab: 'Controller', label: 'Invert Y axis (controller)', type: 'toggle', default: gamepad.invertY,
     apply: (v: boolean) => { gamepad.invertY = v; },
   },
   {
-    id: 'padDeadzone', tab: 'Controls', label: 'Look stick deadzone', type: 'slider',
+    id: 'padDeadzone', tab: 'Controller', label: 'Look stick deadzone', type: 'slider',
+    hint: 'Increase this if the camera moves while the look stick is centred.',
     min: 0.02, max: 0.4, step: 0.01, default: gamepad.lookDeadzone, format: percent,
     apply: (v: number) => { gamepad.lookDeadzone = v; },
   },
   {
-    id: 'aimAssist', tab: 'Controls', label: 'Aim assist strength', type: 'slider',
+    id: 'aimAssist', tab: 'Controller', label: 'Aim assist strength', type: 'slider',
     min: 0, max: 1.5, step: 0.05, default: aimAssist.strength, format: percent,
     apply: (v: number) => { aimAssist.strength = v; },
   },
   {
-    id: 'padVibration', tab: 'Controls', label: 'Controller vibration', type: 'slider',
+    id: 'padVibration', section: 'Feedback', tab: 'Controller', label: 'Controller vibration', type: 'slider',
     min: 0, max: 1, step: 0.05, default: haptics.strength, format: percent,
     apply: (v: number, ctx: SettingsContext) => { haptics.strength = v; ctx.haptics?.setStrength?.(v); },
   },
   {
-    id: 'toggleSprint', tab: 'Controls', label: 'Toggle sprint', type: 'toggle', default: false,
+    id: 'toggleSprint', section: 'Hold or toggle', tab: 'Gameplay', label: 'Toggle sprint', type: 'toggle', default: false,
     hint: 'Press sprint once to run until you stop moving or fire.',
     apply: (v: boolean) => { feel.sprint.toggle = v; },
   },
   {
-    id: 'toggleCrouch', tab: 'Controls', label: 'Toggle crouch', type: 'toggle', default: false,
+    id: 'toggleCrouch', tab: 'Gameplay', label: 'Toggle crouch', type: 'toggle', default: false,
     hint: 'Press crouch once to crouch; press again or jump to stand.',
     apply: (v: boolean) => { feel.crouch.toggle = v; },
   },
   {
-    id: 'toggleAds', tab: 'Controls', label: 'Toggle aim down sights', type: 'toggle', default: false,
+    id: 'toggleAds', tab: 'Gameplay', label: 'Toggle aim down sights', type: 'toggle', default: false,
     hint: 'Press aim once to zoom; press again or sprint to lower weapon.',
     apply: (v: boolean) => { feel.ads.toggle = v; },
   },
 
   // ---- Audio ----
   {
-    id: 'masterVolume', tab: 'Audio', label: 'Master volume', type: 'slider',
+    id: 'masterVolume', section: 'Volume', tab: 'Audio', label: 'Master volume', type: 'slider',
+    hint: 'Adjust the overall volume of the game.',
     min: 0, max: 1, step: 0.05, default: audio.masterVolume, format: percent,
     apply: (v: number, ctx: SettingsContext) => {
       audio.masterVolume = v;
@@ -261,7 +257,7 @@ export const settingDefs: SettingDefinition[] = [
     apply: (v: number, ctx: SettingsContext) => { audio.musicVolume = v; ctx.sound.setMusicVolume?.(v); },
   },
   {
-    id: 'soundtrack', tab: 'Audio', label: 'Soundtrack', type: 'select', default: audio.soundtrack,
+    id: 'soundtrack', section: 'Music & announcements', tab: 'Audio', label: 'Soundtrack', type: 'select', default: audio.soundtrack,
     options: [
       { value: 'studio', label: 'Studio' },
       { value: 'synth', label: 'Classic synth' },
@@ -286,12 +282,12 @@ export const settingDefs: SettingDefinition[] = [
   {
     // Where zombie sounds come from (config/spatialAudio.ts mode; audio/sound.js panners). Headphones: HRTF, so behind, above
     // and below are clear. Speakers: plain left/right panning, with a darker sound from behind.
-    id: 'spatialMode', tab: 'Audio', label: '3D sound', type: 'select', default: spatialAudio.mode,
+    id: 'spatialMode', section: 'Spatial audio', tab: 'Audio', label: '3D sound', type: 'select', default: spatialAudio.mode,
     options: [
       { value: 'headphones', label: 'Headphones (HRTF)' },
       { value: 'speakers', label: 'Speakers (stereo)' },
     ],
-    hint: 'Headphones: hear zombies behind you, upstairs and to each side. Speakers: plain left and right. Graphics > Zombie sound voices on Fewer always uses Speakers.',
+    hint: 'Headphones: hear zombies behind you, upstairs and to each side. Speakers: plain left and right. Zombie sound voices on Fewer always uses Speakers.',
     apply: (v: SpatialAudioMode, ctx: SettingsContext) => { spatialAudio.mode = v; ctx.sound?.setSpatial?.(); },
   },
   {
@@ -300,31 +296,62 @@ export const settingDefs: SettingDefinition[] = [
     apply: (v: boolean, ctx: SettingsContext) => { audio.reverb.enabled = v; ctx.sound.setReverbEnabled?.(v); },
   },
 
-  // ---- Comfort ----
   {
-    id: 'uiScale', tab: 'Comfort', label: 'UI scale', type: 'slider',
+    // Zombie sounds placed in 3D (config/spatialAudio.ts quality). Fewer: plain stereo panning whatever Settings > Audio > 3D
+    // sound says, half the voices and no extra rooms (the horde's crowd bed covers the rest). The Potato preset picks it.
+    id: 'soundVoices', tab: 'Audio', label: 'Zombie sound voices', type: 'select', default: spatialAudio.quality, cost: 'medium',
+    hint: 'The Potato graphics preset uses fewer voices and stereo sound. Other presets restore full 3D support.',
+    options: [
+      { value: 'full', label: `Full (${spatialAudio.voices.full}, 3D)` },
+      { value: 'fewer', label: `Fewer (${spatialAudio.voices.fewer}, stereo only)` },
+    ],
+    apply: (v: SpatialAudioQuality, ctx: SettingsContext) => { spatialAudio.quality = v; ctx.sound?.setSpatial?.(); },
+  },
+
+  // ---- Interface and comfort ----
+  {
+    id: 'uiScale', section: 'Sizing', tab: 'Interface', label: 'UI scale', type: 'slider',
     min: 0.85, max: 1.35, step: 0.05, default: 1, format: percent,
     hint: 'Size of menus and HUD panels. Independent of 3D render resolution.',
     apply: (v: number, ctx: SettingsContext) => ctx.hud?.setUiScale?.(v),
   },
   {
-    id: 'textSize', tab: 'Comfort', label: 'Text size', type: 'slider',
+    id: 'textSize', tab: 'Interface', label: 'Text size', type: 'slider',
     min: 1, max: 1.5, step: 0.05, default: 1, format: percent,
     hint: 'Enlarges readable text; panels wrap and scroll to fit.',
     apply: (v: number, ctx: SettingsContext) => ctx.hud?.setTextSize?.(v),
   },
   {
-    id: 'challengeTracker', tab: 'Comfort', label: 'Challenge tracker', type: 'toggle', default: false,
+    id: 'challengeTracker', section: 'HUD', tab: 'Interface', label: 'Challenge tracker', type: 'toggle', default: false,
     hint: 'Shows the challenges you pinned (Employee file › Challenges) under the round counter for a few seconds whenever one moves.',
     apply: (v: boolean, ctx: SettingsContext) => ctx.hud?.setChallengeTrackerEnabled?.(v),
   },
   {
-    id: 'incentiveMeter', tab: 'Comfort', label: 'Employee of the hour meter', type: 'toggle', default: true,
+    id: 'incentiveMeter', tab: 'Interface', label: 'Employee of the hour meter', type: 'toggle', default: true,
     hint: 'Shows the drop progress bar under the round counter once incentives unlock.',
     apply: (v: boolean, ctx: SettingsContext) => ctx.hud?.setIncentiveMeterEnabled?.(v),
   },
   {
-    id: 'dimPhoneFlash', tab: 'Comfort', label: 'Dim instead of phone flashes', type: 'toggle', default: false,
+    // Idle saver (core/idleSaver.ts, config/idle.ts): paused and dimmed after this long with no input. 0 = Off.
+    id: 'idleUnfocus', section: 'Power saver', tab: 'Interface', label: 'Unfocus after', type: 'slider',
+    hint: 'Pause and dim the game after this long with no input (title, pause and results screens only). Off disables it.',
+    min: 0, max: 600, step: 15, default: idle.unfocusSeconds,
+    format: (v: number) => {
+      if (v <= 0) return 'Off';
+      if (v < 60) return `${v} s`;
+      const m = Math.floor(v / 60);
+      const s = v % 60;
+      return s === 0 ? `${m} min` : `${m}m ${s}s`;
+    },
+    apply: (v: number) => { idle.unfocusSeconds = v; },
+  },
+  {
+    id: 'idleMute', tab: 'Interface', label: 'Mute when unfocused', type: 'toggle', default: idle.muteWhenUnfocused,
+    hint: 'Suspend the audio while the game is unfocused.',
+    apply: (v: boolean) => { idle.muteWhenUnfocused = v; },
+  },
+  {
+    id: 'dimPhoneFlash', section: 'Flashes & motion', tab: 'Comfort', label: 'Dim instead of phone flashes', type: 'toggle', default: false,
     apply: (v: boolean) => { bossComfort.dimPhoneFlash = v; },
   },
   {
@@ -337,17 +364,17 @@ export const settingDefs: SettingDefinition[] = [
     },
   },
   {
-    id: 'splatter', tab: 'Comfort', label: 'Zombie splatter', type: 'select', default: 'confetti',
+    id: 'speedLines', tab: 'Comfort', label: 'Sprint speed lines', type: 'toggle', default: true,
+    apply: (v: boolean) => { feel.sprintFx.speedLinesOpacity = v ? base.speedLines : 0; },
+  },
+  {
+    id: 'splatter', section: 'Visual effects', tab: 'Comfort', label: 'Zombie splatter', type: 'select', default: 'confetti',
     options: [
       { value: 'confetti', label: 'Confetti' },
       { value: 'red', label: 'Red (blood)' },
       { value: 'off', label: 'Off' },
     ],
     apply: (v: FeelBloodMode) => { feel.effects.blood.mode = v; }, // effects read it on every hit
-  },
-  {
-    id: 'speedLines', tab: 'Comfort', label: 'Sprint speed lines', type: 'toggle', default: true,
-    apply: (v: boolean) => { feel.sprintFx.speedLinesOpacity = v ? base.speedLines : 0; },
   },
   {
     // The horror layer (game/features/horror.js): lamps and neon die as the rounds climb, power cuts to emergency red.
@@ -357,35 +384,17 @@ export const settingDefs: SettingDefinition[] = [
   },
   {
     // Highlights and pings the last few zombies at the end of a round (game/stragglers.js).
-    id: 'stragglerHelper', tab: 'Comfort', label: 'Last-zombie tracker (outline & minimap ping)', type: 'toggle',
+    id: 'stragglerHelper', section: 'Assistance', tab: 'Gameplay', label: 'Last-zombie tracker (outline & minimap ping)', type: 'toggle',
     default: true,
     apply: (v: boolean) => { feel.stragglers.enabled = v; },
   },
   {
     // DEBUG MODE (config/debug.ts, game/debugMode.js): the debug keys and window, and the test range. Read when the game opens, so
     // switching it takes effect next time; a run that uses a debug command is not filed in any record.
-    id: 'debugMode', tab: 'Comfort', label: 'Debug mode',
+    id: 'debugMode', tab: 'Gameplay', advanced: true, label: 'Debug mode',
     hint: 'Cheat keys (the ` key lists them) and the test range (T). Takes effect the next time you open the game. A run that uses a cheat is not recorded.',
     type: 'toggle', default: false,
     apply: () => {},
-  },
-  // ---- Background idle power saver (tab: null, runs automatically with defaults; kept in store for compatibility) ----
-  {
-    id: 'idleSaver', tab: null, label: 'Save power when idle', type: 'toggle', default: idle.enabled,
-    apply: (v: boolean) => { idle.enabled = v; },
-  },
-  {
-    id: 'idleDelay', tab: null, label: 'Idle delay', type: 'select', default: idle.delay,
-    options: [
-      { value: 'short', label: 'Short (15 s, then 1 min)' },
-      { value: 'normal', label: 'Normal (30 s, then 2 min)' },
-      { value: 'long', label: 'Long (1 min, then 5 min)' },
-    ],
-    apply: (v: IdleDelayId) => { idle.delay = v; },
-  },
-  {
-    id: 'idleMute', tab: null, label: 'Mute when asleep', type: 'toggle', default: idle.muteWhenAsleep,
-    apply: (v: boolean) => { idle.muteWhenAsleep = v; },
   },
 ];
 

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js'; // (first: it stubs the browser globals the gun models' canvases need)
+import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals the gun models' canvases need)
 import { mergeByMaterial } from '../src/world/wallBuy.js';
 import { buildWeaponDisplay } from '../src/weapons/models/index.js';
 import { weapons } from '../src/config/weapons.ts';
@@ -39,4 +39,30 @@ test('every wall gun merges to far fewer meshes and keeps its size', () => {
     if (before > 10) assert.ok(after < before / 2, `${def.id}: ${before} -> ${after}`);
     assert.ok(bounds(merged).getSize(new THREE.Vector3()).distanceTo(size) < 1e-4, `${def.id} keeps its size`);
   }
+});
+
+test('wall tickets refresh on sale, expiry and ownership changes, but not on unchanged frames', () => {
+  const scene = new THREE.Scene();
+  const { g } = headlessGame({ scene });
+  const panel = scene.getObjectByName('equipmentPanel');
+  const texture = panel.material.map;
+  const initial = texture.version;
+  panel.onBeforeRender();
+  assert.equal(texture.version, initial);
+  g.pricing.setDiscount('weapon', 0.5);
+  panel.onBeforeRender();
+  panel.onBeforeRender();
+  assert.equal(texture.version, initial + 1);
+  g.pricing.setDiscount('weapon', 0);
+  panel.onBeforeRender();
+  assert.equal(texture.version, initial + 2);
+  g.gun.give(weapons.priceGun);
+  panel.onBeforeRender();
+  assert.equal(texture.version, initial + 3);
+  g.pricing.setDiscount('weapon', 0.5);
+  panel.onBeforeRender();
+  assert.equal(texture.version, initial + 3, 'weapon sale leaves the refill tag alone');
+  g.pricing.setDiscount('ammo', 0.5);
+  panel.onBeforeRender();
+  assert.equal(texture.version, initial + 4);
 });

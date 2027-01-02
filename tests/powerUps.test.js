@@ -1038,7 +1038,7 @@ test('hud.connectEvents drives meter & NEW INCENTIVE discovery toast, and settin
   const hud = createHud({ onIncentiveReady: () => { readies += 1; } });
   hud.connectEvents(events);
   const meterSetting = settingDefs.find((d) => d.id === 'incentiveMeter');
-  assert.equal(meterSetting.tab, 'Comfort');
+  assert.equal(meterSetting.tab, 'Interface');
   assert.equal(meterSetting.default, true);
 
   events.emit('powerUpMeter', { round: 2, unlocked: true, available: true, capped: false, nearFull: true, progress: 0.85 });

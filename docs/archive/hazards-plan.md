@@ -164,4 +164,4 @@ In `tests/hazards.test.js` using `tests/helpers/headlessGame.js` (building the m
 - All hazard numbers live in `src/config/hazards.js`; base prices live in `src/config/economy.js` and are read through `g.pricing.priceOf('hazard', id)`.
 - Never create `THREE.PointLight` at runtime; never move or add colliders at runtime; never set `userData.dynamic = true` directly on a `Mesh` inside `map.group` (only on a parent `THREE.Group`).
 - Build the map (`headlessGame()`) before seeding `Math.random` in tests.
-- Keep `docs/folder-structure.md`, `docs/tests.md`, `docs/map.md`, and `docs/history.md` in sync so `tests/docs.test.js` passes.
+- Keep `docs/folder-structure.md`, `docs/tests.md` and `docs/map.md` in sync so `tests/docs.test.js` passes.

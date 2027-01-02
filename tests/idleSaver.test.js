@@ -1,5 +1,5 @@
-// The idle saver (core/idleGovernor.js decides, core/idleSaver.js acts, core/loop.js obeys, config/idle.ts is the numbers):
-// while the game is not running it draws slowly, then stops and mutes, and any input wakes it. Never during a live run.
+// The idle saver (core/idleGovernor.ts decides, core/idleSaver.ts acts, core/loop.ts obeys, config/idle.ts is the numbers):
+// while the game is not running it pauses and mutes when nobody is there, and any input wakes it. Never during a live run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
@@ -12,57 +12,76 @@ import { settingDefs } from '../src/config/settings.ts';
 const cfg = () => structuredClone(idle);
 
 // --- the decisions ---------------------------------------------------------------------------------------------------
-test('awake, then dim, then asleep as the quiet goes on; any input starts the count again', () => {
+test('focused, then unfocused with reason idle as the quiet goes on; any input focuses again', () => {
   const config = cfg();
-  const { dim, sleep } = config.delays[config.delay];
   const changes = [];
-  const governor = createIdleGovernor({ config, onChange: (stage, was) => changes.push([was, stage]) });
+  const governor = createIdleGovernor({ config, onChange: (stage, was, reason) => changes.push([was, stage, reason]) });
   governor.touch(0);
-  assert.equal(governor.update(dim - 1), 'awake');
-  assert.equal(governor.update(dim), 'dim');
-  assert.equal(governor.update(sleep - 1), 'dim');
-  assert.equal(governor.update(sleep), 'asleep');
-  governor.touch(sleep + 1);
-  assert.equal(governor.update(sleep + 1), 'awake');
-  assert.deepEqual(changes, [['awake', 'dim'], ['dim', 'asleep'], ['asleep', 'awake']]);
+  assert.equal(governor.update(config.unfocusSeconds - 1), 'focused');
+  assert.equal(governor.update(config.unfocusSeconds), 'unfocused');
+  assert.equal(governor.reason, 'idle');
+  governor.touch(config.unfocusSeconds + 1);
+  assert.equal(governor.update(config.unfocusSeconds + 1), 'focused');
+  assert.equal(governor.reason, null);
+  assert.deepEqual(changes, [['focused', 'unfocused', 'idle'], ['unfocused', 'focused', null]]);
 });
 
-test('a live run (not eligible) is never dimmed, and the count starts when the game stops running', () => {
+test('a live run (not eligible) stays focused, and the count starts when the game stops running', () => {
   const config = cfg();
-  const { sleep } = config.delays[config.delay];
   let eligible = false;
   const governor = createIdleGovernor({ config, eligible: () => eligible });
   governor.touch(0);
-  assert.equal(governor.update(sleep * 10), 'awake', 'ten sleep-delays of playing: awake');
+  assert.equal(governor.update(config.unfocusSeconds * 10), 'focused', 'ten unfocus-delays of playing: focused');
   eligible = true;
-  assert.equal(governor.update(sleep * 10 + 1), 'awake', 'paused just now: the clock starts here, not at the last key');
-  assert.equal(governor.update(sleep * 10 + sleep), 'asleep');
+  assert.equal(governor.update(config.unfocusSeconds * 10 + 1), 'focused', 'paused just now: the clock starts here, not at the last key');
+  assert.equal(governor.update(config.unfocusSeconds * 10 + 1 + config.unfocusSeconds), 'unfocused');
 });
 
-test('switched off in settings: always awake; the delay setting is read live', () => {
+test('switched off with unfocusSeconds = 0: always focused; the timer is read live', () => {
   const config = cfg();
   const governor = createIdleGovernor({ config });
   governor.touch(0);
-  config.enabled = false;
-  assert.equal(governor.update(10_000), 'awake');
-  config.enabled = true;
-  config.delay = 'short';
+  config.unfocusSeconds = 0;
+  assert.equal(governor.update(10_000), 'focused');
+  assert.equal(governor.reason, null);
+  config.unfocusSeconds = 30;
   governor.touch(20_000);
-  assert.equal(governor.update(20_000 + config.delays.short.dim), 'dim');
-  config.delay = 'long';
-  assert.equal(governor.update(20_000 + config.delays.short.dim), 'awake', 'the longer delay applies at once');
+  assert.equal(governor.update(20_000 + 30), 'unfocused');
+  config.unfocusSeconds = 60;
+  assert.equal(governor.update(20_000 + 30), 'focused', 'the longer timer applies at once');
 });
 
-test('an unfocused window is nobody being there: hovering over it is not activity, gaining focus is', () => {
+test('an unfocused window is nobody being there: hovering is ignored, the blur grace applies, gaining focus wakes', () => {
   const config = cfg();
-  const { sleep } = config.delays[config.delay];
   const governor = createIdleGovernor({ config });
   governor.touch(0);
   governor.setFocused(false, 10);
-  governor.touch(sleep); // a mouse moving over the window while you type elsewhere
-  assert.equal(governor.update(10 + sleep), 'asleep');
-  governor.setFocused(true, 10 + sleep + 1);
-  assert.equal(governor.update(10 + sleep + 1), 'awake');
+  governor.touch(10 + config.blurGraceSeconds); // a mouse moving over the window while you type elsewhere
+  assert.equal(governor.update(10 + config.blurGraceSeconds - 1), 'focused');
+  assert.equal(governor.update(10 + config.blurGraceSeconds), 'unfocused');
+  assert.equal(governor.reason, 'blur');
+  assert.equal(governor.windowFocused, false);
+  governor.setFocused(true, 100);
+  assert.equal(governor.update(100), 'focused');
+});
+
+test('a hidden tab unfocuses at once and showing it focused wakes at once; hidden is still off when disabled', () => {
+  const config = cfg();
+  const governor = createIdleGovernor({ config });
+  governor.touch(0);
+  governor.setHidden(true, 1);
+  assert.equal(governor.stage, 'unfocused');
+  assert.equal(governor.reason, 'blur');
+  governor.touch(2);
+  assert.equal(governor.update(100), 'unfocused', 'still hidden');
+  governor.setHidden(false, 101);
+  assert.equal(governor.stage, 'focused');
+  assert.equal(governor.reason, null);
+
+  config.unfocusSeconds = 0;
+  governor.setHidden(true, 102);
+  assert.equal(governor.stage, 'focused');
+  assert.equal(governor.reason, null);
 });
 
 // --- the loop ---------------------------------------------------------------------------------------------------------
@@ -121,7 +140,6 @@ test('the loop: setMaxFps draws about that many frames a second, pause requests 
 // --- the browser half -------------------------------------------------------------------------------------------------
 function saverFixture(overrides = {}) {
   const config = cfg();
-  const { dim, sleep } = config.delays[config.delay];
   const win = new EventTarget();
   const doc = Object.assign(new EventTarget(), { visibilityState: 'visible', hasFocus: () => true });
   const calls = [];
@@ -135,6 +153,7 @@ function saverFixture(overrides = {}) {
   let timerFn = null, cleared = false;
   let pads = [];
   const eligibleRef = { value: true };
+  const stages = [];
   const saver = createIdleSaver({
     loop, sound, config, win, doc,
     eligible: () => eligibleRef.value,
@@ -142,10 +161,11 @@ function saverFixture(overrides = {}) {
     getPads: () => pads,
     setTimer: (fn) => { timerFn = fn; return 1; },
     clearTimer: () => { cleared = true; },
+    onStageChange: (stage, reason) => stages.push([stage, reason]),
     ...overrides,
   });
   return {
-    saver, config, win, doc, calls, dim, sleep, eligibleRef,
+    saver, config, win, doc, calls, stages, eligibleRef,
     at(seconds) { clock = seconds; saver.tick(); },
     setPads(next) { pads = next; },
     get cleared() { return cleared; },
@@ -153,107 +173,156 @@ function saverFixture(overrides = {}) {
   };
 }
 
-test('dim slows the loop, asleep pauses it and the sound, and a key wakes both at once', () => {
+test('unfocused pauses the loop and the sound, and a key wakes both at once', () => {
   const f = saverFixture();
-  f.at(f.dim);
-  assert.equal(f.saver.stage, 'dim');
-  assert.deepEqual(f.calls, [['maxFps', f.config.dimFps]]);
-  f.at(f.sleep);
-  assert.equal(f.saver.stage, 'asleep');
-  assert.deepEqual(f.calls.slice(1), [['maxFps', null], ['pause'], ['sleeping', true]]);
+  f.at(f.config.unfocusSeconds - 1);
+  assert.equal(f.saver.stage, 'focused');
+  assert.deepEqual(f.calls, []);
+  f.at(f.config.unfocusSeconds);
+  assert.equal(f.saver.stage, 'unfocused');
+  assert.equal(f.saver.reason, 'idle');
+  assert.deepEqual(f.calls, [['pause'], ['sleeping', true]]);
+  assert.deepEqual(f.stages, [['unfocused', 'idle']]);
   f.calls.length = 0;
   f.win.dispatchEvent(new Event('keydown'));
-  assert.equal(f.saver.stage, 'awake');
-  assert.deepEqual(f.calls, [['maxFps', null], ['resume'], ['sleeping', false]]);
+  assert.equal(f.saver.stage, 'focused');
+  assert.deepEqual(f.calls, [['resume'], ['sleeping', false]]);
+  assert.deepEqual(f.stages.at(-1), ['focused', null]);
 });
 
 test('mouse movement, clicks and the wheel wake it; without the mute setting the sound is left alone', () => {
   for (const type of ['pointermove', 'pointerdown', 'wheel']) {
     const f = saverFixture();
-    f.config.muteWhenAsleep = false;
-    f.at(f.sleep);
-    assert.equal(f.saver.stage, 'asleep');
+    f.config.muteWhenUnfocused = false;
+    f.at(f.config.unfocusSeconds);
+    assert.equal(f.saver.stage, 'unfocused');
     assert.ok(!f.calls.some(([name]) => name === 'sleeping'), 'not muted');
     f.win.dispatchEvent(new Event(type));
-    assert.equal(f.saver.stage, 'awake', type);
+    assert.equal(f.saver.stage, 'focused', type);
+    assert.ok(!f.calls.some(([name]) => name === 'sleeping'), 'never touches sound on wake either');
   }
 });
 
-test('a live run is never throttled', () => {
+test('blurring an already idle-unfocused window switches to blur without waking, and un-hiding while blurred stays unfocused', () => {
   const f = saverFixture();
-  f.eligibleRef.value = false;
-  f.at(f.sleep * 5);
-  assert.equal(f.saver.stage, 'awake');
+  f.at(f.config.unfocusSeconds);
+  assert.equal(f.saver.stage, 'unfocused');
+  assert.equal(f.saver.reason, 'idle');
+  f.calls.length = 0;
+  f.stages.length = 0;
+
+  f.doc.hasFocus = () => false;
+  f.win.dispatchEvent(new Event('blur'));
+  assert.equal(f.saver.stage, 'unfocused', 'blurring does not wake an already-unfocused game');
+  assert.equal(f.saver.reason, 'blur');
+  assert.deepEqual(f.calls, [], 'loop and audio stay paused');
+  assert.deepEqual(f.stages, [['unfocused', 'blur']]);
+
+  // Hide and un-hide while still blurred: must remain unfocused.
+  f.doc.visibilityState = 'hidden';
+  f.doc.dispatchEvent(new Event('visibilitychange'));
+  f.doc.visibilityState = 'visible';
+  f.doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(f.saver.stage, 'unfocused', 'un-hiding a background window does not wake it');
+  assert.equal(f.saver.reason, 'blur');
   assert.deepEqual(f.calls, []);
 });
 
-test('an unfocused or hidden window sleeps even if the mouse moves over it, and focus wakes it', () => {
+test('starting late (high initial clock) starts focused with a fresh countdown', () => {
+  let clock = 500;
+  const f = saverFixture({ now: () => clock });
+  assert.equal(f.saver.stage, 'focused');
+  clock = 500 + f.config.unfocusSeconds - 1;
+  f.saver.tick();
+  assert.equal(f.saver.stage, 'focused');
+  clock = 500 + f.config.unfocusSeconds;
+  f.saver.tick();
+  assert.equal(f.saver.stage, 'unfocused');
+});
+
+test('a live run is never unfocused', () => {
+  const f = saverFixture();
+  f.eligibleRef.value = false;
+  f.at(f.config.unfocusSeconds * 5);
+  assert.equal(f.saver.stage, 'focused');
+  assert.deepEqual(f.calls, []);
+});
+
+test('an unfocused window dims after the blur grace even if the mouse moves over it; focus wakes it', () => {
   const f = saverFixture();
   f.doc.hasFocus = () => false;
   f.win.dispatchEvent(new Event('blur'));
-  f.at(f.dim - 1 + 0); // (the blur is the last activity, at time 0)
-  assert.equal(f.saver.stage, 'awake');
-  f.at(f.sleep);
-  assert.equal(f.saver.stage, 'asleep');
+  f.at(f.config.blurGraceSeconds - 1); // (the blur is the last activity, at time 0)
+  assert.equal(f.saver.stage, 'focused');
+  f.at(f.config.blurGraceSeconds);
+  assert.equal(f.saver.stage, 'unfocused');
+  assert.equal(f.saver.reason, 'blur');
   f.win.dispatchEvent(new Event('pointermove'));
-  assert.equal(f.saver.stage, 'asleep', 'hovering is not playing');
+  assert.equal(f.saver.stage, 'unfocused', 'hovering is not playing');
   f.doc.hasFocus = () => true;
   f.win.dispatchEvent(new Event('focus'));
-  assert.equal(f.saver.stage, 'awake');
+  assert.equal(f.saver.stage, 'focused');
 
   const hidden = saverFixture();
   hidden.doc.visibilityState = 'hidden';
   hidden.doc.dispatchEvent(new Event('visibilitychange'));
-  hidden.at(hidden.sleep);
-  assert.equal(hidden.saver.stage, 'asleep');
+  assert.equal(hidden.saver.stage, 'unfocused', 'hiding unfocuses at once');
+  assert.equal(hidden.saver.reason, 'blur');
   hidden.doc.visibilityState = 'visible';
   hidden.doc.dispatchEvent(new Event('visibilitychange'));
-  assert.equal(hidden.saver.stage, 'awake');
+  assert.equal(hidden.saver.stage, 'focused');
 });
 
 test('controller input counts as activity (it makes no browser events); stick drift does not', () => {
   const f = saverFixture();
   const pad = (buttons, axes) => ({ connected: true, buttons: buttons.map((pressed) => ({ pressed })), axes });
-  f.at(f.dim);
-  assert.equal(f.saver.stage, 'dim');
+  f.at(f.config.unfocusSeconds);
+  assert.equal(f.saver.stage, 'unfocused');
   f.setPads([pad([false, false], [0.1, -0.2])]);
-  f.at(f.dim + 1);
-  assert.equal(f.saver.stage, 'dim', 'a resting stick is not input');
+  f.at(f.config.unfocusSeconds + 1);
+  assert.equal(f.saver.stage, 'unfocused', 'a resting stick is not input');
   f.setPads([pad([false, true], [0, 0])]);
-  f.at(f.dim + 2);
-  assert.equal(f.saver.stage, 'awake', 'a button wakes it');
+  f.at(f.config.unfocusSeconds + 2);
+  assert.equal(f.saver.stage, 'focused', 'a button wakes it');
   f.setPads([pad([false], [0.9, 0])]);
-  f.at(f.dim + f.dim + 3);
-  assert.equal(f.saver.stage, 'awake', 'and a pushed stick keeps it awake');
+  f.at(f.config.unfocusSeconds + 2 + f.config.unfocusSeconds + 3);
+  assert.equal(f.saver.stage, 'focused', 'and a pushed stick keeps it awake');
 });
 
-test('dispose stops the timer and the listeners, and wakes a sleeping game', () => {
+test('dispose stops the timer and the listeners, wakes an unfocused game and reports focused', () => {
   const f = saverFixture();
-  f.at(f.sleep);
-  assert.equal(f.saver.stage, 'asleep');
+  f.at(f.config.unfocusSeconds);
+  assert.equal(f.saver.stage, 'unfocused');
   f.calls.length = 0;
   f.saver.dispose();
   assert.ok(f.cleared);
-  assert.deepEqual(f.calls, [['maxFps', null], ['resume'], ['sleeping', false]]);
+  assert.deepEqual(f.calls, [['resume'], ['sleeping', false]]);
+  assert.deepEqual(f.stages.at(-1), ['focused', null]);
   f.calls.length = 0;
   f.win.dispatchEvent(new Event('keydown'));
   assert.deepEqual(f.calls, [], 'no longer listening');
 });
 
 // --- the settings -----------------------------------------------------------------------------------------------------
-test('the settings menu switches the saver, its delay and the mute, and they start at the shipped defaults', () => {
+test('the settings menu offers the timer and mute on Interface under Power saver, and they start at the shipped defaults', () => {
   const saved = { ...idle };
   try {
     const def = (id) => settingDefs.find((d) => d.id === id);
-    assert.equal(def('idleSaver').default, saved.enabled);
-    assert.equal(def('idleDelay').default, saved.delay);
-    assert.equal(def('idleMute').default, saved.muteWhenAsleep);
-    assert.ok(def('idleDelay').options.every((o) => Object.hasOwn(idle.delays, o.value)), 'every delay option is a real row');
-    assert.ok(Object.keys(idle.delays).every((id) => def('idleDelay').options.some((o) => o.value === id)), 'and every row is offered');
-    def('idleSaver').apply(false);
-    def('idleDelay').apply('long');
-    def('idleMute').apply(false);
-    assert.deepEqual([idle.enabled, idle.delay, idle.muteWhenAsleep], [false, 'long', false]);
+    const timer = def('idleUnfocus');
+    const mute = def('idleMute');
+    assert.equal(timer.tab, 'Interface');
+    assert.equal(timer.section, 'Power saver');
+    assert.equal(timer.cost, undefined, 'a power saver is not a Graphics cost');
+    assert.equal(timer.default, saved.unfocusSeconds);
+    assert.equal(timer.format?.(0), 'Off');
+    assert.equal(timer.format?.(45), '45 s');
+    assert.equal(timer.format?.(75), '1m 15s');
+    assert.equal(timer.format?.(120), '2 min');
+    assert.equal(mute.tab, 'Interface');
+    assert.equal(mute.default, saved.muteWhenUnfocused);
+    timer.apply(45);
+    mute.apply(false);
+    assert.deepEqual([idle.unfocusSeconds, idle.muteWhenUnfocused], [45, false]);
   } finally {
     Object.assign(idle, saved);
   }

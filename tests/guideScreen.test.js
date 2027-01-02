@@ -376,3 +376,21 @@ test('the real Guide preview renders every incentive 3D model safely without dis
   preview.dispose();
   assert.equal(sharedDisposed, 0, 'Guide preview never disposes shared incentive GPU assets');
 });
+
+test('Gary’s bookmarks and page corners move the index across sections without revealing unseen entries', () => {
+  const t = fixture();
+  try {
+    const book = t.guide.element;
+    book.querySelector('[data-bookmark="management"]').click();
+    assert.equal(t.sheet().dataset.section, 'management');
+    assert.ok(t.page().includes(cfg.unknownTitle));
+    book.querySelector('.previous').click();
+    assert.equal(t.sheet().dataset.section, 'customers');
+    book.querySelector('.next').click();
+    assert.equal(t.sheet().dataset.section, 'management');
+    assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true');
+    book.querySelector('[data-bookmark="customers"]').click();
+    assert.ok(t.page().includes(guideEntry('shopper').correction[1]));
+    assert.equal(t.writes, 0);
+  } finally { t.screens.show('title'); }
+});

@@ -1,6 +1,7 @@
-// The main menu's flyover (ui/titleCamera.ts) and the mall's camera shots (map.titleShots): shots play in order and loop,
-// the camera glides smoothly from `from` to `to`, the picture fades through black only at the cuts, and no shot in
-// the REAL mall ever puts the camera inside (or brushing) a wall, a shutter or a prop.
+// The main menu's flyover (ui/titleCamera.ts) and the mall's camera shots (map.titleShots): shots play in order and loop
+// (or through a reshuffled cycle when `shuffle: true`), the camera glides smoothly from `from` to `to`, the picture fades
+// through black only at the cuts, and no shot in the REAL mall ever puts the camera inside (or brushing) a wall, a shutter
+// or a prop.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -58,21 +59,72 @@ test('a map without shots is an error (the title would have nothing to show)', (
   assert.throws(() => createTitleCamera([], {}), /titleShots/);
 });
 
-test('the real mall: every title shot keeps the camera in open space, clear of every collider, all the way along', () => {
+test('shuffle plays every shot once per cycle, avoids back-to-back repeats across boundaries, and restart reshuffles', () => {
+  const manyShots = Array.from({ length: 5 }, (_, i) => ({
+    name: `Shot ${i}`,
+    from: [i, 2, 0],
+    to: [i + 1, 2, 0],
+    lookFrom: [i, 2, -5],
+    lookTo: [i + 1, 2, -5],
+  }));
+  let seed = 123456789;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const cam = createTitleCamera(manyShots, { shotSeconds: 4, fadeSeconds: 0.5, shuffle: true, random });
+  const played = [];
+  for (let cycle = 0; cycle < 8; cycle += 1) {
+    const bag = [];
+    for (let i = 0; i < manyShots.length; i += 1) {
+      const idx = cam.shotIndex;
+      if (played.length > 0) {
+        assert.notEqual(idx, played[played.length - 1], `shot ${idx} repeated back-to-back at step ${played.length}`);
+      }
+      bag.push(idx);
+      played.push(idx);
+      cam.update(4);
+    }
+    assert.deepEqual([...bag].sort((a, b) => a - b), [0, 1, 2, 3, 4], `cycle ${cycle} must contain every shot once`);
+  }
+  const beforeRestart = cam.shotIndex;
+  cam.update(1.5);
+  assert.equal(cam.shotTime, 1.5);
+  cam.restart();
+  assert.equal(cam.shotTime, 0, 'restart resets shotTime');
+  assert.notEqual(cam.shotIndex, beforeRestart, 'restart avoids immediately repeating the current shot');
+
+  const single = createTitleCamera([manyShots[0]], { shotSeconds: 4, shuffle: true, random });
+  single.update(4);
+  assert.equal(single.shotIndex, 0);
+  single.restart();
+  assert.equal(single.shotIndex, 0);
+  assert.equal(single.shotTime, 0);
+});
+
+test('the real mall: every title shot is named and keeps the camera clear of every collider all the way along', () => {
   const colliders = [];
   const map = buildMall(new THREE.Scene(), colliders);
-  assert.ok(map.titleShots.length >= 4, 'a few shots');
+  assert.ok(map.titleShots.length >= 12, `expected comprehensive mall flyover, got ${map.titleShots.length} shots`);
   const p = new THREE.Vector3();
   const clearance = 0.3;
-  const cam = createTitleCamera(map.titleShots, feel.titleScreen);
   const camera = new THREE.PerspectiveCamera();
   const step = 0.25;
-  for (let t = 0; t < map.titleShots.length * feel.titleScreen.shotSeconds; t += step) {
-    cam.apply(camera);
-    p.copy(camera.position);
-    const hit = colliders.find((box) => box.distanceToPoint(p) < clearance);
-    assert.equal(hit, undefined, `shot ${cam.shotIndex} at ${cam.shotTime.toFixed(2)}s: camera ${p.toArray().map((v) => v.toFixed(2))} brushes a collider`);
-    cam.update(step);
+  for (let i = 0; i < map.titleShots.length; i += 1) {
+    const shot = map.titleShots[i];
+    assert.ok(typeof shot.name === 'string' && shot.name.trim().length > 0, `shot ${i} must have a non-empty name`);
+    const cam = createTitleCamera([shot], { ...feel.titleScreen, shuffle: false });
+    for (let t = 0; t <= feel.titleScreen.shotSeconds; t += step) {
+      cam.apply(camera);
+      p.copy(camera.position);
+      const hit = colliders.find((box) => box.distanceToPoint(p) < clearance);
+      assert.equal(
+        hit,
+        undefined,
+        `shot ${i} (${shot.name}) at ${t.toFixed(2)}s: camera ${p.toArray().map((v) => v.toFixed(2))} brushes a collider`,
+      );
+      cam.update(step);
+    }
   }
   map.dispose();
 });

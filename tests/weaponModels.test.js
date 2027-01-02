@@ -155,19 +155,25 @@ test('every weapon model uses the refreshed faceted hands and sleeved cuffs with
   }
 });
 
-test('refreshed Price Gun, Staple Gun, Nail Gun, and Foam Dart Blaster expose their distinct tool parts and animate cleanly', () => {
+test('refreshed Price Gun, Staple Gun, Nail Gun, Foam Dart Blaster, and visual-parity models expose their distinct tool parts and animate cleanly', () => {
   const expectedParts = {
     priceGun: ['priceHousing', 'priceRoll', 'emergingPriceLabel', 'heldPriceRoll'],
     stapleGun: ['stapleHousing', 'stapleUpperLever', 'stapleChannel', 'visibleStapleStrip', 'heldStapleStrip'],
     nailGun: ['nailHousing', 'nailPistonCap', 'nailDriverNose', 'nailMagazine', 'airConnector', 'heldNailStrip'],
     foamDartBlaster: ['foamHousing', 'dartDrum', 'foamForegrip', 'foamStock', 'heldDartDrum'],
+    rivetRifle: ['receiver', 'airHose', 'rearSightLeft', 'rearSightRight', 'triggerGuardBottom', 'rivetDecal', 'heldRivetMagazine'],
+    leafBlower: ['blowerHousing', 'blowerTank', 'fuelLine', 'pullStarter', 'blowerIntakeShroud', 'blowerImpeller', 'blowerDecal'],
+    tennisBallLauncher: ['launcherReceiver', 'launcherBarrel', 'launcherPumpSlide', 'launcherHopper', 'recoilBumper', 'launcherDecal', 'launcherHeldBall'],
+    coilNailer: ['receiver', 'pistonDome', 'exhaustDiffuser', 'airTransferLine', 'airCoupler', 'coilDrum', 'drumHubNut', 'coilDecal', 'heldCoilDrum'],
+    barcodeScanner: ['scannerHead', 'frontBezel', 'capacitorCoils', 'ledBezel', 'checkoutCord', 'coiledCordStub', 'scannerDecal', 'heldScannerBattery'],
+    bogo: ['bogoReceiver', 'bogoGrip', 'bogoMuzzleCrown', 'bogoTag', 'bogoTagEyelet', 'bogoTagBorder'],
   };
   for (const [id, names] of Object.entries(expectedParts)) {
     const model = buildWeaponModel(weapons[id]);
     const display = buildWeaponDisplay(weapons[id]);
     for (const name of names) {
       assert.ok(model.root.getObjectByName(name), `${id} model missing ${name}`);
-      if (!name.startsWith('held')) assert.ok(display.getObjectByName(name), `${id} display missing ${name}`);
+      if (!name.startsWith('held') && name !== 'launcherHeldBall') assert.ok(display.getObjectByName(name), `${id} display missing ${name}`);
     }
     for (const sinceFire of [0.02, 0.1, Infinity]) {
       for (const reloadProgress of [0, 0.25, 0.5, 0.75, 1]) {

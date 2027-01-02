@@ -180,10 +180,11 @@ function releaseScenePrograms(views) {
   }
 }
 
-/** @param {{ renderer: unknown; views: unknown[]; target?: () => unknown; signature?: () => string; extras?: (() => unknown) | null; viewExtras?: (((() => unknown) | null)[]) | null; holdOff?: () => boolean; budgetMs?: number; firstBatch?: number; now?: () => number }} options */
+/** @param {{ renderer: unknown; views: unknown[]; target?: () => unknown; signature?: () => string; extras?: (() => unknown) | null; viewExtras?: (((() => unknown) | null)[]) | null; holdOff?: () => boolean; budgetMs?: number; firstBatch?: number; switchTimeoutMs?: number; now?: () => number }} options */
 export function createShaderWarmup({
   renderer, views, target = () => null, signature = () => '', extras = null, viewExtras = null, holdOff = () => false,
-  budgetMs = perf.warmup.budgetMs, firstBatch = perf.warmup.firstBatch, now = () => performance.now(),
+  budgetMs = perf.warmup.budgetMs, firstBatch = perf.warmup.firstBatch, switchTimeoutMs = perf.warmup.switchTimeoutMs,
+  now = () => performance.now(),
 }) {
   const kept = new Set();
   let state = 'waiting';
@@ -193,6 +194,8 @@ export function createShaderWarmup({
   let batch = firstBatch;
   let made = null; // the extras of this warm-up (world scene)
   let madeViews = []; // optional per-view extras (e.g., all unequipped viewmodel guns)
+  let switchGatePending = false; // true while a settings-switch async compile is in flight (holds 3D redraws so the UI stays smooth)
+  let switchGateStarted = 0;
 
   function disposeExtras() {
     made?.dispose();
@@ -218,25 +221,50 @@ export function createShaderWarmup({
     }
   }
 
-  function beginCompile(mine) {
-    attachBuiltExtras();
+  function buildDrawQueue() {
+    queue = views.map((view) => {
+      const objects = [];
+      view.scene.traverse((o) => { if (drawable(o)) objects.push(o); });
+      return { view, objects };
+    });
+    batch = firstBatch;
+    state = 'drawing';
+  }
+
+  function beginCompile(mine, includeExtras = true) {
+    if (includeExtras) attachBuiltExtras();
     // Every light answers the warm-up layer too, so a warm-up draw is lit by the same lights as a real one.
     for (const { scene } of views) scene.traverse((o) => { if (o.isLight) o.layers.enable(WARM_LAYER); });
     state = 'compiling';
     const before = renderer.getRenderTarget();
-    renderer.setRenderTarget(target()); // (which target the world is drawn into is part of each shader)
-    const compiles = views.map(({ scene, camera }) => renderer.compileAsync(scene, camera));
-    renderer.setRenderTarget(before);
-    Promise.all(compiles).catch(() => {}).then(() => {
+    let compiles;
+    try {
+      renderer.setRenderTarget(target()); // (which target the world is drawn into is part of each shader)
+      compiles = views.map(({ scene, camera }) => renderer.compileAsync(scene, camera));
+    } catch {
+      compiles = null;
+    } finally {
+      renderer.setRenderTarget(before);
+    }
+    const done = () => {
       if (mine !== run) return;
-      queue = views.map((view) => {
-        const objects = [];
-        view.scene.traverse((o) => { if (drawable(o)) objects.push(o); });
-        return { view, objects };
-      });
-      batch = firstBatch;
-      state = 'drawing';
-    });
+      switchGatePending = false;
+      if (!includeExtras && (extras || viewExtras)) {
+        made = extras?.() ?? null;
+        if (made && typeof made.step === 'function' && !made.done) {
+          state = 'building';
+          return;
+        }
+        beginCompile(mine, true);
+        return;
+      }
+      buildDrawQueue();
+    };
+    if (!compiles) {
+      done();
+      return;
+    }
+    Promise.all(compiles).catch(() => {}).then(done);
   }
 
   function start(sig) {
@@ -244,15 +272,24 @@ export function createShaderWarmup({
     run += 1;
     builtFor = sig;
     disposeExtras();
-    // On a graphics preset switch, release old material -> program references first so stale programs actually free.
-    if (switching) releaseScenePrograms(views);
+    // On a graphics preset switch, release old material -> program references first so stale programs actually free,
+    // and compile the live views off-thread immediately (gating synchronous redraws until compileAsync resolves)
+    // before building zombie/weapon extras in the background.
+    if (switching) {
+      releaseScenePrograms(views);
+      releasePrograms(renderer, kept);
+      switchGatePending = true;
+      switchGateStarted = now();
+      beginCompile(run, false);
+      return;
+    }
     releasePrograms(renderer, kept); // (the old settings' shaders: the ones still in use stay, the rest go)
     made = extras?.() ?? null;
     if (made && typeof made.step === 'function' && !made.done) {
       state = 'building';
       return;
     }
-    beginCompile(run);
+    beginCompile(run, true);
   }
 
   function finish() {
@@ -265,6 +302,12 @@ export function createShaderWarmup({
     get state() { return state; },
     get left() { return queue.reduce((n, q) => n + q.objects.length, 0); },
     get kept() { return kept.size; },
+    /** True while a settings-switch compileAsync is in flight (callers skip synchronous 3D renders so the UI never freezes). */
+    get gating() {
+      if (!switchGatePending) return false;
+      if (now() - switchGateStarted > switchTimeoutMs) switchGatePending = false;
+      return switchGatePending;
+    },
 
     update() {
       keepPrograms(renderer, kept);
@@ -273,7 +316,7 @@ export function createShaderWarmup({
       if (sig !== builtFor) start(sig);
       if (state === 'building') {
         made.step(budgetMs, now);
-        if (made.done) beginCompile(run);
+        if (made.done) beginCompile(run, true);
         return;
       }
       if (state !== 'drawing') return;
@@ -295,6 +338,7 @@ export function createShaderWarmup({
 
     dispose() {
       run += 1;
+      switchGatePending = false;
       disposeExtras();
       releasePrograms(renderer, kept);
       state = 'waiting';

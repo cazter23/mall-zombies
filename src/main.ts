@@ -11,6 +11,9 @@ import './ui/minimap.css';
 import './ui/radio.css';
 import './ui/receiptArt.css';
 import './ui/menus.css';
+import './ui/settings.css';
+import './ui/employeeFile.css';
+import './ui/locker.css';
 import { createNoticesMenu } from './ui/noticesMenu.ts';
 import * as THREE from 'three';
 import { feel } from './config/feel.ts';
@@ -39,6 +42,7 @@ import { scopeOverlay } from './weapons/scope.js';
 import { createPlayerBody } from './player/body.ts';
 import { connectWardrobeAppearance } from './player/wardrobeAppearance.ts';
 import { createSound } from './audio/sound.js';
+import { audio } from './config/audio.js';
 import { studioTracks, isCombatScore, selectScoreTrack } from './audio/studioTracks.js';
 import type { FinaleStage } from './audio/scoreSelect.ts';
 import { paClips } from './audio/paClips.js';
@@ -149,7 +153,7 @@ window.addEventListener('resize', () => {
 const input = new Input(renderer.domElement);
 const gamepad = createGamepad(input); // feeds controller buttons/sticks into `input`
 const skinSave = createSkinSave();
-const locker = createLocker({ save: skinSave, onBack: () => hud.screens.show('title') });
+const locker = createLocker({ save: skinSave, onEquip: () => sound.play('lockerLatch'), onBack: () => hud.screens.show('title') });
 const guideSave = createGuideSave();
 const guideScreen = createGuideScreen({
   save: guideSave, onBack: () => hud.screens.show('employeeFile'), onTurn: () => sound.play(guideCfg.turnSound), // (sound is made just below)
@@ -311,11 +315,12 @@ const autoGraphics = createAutoGraphics({
   choose: (label: string) => {
     const preset = settingPresets.Graphics.find((p) => p.label === label);
     if (!preset) return;
-    for (const [id, value] of Object.entries(preset.values)) settings.set(id, value);
+    if (settings.setMany) settings.setMany(preset.values);
+    else for (const [id, value] of Object.entries(preset.values)) settings.set(id, value);
     console.log(`Graphics: picked ${label} for this computer (Settings > Graphics to change)`);
   },
 });
-const settingsMenu = createSettingsMenu(settings, { onOpenControls: () => controlsMenu.open(), onTurn: () => menuCue('pageTurn') });
+const settingsMenu = createSettingsMenu(settings, { onOpenControls: device => controlsMenu.open(device), onTurn: () => menuCue('pageTurn') });
 const controlsMenu = createControlsMenu({ debugKeys });
 // The debug window (the ` key): lists the debug keys with live numbers; hidden unless the game's debug state says so.
 // The shooting gallery's readout (debug mode: the test range, maps/testRange/gallery.js).
@@ -487,7 +492,7 @@ document.addEventListener('focusin', tickMenu);
 document.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : null;
   const button = target?.closest('.settings button, .screen button:not([data-action])');
-  if (button?.matches('.settings-card:not(.controls-card) .settings-tab, .guide-entry')) return;
+  if (button?.matches('.settings-card:not(.controls-card) .settings-tab, .guide-entry, .equipment-case [data-skin], .locker-equip')) return;
   if (button?.matches('.settings-tab, [data-group]')) menuCue('pageTurn');
   else if (button) menuCue(button.matches('.play, .locker-back, .guide-back') ? 'menuBack' : 'menuScan');
 }, true);
@@ -593,9 +598,7 @@ function goToTitle({ saved = false } = {}) {
   benchForm?.update(null);
   rangeReadout?.update(null);
   movementReadout?.update(null);
-  const careerSnap = careerStats.snapshot();
-  screens.setArenaBests(careerSnap.arenas); // (Extra Modes shows the best round filed in each arena)
-  screens.setBossRushBest?.(careerSnap.bossRush);
+  screens.setBossRushBest(careerStats.snapshot().bossRush);
   screens.setCareerResult(null);
   screens.setContinue(g.saveGame.peek()); // "Continue · Round N" while a save exists
   // The save slot's notice (an older save discarded, a newer one left alone) goes on the title itself: a HUD announcement
@@ -715,8 +718,12 @@ function handleControllerMenus() {
   }
 }
 
+let padWasPressed = false;
 function update(dt: number) {
   gamepad.poll();
+  const padPressed = Boolean(gamepad.pad?.buttons.some((b) => b.pressed));
+  if (padPressed && !padWasPressed && !sound.ready) sound.unlock();
+  padWasPressed = padPressed;
   setPromptDevice(promptDevice()); // (on a change: every menu's hint line and <body data-input> follow the device used last)
   haptics.update();
   handleControllerMenus();
@@ -814,6 +821,8 @@ function render(alpha: number, frameTime: number) {
     if (titleOn) sound.playTitleMusic();
     else sound.stopTitleMusic();
   }
+  const showAudioUnlock = titleOn && !sound.ready && audio.masterVolume > 0 && audio.musicVolume > 0;
+  audioUnlockPill.classList.toggle('hidden', !showAudioUnlock);
 
   if (benchmark.active) {
     benchmark.frame(frameTime); // (it owns the camera and the draw until its route is done)
@@ -1002,6 +1011,7 @@ function render(alpha: number, frameTime: number) {
   roomCulling.update(cullingOn);
   detailCulling.update(camera); // (Graphics > Small detail: fx/detailCulling.js)
   shaderWarmup?.update(); // (before the draw: it draws into one pixel of the same target)
+  if (shaderWarmup?.gating) return; // (settings switch compiling off-thread: keep the last clean frame instead of stalling)
   postProcessing.render({ showViewmodel: !death.summary && scoped < 1, speedAmount, grade: gradeAt(frameTime) });
 }
 
@@ -1027,6 +1037,7 @@ function renderTitle(frameTime: number) {
   roomCulling.update(cullingOn);
   detailCulling.update(camera); // (Graphics > Small detail: fx/detailCulling.js)
   shaderWarmup?.update();
+  if (shaderWarmup?.gating) return; // (settings switch compiling off-thread: keep the last clean frame so Settings stays responsive)
   postProcessing.render({ showViewmodel: false, speedAmount: 0, grade: gradeAt(frameTime) });
 }
 
@@ -1056,6 +1067,15 @@ if (bootSplash) {
   });
 }
 
+// Autoplay cue: shown on the title screen only while the browser holds Web Audio suspended before the first gesture.
+const audioUnlockPill = document.createElement('button');
+audioUnlockPill.type = 'button';
+audioUnlockPill.className = 'audio-unlock-pill hidden';
+audioUnlockPill.setAttribute('aria-label', 'Enable sound');
+audioUnlockPill.innerHTML = '<strong>SOUND PAUSED</strong><span>Click or press any key</span>';
+audioUnlockPill.addEventListener('click', () => sound.unlock());
+document.body.appendChild(audioUnlockPill);
+
 const loop = startLoop({
   tickRate: feel.simulation.tickRate,
   maxFrameTime: feel.simulation.maxFrameTime,
@@ -1064,13 +1084,23 @@ const loop = startLoop({
   render,
 });
 
-// Idle saver (core/idleSaver.js, config/idle.ts): while nobody is playing (title, pause and results screens) the game draws
-// slowly, then stops, and suspends its audio. Never during a live run, a benchmark, or the first launch's graphics measurement
-// (unless that window is hidden, when the measurement is skipping frames anyway).
+// Idle saver (core/idleSaver.ts, config/idle.ts): while nobody is playing (title, pause and results screens) the game pauses
+// rendering, dims the canvas and suspends its audio. Never during a live run, a benchmark, or the first launch's graphics
+// measurement (unless that window is hidden, when the measurement is skipping frames anyway).
+// The standby overlay is pure CSS (ui/menus.css): no animation frames are drawn while the loop is paused.
+const idleOverlay = document.createElement('div');
+idleOverlay.className = 'idle-standby';
+idleOverlay.setAttribute('aria-hidden', 'true');
+idleOverlay.innerHTML = '<div class="idle-vignette"></div><div class="idle-pill"><strong>STANDBY</strong><span>Any input to resume</span></div>';
+document.body.appendChild(idleOverlay);
 const idleSaver = createIdleSaver({
   loop, sound,
   eligible: () => !game.running && !benchmark.active
     && (autoGraphics.done || !(document.visibilityState === 'visible' && document.hasFocus())),
+  onStageChange: (stage, reason) => {
+    document.body.classList.toggle('idle-unfocused', stage === 'unfocused');
+    document.body.dataset.unfocusReason = reason ?? '';
+  },
 });
 
 if (debugOn && debug.exposeToWindow) {

@@ -17,8 +17,6 @@ export interface BossRushMenuConfig {
   label: string;
   description: string;
   fastestClear: (clock: string) => string;
-  bestRound: (round: number) => string;
-  noBest: string;
 }
 
 export interface BossRushHudConfig {
@@ -314,8 +312,6 @@ export const bossRush = {
     label: 'Boss Rush',
     description: 'Face all five bosses in one sealed Atrium.',
     fastestClear: (clock: string) => `Fastest clear ${clock}`,
-    bestRound: (round: number) => `Best round ${round}`,
-    noBest: 'No shifts filed yet',
   },
   hud: {
     pauseKicker: 'Boss Rush',

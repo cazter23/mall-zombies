@@ -1,27 +1,61 @@
 // =============================================================================
 // BOGO MODEL (first person & the claw machine's chute display): AKIMBO.
-// Buy One Get One: two compact clearance-red label-tagger SMGs, one in each hand. Each gun: a short boxy receiver, a white label roll on top
-// at the back, a stubby shrouded barrel, a stick magazine ahead of the trigger, the usual pistol grip, and a yellow price tag on a string on
-// its outer side that swings as you move. The LEFT gun is the right one mirrored (a group scaled -1 in x: Three.js flips the faces for it).
-//
-// The model is the PAIR (root), so viewmodel.js moves both together (sway, bob, sprint, switching). On top of that, per gun:
-//   onFire(flash, side)  that gun ('left' / 'right': each hand has its own trigger, weapons/playerGun.ts) becomes the muzzle (model.muzzle)
-//                  and the muzzle flash moves onto it; that gun kicks. With no side given the shots alternate.
-//   animate        each gun's own kick and trigger; the reload goes one gun at a time: the left gun tips in toward the middle, its
-//                  magazine drops, a fresh one is slapped in, then the right gun does the same while the left waits, and both flick
-//                  back up (config: weapons.bogo.viewmodel.reload)
-//   createUpgradeVisuals()  attachments, tier trim and stickers on BOTH guns (models/upgradeParts.js once per gun)
-//   skinTargets    the skin pattern and badge print on each gun (models/index.js)
-//   leftHandVisible  the box cutter swing hides the left gun (that hand is busy)
+// Buy One Get One: two compact clearance-red label-tagger SMGs, one in each hand.
+// Each gun: a sculpted beveled receiver with molded vent louvers, a white label
+// roll on top at the back, a stubby shrouded barrel with beveled muzzle crown,
+// a stick magazine ahead of the trigger, contoured pistol grip, and a corner-
+// beveled yellow price tag with eyelet on a knotted string on its outer side.
+// The LEFT gun is the right one mirrored (a group scaled -1 in x: Three.js flips
+// the faces for it), so all surface graphics stay symmetric (no mirrored text).
 // =============================================================================
 
 import * as THREE from 'three';
 import { resolveGunColors } from '../skinPalette.js';
+import { buildDeformedBoxGeometry } from '../../player/body.ts';
 import { buildPistolArms } from './arms.js';
 import { createUpgradeVisuals } from './upgradeParts.js';
 
 const DEG_TO_RAD = Math.PI / 180;
 const smooth = t => t * t * (3 - 2 * t);
+
+// Sculpted bevelled compact SMG receiver shell (flat top for bogoDeck & build seam).
+const bogoReceiverGeo = buildDeformedBoxGeometry(2, 3, 4, (x, y, z) => {
+  let nx = x;
+  let ny = y;
+  if (z < -0.22) {
+    const t = (-0.22 - z) / 0.28;
+    nx *= 1 - 0.1 * t;
+    if (y > 0) ny -= 0.06 * t;
+  }
+  if (Math.abs(x) > 0.36 && Math.abs(y) > 0.36) {
+    nx *= 0.86;
+    ny *= 0.9;
+  }
+  return [nx, ny, z];
+});
+bogoReceiverGeo.userData.shared = true;
+
+// Sculpted bevelled pistol grip shell.
+const bogoGripGeo = buildDeformedBoxGeometry(2, 3, 2, (x, y, z) => {
+  let nx = x;
+  let nz = z;
+  if (Math.abs(x) > 0.35 && Math.abs(z) > 0.35) {
+    nx *= 0.86;
+    nz *= 0.9;
+  }
+  return [nx, y, nz];
+});
+bogoGripGeo.userData.shared = true;
+
+// Classic retail hang-tag card with clipped upper shoulders (+Y corners angled inward along Z).
+const bogoTagCardGeo = buildDeformedBoxGeometry(1, 2, 2, (x, y, z) => {
+  let nz = z;
+  if (y > 0.2 && Math.abs(z) > 0.25) {
+    nz *= 0.62;
+  }
+  return [x, y, nz];
+});
+bogoTagCardGeo.userData.shared = true;
 
 /** One gun, pointing down -Z, the grip below its back end (where buildPistolArms puts the right hand). */
 function buildGun(colors) {
@@ -34,55 +68,68 @@ function buildGun(colors) {
       const dark = key === 'darkColor' || key === 'gripColor';
       const sight = key === 'sightColor';
       materials.set(key, new THREE.MeshStandardMaterial({
-        color: colors[key], roughness: metal ? 0.3 : dark ? 0.75 : key === 'labelColor' ? 0.8 : 0.4,
-        metalness: metal ? 0.6 : 0.08, flatShading: true,
+        color: colors[key],
+        roughness: metal ? 0.3 : dark ? 0.75 : key === 'labelColor' ? 0.8 : 0.4,
+        metalness: metal ? 0.6 : 0.08,
+        flatShading: true,
         ...(sight ? { emissive: colors[key], emissiveIntensity: 0.6 } : {}),
       }));
     }
     return materials.get(key);
   };
-  const box = (name, w, h, d, x, y, z, key, parent = gun) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(key));
+  const box = (name, w, h, d, x, y, z, key, parent = gun, geo = null) => {
+    const mesh = new THREE.Mesh(geo ?? new THREE.BoxGeometry(w, h, d), mat(key));
+    if (geo) mesh.scale.set(w, h, d);
     mesh.name = name;
     mesh.position.set(x, y, z);
     parent.add(mesh);
     return mesh;
   };
-  const cylinder = (name, radius, length, x, y, z, key, axis = 'z', parent = gun, sides = 12) => {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, sides), mat(key));
+  const cylinder = (name, radius, length, x, y, z, key, axis = 'z', parent = gun, sides = 12, radiusFront = radius) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radiusFront, length, sides), mat(key));
     mesh.name = name;
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
-    else mesh.rotation.z = Math.PI / 2;
+    else if (axis === 'x') mesh.rotation.z = Math.PI / 2;
     mesh.position.set(x, y, z);
     parent.add(mesh);
     return mesh;
   };
 
-  // Receiver: a short clearance-red box with a dark deck and a dark frame under it.
-  box('bogoReceiver', 0.05, 0.064, 0.2, 0, 0, -0.06, 'bodyColor');
+  // Sculpted clearance-red receiver, flat dark top deck, stepped frame & molded louver vents
+  box('bogoReceiver', 0.05, 0.064, 0.2, 0, 0, -0.06, 'bodyColor', gun, bogoReceiverGeo);
   box('bogoDeck', 0.044, 0.01, 0.12, 0, 0.037, -0.1, 'darkColor');
   box('bogoFrame', 0.053, 0.014, 0.204, 0, -0.035, -0.06, 'darkColor');
-  for (const z of [-0.11, -0.125, -0.14]) box('bogoVent', 0.0525, 0.016, 0.006, 0, 0.008, z, 'darkColor');
+  box('bogoVentRecess', 0.051, 0.022, 0.048, 0, 0.008, -0.125, 'darkColor');
+  for (const z of [-0.11, -0.125, -0.14]) {
+    const louver = box('bogoVent', 0.0535, 0.015, 0.005, 0, 0.008, z, 'metalColor');
+    louver.rotation.x = 0.25;
+  }
+  cylinder('bogoPinFront', 0.0035, 0.054, 0, -0.016, -0.135, 'metalColor', 'x', gun, 6);
+  cylinder('bogoPinRear', 0.0035, 0.054, 0, -0.016, 0.015, 'metalColor', 'x', gun, 6);
 
-  // The label roll on top at the back (its ammunition, like the Price Gun's), in two cheeks.
+  // Label roll on top at the back (its ammunition), cradled in two cheeks
   for (const x of [-0.02, 0.02]) box('bogoRollCheek', 0.005, 0.03, 0.04, x, 0.05, 0.005, 'darkColor');
   const roll = cylinder('bogoRoll', 0.022, 0.032, 0, 0.062, 0.005, 'labelColor', 'x');
   cylinder('bogoRollBand', 0.0225, 0.008, 0, 0.062, 0.005, 'bodyColor', 'x');
   cylinder('bogoRollHub', 0.009, 0.036, 0, 0.062, 0.005, 'darkColor', 'x', gun, 8);
 
-  // Barrel: a stubby shroud with a collar, a sight bead on top.
+  // Stubby shrouded barrel with beveled muzzle crown, dark bore & glowing bead sight (fresh geometries for prepareShortBarrel)
   cylinder('bogoShroud', 0.018, 0.06, 0, 0.004, -0.185, 'darkColor');
   cylinder('bogoBarrel', 0.011, 0.05, 0, 0.004, -0.235, 'metalColor');
-  cylinder('bogoCollar', 0.016, 0.014, 0, 0.004, -0.258, 'metalColor');
+  cylinder('bogoCollar', 0.016, 0.012, 0, 0.004, -0.254, 'metalColor');
+  cylinder('bogoMuzzleCrown', 0.016, 0.008, 0, 0.004, -0.263, 'darkColor', 'z', gun, 12, 0.0125);
+  cylinder('bogoMuzzleBore', 0.009, 0.002, 0, 0.004, -0.267, 'darkColor', 'z', gun, 10);
   box('bogoBead', 0.01, 0.012, 0.012, 0, 0.05, -0.15, 'sightColor');
 
-  // Grip, trigger and guard: the pistol grip every gun uses, so the same hand fits.
-  const grip = box('bogoGrip', 0.04, 0.115, 0.048, 0, -0.092, 0.022, 'gripColor');
+  // Sculpted pistol grip with rib, trigger & guard
+  const grip = box('bogoGrip', 0.04, 0.115, 0.048, 0, -0.092, 0.022, 'gripColor', gun, bogoGripGeo);
   grip.rotation.x = 0.3;
+  const gripRib = box('bogoGripRib', 0.042, 0.008, 0.038, 0, -0.092, 0.023, 'darkColor');
+  gripRib.rotation.x = 0.3;
   const trigger = box('bogoTrigger', 0.01, 0.026, 0.012, 0, -0.06, -0.012, 'metalColor');
   box('bogoGuard', 0.02, 0.008, 0.06, 0, -0.084, -0.03, 'darkColor');
 
-  // Stick magazine ahead of the trigger (a group: the reload drops it and slides a fresh one up).
+  // Stick magazine ahead of the trigger (a group: the reload drops it and slides a fresh one up)
   const magazine = new THREE.Group();
   magazine.name = 'bogoMagazine';
   magazine.position.set(0, -0.08, -0.095);
@@ -91,15 +138,18 @@ function buildGun(colors) {
   box('bogoMagBand', 0.033, 0.02, 0.043, 0, -0.035, 0, 'accentColor', magazine);
   box('bogoMagFloor', 0.034, 0.01, 0.046, 0, -0.058, 0, 'gripColor', magazine);
 
-  // The yellow price tag on its string, on the gun's outer side (+x: the left gun's is mirrored out to its left). It swings (animate).
+  // Corner-beveled yellow price tag on knotted string with metal eyelet & border trim (symmetric, no mirrored text)
   const tag = new THREE.Group();
   tag.name = 'bogoTag';
   tag.position.set(0.027, -0.012, 0.03);
   gun.add(tag);
   box('bogoTagString', 0.002, 0.03, 0.002, 0.002, -0.015, 0, 'labelColor', tag);
-  box('bogoTagCard', 0.003, 0.036, 0.026, 0.003, -0.044, 0, 'accentColor', tag);
-  box('bogoTagHole', 0.0035, 0.006, 0.006, 0.003, -0.03, 0, 'darkColor', tag);
-  box('bogoTagStripe', 0.0035, 0.006, 0.02, 0.003, -0.05, 0, 'bodyColor', tag);
+  box('bogoTagKnot', 0.0045, 0.0045, 0.0045, 0.0022, -0.026, 0, 'labelColor', tag);
+  box('bogoTagCard', 0.003, 0.036, 0.026, 0.003, -0.044, 0, 'accentColor', tag, bogoTagCardGeo);
+  box('bogoTagBorder', 0.0032, 0.03, 0.021, 0.003, -0.045, 0, 'labelColor', tag, bogoTagCardGeo);
+  cylinder('bogoTagEyelet', 0.0042, 0.0036, 0.003, -0.031, 0, 'metalColor', 'x', tag, 8);
+  box('bogoTagHole', 0.0038, 0.0042, 0.0042, 0.003, -0.031, 0, 'darkColor', tag);
+  box('bogoTagStripe', 0.0036, 0.006, 0.019, 0.003, -0.05, 0, 'bodyColor', tag);
 
   const muzzle = new THREE.Object3D();
   muzzle.position.set(0, 0.004, -0.266);

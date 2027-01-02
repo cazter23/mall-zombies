@@ -194,25 +194,42 @@ export function createGuideScreen({
   element.style.setProperty('--guide-preview', '#' + cfg.preview.background.toString(16).padStart(6, '0'));
   element.innerHTML = `
     <div class="guide-binder">
-      <header class="guide-label"><div class="letterhead">Sunset Galleria · Staff copy</div><h1>${cfg.title}</h1></header>
+      <nav class="bookmarks" aria-label="Notebook sections">
+        ${guideSections.map(section => `<button type="button" data-bookmark="${section.id}">${section.name}</button>`).join('')}
+      </nav>
       <div class="guide-layout">
-        <nav class="guide-index"></nav>
-        <div class="guide-sheet">
-          <div class="guide-rings" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div class="guide-letterhead"></div>
-          <figure class="guide-photo">
-            <div class="guide-preview"></div>
-            <span class="guide-cctv" aria-hidden="true"></span>
-            <figcaption class="guide-caption"></figcaption>
-          </figure>
-          <div class="guide-stamp" aria-hidden="true"></div>
-          <article class="guide-page" aria-live="polite"></article>
+        <div class="notebook-left">
+          <header class="guide-label"><h1>${cfg.title}</h1><span>Gary’s copy &nbsp; · &nbsp; Sunset Galleria, 1986</span></header>
+          <nav class="guide-index" aria-label="Contents"></nav>
+          <div class="gary-note">
+            <svg class="gary-sketch" viewBox="0 0 94 60" aria-hidden="true">
+              <path d="M7 42Q25 39 40 40L73 39M24 39L29 13L65 17L61 40M26 25L65 28M30 15L24 7L17 7M35 19L33 36M45 19L42 37M55 20L53 36M29 43C19 44 22 54 27 53C34 52 34 41 28 44M59 43C50 46 54 55 59 53C67 50 63 42 58 43M66 24L83 25M73 30L90 31M69 35L79 36"/>
+            </svg>
+            <s>Return to Personnel</s><br>If found, leave in my locker. <b>Gary</b></div>
+        </div>
+        <div class="guide-leaf">
+          <div class="guide-sheet">
+            <div class="guide-letterhead"></div>
+            <figure class="guide-photo">
+              <div class="guide-preview"></div>
+              <span class="guide-cctv" aria-hidden="true"></span>
+              <figcaption class="guide-caption"></figcaption>
+              <div class="guide-stamp" aria-hidden="true"></div>
+            </figure>
+            <article class="guide-page" aria-live="polite"></article>
+          </div>
         </div>
       </div>
-      <div class="menu-row"><button class="menu-btn guide-back" type="button">${cfg.back}</button></div>
+      <div class="menu-row">
+        <button class="turn-page previous" type="button" aria-label="Previous page">‹</button>
+        <button class="menu-btn guide-back" type="button">${cfg.back}</button>
+        <button class="turn-page next" type="button" aria-label="Next page">›</button>
+      </div>
       <p class="pad-hint" data-hint="guide">${hintHtml('guide')}</p>
     </div>`;
+  const bookmarks = [...element.querySelectorAll<HTMLButtonElement>('[data-bookmark]')];
   const index = query<HTMLElement>(element, '.guide-index');
+  const leafScroll = query<HTMLElement>(element, '.guide-leaf');
   const sheet = query<HTMLElement>(element, '.guide-sheet');
   const letterhead = query<HTMLElement>(element, '.guide-letterhead');
   const previewHost = query<HTMLDivElement>(element, '.guide-preview');
@@ -231,7 +248,7 @@ export function createGuideScreen({
   let open = false, preview: GuidePreview | null = null;
   let selected = pages[0].id, shown: string | null = null;
   let focus = 0;
-  const buttons = (): HTMLButtonElement[] => [...element.querySelectorAll<HTMLButtonElement>('button')];
+  const buttons = (): HTMLButtonElement[] => [...element.querySelectorAll<HTMLButtonElement>('.guide-entry, .guide-back')];
   const standing = (entry: GuideEntryConfig): { seen: boolean; kills: number; stage: number } => {
     const seen = save.seen(entry.id) || !!entry.alwaysSeen, kills = save.kills(entry.id);
     return { seen, kills, stage: guideStage(entry, { seen, kills }) };
@@ -279,7 +296,7 @@ export function createGuideScreen({
       add(page, 'p', 'guide-small-print', cfg.unknownBody);
       return;
     }
-    // The company's printed page.
+    // Gary keeps the staff bulletin alongside his own observations.
     add(page, 'h2', '', entry.name);
     add(page, 'p', 'guide-title', entry.title);
     const rows: Array<readonly [string, string]> = [
@@ -291,6 +308,11 @@ export function createGuideScreen({
     facts(rows);
     add(page, 'h3', '', cfg.memoHeading);
     add(page, 'p', 'guide-memo', entry.memo);
+    if (entry.correction) {
+      const correction = add(page, 'p', 'gary-correction');
+      add(correction, 's', '', entry.correction[0]);
+      add(correction, 'strong', '', ' ' + entry.correction[1]);
+    }
     // The survivor's pen, over the top of it.
     const hand = add(page, 'div', 'guide-hand');
     if (stage >= 2) {
@@ -374,9 +396,12 @@ export function createGuideScreen({
     const at = shownPages.findIndex((candidate) => candidate.id === id);
     if (at === -1) return;
     shown = selected = id;
+    leafScroll.scrollTop = 0;
     const leaf = shownPages[at];
     const form = cfg.sheets[leaf.section];
     const stage = stageOf(leaf);
+    for (const bookmark of bookmarks) bookmark.setAttribute('aria-pressed', String(bookmark.dataset.bookmark === leaf.section));
+    for (const group of index.querySelectorAll<HTMLElement>('.guide-section')) group.hidden = group.dataset.section !== leaf.section;
     for (const row of element.querySelectorAll<HTMLElement>('.guide-entry')) row.setAttribute('aria-pressed', String(row.dataset.entry === id));
 
     // The sheet: which form it is, how far it has got, and a flick as it turns over.
@@ -387,9 +412,8 @@ export function createGuideScreen({
     void sheet.offsetWidth; // (restarts the turn animation)
     sheet.classList.add('turning');
     letterhead.replaceChildren();
-    add(letterhead, 'span', '', cfg.letterhead);
     add(letterhead, 'b', '', form.heading);
-    add(letterhead, 'span', '', `${form.form} · ${cfg.pageOf(at + 1, shownPages.length)}`);
+    add(letterhead, 'span', '', cfg.pageOf(at + 1, shownPages.length));
     stamp.textContent = leaf.kind === 'entry' ? cfg.stamps[stage]
       : leaf.kind === 'incentive' ? cfg.incentives.stamps[stage ? 1 : 0]
         : leaf.kind === 'item' ? cfg.lost.stamps[stage ? 1 : 0]
@@ -423,7 +447,8 @@ export function createGuideScreen({
       const countText = section.id === 'lostFound' ? cfg.lost.sectionCount(done, counted.length)
         : section.id === 'incentives' ? cfg.incentives.sectionCount(done, counted.length)
           : cfg.sectionCount(done, counted.length);
-      add(group, 'small', 'guide-count', countText);
+      const count = add(group, 'small', 'guide-count', countText);
+      count.style.setProperty('--completed', `${100 * done / Math.max(1, counted.length)}%`);
       for (const leaf of leaves) {
         const stage = stageOf(leaf);
         const row = add(group, 'button', `guide-entry${stage === 0 ? ' unknown' : ''}`);
@@ -438,11 +463,30 @@ export function createGuideScreen({
         add(nameWrap, 'span', '', titleOf(leaf));
         add(row, 'small', '', leaf.kind === 'entry' ? cfg.rowStatus(stage) : stage ? cfg.rowStatus(1) : '');
         row.addEventListener('click', () => showPage(leaf.id));
-        row.addEventListener('focus', () => showPage(leaf.id));
-        row.addEventListener('mouseenter', () => showPage(leaf.id));
+        row.addEventListener('focus', () => {
+          focus = shownPages.indexOf(leaf);
+          showPage(leaf.id);
+        });
+        const number = shownPages.indexOf(leaf) + 1;
+        row.style.setProperty('--page', `"${number}"`);
       }
     }
   }
+  // Bookmarks and folded corners are shortcuts for the same section/page
+  // navigation available on the controller. Keep the D-pad list in book order.
+  for (const bookmark of bookmarks) {
+    bookmark.addEventListener('click', () => {
+      const first = visiblePages().findIndex(leaf => leaf.section === bookmark.dataset.bookmark);
+      if (first >= 0) focusAt(first);
+    });
+  }
+  function turnPage(step: number): void {
+    const leaves = visiblePages();
+    const current = leaves.findIndex(leaf => leaf.id === selected);
+    focusAt((current + step + leaves.length) % leaves.length);
+  }
+  query<HTMLButtonElement>(element, '.previous').addEventListener('click', () => turnPage(-1));
+  query<HTMLButtonElement>(element, '.next').addEventListener('click', () => turnPage(1));
   back.addEventListener('click', () => onBack());
   const at = (): number => {
     const active = buttons().findIndex((button) => button === document.activeElement);
@@ -464,10 +508,10 @@ export function createGuideScreen({
     const list = buttons();
     focus = index;
     list.forEach((row, at) => row.classList.toggle('focused', at === focus));
-    list[focus].focus();
-    list[focus].scrollIntoView?.({ block: 'nearest' });
     const entry = list[focus].dataset.entry;
-    if (entry) showPage(entry); // (a pad has no focus event of its own in tests)
+    if (entry) showPage(entry); // Reveal the target section before moving focus.
+    list[focus].focus({ preventScroll: true });
+    list[focus].scrollIntoView?.({ block: 'nearest' });
   }
   const onKey = (event: KeyboardEvent): void => {
     if (!open) return;
@@ -506,7 +550,7 @@ export function createGuideScreen({
     // Controller (ui/menuFocus.ts padBook): move between entries, LB / RB jump a section, the right stick scrolls the page.
     padNav(input) {
       if (!open) return;
-      padBook(input, { list: buttons, at, focusAt, back: onBack, tab: jumpSection, scrollHost: element });
+      padBook(input, { list: buttons, at, focusAt, back: onBack, tab: jumpSection, scrollHost: leafScroll.scrollHeight > leafScroll.clientHeight ? leafScroll : element });
     },
   };
 }

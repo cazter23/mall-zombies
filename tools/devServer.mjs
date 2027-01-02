@@ -2,7 +2,7 @@
 // FAST DEV SERVER (`npm run dev`): bundles the game in memory with esbuild so
 // the browser loads ~3 files instead of Vite's 660+ unbundled modules + 22 MB
 // of inline sourcemaps. Static assets (.mp3, .woff2, .png) stream straight from
-// disk on demand, CSS hot-swaps without reloading, and JS edits rebuild in ~200 ms.
+// disk on demand, CSS hot-swaps without reloading, and JS or TS edits rebuild in ~200 ms.
 // =============================================================================
 
 import { createServer } from 'node:http';
@@ -251,7 +251,7 @@ async function triggerRebuild() {
 const watcher = watch(join(root, 'src'), { recursive: true }, (_event, filename) => {
   if (!filename) return;
   const ext = extname(filename).toLowerCase();
-  if (ext !== '.js' && ext !== '.css') return;
+  if (ext !== '.js' && ext !== '.ts' && ext !== '.css') return;
   if (ext !== '.css') pendingCssOnly = false;
   clearTimeout(timer);
   timer = setTimeout(triggerRebuild, 60);

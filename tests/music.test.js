@@ -872,3 +872,47 @@ test('Galleria FM recovers from a single failed track load and backs off instead
     window.AudioContext = previous;
   }
 });
+
+test('playTitleMusic retries unlock when suspended and starts title music when AudioContext statechange reaches running', async () => {
+  const prevAudioCtx = window.AudioContext;
+  const prevFetch = globalThis.fetch;
+  let resumeCalls = 0;
+  let stateChangeHandler = null;
+  let removedHandler = false;
+  const fake = fakeAudio();
+  const ctx = new fake.AudioContext();
+  ctx.state = 'suspended';
+  ctx.resume = () => {
+    resumeCalls++;
+    return Promise.resolve();
+  };
+  ctx.addEventListener = (type, fn) => { if (type === 'statechange') stateChangeHandler = fn; };
+  ctx.removeEventListener = (type, fn) => { if (type === 'statechange' && fn === stateChangeHandler) removedHandler = true; };
+  ctx.decodeAudioData = () => Promise.resolve({ duration: 10 });
+  globalThis.fetch = () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+  window.AudioContext = function AudioContext() { return ctx; };
+  const prevSoundtrack = audio.soundtrack;
+  audio.soundtrack = 'studio';
+  try {
+    const sound = createSound({ studioTracks: { titleTheme: 'title.mp3' } });
+    sound.playTitleMusic();
+    assert.equal(resumeCalls, 1, 'initial playTitleMusic attempts unlock');
+    assert.equal(sound.ready, false);
+    // Calling playTitleMusic again while still suspended retries resume.
+    sound.playTitleMusic();
+    assert.equal(resumeCalls, 2, 'retries unlock when context is still suspended');
+    // Browser transitions context to running (e.g., autoplay allowed): statechange starts title music immediately.
+    ctx.state = 'running';
+    stateChangeHandler?.();
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(sound.ready, true);
+    assert.ok(fake.sources.length >= 1, 'title theme started after statechange -> running');
+    sound.dispose();
+    assert.equal(removedHandler, true, 'statechange listener cleaned up on dispose');
+  } finally {
+    audio.soundtrack = prevSoundtrack;
+    window.AudioContext = prevAudioCtx;
+    globalThis.fetch = prevFetch;
+  }
+});

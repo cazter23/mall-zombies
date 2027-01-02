@@ -241,6 +241,7 @@ export interface FeelTitleScreenConfig {
   shotSeconds: number;
   fadeSeconds: number;
   fov: number;
+  shuffle: boolean;
 }
 
 export interface FeelWallBuyDisplayConfig {
@@ -744,12 +745,13 @@ export const feel: FeelConfig = {
     shotSeconds: 11, // each camera glide
     fadeSeconds: 0.45, // brief fade through sunset plum at each cut
     fov: 58, // a calmer, more cinematic lens than the gameplay camera
+    shuffle: true, // play every shot once per reshuffled cycle so each visit feels fresh
   },
 
   world: {
     shutterOpenSeconds: 1.2, // how long a security shutter takes to roll up
-    // Wall buy: chalk outline on the wall + the gun hanging on pegs (world/wallBuy.js)
-    wallBuyDisplay: { width: 1.1, height: 0.55, gunScale: 1.8, standOff: 0.07 },
+    // Wall buy: employee equipment station (world/wallBuy.js)
+    wallBuyDisplay: { width: 1.2, height: 0.675, gunScale: 1.8, standOff: 0.10 },
   },
 
   // First-person weapon model (drawn on top of the world so it never clips into walls)

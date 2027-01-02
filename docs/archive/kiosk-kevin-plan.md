@@ -30,7 +30,7 @@ and the vouchers are checked by tests; Kevin's prices do not climb with the roun
 Phase 1 was built on 9 November 2026 on `claude/kiosk-kevin-1` (the two pockets, the buttons and the Soda Bomb).
 The original proposal below was written on `claude/kiosk-kevin-plan` the same day. Its remaining phases and
 balance suggestions are subject to the built scope above. Numbers are starting points to tune by playing, and prices are
-suggestions: the economy report now exists (`docs/economy-report.md`, 10 November 2026, from `npm run sim:economy`; its last section prices a purchase in
+suggestions: the economy report now exists (10 November 2026, from `npm run sim:economy`; its last section prices a purchase in
 "rounds of income"), so phase 7 checks Kevin's prices against it and adds a kiosk step to the bot in `tools/economyPlans.js`. Checked against main at 753aafd (all ten GRAB-A-GUN phases, Wardrobe v1 and showroom
 phases 1 and 3). Build one phase at a time, in its own worktree, and test before the next.
 
@@ -383,7 +383,7 @@ Everything that moves is in the cart's dynamic rig and baked (world/bakeParts.js
 
 ## Rules to keep
 
-- Update `docs/map.md`, `docs/folder-structure.md`, `docs/tests.md` and `docs/history.md` with each phase. Change `CLAUDE.md` only for rules (and the
+- Update `docs/map.md`, `docs/folder-structure.md` and `docs/tests.md` with each phase. Change `CLAUDE.md` only for rules (and the
   docs index, once building starts).
 - Run `npm test` and `npm run build` before every commit.
 - Prices through `g.pricing` with `kind: 'kiosk'`; numbers in `config/kiosk.js` and `economy.kiosk`.

@@ -27,7 +27,7 @@ test('run correspondence retains instructions and certificates, bounds its archi
   assert.deepEqual(history.snapshot(), { messages: [], certificates: [] });
 });
 
-test('UI and text scales save independently of render resolution, clamp invalid saves, and reset from Comfort', () => {
+test('UI and text scales save independently of render resolution, clamp invalid saves, and reset from Interface', () => {
   const savedStorage = globalThis.localStorage;
   let data = null;
   globalThis.localStorage = { getItem: () => data, setItem: (_, value) => { data = value; } };
@@ -48,7 +48,7 @@ test('UI and text scales save independently of render resolution, clamp invalid 
     assert.equal(again.get('textSize'), 1.5);
     again.set('uiScale', NaN);
     assert.equal(again.get('uiScale'), 1);
-    again.reset('Comfort');
+    again.reset('Interface');
     for (const id of ['uiScale', 'textSize']) {
       assert.equal(again.get(id), settingDefs.find(d => d.id === id).default);
       assert.equal(seen[id === 'uiScale' ? 'ui' : 'text'], 1);

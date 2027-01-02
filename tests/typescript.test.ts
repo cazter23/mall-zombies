@@ -210,8 +210,10 @@ test('Phase 1 TypeScript modules interoperate with strict types at compile and r
   spring.update(0.016);
   assert.ok(spring.value > 0);
 
-  const gov = createIdleGovernor({ config: { enabled: true, delay: 'normal', delays: { normal: { dim: 10, sleep: 30 } } } });
-  assert.equal(gov.update(15), 'dim');
+  const gov = createIdleGovernor({ config: { unfocusSeconds: 30, blurGraceSeconds: 5 } });
+  assert.equal(gov.update(15), 'focused');
+  assert.equal(gov.update(30), 'unfocused');
+  assert.equal(gov.reason, 'idle');
 
   const nav = createMenuNav();
   assert.equal(nav.read({}, 1 / 60).x, 0);
@@ -401,9 +403,9 @@ test('Phase 7 config TypeScript modules interoperate with strict types and stay 
   const prevSpatialMode = spatialAudio.mode;
   spatialAudio.mode = 'speakers';
   spatialAudio.mode = prevSpatialMode;
-  const prevIdleDelay = idle.delay;
-  idle.delay = 'short';
-  idle.delay = prevIdleDelay;
+  const prevIdleUnfocus = idle.unfocusSeconds;
+  idle.unfocusSeconds = 30;
+  idle.unfocusSeconds = prevIdleUnfocus;
   const prevShowMarkers = debug.showMarkers;
   debug.showMarkers = !prevShowMarkers;
   debug.showMarkers = prevShowMarkers;

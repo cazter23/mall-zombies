@@ -360,6 +360,7 @@ export function createPostProcessing({ renderer, scene, camera, viewmodel }) {
   // High / low / off (see the header). Switching only flips flags and sceneTarget's MSAA sample count, so it is safe mid-run.
   function setQuality(next) {
     if (!['high', 'low', 'off'].includes(next)) throw new Error(`postProcessing: unknown quality "${next}"`);
+    if (next === quality) return;
     quality = next;
     bloomPass.enabled = next === 'high';
     lensPass.enabled = next === 'high';

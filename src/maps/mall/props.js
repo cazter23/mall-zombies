@@ -33,6 +33,7 @@ import { COLORS } from './palette.js';
 import { atmosphere, perchCap } from '../../config/environment.js';
 import { concourse } from '../../config/concourse.js';
 import { seededRandom } from '../../world/textures.js';
+import { buildServiceBooth } from './serviceDesk.js';
 import { stallThemes } from './stallThemes.js';
 import { buildAttachmentPart } from '../../weapons/models/upgradeParts.js';
 import { buildClerkFigure } from '../../zombies/zombieModel.js';
@@ -1550,76 +1551,24 @@ export function createMallProps(kit) {
   /**
    * The Customer Service booth (Extended Warranty tiers): a small walled office against a wall with a service
    * window and counter, a zombie clerk, a computer and filing cabinets visible through the glass, a big
-   * CUSTOMER SERVICE sign on top, "NOW SERVING" above the window and a sticker per tier on the counter.
+   * CUSTOMER SERVICE sign on top, "NOW SERVING" above the window and a card per tier on the counter.
    * You buy at the window; nobody goes inside: ONE solid full-height collider wall-to-counter (so it can't be
    * climbed, and moving it along its wall never needs room behind it). Returns { position, normal }: the buy spot.
    */
   function serviceDesk({ along, center, wallAt, facing, width = 3.6, depth = 1.6, secondChanceOffset = 1.25, tierColors = [] }) {
-    const place = wallPlacer(along);
     const d = (offset) => wallAt + facing * offset;
     const u0 = center - width / 2;
     const u1 = center + width / 2;
     const H = 3.0;
     const ledge = 0.3;
-    const signAt = (u, y, offset) => (along === 'x'
-      ? { x: u, y, z: d(offset), facing }
-      : { x: d(offset), y, z: u, facing: facing > 0 ? 'x+' : 'x-' });
-    const shell = mat(COLORS.deskBody);
-    const o = { collide: false };
     // The one collider: the whole footprint, floor to the roof.
     addCollider(...(along === 'x'
       ? [u0, 0, Math.min(d(0), d(depth + ledge)), u1, H, Math.max(d(0), d(depth + ledge))]
       : [Math.min(d(0), d(depth + ledge)), 0, u0, Math.max(d(0), d(depth + ledge)), H, u1]));
-    // Shell: end walls, the front panel under the window, piers either side of it, the strip above, the roof.
-    place(u0, 0, u0 + 0.1, H, d(0), d(depth), shell, { ...o, name: 'service_booth' });
-    place(u1 - 0.1, 0, u1, H, d(0), d(depth), shell, o);
-    place(u0, 0, u1, 1.05, d(depth - 0.1), d(depth), shell, o);
-    place(u0, 1.05, u0 + 0.3, 2.3, d(depth - 0.1), d(depth), shell, o);
-    place(u1 - 0.3, 1.05, u1, 2.3, d(depth - 0.1), d(depth), shell, o);
-    place(u0, 2.3, u1, H, d(depth - 0.1), d(depth), shell, o);
-    place(u0, H, u1, H + 0.08, d(0), d(depth), mat(COLORS.deskKick), o);
-    place(u0 - 0.05, 0, u1 + 0.05, 0.1, d(depth), d(depth + 0.02), mat(COLORS.deskKick), o); // kick plate
-    // Counter top with a ledge to lean on, and glass above a 35cm service slot.
-    place(u0 - 0.05, 1.05, u1 + 0.05, 1.11, d(depth - 0.5), d(depth + ledge), mat(COLORS.deskTop), o);
-    place(u0 + 0.3, 1.4, u1 - 0.3, 2.3, d(depth - 0.06), d(depth - 0.04), mat(COLORS.caseGlass, { transparent: true, opacity: 0.25, roughness: 0.1 }), o);
-    // Counter accessories: classic service call bell and warranty pamphlet holder on the customer ledge.
-    place(center + 0.82, 1.11, center + 0.94, 1.13, d(depth + 0.06), d(depth + 0.18), mat(COLORS.register), o); // bell base
-    place(center + 0.835, 1.13, center + 0.925, 1.185, d(depth + 0.075), d(depth + 0.165), mat(COLORS.deskBell), o); // bell dome
-    place(center + 0.868, 1.185, center + 0.892, 1.202, d(depth + 0.108), d(depth + 0.132), mat(COLORS.metal), o); // bell button
-    place(center - 1.14, 1.11, center - 0.94, 1.19, d(depth + 0.04), d(depth + 0.16), mat(COLORS.register), o); // pamphlet holder
-    place(center - 1.12, 1.19, center - 0.96, 1.27, d(depth + 0.055), d(depth + 0.12), mat(0xf1faee), o); // pamphlets
-    // Inside: a cream back wall, a desk with a computer, filing cabinets, a wall clock, schedule board, the clerk.
-    place(u0 + 0.1, 0, u1 - 0.1, 2.9, d(0), d(0.03), mat(0xd9d2b8), o);
-    place(u0 + 0.1, 0, u1 - 1.3, 0.8, d(0.1), d(0.6), mat(COLORS.woodDark), o); // back desk (ends where the cabinets start)
-    place(center - 1.35, 0.8, center - 0.75, 0.84, d(0.15), d(0.5), mat(COLORS.register), o); // keyboard-ish
-    place(center - 1.25, 0.84, center - 0.85, 1.12, d(0.3), d(0.34), mat(COLORS.register), o); // monitor
-    place(center - 1.22, 0.87, center - 0.88, 1.09, d(0.34), d(0.35),
-      mat(COLORS.registerScreen, { emissive: COLORS.registerScreen, emissiveIntensity: 0.65 }), o);
-    place(center - 0.58, 0.8, center - 0.3, 0.84, d(0.2), d(0.46), mat(COLORS.metal), o); // paper inbox tray
-    place(center - 0.55, 0.84, center - 0.33, 0.87, d(0.23), d(0.43), mat(0xf1faee), o); // stacked forms
-    place(center - 0.2, 0.8, center - 0.11, 0.91, d(0.32), d(0.41), mat(0xd62839), o); // coffee mug
-    place(center - 0.68, 1.58, center + 0.18, 2.22, d(0.03), d(0.055), mat(COLORS.plank), o); // employee schedule corkboard
-    place(center - 0.58, 1.72, center - 0.22, 2.1, d(0.055), d(0.068), mat(0xf1faee), o); // pinned schedule sheet
-    place(center - 0.1, 1.84, center + 0.08, 2.02, d(0.055), d(0.068), mat(COLORS.safetyYellow), o); // sticky note
-    for (const k of [0, 1]) {
-      place(u1 - 0.7 - k * 0.55, 0, u1 - 0.2 - k * 0.55, 1.35, d(0.1), d(0.6), mat(0x8a8f96), o); // filing cabinets
-      for (const y of [0.35, 0.8, 1.2]) place(u1 - 0.65 - k * 0.55, y, u1 - 0.25 - k * 0.55, y + 0.03, d(0.6), d(0.62), mat(0x4d5259), o); // drawer handles
-    }
-    place(center + 0.9, 1.9, center + 1.2, 2.2, d(0.03), d(0.06), mat(0xf1faee), o); // wall clock face
-    place(center + 1.04, 2.0, center + 1.06, 2.14, d(0.06), d(0.07), mat(0x23262d), o);
-    clerk({ along, center, wallAt, facing, depth: 0.85, apron: 0x2d6a4f });
-    // Signs.
-    place(u0 - 0.1, H + 0.08, u1 + 0.1, H + 0.9, d(depth - 0.3), d(depth), mat(0x1f1a24), o); // sign board standing on the roof
-    sign('CUSTOMER SERVICE', { ...signAt(center, H + 0.5, depth + 0.01), width: width + 0.1, height: 0.62, background: '#1f1a24', color: '#7fe3e8', font: 'marquee' });
-    sign('NOW SERVING  000', { ...signAt(center, 2.66, depth + 0.01), width: 1.5, height: 0.28, background: '#1d1626', color: '#ff6b5b' });
-    sign('SECOND CHANCE', { ...signAt(center - secondChanceOffset, 2.66, depth + 0.011), width: 0.94, height: 0.28, background: '#1d1626', color: '#a4f3c4', font: 'dinerScript' });
-    sign('EXTENDED WARRANTY · ASK HERE', { ...signAt(center, 0.4, depth + 0.011), width: width - 1.0, height: 0.26, background: '#f1faee', color: '#1d1626', font: 'typewriter' }); // (below the tier stickers: nothing shares a plane)
-    const n = tierColors.length;
-    const rightward = along === 'x' ? facing : -facing; // +1 if "along the wall" runs left to right for a customer
-    tierColors.forEach((color, i) => {
-      const u = center + rightward * (i - (n - 1) / 2) * 0.32; // Standard on the left ... Platinum on the right
-      place(u - 0.12, 0.62, u + 0.12, 0.86, d(depth + 0.01), d(depth + 0.025), mat(color, { roughness: 0.45, metalness: 0.1 }), o);
-    });
+    const rightward = along === 'x' ? facing : -facing;
+    buildServiceBooth({ group, mat, along, center, wallAt, facing, width, depth, tierColors,
+      chanceX: -rightward * secondChanceOffset });
+    clerk({ along, center, wallAt, facing, depth: 0.85, apron: 0x185352 });
     // Where the player buys: the middle of the counter front, at counter height.
     const front = d(depth + ledge + 0.1);
     const buySpot = (u) => along === 'x' ? new THREE.Vector3(u, 1.1, front) : new THREE.Vector3(front, 1.1, u);

@@ -4,10 +4,10 @@ Status: 15 November 2026, written on branch `claude/balance-review` from main at
 Every "suggested change" below is a proposal to pick from.
 
 **Applied since (same day, same branch): group 1.** That is the ammo changes G1-G5, the warranty fix P1, and the wardrobe fixes P2-P6 (Cardigan
-by price, Gold Card at x1.25, 3D Glasses at x1.5). docs/history.md has the list.
+by price, Gold Card at x1.25, 3D Glasses at x1.5).
 
 **Then group 2, G6-G12, with three numbers changed:** the Stargazer's hip spread stays 12 (a playtest rule), the Bottle Rocket's self share is
-30% not 25%, and the BOGO's aimed spread stays 0.55. docs/history.md says why.
+30% not 25%, and the BOGO's aimed spread stays 0.55.
 
 **Then the Limited Editions were removed** (Party Trap and Clearance Rack, so G11 and G12 no longer apply). Shopping bags now carry one of Kiosk
 Kevin's items (game/bagDrops.js). Everything else here is still a proposal.

@@ -2,6 +2,7 @@
 // config/challengeBoard.ts maxPins pins; the challenge tracker (ui/challengeTracker.ts) shows them in a run when it is turned on.
 // Plain DOM, built like the locker (ui/locker.ts): a list of groups on the left (a heading per category), the chosen group's challenges
 // on the right; keyboard and pad move through every button, Enter / A presses one.
+import { gunSkin } from '../config/skins.ts';
 import { sunny } from './sunny.ts';
 import { challengeCatalog } from '../game/challengeCatalog.ts';
 import type { ChallengeCategory, ChallengeContext } from '../game/challengeCatalog.ts';
@@ -55,7 +56,7 @@ export function createChallengeBoard({
       ${sunny('heart')}
       <h1>${cfg.title}</h1>
       <p class="file-memo">Going above and beyond is the minimum.</p>
-      <p class="challenge-pins" aria-live="polite"></p>
+      <div class="challenge-summary"><p class="challenge-pins" aria-live="polite"></p></div>
       <p class="challenge-note" hidden></p>
       <div class="locker-layout">
         <section class="locker-equipment challenge-groups"></section>
@@ -67,10 +68,14 @@ export function createChallengeBoard({
   const groupList = query<HTMLElement>(element, '.challenge-groups');
   const list = query<HTMLElement>(element, '.challenge-list');
   const groupTitle = query<HTMLElement>(element, '.challenge-group-title');
+  const summary = query<HTMLElement>(element, '.challenge-summary');
+  const details = query<HTMLElement>(element, '.locker-finishes');
   const pinLine = query<HTMLElement>(element, '.challenge-pins');
   const note = query<HTMLElement>(element, '.challenge-note');
   const back = query<HTMLButtonElement>(element, '.locker-back');
   const catalog: ChallengeCategory[] = challengeCatalog();
+  const entries = catalog.flatMap(category => category.groups.flatMap(group => group.entries));
+  const updateCounts: (() => void)[] = [];
   let open = false;
   let selected = catalog[0].groups[0];
   let focus = 0;
@@ -80,6 +85,15 @@ export function createChallengeBoard({
   function fillHeader(message: string | null = null): void {
     pinLine.textContent = message ?? cfg.pinCount(pins.ids.length, cfg.maxPins);
     pinLine.classList.toggle('full', !!message);
+    summary.replaceChildren(pinLine);
+    for (const id of pins.ids) {
+      const entry = entries.find(item => item.id === id);
+      if (!entry) continue;
+      const slip = document.createElement('span');
+      slip.className = 'pin-slip';
+      slip.textContent = entry.track(ctx()).title;
+      summary.append(slip);
+    }
     note.textContent = cfg.trackerOff;
     note.hidden = trackerEnabled();
   }
@@ -96,6 +110,15 @@ export function createChallengeBoard({
       row.setAttribute('aria-pressed', String(pinned));
       const name = document.createElement('b');
       name.textContent = entry.name;
+      const palette = entry.gunId && entry.skinId ? gunSkin(entry.gunId, entry.skinId)?.palette : undefined;
+      if (palette) {
+        const sample = document.createElement('i');
+        sample.className = 'finish-sample';
+        sample.setAttribute('aria-hidden', 'true');
+        const [body, accent, dark] = [palette.body, palette.accent, palette.dark].map(color => '#' + color.toString(16).padStart(6, '0'));
+        sample.style.background = `linear-gradient(115deg, ${body} 50%, ${accent} 50% 72%, ${dark} 72%)`;
+        name.append(sample);
+      }
       const tag = document.createElement('em');
       tag.className = 'challenge-tag';
       tag.textContent = entry.tag;
@@ -131,8 +154,15 @@ export function createChallengeBoard({
       row.type = 'button'; row.className = 'menu-btn locker-gun';
       row.setAttribute('data-group', group.id);
       row.textContent = group.label;
+      const count = document.createElement('small');
+      row.append(count);
+      updateCounts.push(() => {
+        const completed = group.entries.filter(entry => entry.done(ctx())).length;
+        count.textContent = `${completed} / ${group.entries.length}`;
+      });
       row.addEventListener('click', () => {
         selected = group;
+        details.scrollTop = 0;
         for (const button of groupList.querySelectorAll('[data-group]')) button.setAttribute('aria-pressed', String(button === row));
         fillList();
       });
@@ -183,6 +213,7 @@ export function createChallengeBoard({
       element.classList.remove('hidden');
       document.addEventListener('keydown', onKey);
       for (const button of groupList.querySelectorAll<HTMLButtonElement>('[data-group]')) button.setAttribute('aria-pressed', String(button.dataset.group === selected.id));
+      for (const updateCount of updateCounts) updateCount();
       fillHeader();
       fillList();
       focus = buttons().findIndex(button => button.dataset.group === selected.id);
@@ -198,7 +229,7 @@ export function createChallengeBoard({
     // Controller (ui/menuFocus.ts padBook): move between groups and challenges, LB / RB the previous / next group, A pins.
     padNav(input) {
       if (!open) return;
-      padBook(input, { list: buttons, at, focusAt, back: onBack, tab: nextGroup, scrollHost: element });
+      padBook(input, { list: buttons, at, focusAt, back: onBack, tab: nextGroup, scrollHost: details.scrollHeight > details.clientHeight ? details : element });
     },
   };
 }

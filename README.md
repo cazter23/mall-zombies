@@ -125,7 +125,7 @@ Vault over counters and balcony rails, sprint-slide through crowds, and ride esc
 
 ## Controls
 
-Full keyboard & mouse and gamepad support—bindings are fixed; view the full list in **Settings / Controls**.
+Full keyboard & mouse and gamepad support—bindings are fixed; view the full list in **Settings / Mouse & keyboard or Controller / View controls**.
 
 | Action | Keyboard & Mouse | Controller (Xbox / PlayStation) |
 |---|---|---|
@@ -181,7 +181,7 @@ Debug mode is off for normal play. Enable it via `npm run dev`, appending `?debu
 - **Stack:** [Three.js](https://threejs.org/) + [Vite](https://vitejs.dev/), ES modules (JavaScript + gradual TypeScript with native Node type stripping), zero physics engines.
 - **Procedural 3D + Hybrid Audio:** The mall, zombies, and weapons are built from code out of stylized geometry and canvas-painted signs; audio combines real-time Web Audio synthesis and spatial room acoustics with voiced PA clips, studio Galleria FM & boss tracks, and CC0 SFX.
 - **Headless 60 Hz Simulation:** Gameplay lives in `src/game/` with no DOM or WebGL dependencies, allowing the real game to run headless in `node:test`. All tunable numbers live in `src/config/`, and systems communicate over an event bus.
-- **Docs:** [`docs/folder-structure.md`](docs/folder-structure.md) (every module), [`docs/map.md`](docs/map.md) (layout & coordinates), [`docs/release.md`](docs/release.md) (releasing & launcher), and [`docs/history.md`](docs/history.md) (dev history).
+- **Docs:** [`docs/folder-structure.md`](docs/folder-structure.md) (every module), [`docs/map.md`](docs/map.md) (layout & coordinates), and [`docs/release.md`](docs/release.md) (releasing & launcher).
 
 ### How It Was Made
 Sunset Galleria was designed and directed by one person and written almost entirely by AI coding agents (mostly [Claude Code](https://claude.com/claude-code)), working in parallel on separate git worktrees. [`CLAUDE.md`](CLAUDE.md) is the rulebook those agents follow, and the ~2,000-test suite is what keeps their work honest.

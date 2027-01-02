@@ -37,16 +37,18 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
     const inHole = (x, z, w = 0, d = 0) => key === 'hallway' && ceilingHoles.some((hole) =>
       x + w / 2 > hole.minX - 0.03 && x - w / 2 < hole.maxX + 0.03
       && z + d / 2 > hole.minZ - 0.03 && z - d / 2 < hole.maxZ + 0.03);
-    // Short segments let us omit the well rather than running long beams across it.
-    for (let x = r.minX + 1; x < r.maxX; x += atmosphere.ceiling.spacing) {
-      for (let z = r.minZ + 1; z < r.maxZ; z += atmosphere.ceiling.spacing) {
-        const w = Math.min(atmosphere.ceiling.spacing, r.maxX - x);
-        const d = Math.min(atmosphere.ceiling.spacing, r.maxZ - z);
-        if (!inHole(x + w / 2, z, w, atmosphere.ceiling.seamWidth)) {
-          box('ceiling_seam', x + w / 2, y, z, w, 0.012, atmosphere.ceiling.seamWidth, trim);
-        }
-        if (!inHole(x, z + d / 2, atmosphere.ceiling.seamWidth, d)) {
-          box('ceiling_seam', x, y, z + d / 2, atmosphere.ceiling.seamWidth, 0.012, d, trim);
+    // Start Room uses a procedural 2'x4' acoustic drop-ceiling texture with baked T-bar seams, so skip redundant 3D seam strips there.
+    if (key !== 'startRoom') {
+      for (let x = r.minX + 1; x < r.maxX; x += atmosphere.ceiling.spacing) {
+        for (let z = r.minZ + 1; z < r.maxZ; z += atmosphere.ceiling.spacing) {
+          const w = Math.min(atmosphere.ceiling.spacing, r.maxX - x);
+          const d = Math.min(atmosphere.ceiling.spacing, r.maxZ - z);
+          if (!inHole(x + w / 2, z, w, atmosphere.ceiling.seamWidth)) {
+            box('ceiling_seam', x + w / 2, y, z, w, 0.012, atmosphere.ceiling.seamWidth, trim);
+          }
+          if (!inHole(x, z + d / 2, atmosphere.ceiling.seamWidth, d)) {
+            box('ceiling_seam', x, y, z + d / 2, atmosphere.ceiling.seamWidth, 0.012, d, trim);
+          }
         }
       }
     }
@@ -158,13 +160,7 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
     }
   }
 
-  // Mall-owned signage shares a palette; store identities stay their own.
-  // Framed SUNSET GALLERIA & TRADING HOURS signs in the Start Room (flush 3D backing & bezel frames).
-  box('start_sunset_frame', 0, 3.35, 15.972, 3.74, 0.60, 0.055, dark);
-  sign('SUNSET GALLERIA', { x: 0, y: 3.35, z: 15.938, width: 3.6, height: 0.48, facing: -1 });
-  // (North of HOFFMAN'S side door, which took the stretch of wall this notice hung on.)
-  box('start_hours_frame', -4.972, 2.65, 14.9, 0.055, 0.35, 2.12, dark);
-  sign('TRADING HOURS: UNTIL FURTHER NOTICE', { x: -4.938, y: 2.65, z: 14.9, width: 2.0, height: 0.25, facing: 'x+' });
+  // Mall-owned signage shares a palette; store identities stay their own (Parker's Office Supply owns its interior headers).
   // Main Hallway Directory: framed inside a recessed wall display case with brass perimeter trim & overhead light hood.
   // (Raised 0.32 m so the lower case frame cleanly clears the north-west boarded vent's top flange at y = 1.44.)
   const directoryRise = 0.32;

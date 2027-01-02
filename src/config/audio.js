@@ -107,6 +107,11 @@ export const audio = {
     menuTick: { volume: .12, layers: [
       { type: 'tone', wave: 'triangle', freq: 980, freqEnd: 710, gain: .5, attack: .002, decay: .035 },
     ] },
+    lockerLatch: { volume: .26, layers: [
+      { type: 'noise', filter: 'bandpass', freq: 3200, q: 2, gain: .74, attack: .001, decay: .022 },
+      { type: 'noise', filter: 'bandpass', freq: 1050, q: 3, gain: .85, attack: .001, decay: .055, delay: .055 },
+      { type: 'tone', wave: 'triangle', freq: 260, freqEnd: 145, gain: .32, attack: .001, decay: .05, delay: .055 },
+    ] },
     menuScan: { volume: .16, layers: [
       { type: 'tone', wave: 'sine', freq: 1320, gain: .45, attack: .003, decay: .08 },
       { type: 'tone', wave: 'triangle', freq: 1760, gain: .27, attack: .002, decay: .06, delay: .045 },

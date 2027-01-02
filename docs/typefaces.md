@@ -3,7 +3,7 @@
 Every sign, poster, label, neon, notice, price tag and printed text in the 3D world has a typeface chosen for what it is and
 who made it. HUD and menus (DOM, `style.css`, the minimap canvas) are out of scope and keep their own fonts.
 
-- **The roles, fonts and licences, and the full sign-by-sign table:** [typefaces-ledger.md](typefaces-ledger.md) (generated).
+- **The roles, fonts and licences:** `src/config/typefaces.js` holds the live role table (families, roles, sign kinds).
 - **The code:** `src/config/typefaces.js` (families, roles, sign kinds, neon styles), `src/world/typeKit.js` (`fontFor`, `fitSize`,
   `drawType`), `src/fonts/` (bundled fonts, `fonts.css` written by `node tools/buildFontCss.mjs`). `tests/typefaces.test.js` guards it.
 

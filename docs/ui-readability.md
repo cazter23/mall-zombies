@@ -4,7 +4,7 @@ The existing mall directory, paper forms, receipt typography, boss treatments an
 PA intercom are retained. `src/ui/readability.css` refines their typography and
 layout after `retail.css`.
 
-- Comfort settings save **UI scale** (85–135%) and **Text size** (100–150%)
+- Interface settings save **UI scale** (85–135%) and **Text size** (100–150%)
   independently of 3D render resolution. The shared type/spacing tokens grow
   gently above 1080 CSS pixels in height. Combat text growth is bounded by the
   available screen width; compounded enlargement uses compact benefit summaries.

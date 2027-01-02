@@ -280,3 +280,68 @@ test('drawOnce restores visibility, layers, scissor, and render target even if r
   assert.equal(snapshot(), before, 'scene graph properties restore before WebGL cleanup calls');
   assert.equal(failingScissor.target, 'previous', 'render target still restores even when setScissorTest throws');
 });
+
+test('settings-switch compile gates synchronous renders until compileAsync resolves (before incremental extras) and respects timeout', async () => {
+  const renderer = fakeRenderer();
+  let resolveCompile = null;
+  renderer.compileAsync = (scene) => {
+    renderer.compiles.push(scene);
+    return new Promise((resolve) => { resolveCompile = resolve; });
+  };
+  const w = world();
+  let sig = 'composer|all';
+  let clock = 0;
+  let stepped = 0;
+  const extraRoot = mesh('zombieExtra');
+  const makeIncremental = () => ({
+    roots: [extraRoot],
+    done: false,
+    step() { stepped++; this.done = true; },
+    dispose() { extraRoot.removeFromParent(); },
+  });
+
+  const warmup = createShaderWarmup({
+    renderer,
+    views: [{ scene: w.scene, camera: w.camera }],
+    signature: () => sig,
+    extras: makeIncremental,
+    switchTimeoutMs: 500,
+    now: () => clock,
+  });
+
+  // Initial boot: never gates (firstFrameGate handles boot).
+  warmup.update();
+  assert.equal(stepped, 1);
+  assert.equal(warmup.state, 'compiling');
+  assert.equal(warmup.gating, false);
+  resolveCompile();
+  await settle();
+  while (warmup.state !== 'done') warmup.update();
+
+  // Settings switch: compiles live views immediately (not blocked by building extras) and gates until resolved.
+  const compilesBefore = renderer.compiles.length;
+  const steppedBefore = stepped;
+  sig = 'composer|8';
+  warmup.update();
+  assert.equal(warmup.state, 'compiling', 'switches compile live views before building extras');
+  assert.equal(renderer.compiles.length, compilesBefore + 1);
+  assert.equal(stepped, steppedBefore, 'did not delay live compile behind incremental extras');
+  assert.equal(warmup.gating, true, 'gates synchronous renders while async compile runs');
+
+  resolveCompile();
+  await settle();
+  assert.equal(warmup.gating, false, 'opens gate immediately once live compile finishes');
+  assert.equal(warmup.state, 'building', 'now builds incremental extras in the background without gating');
+
+  // Timeout fallback: a stuck switch compile opens the gate after switchTimeoutMs.
+  sig = 'screen|4';
+  clock = 1000;
+  warmup.update();
+  assert.equal(warmup.gating, true);
+  clock = 1499;
+  assert.equal(warmup.gating, true);
+  clock = 1501;
+  assert.equal(warmup.gating, false, 'gate opens on timeout so the view never freezes');
+  warmup.dispose();
+  assert.equal(warmup.gating, false);
+});

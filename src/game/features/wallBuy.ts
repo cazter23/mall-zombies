@@ -1,5 +1,5 @@
 // =============================================================================
-// WALL BUY (map feature kind 'wallBuy'): a gun on the wall (chalk outline + the gun on pegs).
+// WALL BUY (map feature kind 'wallBuy'): employee equipment station.
 // Hold interact to buy the gun, or (once you own it) to refill its ammo. Prices come from
 // g.pricing ('weapon' / 'ammo'). Only in an opened area, and hidden when you own it with full ammo.
 // A marker for a gun that doesn't exist yet in config/weapons.ts (or has no price) is inert, and so is one for a `clawOnly` gun.
@@ -44,19 +44,8 @@ export function buildWallBuy(wb: WallBuyFeature, { scene, map, gun, pricing, int
   const def = weaponsById[wb.weapon];
   if (!def || !Object.hasOwn(economy.wallBuys, wb.weapon) || !economy.wallBuys[wb.weapon as keyof typeof economy.wallBuys]) return null; // reserved spot for a future gun
   if (def.clawOnly) return null; // GRAB-A-GUN's guns are never on a wall, whatever a map or an economy entry says
-  const display = createWallBuyDisplay({
-    position: wb.position,
-    normal: wb.normal,
-    name: def.name,
-    gunModel: buildWeaponDisplay(def),
-    cfg: feel.world.wallBuyDisplay,
-  });
-  display.name = 'wallBuyDisplay';
-  display.userData.roomProp = true; // (it never leaves its room: room culling may skip it with the room, fx/roomCulling.js tagProps)
-  scene.add(display);
-  scene.userData.applyMetalSheen?.(display);
   const owned = (): boolean => gun.owns(def.id);
-  const item: InteractionItem = {
+  const item = {
     get label() {
       return owned() ? `${def.name} ammo` : def.name;
     },
@@ -75,7 +64,20 @@ export function buildWallBuy(wb: WallBuyFeature, { scene, map, gun, pricing, int
     // Only in an opened area, and not when you already have it with full ammo.
     available: () => map.zones[wb.zone].open && !(owned() && gun.weaponFor(def.id)?.isFull === true),
     use: () => gun.give(def),
-  };
+  } satisfies InteractionItem;
+  const display = createWallBuyDisplay({
+    position: wb.position,
+    normal: wb.normal,
+    name: def.name,
+    offer: item,
+    onSale: () => pricing.discountOf(item.kind, def.id) > 0,
+    gunModel: buildWeaponDisplay(def),
+    cfg: feel.world.wallBuyDisplay,
+  });
+  display.name = 'wallBuyDisplay';
+  display.userData.roomProp = true; // (it never leaves its room: room culling may skip it with the room, fx/roomCulling.js tagProps)
+  scene.add(display);
+  scene.userData.applyMetalSheen?.(display);
   interactions.add(item);
   return null; // nothing to tick or reset (the gun and buyables reset themselves)
 }

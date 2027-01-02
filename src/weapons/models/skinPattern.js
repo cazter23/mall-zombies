@@ -269,3 +269,10 @@ export function applySkinPattern(root, def, skinId, mounts = {}) {
   }
   return root;
 }
+
+// A small sample of the same print without allocating a model or GPU texture.
+export function drawPatternSample(canvas, pattern) {
+  const ctx = canvas.getContext?.('2d');
+  if (!ctx) return;
+  DRAW[pattern.kind](ctx, pattern, { m: metres => metres * 720, size: canvas.width });
+}

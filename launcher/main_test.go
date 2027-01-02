@@ -141,7 +141,7 @@ func TestListenExplicitPort(t *testing.T) {
 
 func TestBrowserArgs(t *testing.T) {
 	const url = "http://127.0.0.1:19890/"
-	app := []string{"--app=" + url}
+	app := []string{"--autoplay-policy=no-user-gesture-required", "--app=" + url}
 	plain := []string{url}
 	cases := []struct {
 		name         string

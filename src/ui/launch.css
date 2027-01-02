@@ -86,7 +86,7 @@
   font: 500 var(--ui-body)/1.4 var(--font-ui);
   text-shadow: 0 1px 4px #120919;
 }
-.launch .arena-best { color: var(--mint); font-size: inherit; margin-left: .6em; }
+.launch .boss-rush-best { color: var(--mint); font-size: inherit; margin-left: .6em; }
 .launch .menu-list [data-action$="Back"] { font-size: var(--ui-action); margin-top: 1vh; }
 @media (max-width: 800px) {
   .launch .title-shade { background: linear-gradient(90deg, #150e20f5, #150e2099); }

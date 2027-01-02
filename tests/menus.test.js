@@ -123,7 +123,7 @@ test('controller reaches Reset tab, Reset everything (twice), and Back; closing 
   const t = settingsMenu();
   const rowCount = t.root.querySelectorAll('.settings-row').length;
   for (let i = 0; i < rowCount; i++) t.pad('PadDown');
-  assert.equal(t.root.querySelector('.focused').textContent, 'Reset this tab');
+  assert.equal(t.root.querySelector('.focused').textContent, 'Reset category');
   t.pad('PadA');
   assert.deepEqual(t.resets, ['Graphics']);
   t.pad('PadDown');
@@ -369,22 +369,24 @@ test('Title groups reference screens under Employee file, and Settings hides adv
   assert.equal(screens.current, 'title');
   assert.equal(document.activeElement, document.querySelector('[data-action="employeeFile"]'));
 
-  let controlsOpened = 0;
+  const controlsOpened = [];
   const dom = menuDom();
   const values = Object.fromEntries(settingDefs.map((def) => [def.id, def.default]));
   const settings = { defs: settingDefs, get: (id) => values[id], set: (id, v) => { values[id] = v; }, reset: () => {}, onChange: () => {} };
-  const menu = createSettingsMenu(settings, { onOpenControls: () => { controlsOpened++; } });
+  const menu = createSettingsMenu(settings, { onOpenControls: device => controlsOpened.push(device) });
   menu.open();
   const root = dom.document.body.children.at(-1);
   try {
-    assert.deepEqual(settingsTabs, ['Graphics', 'Controls', 'Audio', 'Comfort']);
+    assert.deepEqual(settingsTabs, ['Graphics', 'Audio', 'Mouse & keyboard', 'Controller', 'Gameplay', 'Interface', 'Comfort']);
     const collapsed = root.querySelectorAll('.settings-row').length;
     root.querySelector('.settings-advanced-toggle').querySelector('button').click();
     const expanded = root.querySelectorAll('.settings-row').length;
     assert.ok(expanded > collapsed, 'Advanced graphics expands hidden engine rows');
-    root.querySelectorAll('.settings-tab').find((b) => b.textContent === 'Controls').click();
+    root.querySelectorAll('.settings-tab').find((b) => b.textContent === 'Mouse & keyboard').click();
     root.querySelector('.settings-action-row').querySelector('button').click();
-    assert.equal(controlsOpened, 1);
+    root.querySelectorAll('.settings-tab').find((b) => b.textContent === 'Controller').click();
+    root.querySelector('.settings-action-row').querySelector('button').click();
+    assert.deepEqual(controlsOpened, ['keyboard', 'gamepad']);
   } finally { menu.close(); }
 });
 
@@ -439,4 +441,25 @@ test('switching screens and collapsing Loadout clear stale .focused highlights',
   loadoutBtn.click();
   assert.equal(noticesBtn.hidden, true);
   assert.equal(noticesBtn.classList.contains('focused'), false, 'collapsing Loadout clears .focused on Notices');
+});
+
+test('category navigation keeps modified values separate and reset only clears the selected group', () => {
+  const t = settingsMenu();
+  try {
+    t.settings.set('toggleSprint', true);
+    t.settings.set('challengeTracker', true);
+    for (const name of settingsTabs.slice(1)) {
+      t.pad('PadRB');
+      assert.equal(t.root.querySelector('.active').textContent, name);
+      assert.ok(t.root.querySelector('.settings-section'));
+      if (name === 'Gameplay') {
+        assert.ok(t.root.querySelector('.modified'));
+        t.root.querySelector('.settings-reset').click();
+        assert.equal(t.settings.get('toggleSprint'), false);
+        assert.equal(t.root.querySelectorAll('.modified').length, 0);
+      }
+      if (name === 'Interface') assert.equal(t.root.querySelectorAll('.modified').length, 1);
+    }
+    assert.equal(t.settings.get('challengeTracker'), true);
+  } finally { t.menu.close(); }
 });

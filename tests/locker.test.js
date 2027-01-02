@@ -35,7 +35,7 @@ function fixture() {
   };
 }
 
-test('locker lists all eleven guns, Default and readable locked challenge/progress from the save', () => {
+test('locker lists every gun, Default and readable locked challenge/progress from the save', () => {
   const t = fixture();
   assert.equal(t.screens.current, 'locker');
   assert.equal(t.screens.showsFlyover, true);
@@ -163,4 +163,35 @@ test('every gun lists Default, its mastery, role and feat skins, each challenge 
   t.gun('nailGun').click();
   assert.ok(t.skin('measure-twice').textContent.includes('Empty 25 magazines of the Nail Gun (10 nails or more) without a single nail missing.'));
   t.screens.show('title');
+});
+
+test('the inventory ticket follows previews and only calls the latch on a changed finish', () => {
+  menuDom();
+  const save = createSkinSave({ storage: null });
+  let clicks = 0;
+  const turns = [];
+  const locker = createLocker({
+    save, onBack() {}, onEquip() { clicks++; },
+    createPreview: () => ({ show() {}, rotate: (...angles) => turns.push(angles), render() {}, dispose() {} }),
+  });
+  save.record('stapleGun', 'night-shift', 1000, true);
+  locker.open();
+  const get = selector => locker.element.querySelector(selector);
+  const finish = get('[data-skin="night-shift"]');
+  assert.ok(finish.classList.contains('fresh'));
+  assert.equal(get('.locker-gun').querySelector('small').dataset.count, '2/6');
+  finish.dispatchEvent(new Event('mouseenter'));
+  assert.match(get('.locker-preview-caption').textContent, /Night Shift/);
+  assert.equal(get('.locker-equip').textContent, cfg.available);
+  get('.locker-equip').click();
+  get('.locker-equip').click();
+  assert.equal(save.equippedFor('stapleGun'), 'night-shift');
+  assert.equal(clicks, 1);
+  assert.equal(get('.locker-equip').getAttribute('aria-disabled'), 'true');
+  locker.padNav({ padLook: { x: 1, y: -.5 } });
+  assert.ok(turns[0][0] > 0 && turns[0][1] > 0);
+  locker.close();
+  locker.open();
+  assert.equal(get('[data-skin="night-shift"]').classList.contains('fresh'), false);
+  locker.close();
 });

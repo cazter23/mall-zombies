@@ -10,6 +10,8 @@ import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { tierOf, renewalsOf } from '../src/weapons/upgrades.ts';
+import { createMapKit } from '../src/world/mapKit.js';
+import { createMallProps } from '../src/maps/mall/props.js';
 import { LAYOUT } from '../src/maps/mall/mall.js';
 import { overlapsSolid } from '../src/world/collision.ts';
 
@@ -181,4 +183,22 @@ test('Customer Service blocks warranty purchase while reloading with unified bus
   t.press('KeyF', 30);
   assert.deepEqual(g.gun.modsFor('stapleGun'), [], 'cannot buy warranty while reloading');
   g.map.dispose();
+});
+
+test('both service signs face the customer directly above their buy spots on every wall', () => {
+  for (const along of ['x', 'z']) {
+    for (const facing of [-1, 1]) {
+      const group = new THREE.Group();
+      const kit = createMapKit(group, []);
+      const desk = createMallProps(kit).serviceDesk({ along, facing, center: 7, wallAt: 6 });
+      assert.equal(kit.colliders.length, 1);
+      for (const [name, spot] of [['service_warranty', desk.position], ['service_second_chance', desk.secondChancePosition]]) {
+        const sign = group.getObjectByName(name);
+        assert.ok(sign.getWorldDirection(new THREE.Vector3()).dot(desk.normal) > .999);
+        assert.ok(Math.abs(sign.position[along] - spot[along]) < 1e-6);
+        assert.ok(sign.position.y > spot.y);
+      }
+      kit.dispose();
+    }
+  }
 });

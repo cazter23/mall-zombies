@@ -238,15 +238,25 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
   let disposed = false;
   let unlockAttached = false;
   let crowdTimer = null;
+  const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown'];
   function attachUnlockListeners() {
     if (unlockAttached || disposed || typeof window === 'undefined' || !window.addEventListener) return;
-    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, unlock);
+    for (const type of UNLOCK_EVENTS) window.addEventListener(type, unlock);
     unlockAttached = true;
   }
   function detachUnlockListeners() {
     if (!unlockAttached || typeof window === 'undefined' || !window.removeEventListener) return;
-    for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, unlock);
+    for (const type of UNLOCK_EVENTS) window.removeEventListener(type, unlock);
     unlockAttached = false;
+  }
+  function onContextStateChange() {
+    if (disposed || !ctx) return;
+    if (ctx.state === 'running') {
+      detachUnlockListeners();
+      if (!sleeping && title.wanted && !title.voice) startTitleMusic();
+    } else if (ctx.state === 'suspended' && !sleeping && !isOffline()) {
+      attachUnlockListeners();
+    }
   }
 
   function unlock() {
@@ -258,6 +268,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
         if (!AudioContextClass) return;
         ctx = new AudioContextClass();
       }
+      ctx.addEventListener?.('statechange', onContextStateChange);
       // A gentle compressor on the master bus keeps rapid fire from clipping; a fast limiter after it catches what the
       // compressor lets through, and a soft clip (where the browser has WaveShaper) keeps the very last peak under 0 dBFS.
       const compressor = makeCompressor(audio.compressor);
@@ -1015,7 +1026,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
     if (disposed) return;
     title.wanted = true;
     if (useStudio('titleTheme')) prefetchStudio('titleTheme')?.catch?.(() => {});
-    if (!ctx && typeof window !== 'undefined') unlock();
+    if (typeof window !== 'undefined' && (!ctx || ctx.state === 'suspended')) unlock();
     startTitleMusic();
   }
   function stopTitleMusic() {
@@ -1391,6 +1402,7 @@ export function createSound({ renderMusic = renderMusicInWorker, random = Math.r
       title.loading = false;
       stopPA();
       if (ctx) {
+        ctx.removeEventListener?.('statechange', onContextStateChange);
         const now = ctx.currentTime;
         if (deathVoice) {
           const voice = deathVoice;

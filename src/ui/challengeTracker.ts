@@ -1,5 +1,5 @@
 // The challenge tracker: the pinned challenges (game/challengePins.js), under the round counter, for a few seconds whenever one of them moves.
-// Off unless the player turns it on (Settings › Comfort, 'challengeTracker'). A feat's lost attempt is struck through with "Failed" and a
+// Off unless the player turns it on (Settings › Interface, 'challengeTracker'). A feat's lost attempt is struck through with "Failed" and a
 // soft sound, then drops off until its next attempt starts. Numbers and words: config/challengeBoard.ts tracker.
 //   createChallengeTracker()    the view (ui/hud.js puts its element in the left stack): show(lines, { changed, failed }), clear(),
 //                               setEnabled(on). Timers are its own (setTimeout), like the HUD's other toasts.

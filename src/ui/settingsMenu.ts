@@ -1,6 +1,6 @@
 // =============================================================================
 // SETTINGS MENU
-// Builds the options screen from the list in config/settings.ts (tabs on top,
+// Builds the options screen from the list in config/settings.ts (categories on the left,
 // one row per setting). Works with the mouse, the keyboard (Esc closes) and a
 // controller (padNav: D-pad, A, B, LB/RB for tabs).
 // =============================================================================
@@ -13,6 +13,7 @@ import { menuNav, TICK } from './menuFocus.ts';
 import { hintHtml } from './glyphs.ts';
 import { sunny } from './sunny.ts';
 import { menuNav as menuNavCfg } from '../config/controls.ts';
+import { perf } from '../config/performance.ts';
 import type { MenuNavInput } from '../core/menuNav.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string | null = null, text?: string): HTMLElementTagNameMap[K] {
@@ -60,7 +61,7 @@ export interface SettingsMenu {
 }
 
 export interface SettingsMenuOptions {
-  onOpenControls?: (() => void) | null;
+  onOpenControls?: ((device: 'keyboard' | 'gamepad') => void) | null;
   onTurn?: (() => void) | null;
 }
 
@@ -69,17 +70,18 @@ export function createSettingsMenu(
   { onOpenControls = null, onTurn = null }: SettingsMenuOptions = {},
 ): SettingsMenu {
   const root = el('div', 'settings hidden');
-  const card = el('div', 'settings-card');
+  const card = el('div', 'settings-card preferences');
   const title = el('h2', 'settings-title', 'Settings');
   const masthead = el('div', 'facilities');
   masthead.innerHTML = '<div class="letterhead">Sunset Galleria · Facilities</div>' + sunny('headset');
   masthead.append(title, el('span', 'file-memo', 'Adjust your working conditions.'));
+  const body = el('div', 'settings-body');
   const tabBar = el('div', 'settings-tabs');
   const list = el('div', 'settings-list');
   const description = el('p', 'settings-hint setting-description');
   const resolution = el('p', 'settings-hint settings-resolution');
   const footer = el('div', 'settings-footer');
-  const resetButton = el('button', 'settings-reset', 'Reset this tab');
+  const resetButton = el('button', 'settings-reset', 'Reset category');
   const resetAllButton = el('button', 'settings-reset', 'Reset everything');
   const backButton = el('button', 'play', 'Back');
   const hint = el('p', 'pad-hint settings-hint');
@@ -88,7 +90,13 @@ export function createSettingsMenu(
   const resets = el('div', 'settings-resets');
   resets.append(resetButton, resetAllButton);
   footer.append(resets, backButton);
-  card.append(masthead, tabBar, list, description, resolution, footer, hint);
+  body.append(tabBar, list);
+  const help = el('div', 'settings-help');
+  const helpTitle = el('strong', 'settings-help-title');
+  help.append(helpTitle, description);
+  const tips = el('div', 'settings-tips');
+  tips.append(hint, el('span', 'settings-hint settings-keys', 'Q / E  ·  Switch category'));
+  card.append(masthead, body, help, footer, tips);
   root.append(card);
   document.body.append(root);
 
@@ -100,13 +108,29 @@ export function createSettingsMenu(
 
   const tabButtons = new Map<string, HTMLButtonElement>();
   const footerButtons = [resetButton, resetAllButton, backButton];
+  const pendingSliders = new Map<string, { timer: ReturnType<typeof setTimeout>; commit: () => void }>();
   const navigation = (): HTMLElement[] => [...rows.map((r) => r.node), ...footerButtons];
-  function refreshResolution(): void {
+  function flushPendingSlider(id: string): void {
+    const entry = pendingSliders.get(id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    pendingSliders.delete(id);
+    entry.commit();
+  }
+  function flushAllPendingSliders(): void {
+    for (const id of [...pendingSliders.keys()]) flushPendingSlider(id);
+  }
+  function cancelAllPendingSliders(): void {
+    for (const entry of pendingSliders.values()) clearTimeout(entry.timer);
+    pendingSliders.clear();
+  }
+  function refreshResolution(overrideRatio?: number): void {
     resolution.hidden = tab !== 'Graphics';
     const pixels = (ratio: number): string => `${Math.floor(window.innerWidth * ratio)} × ${Math.floor(window.innerHeight * ratio)}`;
-    resolution.textContent = `3D: ${pixels(Number(settings.get('renderScale')))} · Display: ${pixels(displayPixelRatio())}`;
+    const ratio = overrideRatio ?? Number(settings.get('renderScale'));
+    resolution.textContent = `3D: ${pixels(ratio)} · Display: ${pixels(displayPixelRatio())}`;
   }
-  window.addEventListener('resize', refreshResolution);
+  window.addEventListener('resize', () => refreshResolution());
   for (const name of settingsTabs) {
     const button = el('button', 'settings-tab', name);
     button.addEventListener('click', () => showTab(name));
@@ -115,6 +139,12 @@ export function createSettingsMenu(
   }
 
   // --- One row per setting, with the control for its type ---
+  function defaultLabel(def: SettingDefinition): string {
+    return def.options?.find(o => o.value === def.default)?.label
+      ?? def.format?.(def.default)
+      ?? (def.type === 'toggle' ? (def.default ? 'On' : 'Off') : String(def.default));
+  }
+
   function buildRow(def: SettingDefinition): SettingRow {
     const node = el('div', 'settings-row');
     const label = el('span', 'settings-label', def.label);
@@ -122,7 +152,7 @@ export function createSettingsMenu(
     const control = el('div', 'settings-control');
     node.append(label, control);
     const show = (v: SettingValue | undefined): string => (def.format && v !== undefined ? def.format(v) : String(v));
-    let refresh: () => void;
+    let refreshControl: () => void;
 
     if (def.type === 'toggle') {
       const box = el('input');
@@ -130,7 +160,7 @@ export function createSettingsMenu(
       box.setAttribute('aria-label', def.label);
       box.addEventListener('change', () => settings.set(def.id, box.checked));
       control.append(box);
-      refresh = () => { box.checked = Boolean(settings.get(def.id)); };
+      refreshControl = () => { box.checked = Boolean(settings.get(def.id)); };
     } else if (def.type === 'slider') {
       const slider = el('input');
       slider.type = 'range';
@@ -139,9 +169,35 @@ export function createSettingsMenu(
       if (def.max !== undefined) slider.max = String(def.max);
       if (def.step !== undefined) slider.step = String(def.step);
       const readout = el('span', 'settings-value');
-      slider.addEventListener('input', () => settings.set(def.id, Number(slider.value)));
+      if (def.deferApply) {
+        const preview = (val: number): void => {
+          readout.textContent = show(val);
+          const changed = val !== def.default;
+          node.classList.toggle('modified', changed);
+          label.title = changed ? `Default: ${defaultLabel(def)}` : '';
+          if (def.id === 'renderScale') refreshResolution(val);
+        };
+        slider.addEventListener('input', () => {
+          const val = Number(slider.value);
+          preview(val);
+          const prev = pendingSliders.get(def.id);
+          if (prev) clearTimeout(prev.timer);
+          const commit = (): void => settings.set(def.id, val);
+          const timer = setTimeout(() => {
+            pendingSliders.delete(def.id);
+            commit();
+          }, perf.settings.sliderDebounceMs);
+          pendingSliders.set(def.id, { timer, commit });
+        });
+        slider.addEventListener('change', () => {
+          if (pendingSliders.has(def.id)) flushPendingSlider(def.id);
+          else settings.set(def.id, Number(slider.value));
+        });
+      } else {
+        slider.addEventListener('input', () => settings.set(def.id, Number(slider.value)));
+      }
       control.append(slider, readout);
-      refresh = () => {
+      refreshControl = () => {
         slider.value = String(settings.get(def.id));
         readout.textContent = show(settings.get(def.id));
       };
@@ -159,9 +215,15 @@ export function createSettingsMenu(
         if (picked) settings.set(def.id, picked.value);
       });
       control.append(select);
-      refresh = () => { select.value = String(settings.get(def.id)); };
+      refreshControl = () => { select.value = String(settings.get(def.id)); };
     }
     if (def.hint) control.querySelector('input, select')?.setAttribute('aria-description', def.hint);
+    const refresh = (): void => {
+      refreshControl();
+      const changed = settings.get(def.id) !== def.default;
+      node.classList.toggle('modified', changed);
+      label.title = changed ? `Default: ${defaultLabel(def)}` : '';
+    };
     refresh();
     return { kind: 'setting', def, node, refresh };
   }
@@ -182,8 +244,10 @@ export function createSettingsMenu(
     node.append(control);
     const matches = (preset: SettingPresetConfig): boolean => Object.entries(preset.values).every(([id, v]) => settings.get(id) === v);
     function apply(preset: SettingPresetConfig): void {
+      cancelAllPendingSliders();
       selected = presets.indexOf(preset);
-      for (const [id, value] of Object.entries(preset.values)) settings.set(id, value);
+      if (settings.setMany) settings.setMany(preset.values);
+      else for (const [id, value] of Object.entries(preset.values)) settings.set(id, value);
       refresh();
     }
     let selected = presets.findIndex(matches);
@@ -225,6 +289,7 @@ export function createSettingsMenu(
       const wasShown = node.classList.contains('focused');
       advancedOpen = !advancedOpen;
       showTab(tab, { keepFocus, showFocus: wasShown });
+      if (advancedOpen) rows[keepFocus + 1].node.scrollIntoView({ block: 'nearest' });
     };
     button.addEventListener('click', toggle);
     control.append(button);
@@ -233,19 +298,39 @@ export function createSettingsMenu(
   }
 
   function markFocus(show = true): void {
-    const hint = show ? rows[focus]?.def.hint ?? '' : '';
-    if (description.textContent !== hint) description.textContent = hint;
+    const row = show ? rows[focus] : undefined;
+    let title = 'Settings guide';
+    let hint = 'Changes save automatically. A diamond marks a value that differs from its default.';
+    if (row?.kind === 'setting') {
+      const def = row.def;
+      title = def.label;
+      hint = def.hint ?? `Default: ${defaultLabel(def)}`;
+    } else if (row?.kind === 'preset') {
+      title = 'Quick preset';
+      hint = tab === 'Graphics' ? 'Adjust resolution, visual detail and zombie sound voices together.' : 'Calm reduces motion and flashing effects. Standard restores the original effects.';
+    }
+    if (helpTitle.textContent !== title) helpTitle.textContent = title;
+    if (description.textContent !== hint) {
+      description.textContent = hint;
+      help.scrollTop = 0;
+    }
     navigation().forEach((node, i) => node.classList.toggle('focused', show && i === focus));
   }
 
   function showTab(name: string, { keepFocus = null, showFocus = false }: { keepFocus?: number | null; showFocus?: boolean } = {}): void {
+    flushAllPendingSliders();
     if (name !== tab) {
       advancedOpen = false;
       onTurn?.();
     }
     tab = name;
     focus = keepFocus ?? 0;
-    for (const [n, button] of tabButtons) button.classList.toggle('active', n === name);
+    for (const [n, button] of tabButtons) {
+      button.classList.toggle('active', n === name);
+      button.setAttribute('aria-pressed', String(n === name));
+      if (n === name) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    const scroll = keepFocus === null ? 0 : list.scrollTop;
     list.replaceChildren();
     const tabDefs = settings.defs.filter((d) => d.tab === name);
     const primary = tabDefs.filter((d) => !d.advanced);
@@ -253,15 +338,24 @@ export function createSettingsMenu(
     rows = primary.map(buildRow);
     const presetKey = name as keyof typeof settingPresets;
     if (Object.hasOwn(settingPresets, name)) rows.unshift(buildPresetRow(settingPresets[presetKey]));
-    if (name === 'Controls' && onOpenControls) rows.unshift(buildActionRow('Keybindings & diagram', 'View controls', onOpenControls));
+    if ((name === 'Mouse & keyboard' || name === 'Controller') && onOpenControls) {
+      rows.unshift(buildActionRow('Bindings & diagram', 'View controls',
+        () => onOpenControls(name === 'Controller' ? 'gamepad' : 'keyboard')));
+    }
     if (advanced.length) {
       rows.push(buildAdvancedToggle(advanced.length));
       if (advancedOpen) rows.push(...advanced.map(buildRow));
     }
-    for (const r of rows) list.append(r.node);
+    for (const row of rows) {
+      if (row.kind === 'setting' && row.def.section) list.append(el('h3', 'settings-section', row.def.section));
+      list.append(row.node);
+      if (row.kind === 'setting' && row.def.id === 'renderScale') list.append(resolution);
+    }
+    list.scrollTop = scroll;
+    if (keepFocus !== null && showFocus) rows[focus].node.querySelector('button')?.focus({ preventScroll: true });
     rows.forEach(({ node }, i) => {
       const select = (): void => { focus = i; markFocus(); };
-      node.addEventListener('pointermove', () => { if (focus !== i) select(); });
+      node.addEventListener('pointermove', () => { if (focus !== i || !node.classList.contains('focused')) select(); });
       node.addEventListener('focusin', select);
     });
     markFocus(showFocus);
@@ -273,7 +367,10 @@ export function createSettingsMenu(
     refreshResolution();
   };
   settings.onChange(refreshAll);
-  resetButton.addEventListener('click', () => settings.reset(tab));
+  resetButton.addEventListener('click', () => {
+    cancelAllPendingSliders();
+    settings.reset(tab);
+  });
   // Everything at once asks twice (it undoes every tab).
   let resetAllTimer: ReturnType<typeof setTimeout> | null = null;
   resetAllButton.addEventListener('click', () => {
@@ -288,10 +385,12 @@ export function createSettingsMenu(
     clearTimeout(resetAllTimer);
     resetAllTimer = null;
     resetAllButton.textContent = 'Reset everything';
+    cancelAllPendingSliders();
     settings.reset();
   });
 
   function close(): void {
+    flushAllPendingSliders();
     modal.close();
     if (resetAllTimer !== null) clearTimeout(resetAllTimer);
     resetAllTimer = null;
@@ -309,6 +408,7 @@ export function createSettingsMenu(
     open() {
       refreshAll();
       modal.open();
+      tabButtons.get(tab)?.focus();
     },
     close,
 

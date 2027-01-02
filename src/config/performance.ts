@@ -16,6 +16,11 @@ export interface PerfCollisionGridConfig {
 export interface PerfWarmupConfig {
   budgetMs: number;
   firstBatch: number;
+  switchTimeoutMs: number;
+}
+
+export interface PerfSettingsConfig {
+  sliderDebounceMs: number;
 }
 
 export interface PerfFirstFrameConfig {
@@ -63,6 +68,7 @@ export interface PerfConfig {
   batching: PerfBatchingConfig;
   shopperBake: PerfShopperBakeConfig;
   drawBudget: PerfDrawBudgetConfig;
+  settings: PerfSettingsConfig;
 }
 
 export const perf: PerfConfig = {
@@ -80,6 +86,7 @@ export const perf: PerfConfig = {
   warmup: {
     budgetMs: 6, // milliseconds of it per frame (a frame at 60 fps has 16.7)
     firstBatch: 24, // objects in the first draw; the batch then grows or shrinks to fit the budget
+    switchTimeoutMs: 4000, // max wait for an async recompile after switching graphics settings before drawing anyway
   },
 
   // fx/shaderWarmup.js createFirstFrameGate: the title draws no 3D until the shaders it needs are compiled in the background.
@@ -124,5 +131,10 @@ export const perf: PerfConfig = {
     perShot: 900, // (15 November 2026: the worst is one end of the Food Court dolly, 829; the hallway 668, Level 2 678)
     average: 400, // over the 14 shots (356 today; 590 before a room seen through a doorway stopped being drawn whole)
     potatoPerShot: 540, // with Far objects and Small detail at Close (the worst today: 483)
+  },
+
+  // ui/settingsMenu.ts: wait this long during a drag of an expensive GPU slider (renderScale) before reallocating targets.
+  settings: {
+    sliderDebounceMs: 160,
   },
 };

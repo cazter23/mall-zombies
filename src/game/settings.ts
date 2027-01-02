@@ -33,7 +33,9 @@ export interface SettingDefinition<Value extends SettingValue = SettingValue> {
   apply(value: Value, ctx: SettingsContext): void;
   cost?: string;
   hint?: string;
+  section?: string; // Start a new group above this row.
   advanced?: boolean;
+  deferApply?: boolean; // Heavy GPU sliders: update readout live on input, commit on release / debounce.
 }
 
 /** The browser/game services a setting's apply() can call. */
@@ -68,6 +70,7 @@ export interface SettingsController {
   defs: readonly SettingDefinition[];
   get(id: string): SettingValue | undefined;
   set(id: string, value: unknown): void;
+  setMany?(patch: Readonly<Record<string, unknown>>): void;
   reset(tab?: string | null): void;
   onChange(fn: SettingsListener): void;
 }
@@ -156,14 +159,34 @@ export function createSettings(ctx: SettingsContext): SettingsController {
       for (const fn of listeners) fn(id, values[id]);
     },
 
-    // Put every setting (or just one tab's) back to its default.
+    // Apply a preset or multi-setting patch in one pass: skips unchanged values and saves once.
+    setMany(patch) {
+      let changed = false;
+      for (const [id, value] of Object.entries(patch)) {
+        const def = defs.find((d) => d.id === id);
+        if (!def) continue;
+        const next = sanitize(def, value);
+        if (next === values[id]) continue;
+        values[id] = next;
+        applyOne(def);
+        changed = true;
+      }
+      if (!changed) return;
+      save();
+      for (const fn of listeners) fn(null, null);
+    },
+
+    // Put every setting (or just one tab's) back to its default (only re-applying settings that actually differed).
     reset(tab = null) {
+      let changed = false;
       for (const def of defs) {
         if (!def.tab || (tab && def.tab !== tab)) continue; // (a remembered choice with no tab is not a menu setting: kept)
+        if (values[def.id] === def.default) continue;
         values[def.id] = def.default;
         applyOne(def);
+        changed = true;
       }
-      save();
+      if (changed) save();
       for (const fn of listeners) fn(null, null);
     },
 

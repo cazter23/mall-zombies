@@ -453,7 +453,10 @@ test('Boss Rush UI: chooser button, preview, runStart persistence, Continue labe
   const bestNode = document.querySelector('.boss-rush-best');
   assert.equal(bestNode.hidden, false);
   assert.match(bestNode.textContent, /Fastest clear 4:05/);
-  assert.match(bestNode.textContent, /Best round 7/);
+  assert.doesNotMatch(bestNode.textContent, /Best round/);
+  screens.setBossRushBest({ bestRound: 4 });
+  assert.equal(bestNode.hidden, true);
+  assert.equal(bestNode.textContent, '');
 
   screens.setContinue({ round: 4, mode: 'bossRush', arena: null });
   assert.equal(document.querySelector('[data-action="continue"]').textContent, 'Continue · Round 4 · Boss Rush');

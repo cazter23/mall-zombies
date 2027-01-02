@@ -28,7 +28,7 @@ const TABS: readonly (readonly [DiagramDevice, string])[] = [
 
 export interface ControlsMenu {
   readonly isOpen: boolean;
-  open(): void;
+  open(device?: DiagramDevice): void;
   close(): void;
   padNav(input: MenuNavInput): void;
   dispose(): void;
@@ -141,8 +141,8 @@ export function createControlsMenu({ debugKeys = false }: { debugKeys?: boolean 
 
   return {
     get isOpen() { return !root.classList.contains('hidden'); },
-    open() {
-      tab = currentDevice() === 'keyboard' ? tab : 'gamepad'; // (opened from a controller: its own page first)
+    open(device) {
+      tab = device ?? (currentDevice() === 'keyboard' ? tab : 'gamepad'); // (opened from a controller: its own page first)
       modal.open();
       render();
     },

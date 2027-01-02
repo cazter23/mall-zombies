@@ -30,16 +30,19 @@ const defaults = {
     ],
   },
   rivetRifle: {
-    colors: ['217f84', '252e35', 'f49d36', 'a9b9bd', 'ffcf52',
+    colors: ['217f84', '252e35', 'f49d36', 'a9b9bd', 'ffcf52/ffcf52',
       'e0ac7e', 'c99366', 'c8102e', '990b22', 'f4e8d1', 'e9ae50', '2b2b30', '9fd8a8'],
     held: [
-      0, 1, 1, 2, 2, 2, 3, 1, 1, 1, 1, 4, 1, 0, 1, 2, 1, 3, 1, 1,
-      1, 1, 3, 1, 3, 2, 5, 6, 5, 5, 5, 7, 8, 9, 10, 8, 10, 9, 10, 9,
-      5, 6, 6, 5, 7, 8, 9, 10, 8, 10, 9, 10, 11, 12, 9, 1, 3, 2,
+      0, 1, 1, 1, 2, 2, 2, 1, 3, 1, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1,
+      4, 0, 1, 1, 1, 1, 1, 1, 2, 3, 3, 1, 1, 1, 3, 1, 1, 1, 1, 3,
+      3, 3, 1, 1, 1, 1, 3, 1, 1, 1, 3, 2, 3, 5, 6, 5, 5, 5, 7, 8,
+      9, 10, 8, 10, 9, 10, 9, 5, 6, 6, 5, 7, 8, 9, 10, 8, 10, 9, 10, 11,
+      12, 9, 1, 3, 2, 3,
     ],
     display: [
-      0, 1, 1, 2, 2, 2, 3, 1, 1, 1, 1, 4, 1, 0, 1, 2, 1, 3, 1, 1,
-      1, 1, 3, 1, 3, 2,
+      0, 1, 1, 1, 2, 2, 2, 1, 3, 1, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1,
+      4, 0, 1, 1, 1, 1, 1, 1, 2, 3, 3, 1, 1, 1, 3, 1, 1, 1, 1, 3,
+      3, 3, 1, 1, 1, 1, 3, 1, 1, 1, 3, 2, 3,
     ],
   },
 };
@@ -204,19 +207,19 @@ const expectedRoles = {
   },
   coilNailer: {
     colors: { d96b27: 'body', '22262b': 'dark', '9ea6b0': 'metal', d8a24a: 'accent', ffd23f: 'sight', '3a3f47': 'dark' },
-    grips: [19, 20],
+    grips: [33, 34],
   },
   barcodeScanner: {
     colors: { d8dadf: 'body', '262930': 'dark', '8f98a3': 'metal', e07a2e: 'accent', ff1e2e: 'emitter', '5fd068': 'sight' },
-    grips: [21],
+    grips: [36],
   },
   leafBlower: {
     colors: { f0a31c: 'body', '2f6f3a': 'accent', '2b2f33': 'dark', e8531f: 'body', bfc5cc: 'metal', fff0b0: 'sight' },
-    grips: [17],
+    grips: [48],
   },
   tennisBallLauncher: {
     colors: { '2d6fd6': 'body', f6f6e6: 'accent', '24282d': 'dark', bfc5cc: 'metal', cfe9f5: 'glass', cfe23a: 'ammo', ffd23f: 'sight' },
-    grips: [14],
+    grips: [7, 47],
   },
   returnToSender: {
     colors: { '4a5bd8': 'body', f6f6e6: 'accent', '20242b': 'dark', '7bffb0': 'screen', bfc5cc: 'metal',
@@ -292,6 +295,10 @@ const canvasFunctions = {
   nailGun: 'getWarningTexture',
   foamDartBlaster: 'getToyBrandTexture',
   confettiCannon: 'getPartyBrandTexture',
+  leafBlower: 'getBlowerDecalTexture',
+  tennisBallLauncher: 'getCourtDecalTexture',
+  coilNailer: 'getCoilDecalTexture',
+  barcodeScanner: 'getScannerDecalTexture',
 };
 test('converted models contain colour literals only in their canvas drawing functions', () => {
   for (const id of phaseTwoGuns) {

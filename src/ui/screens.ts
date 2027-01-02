@@ -5,7 +5,7 @@
 //   'runMode' Directed / Classic choice over the title flyover (config/closingTime.ts modes). The remembered mode is focused
 //              (setRunMode). A mode button emits 'startRun' and the chooser STAYS UP until play really starts: `startRequested`
 //              is true from that press until the next show() (ui/runStart.js). Its third choice, Extra Modes, opens:
-//   'arenaMode' the arenas (config/arenas.ts): one button each with its line and best round (setArenaBests); an arena button
+//   'arenaMode' the arenas (config/arenas.ts): one button each with its line; an arena button
 //              emits 'startRun' with { arena } like a mode button. Back (button, B, Esc) returns to 'runMode' on Extra Modes.
 //              The last arena chosen (setArenaChoice) makes Extra Modes the focused choice, and that arena inside it.
 //   'pause'    PAUSED + this run so far (round, points, time, kills): Resume / Restart run / Settings /
@@ -187,7 +187,6 @@ export interface ScreensController {
   readonly arenaPreview: string | null;
   readonly arenaChoice: string | null;
   setBossRushBest(record?: Partial<CareerBossRushRecord> | null): void;
-  setArenaBests(bests?: Record<string, number | { best?: number } | undefined>): void;
   setFade(opacity: number): void;
   setTitleNote(text: string | null | undefined): void;
   setContinue(saved: { round: number; mode?: string | null; arena?: string | null } | null): void;
@@ -373,7 +372,17 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     <div class="title-shade"></div>
     <div class="title-panel">
       <div class="directory-brand" aria-hidden="true">
-        <svg class="directory-sun" viewBox="0 0 120 80"><defs><clipPath id="sun-disc"><circle cx="60" cy="39" r="35" /></clipPath></defs><g clip-path="url(#sun-disc)" fill="currentColor"><path d="M20 0h80v40H20zM20 45h80v6H20zM20 56h80v5H20zM20 66h80v4H20zM20 75h80v3H20z" /></g></svg>
+        <svg class="directory-sun" viewBox="-10 0 120 80">
+          <g fill="#ffcb81">
+            ${[-80, -60, -40, -20, 0, 20, 40, 60, 80].map(angle =>
+              `<path transform="rotate(${angle} 60 50)" d="M54 3Q60 2 66 3L63 19H57Z"/>`).join('')}
+          </g>
+          <path fill="currentColor" fill-rule="evenodd" d="
+            M33 49A27 27 0 0 1 87 49Q60 59 33 49Z
+            M48 36H53L52 43H49Z M67 36H72L71 43H68Z"/>
+          <path fill="#fff1cb" d="M14 50C44 48 52 73 100 49C68 84 36 50 14 59Z"/>
+          <path fill="#ff5984" d="M106 53C76 90 50 49 20 67C52 60 80 98 106 63Z"/>
+        </svg>
       </div>
       <h1 class="title-logo">Sunset<br />Galleria</h1>
       <p class="tagline title-note" hidden></p>
@@ -391,17 +400,26 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   const recruiting = query<HTMLElement>(query<HTMLElement>(title, '.hiring'), 'span');
   let lastReview: string | null = null;
   // EMPLOYEE FILE: groups the reference & meta-progression screens off the title so the directory stays uncluttered.
-  const employeeFile = el('div', 'screen title-screen launch hidden', `
+  function fileEntry(action: string, label: string, summary: string, icon: string): string {
+    return `<button type="button" class="menu-btn file-entry" data-action="${action}" aria-labelledby="file-${action}" aria-describedby="file-${action}-note">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${icon}"/></svg>
+      <span><b id="file-${action}">${label}</b><small id="file-${action}-note">${summary}</small></span>
+    </button>`;
+  }
+  const employeeFile = el('div', 'screen file-screen hidden', `
     <div class="title-fade"></div>
-    <div class="title-shade"></div>
-    <div class="title-panel">
+    <div class="card file-card">
+      <div class="letterhead">Sunset Galleria · Personnel</div>
+      ${sunny('file')}
       <h1>Employee file</h1>
-      <p class="fine-print">This will go on your permanent record.</p>
-      <div class="menu-list">
-        <button class="menu-btn" data-action="help" type="button">How to play</button>
-        <button class="menu-btn" data-action="stats" type="button">Statistics</button>
-        ${challenges ? `<button class="menu-btn" data-action="challenges" type="button">${boardCfg.menu}</button>` : ''}
-        <button class="menu-btn" data-action="guide" type="button">${guideCfg.menu}</button>
+      <div class="menu-list file-index">
+        ${fileEntry('help', 'How to play', 'Movement, combat and shopping', 'M16 3L28 8V15Q28 24 16 29Q4 24 4 15V8ZM10 15L14 19L22 11')}
+        ${fileEntry('stats', 'Statistics', 'Career totals, personal bests and recent shifts', 'M4 4V28H29M9 23V16H13V23ZM17 23V6H21V23ZM25 23V12H29V23Z')}
+        ${challenges ? fileEntry('challenges', boardCfg.menu, 'Pin goals and track your rewards', 'M12 6H5V29H27V6H20M12 3H20V9H12ZM10 18L14 22L22 14') : ''}
+        ${fileEntry('guide', guideCfg.menu, 'Zombie profiles, field notes and mall secrets', 'M16 8Q10 4 3 6V25Q10 23 16 27Q22 23 29 25V6Q22 4 16 8V27M7 12L12 13M7 17L12 18M20 13L25 12M20 18L25 17')}
+      </div>
+      <div class="menu-row">
+        <span class="file-memo">This will go on your permanent record.</span>
         <button class="menu-btn" data-action="fileBack" type="button">Back</button>
       </div>
       ${hintLine('runMode')}
@@ -423,7 +441,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         <button class="menu-btn" data-action="${id}" aria-describedby="${id}-description" type="button">${label}</button>
         <p id="${id}-description">${description}</p>`).join('')}
         <button class="menu-btn" data-action="${bossRush.id}" aria-describedby="${bossRush.id}-description" type="button">${bossRush.menu.label}</button>
-        <p id="${bossRush.id}-description">${bossRush.menu.description} <small hidden class="arena-best boss-rush-best" data-boss-rush-best="1">${bossRush.menu.noBest}</small></p>
+        <p id="${bossRush.id}-description">${bossRush.menu.description} <small hidden class="boss-rush-best"></small></p>
         <button class="menu-btn" data-action="extraModes" aria-describedby="extraModes-description" type="button">${arenaCfg.label}</button>
         <p id="extraModes-description">${arenaCfg.description}</p>
         <button class="menu-btn" data-action="modeBack" type="button">${modeCfg.back}</button>
@@ -432,7 +450,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     </div>
     ${modeSigns()}
   `);
-  // EXTRA MODES (config/arenas.ts): arena survival, one button per arena with its line and the best round filed in it.
+  // EXTRA MODES (config/arenas.ts): arena survival, one button per arena with its line.
   const arenaMode = el('div', 'screen title-screen launch hidden', `
     <div class="title-fade"></div>
     <div class="title-shade"></div>
@@ -441,7 +459,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
       <p class="fine-print">Please use the nearest available exit. Good luck.</p>
       <div class="menu-list">${arenas.list.map(({ id, name, description }) => `
         <button class="menu-btn" data-action="arena" data-arena="${id}" aria-describedby="arena-${id}-description" type="button">${name}</button>
-        <p id="arena-${id}-description">${description} <small hidden class="arena-best" data-arena-best="${id}">${arenaCfg.noBest}</small></p>`).join('')}
+        <p id="arena-${id}-description">${description}</p>`).join('')}
         <button class="menu-btn" data-action="arenaBack" type="button">${arenaCfg.back}</button>
       </div>
       ${hintLine('runMode')}
@@ -643,31 +661,37 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     </div>
   `);
 
+  const helpGrid = query<HTMLElement>(help, '.help-grid');
+
   // --- Statistics ------------------------------------------------------------------
   const stats = el('div', 'screen stats-screen hidden', `
     <div class="card stats-card">
       <div class="letterhead">Sunset Galleria · Personnel</div>
-      <h1 class="stats-title">Employee record</h1>
+      <h1 class="stats-title">Performance report</h1>
       ${sunny('file')}
-      <div class="stats-empty">Finish a shift to see your record.</div>
-      <div class="record-tabs">
-        ${['Career', 'Bests', 'Modes', 'Recent'].map((text, i) =>
-          `<button class="menu-btn" type="button" data-action="recordTab" data-record="${i}">${text}</button>`).join('')}
-      </div>
-      <div class="stats-content">
-        <section class="record-page">
-          <div class="stats-grid stats-totals"></div>
-          <div class="evaluation"><b></b><span></span></div>
-        </section>
-        <section class="record-page">
-          <div class="stats-grid stats-bests"></div>
-        </section>
-        <section class="record-page">
-          <div class="stats-grid stats-arenas"></div>
-        </section>
-        <section class="record-page">
-          <div class="ledger-scroll"><table class="shift-ledger"><thead><tr><th scope="col">Filed</th><th scope="col">Round</th><th scope="col">Shift length</th><th scope="col">Cleared</th><th scope="col">Accuracy</th></tr></thead><tbody class="stats-recent"></tbody></table></div>
-        </section>
+      <div class="record-body">
+        <div class="stats-empty"><b>No shifts on file</b>Finish a shift to see your record.</div>
+        <div class="record-tabs">
+          ${['Career', 'Personal bests', 'Modes', 'Shift history'].map((text, i) =>
+            `<button class="menu-btn" type="button" data-action="recordTab" data-record="${i}">${text}</button>`).join('')}
+        </div>
+        <div class="stats-content">
+          <section class="record-page">
+            <div class="stats-grid stats-totals"></div>
+            <div class="evaluation"><b></b><span></span><i>Management</i></div>
+          </section>
+          <section class="record-page">
+            <h2>Personal bests</h2>
+            <div class="stats-grid stats-bests"></div>
+          </section>
+          <section class="record-page">
+            <h2>Mode records</h2>
+            <div class="stats-grid stats-arenas"></div>
+          </section>
+          <section class="record-page">
+            <table class="shift-ledger"><thead><tr><th scope="col">Filed</th><th scope="col">Round</th><th scope="col">Time</th><th scope="col">Kills</th><th scope="col" aria-label="Accuracy">Hit %</th></tr></thead><tbody class="stats-recent"></tbody></table>
+          </section>
+        </div>
       </div>
       <div class="menu-list menu-row">
         <button class="menu-btn danger" data-action="clearStats" data-confirm="Clear records? Press again" type="button">Clear records</button>
@@ -679,6 +703,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
   const recordTabs = queryAll<HTMLButtonElement>(stats, '[data-record]');
   const recordPages = queryAll<HTMLElement>(stats, '.record-page');
   function selectRecord(index: string | number | undefined): void {
+    statsContent.scrollTop = 0;
     recordTabs.forEach((button, i) => {
       button.setAttribute('aria-pressed', String(i === Number(index)));
       recordPages[i].hidden = i !== Number(index);
@@ -918,9 +943,9 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
     query<HTMLElement>(query<HTMLElement>(stats, '.evaluation'), 'span').textContent = memo;
     statsTotals.innerHTML = statCards([
       ['Shifts worked', (totals.runs ?? 0).toLocaleString('en-US')],
-      [closingTime.stats.wins, (totals.wins ?? 0).toLocaleString('en-US')],
-      ['Time employed', clock(totals.timeAlive ?? 0)],
       ['Zombies cleared', (totals.kills ?? 0).toLocaleString('en-US')],
+      ['Time employed', clock(totals.timeAlive ?? 0)],
+      [closingTime.stats.wins, (totals.wins ?? 0).toLocaleString('en-US')],
       ['Headshots', (totals.headshotKills ?? 0).toLocaleString('en-US')],
       ['Box cutter', (totals.meleeKills ?? 0).toLocaleString('en-US')],
       ['Lifetime accuracy', percent(totals.accuracy)],
@@ -1011,6 +1036,7 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         cursor.set(focus, { show: false });
         buttons[focus].focus({ preventScroll: true });
       }
+      if (name === 'help') helpGrid.scrollTop = 0;
       if (name === 'employeeFile') {
         const buttons = buttonsOf('employeeFile');
         const focus = leaving ? Math.max(0, buttons.findIndex((b) => b.dataset.action === leaving)) : 0;
@@ -1065,31 +1091,9 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
 
     // Boss Rush record shown under the Boss Rush button on the chooser.
     setBossRushBest(record = null) {
-      if (!bossRushBestNode) return;
-      const fastestClear = record?.fastestClear ?? null;
-      const bestRound = record?.bestRound ?? 0;
-      if (fastestClear != null) {
-        bossRushBestNode.hidden = false;
-        const extra = bestRound > bossRush.rules.victoryRound ? ` · ${bossRush.menu.bestRound(bestRound)}` : '';
-        bossRushBestNode.textContent = `${bossRush.menu.fastestClear(clock(fastestClear))}${extra}`;
-      } else if (bestRound > 0) {
-        bossRushBestNode.hidden = false;
-        bossRushBestNode.textContent = bossRush.menu.bestRound(bestRound);
-      } else {
-        bossRushBestNode.hidden = true;
-        bossRushBestNode.textContent = bossRush.menu.noBest;
-      }
-    },
-
-    // The best round filed in each arena (game/careerStats.ts snapshot().arenas: { [id]: { best } }, or { [id]: round }): shown
-    // under each arena's line.
-    setArenaBests(bests = {}) {
-      for (const node of queryAll<HTMLElement>(arenaMode, '[data-arena-best]')) {
-        const entry = bests[node.dataset.arenaBest ?? ''];
-        const round = typeof entry === 'number' ? entry : entry?.best ?? 0;
-        node.hidden = !(round > 0);
-        node.textContent = round > 0 ? arenaCfg.best(round) : arenaCfg.noBest;
-      }
+      const fastestClear = record?.fastestClear;
+      bossRushBestNode.hidden = fastestClear == null;
+      bossRushBestNode.textContent = fastestClear == null ? '' : bossRush.menu.fastestClear(clock(fastestClear));
     },
 
     setFade(opacity) {
@@ -1137,7 +1141,8 @@ export function createScreens({ locker = null, guide = null, challenges = null, 
         if (focused >= 0 && focused !== cursor.index) cursor.set(focused, { show: false });
         cursor.move(nav.x, nav.y);
       }
-      scrollPage(screenNode(current), nav.scroll); // (the receipt, a long pause card, the record)
+      const page = current === 'stats' ? statsContent : current === 'help' ? helpGrid : screenNode(current);
+      scrollPage(page, nav.scroll);
       const shortcuts = current === 'title' || current === 'pause';
       if (nav.back) {
         if (current === 'runMode') return backFromMode();

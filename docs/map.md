@@ -12,7 +12,7 @@ Start Room is owned initially; Play again restores that state. Debug O opens all
 **Adding an area or door** touches the same lists everywhere: in mall.js, LAYOUT + zones + doors + spawns + lamps +
 `cullAreas`/`cullPortals` + `gradeZones` + a horror area + a benchmark shot + ambience emitters; a shutter finish (config/shutters.ts);
 the price (economy.doors); the door counts and the "120 orders" exclusions in tests/mall.test.js; and a coplanar region
-(tests/coplanar.test.js). The worked example: docs/archive/history-2026-10.md, the HOFFMAN'S entry. Arena survival
+(tests/coplanar.test.js). Arena survival
 (config/arenas.js) seals an arena's zones: a new door into an arena area stays shut there; a fixture only for an arena goes in its entry.
 
 - Start room: x -5..5, z 6..16, 4m ceiling, checkout counter, shelf, crates, boarded vents (and, decoration only: a slatwall of leftover stock on the
@@ -295,7 +295,7 @@ the price (economy.doors); the door counts and the "120 orders" exclusions in te
 - NO REFUNDS signs, the Return quest's first step (feature kind `refundSign`, shoot to knock flat): Start Room (-4.5, 0, 13.25), Main
   Hallway (19.25, 0, -1.5), Food Court (8.75, 0, -13.8), Mega Mart (20.75, 0, -23.5).
 
-## Arena survival (Extra Modes; config/arenas.js, maps/mall/arenas.js, docs/archive/arena-modes-plan.md)
+## Arena survival (Extra Modes; config/arenas.js, maps/mall/arenas.js)
 
 Arena-only things live in a hidden group per arena (no collider in the world, no spawn, no feature) until that arena is on; then
 only its zones are open and the area system is sealed (every door stays shut, no purchase prompts).

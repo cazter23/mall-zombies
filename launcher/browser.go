@@ -73,16 +73,18 @@ var chromiumBasenames = map[string]bool{
 }
 
 // browserArgs returns the arguments for opening url. A browser found by findAppBrowser is Chromium-family by construction,
-// so it gets --app. A browser named via --browser gets --app only if its executable name is Chromium-family: Firefox treats
-// --app as an application.ini path, and other browsers may reject or misread it.
+// so it gets --app (and --autoplay-policy=no-user-gesture-required so title music starts without a click when launching a
+// fresh browser process). A browser named via --browser gets those flags only if its executable name is Chromium-family:
+// Firefox treats --app as an application.ini path, and other browsers may reject or misread it.
 func browserArgs(browserPath, url string, autoDetected bool) []string {
+	chromiumArgs := []string{"--autoplay-policy=no-user-gesture-required", "--app=" + url}
 	if autoDetected {
-		return []string{"--app=" + url}
+		return chromiumArgs
 	}
 	// Normalize Windows separators so cross-OS paths parse the same in tests and on Linux runners.
 	name := strings.TrimSuffix(strings.ToLower(path.Base(strings.ReplaceAll(browserPath, "\\", "/"))), ".exe")
 	if chromiumBasenames[name] {
-		return []string{"--app=" + url}
+		return chromiumArgs
 	}
 	return []string{url}
 }

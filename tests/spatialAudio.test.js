@@ -176,7 +176,7 @@ test('the voice cap holds in a crowd: the quietest footsteps are dropped, a cue 
     assert.ok(sound.positionalVoices.some((v) => v.key === 'cartRattle'));
     // A step quieter than everything playing gets no voice.
     assert.equal(sound.play('shopperShuffle', { spatial: at(1, 0, 1, { gain: 0.01 }) }), null);
-    // Potato (Graphics > Zombie sound voices: Fewer): half the voices, plain stereo whatever the Audio tab says.
+    // Potato (Audio > Zombie sound voices: Fewer): half the voices, plain stereo whatever the Audio tab says.
     spatialAudio.quality = 'fewer';
     sound.setSpatial();
     assert.ok(sound.spatialStats.voices <= spatialAudio.voices.fewer && spatialAudio.voices.fewer < cap);
@@ -272,7 +272,7 @@ test('zombies sound from themselves: a swing winding up within reach plays the l
   for (const def of Object.values(zombieSoundCues)) assert.ok(audio.sounds[def.name] && spatialAudio.profiles[def.profile]);
 });
 
-test('the 3D sound settings save and apply: Headphones / Speakers on the Audio tab, Zombie sound voices on Graphics (Potato: Fewer)', async () => {
+test('the 3D sound settings save and apply: Headphones / Speakers on the Audio tab, Zombie sound voices on Audio (Potato: Fewer)', async () => {
   const { createSettings } = await import('../src/game/settings.ts');
   const { settingPresets, settingDefs } = await import('../src/config/settings.ts');
   const store = new Map();
@@ -284,7 +284,7 @@ test('the 3D sound settings save and apply: Headphones / Speakers on the Audio t
   const ctx = { renderer: noop, hud: noop, postProcessing: noop, lightPool: noop, haptics: noop, sound: new Proxy({ setSpatial: () => { applied++; } }, { get: (t, k) => t[k] ?? (() => {}) }) };
   try {
     assert.equal(settingDefs.find((d) => d.id === 'spatialMode').tab, 'Audio');
-    assert.equal(settingDefs.find((d) => d.id === 'soundVoices').tab, 'Graphics');
+    assert.equal(settingDefs.find((d) => d.id === 'soundVoices').tab, 'Audio');
     const settings = createSettings(ctx);
     applied = 0;
     settings.set('spatialMode', 'speakers');

@@ -32,6 +32,7 @@ export interface GuideEntryConfig {
   firstSeen: string;
   notesAt: number;
   tipAt: number;
+  correction?: readonly [original: string, revision: string];
   memo: string;
   notes: string[];
   tip: string;
@@ -128,6 +129,7 @@ export const guideEntries: GuideEntryConfig[] = [
   {
     id: 'shopper', section: 'customers', type: shopper, name: 'Shopper', title: 'Regular customer', alwaysSeen: true,
     health: 1, firstSeen: 'Round 1', notesAt: 50, tipAt: 500,
+    correction: ['Probably harmless.', 'Lost my name badge finding out.'],
     memo: 'Arrived for the sale. Did not leave. Nobody has told them the sale is over, and staff are advised not to volunteer.',
     notes: [
       `They walk straight at me and swing when they get close. ${shopper.attack.damage} damage a hit.`,
@@ -138,6 +140,7 @@ export const guideEntries: GuideEntryConfig[] = [
   {
     id: 'shoplifter', section: 'customers', type: shoplifter, name: 'Shoplifter', title: 'Unpaid customer',
     health: mix.shoplifter.healthMultiplier, firstSeen: `Round ${mix.shoplifter.fromRound}`, notesAt: 25, tipAt: 100,
+    correction: ['Missing from the till: $4.', 'And my bus fare.'],
     memo: 'Hood up, bag open, never once at a register. Loss Prevention has a file on every one of them. The file is also missing.',
     notes: [
       `It jogs at ${shoplifter.speed} m/s, slower than I back away. Its hit is only ${shoplifter.attack.damage}, but it takes ${pct(theft.fraction)} of my points with it (at least ${theft.min}, at most ${theft.max}).`,
@@ -148,6 +151,7 @@ export const guideEntries: GuideEntryConfig[] = [
   {
     id: 'mallWalker', section: 'customers', type: mallWalker, name: 'Mall Walker', title: 'Fitness enthusiast',
     health: mix.mallWalker.healthMultiplier, firstSeen: 'Boss backup', notesAt: 25, tipAt: 150,
+    correction: ['I can keep up.', 'I timed a lap. I can’t.'],
     memo: 'Has completed eleven thousand laps of the upper level. Stops for nothing, except, briefly, their own lungs.',
     notes: [
       `FAST. ${mallWalker.speed} m/s. I walk at ${feel.movement.walkSpeed} and sprint at ${feel.movement.sprintSpeed}, so backing away doesn't work.`,
@@ -158,6 +162,7 @@ export const guideEntries: GuideEntryConfig[] = [
   {
     id: 'cartPusher', section: 'customers', type: cartPusher, name: 'Cart Pusher', title: 'Trolley operator',
     health: mix.cartPusher.healthMultiplier, firstSeen: `Round ${mix.cartPusher.fromRound}`, notesAt: 15, tipAt: 75,
+    correction: ['Fix that squeaky wheel.', 'Leave it. I like knowing where he is.'],
     memo: 'Customer and trolley have been inseparable since the incident in the adhesives aisle.',
     notes: [
       `Give it a clear lane from ${cartPusher.charge.minRange} to ${cartPusher.charge.maxRange} metres and it stops, rattles the cart for ${cartPusher.charge.telegraphSeconds} seconds, then charges dead straight. ${cartPusher.charge.damage} damage.`,
@@ -168,6 +173,7 @@ export const guideEntries: GuideEntryConfig[] = [
   {
     id: 'mannequin', section: 'customers', type: mannequin, name: 'Mannequin', title: 'Window display',
     health: mix.mannequin.healthMultiplier, firstSeen: `Round ${mix.mannequin.fromRound}`, notesAt: 10, tipAt: 40,
+    correction: ['Six in the window.', 'Five. Counted twice.'],
     memo: 'Was not in that position yesterday. Was not on that floor yesterday. Visual Merchandising deny all knowledge.',
     notes: [
       `Can't move while I'm looking at it. Does ${mannequin.speed} m/s when I'm not. That's faster than I walk.`,
@@ -439,7 +445,7 @@ export interface GuideScreenConfig {
 
 export const guide: GuideScreenConfig = {
   title: 'Staff Survival Guide', menu: 'Survival guide', kicker: 'Property of Human Resources · Do not remove from the break room',
-  back: 'Close the binder',
+  back: 'Close book',
   previewLabel: 'Subject, turning slowly',
   // One printed sheet per section: its heading, its form number, and (Management) an extra line on file.
   sheets: {
@@ -481,13 +487,13 @@ export const guide: GuideScreenConfig = {
   // The rubber stamp on a page, by stage (0 = not seen).
   stamps: ['No report filed', 'Sighted', 'Documented', 'Resolved'],
   rowStatus: (stage) => ['', '✓', '✓✓', '✓✓✓'][stage],
-  unknownName: '— no report —', unknownTitle: 'Subject not yet encountered',
-  unknownBody: 'No associate has returned with a description. If you are the first, please complete this form in block capitals.',
+  unknownName: '???', unknownTitle: 'Haven’t seen this one yet',
+  unknownBody: 'Leave room for a picture. Ask Security for another roll of film.',
   blankFields: ['Name of subject', 'Description', 'Last seen', 'Risk to staff'],
-  memoHeading: 'Staff memo', factsHeading: 'On file',
-  notesHeading: "what I've seen —", tipHeading: 'How to survive it',
+  memoHeading: 'From the staff bulletin', factsHeading: 'On file',
+  notesHeading: 'What I saw', tipHeading: 'How to survive it',
   health: (multiplier) => multiplier === 1 ? 'The baseline' : `${Number(multiplier.toFixed(2))}× a Shopper`,
-  facts: { health: 'Health', firstSeen: 'First appears', kills: 'Cleared by you' },
+  facts: { health: 'Health', firstSeen: 'First appears', kills: 'Cleared' },
   // Pencilled where the handwriting will go, until there are enough kills to write it.
   lockedNotes: (left) => `(${left} more and I'll know what I'm looking at)`,
   lockedTip: (left) => `(${left} more before I'd give anyone advice)`,
@@ -496,7 +502,7 @@ export const guide: GuideScreenConfig = {
   sectionCount: (done, total) => `${done} / ${total} complete`,
   turnSound: 'pageTurn',
   theme: {
-    binder: '#3b2a3d', binderEdge: '#241826', binderStitch: '#7d6480', label: '#f4ead7',
+    binder: '#23493e', binderEdge: '#112d27', binderStitch: '#988d63', label: '#f4ead7',
     paper: '#f7f0df', paperEdge: '#cbbd9f', rule: '#d9ccb0', ink: '#2c272c', faint: '#7b7168',
     stamp: '#9a3f53', selected: '#e8d9c1', tab: '#d8c7a6', tabInk: '#3a3136',
     biro: '#1f3f8f', pencil: '#8a857c', marker: '#b3262b', sticky: '#ffe66e', stickyEdge: '#e2c63c',

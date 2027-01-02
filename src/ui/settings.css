@@ -1,0 +1,120 @@
+/* The frame stays put as the player switches categories or opens advanced rows.
+   Controls and notices share the base card styles but have their own layouts. */
+.settings .preferences {
+  width: min(960 * var(--ui-space), 100%);
+  height: min(760 * var(--ui-space), 100dvh - 36px);
+  gap: 10px;
+  overflow: hidden;
+}
+.preferences .settings-body {
+  display: grid;
+  grid-template-columns: min(15em, 26%) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  border-block: 2px solid var(--plum);
+  background: var(--paper-light);
+}
+.preferences .settings-tabs {
+  flex-flow: column nowrap;
+  overflow: auto;
+  padding: 12px 10px 12px 0;
+  gap: 5px;
+  background: var(--paper);
+  border: 0;
+  border-right: 1px solid var(--print-rule);
+}
+.preferences .settings-tabs .settings-tab {
+  flex: none;
+  text-align: left;
+  padding: .85em .75em;
+  border-radius: 0 5px 5px 0;
+  border-left: 5px solid var(--index, #248274);
+}
+.preferences .settings-tab:nth-child(3n+2) { --index: #d85472; }
+.preferences .settings-tab:nth-child(3n) { --index: #ef9251; }
+.preferences .settings-tab:focus-visible { outline-offset: -3px; }
+.preferences .settings-body .settings-list {
+  min-height: 0;
+  padding: 6px 10px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: #ac8e83 transparent;
+}
+.settings-section {
+  margin: 1em .9em .25em;
+  font: 800 var(--ui-caption)/1.3 var(--font-ui);
+  color: var(--raspberry);
+  text-transform: uppercase;
+  letter-spacing: .13em;
+}
+.preferences .settings-row { position: relative; padding: .6em .75em; }
+.preferences .settings-row.modified::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  width: 6px;
+  height: 6px;
+  background: var(--raspberry);
+  transform: rotate(45deg);
+}
+.preferences .settings-value { font-size: 1.4em; min-width: 6em; font-variant-numeric: tabular-nums; }
+.preferences .settings-resolution { text-align: right; padding: .2em 1em 0; }
+.preferences .settings-control input[type=checkbox] {
+  appearance: none;
+  position: relative;
+  width: 4.5em;
+  height: 1.95em;
+  font: 800 var(--ui-caption)/1 var(--font-ui);
+  border: 1px solid #b69891;
+  border-radius: 2em;
+  background: #e9dfd2;
+  color: var(--plum);
+  cursor: pointer;
+  margin: 0;
+}
+.preferences input[type=checkbox]::before {
+  content: '';
+  position: absolute;
+  inset: .22em auto .22em .22em;
+  aspect-ratio: 1;
+  background: currentColor;
+  border-radius: 50%;
+}
+.preferences input[type=checkbox]::after { content: 'OFF'; position: absolute; right: .55em; top: .4em; }
+.preferences .settings-control input[type=checkbox]:checked { background: #226558; border-color: #226558; color: white; }
+.preferences input[type=checkbox]:checked::before { inset-inline: auto .22em; }
+.preferences input[type=checkbox]:checked::after { content: 'ON'; left: .65em; right: auto; }
+.settings-help {
+  flex: none;
+  height: 5em;
+  font: 500 var(--ui-caption)/1.5 var(--font-ui);
+  padding-inline: 1em;
+  border-left: 4px solid #248274;
+  overflow: auto;
+}
+.settings-help-title { color: #226558; }
+.settings-tips { height: 1.6em; font-size: var(--ui-caption); text-align: center; overflow: auto; flex: none; }
+body:is([data-input=xbox], [data-input=playstation]) .settings-keys { display: none; }
+.preferences .settings-footer { flex-wrap: nowrap; }
+.preferences .settings-reset { text-transform: none; }
+@media (max-width: 760px) {
+  .settings .preferences { padding: 12px; gap: 7px; }
+  .preferences .settings-body { grid-template-columns: 100%; grid-template-rows: auto minmax(0, 1fr); }
+  .preferences .settings-tabs { flex-direction: row; padding: 0; border: 0; scrollbar-width: thin; }
+  .preferences .settings-tabs .settings-tab { padding: .6em; border-radius: 0; }
+  .preferences .settings-body .settings-list { padding-inline: 6px; }
+  .preferences .file-memo { display: none; }
+  .preferences .settings-reset { padding: .4em; }
+  .preferences .settings-value { font-size: 1.15em; }
+  .preferences .settings-row:has(input[type=range]) .settings-control { flex-basis: 100%; }
+  .preferences .settings-control input[type=range] { flex: 1; min-width: 50px; }
+}
+@media (max-height: 600px) {
+  .settings .preferences { gap: 5px; padding-block: 8px; }
+  .preferences .facilities :is(.letterhead, .file-memo, .sunny), .preferences .settings-tips { display: none; }
+  .preferences .facilities .settings-title { font-size: 1.3em; margin: 0; }
+  .preferences .settings-help { height: 3.2em; }
+  .preferences .settings-help-title { display: none; }
+}
+@media (max-height: 400px) {
+  .preferences .facilities { display: none; }
+}

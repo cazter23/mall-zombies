@@ -48,7 +48,7 @@ import { upgrades } from '../../config/upgrades.ts';
 import { shutters } from '../../config/shutters.ts';
 import { hazards } from '../../config/hazards.ts';
 import { buildStores, storeOpenings } from './stores.js';
-import { buildStartRoomDetails } from './startRoomDetails.js';
+import { buildStartRoomDetails, createStartRoomMaterials } from './startRoomDetails.js';
 import { buildMegaMartDetails, MART_FIXTURES } from './megaMartDetails.js';
 import { buildFoodCourtDetails } from './foodCourtDetails.js';
 import { buildMallAtmosphere } from './atmosphere.js';
@@ -241,11 +241,18 @@ export function buildMall(scene, colliders) {
   // Continue beneath both shared walls: a floor gap under the west shortcut can split the nav
   // grid when other loaded geometry (the debug range, future areas) shifts its cell centres.
   tiledFloor(F.minX - T, F.minZ, F.maxX, H.minZ, look.foodCourt.floor); // (config/look.js)
-  tiledFloor(R.minX, R.minZ, R.maxX, R.maxZ, { base: '#d9cdb7', grout: '#a99a82', variation: 18, seed: 11 });
+  const startMats = createStartRoomMaterials(kit);
+  const scaleBoxUV = (mesh, rx, rz) => {
+    const uv = mesh.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rx, uv.getY(i) * rz);
+    uv.needsUpdate = true;
+    return mesh;
+  };
+  scaleBoxUV(box(R.minX, -0.2, R.minZ, R.maxX, 0, R.maxZ, startMats.carpet, { name: 'floor' }), (R.maxX - R.minX) / 2, (R.maxZ - R.minZ) / 2);
 
   // (The hallway's ceiling is built with the escalator below: it has a hole for it.)
   box(F.minX - T, F.height, F.minZ - T, F.maxX + T, F.height + 0.3, F.maxZ, mat(COLORS.ceiling), { name: 'ceiling' });
-  box(R.minX - T, R.height, R.minZ + T, R.maxX + T, R.height + 0.3, R.maxZ + T, mat(COLORS.ceiling), { name: 'ceiling' });
+  scaleBoxUV(box(R.minX - T, R.height, R.minZ + T, R.maxX + T, R.height + 0.3, R.maxZ + T, startMats.ceiling, { name: 'ceiling' }), (R.maxX - R.minX + 2 * T) / 4, (R.maxZ - R.minZ) / 4);
 
   // --- Main hallway walls ------------------------------------------------------
 
@@ -338,7 +345,7 @@ export function buildMall(scene, colliders) {
     opensZone: 'departmentStore', zones,
     doorway: { minX: R.minX - T, maxX: R.minX, minZ: DSL.from, maxZ: DSL.to, height: DSL.height },
   });
-  tiledFloor(R.minX - T, DSL.from, R.minX, DSL.to, { base: '#d9cdb7', grout: '#a99a82', variation: 18, seed: 11 }); // (matches start room floor under its west wall)
+  scaleBoxUV(box(R.minX - T, -0.2, DSL.from, R.minX, 0, DSL.to, startMats.carpet, { name: 'floor' }), T / 2, (DSL.to - DSL.from) / 2); // (matches start room carpet under its west wall)
 
   // --- Main hallway: escalator, elevator, ceiling ------------------------------
 
@@ -571,46 +578,41 @@ export function buildMall(scene, colliders) {
   }
   props.lightPanel(-19.6, HZ - 0.6, -18.0, HZ + 0.6, H.height, hallPanel);
 
-  // --- Start room props (a closed-down store) -------------------------------
+  // --- Start room props (Parker's Office Supply: independent retailer undergoing liquidation) ---
 
-  // Checkout counter: preserve exact 0.95 m vaultable collider; recessed dark toe-kick + vertical wood-slat front paneling.
+  // Checkout counter: preserve exact 0.95 m vaultable collider; recessed dark toe-kick + printed walnut laminate top & vertical slats.
   kit.addCollider(-4.2, 0, 13.6, -1.2, 0.95, 14.4).vaultable = true;
-  const counterKick = mat(0x282220);
-  const counterDark = mat(COLORS.woodDark);
-  const counterSlat = mat(0x8c6438);
-  const counterTop = mat(COLORS.wood);
+  const counterKick = mat(0x241d19);
+  const counterDark = mat(0x472e19);
+  const counterSlat = startMats.laminate;
+  const counterTop = startMats.laminate;
   box(-4.15, 0, 13.66, -1.25, 0.11, 14.38, counterKick, { collide: false, name: 'counter_kick' });
   box(-4.2, 0.11, 13.6, -1.2, 0.95, 14.4, counterDark, { collide: false, name: 'counter' });
-  // Vertical wood-slat paneling along the customer-facing (-Z) side of the checkout counter
+  // Vertical walnut-laminate slat paneling along the customer-facing (-Z) side of the checkout counter
   for (let sx = -4.14; sx <= -1.28; sx += 0.14) {
     box(sx, 0.13, 13.575, sx + 0.095, 0.93, 13.60, counterSlat, { collide: false, name: 'counter_slat' });
   }
-  box(-4.21, 0.11, 13.57, -4.16, 0.95, 13.62, counterTop, { collide: false, name: 'counter_trim' });
-  box(-1.24, 0.11, 13.57, -1.19, 0.95, 13.62, counterTop, { collide: false, name: 'counter_trim' });
-  box(-4.25, 0.95, 13.55, -1.15, 1.02, 14.45, counterTop, { collide: false });
+  box(-4.21, 0.11, 13.57, -4.16, 0.95, 13.62, counterDark, { collide: false, name: 'counter_trim' });
+  box(-1.24, 0.11, 13.57, -1.19, 0.95, 13.62, counterDark, { collide: false, name: 'counter_trim' });
+  scaleBoxUV(box(-4.25, 0.95, 13.55, -1.15, 1.02, 14.45, counterTop, { collide: false }), 2.4, 0.8);
 
-  // Open shelves inside the same original collision box: unchanged walking and navigation space.
+  // Open shelves inside the same original collision box: unchanged walking and navigation space, muted olive-slate steel finish.
   kit.addCollider(-5, 0, 8, -4.4, 2.1, 11.5);
-  box(-5, 0, 8, -4.94, 2.1, 11.5, mat(0x8a8f96), { name: 'shelf', collide: false });
-  for (const z of [8, 11.44]) box(-4.94, 0, z, -4.38, 2.1, z + 0.06, mat(0x8a8f96), { collide: false });
+  const shelfSteel = mat(0x636966);
+  const shelfDeck = mat(0x525754);
+  box(-5, 0, 8, -4.94, 2.1, 11.5, shelfSteel, { name: 'shelf', collide: false });
+  for (const z of [8, 11.44]) box(-4.94, 0, z, -4.38, 2.1, z + 0.06, shelfSteel, { collide: false });
   for (const y of [0.6, 1.2, 1.8]) {
-    box(-4.94, y, 8.05, -4.38, y + 0.05, 11.44, mat(0x6c7178), { collide: false });
+    box(-4.94, y, 8.05, -4.38, y + 0.05, 11.44, shelfDeck, { collide: false });
   }
 
-  // Cardboard boxes (jumpable, stackable)
+  // Cardboard boxes (jumpable, stackable; manufacturer markings applied in startRoomDetails.js)
   box(2.9, 0, 14.2, 3.5, 0.6, 14.8, mat(COLORS.cardboard), { name: 'crate' });
   box(3.6, 0, 14.3, 4.1, 0.5, 14.8, mat(0xb88a4f), { name: 'crate' });
   box(3.0, 0.6, 14.3, 3.45, 1.05, 14.75, mat(0xd2a86a), { name: 'crate' });
 
-  // Clearance-store dressing and framed boarded vents; the existing collision layout stays intact.
-  buildStartRoomDetails(kit, R);
-
-  // Framed EVERYTHING MUST GO! clearance sign flush to back wall
-  box(-2.31, 2.24, R.maxZ - 0.045, 2.31, 3.16, R.maxZ, mat(0x4a2422), { collide: false, name: 'start_clearance_frame' });
-  sign('EVERYTHING MUST GO!', {
-    x: 0, y: 2.7, z: R.maxZ - 0.052, width: 4.5, height: 0.8, facing: -1,
-    background: '#d62839', color: '#ffffff',
-  });
+  // Parker's Office Supply dressing, liquidation signage, manufacturer goods, and framed boarded vents; collision layout stays intact.
+  buildStartRoomDetails(kit, R, startMats);
 
   // Start room lights: one working panel, one dead one (it's closed, after all)
   props.lightPanel(-1, 9.4, 1, 10.4, R.height);
@@ -1086,15 +1088,25 @@ export function buildMall(scene, colliders) {
   // Player start: middle of the start room, facing into the room (+Z) toward the vents
   const playerSpawn = { position: new THREE.Vector3(0, 0, 12), yaw: feel.player.spawnYaw ?? Math.PI };
 
-  // The main menu's flyover (ui/titleCamera.ts): slow camera glides through the mall, one after another.
-  // Each: from -> to (the camera), lookFrom -> lookTo (where it looks). Keep them clear of walls and shutters.
+  // The main menu's flyover (ui/titleCamera.ts): slow camera glides through every major area and floor of the mall.
+  // Each: name, from -> to (the camera), lookFrom -> lookTo (where it looks). Keep every path clear of walls, shutters,
+  // ceilings, pillars and props (>= 0.3 m, checked by tests/titleCamera.test.js).
   const titleShots = [
-    { from: [16, 2.4, 4.2], to: [6, 2.0, 3.0], lookFrom: [0, 2.0, 1.5], lookTo: [-12, 2.6, 2.0] }, // down the hallway to the escalator
-    { from: [-15.5, 3.4, -8.1], to: [-6, 3.0, -8.3], lookFrom: [-4, 1.4, -13.5], lookTo: [8, 1.4, -13.8] }, // Food Court: tables, stalls and stores (south of the pods)
-    { from: [3.5, 1.7, 0.4], to: [9.5, 1.8, 0.8], lookFrom: [6.5, 1.9, 6], lookTo: [8, 1.9, 6] }, // the Customer Service booth
-    { from: [13.5, 1.9, -10.2], to: [13.5, 1.8, -8.4], lookFrom: [13.2, 1.7, -3.5], lookTo: [13.5, 1.7, -3] }, // a push in toward Byte Me Electronics
-    { from: [21.9, 2.2, -21], to: [21.9, 1.9, -10.5], lookFrom: [21.9, 1.6, -5], lookTo: [22.6, 1.6, 2] }, // a Mega Mart aisle
-    { from: [3.6, 1.9, 7.4], to: [-2.6, 1.8, 8.2], lookFrom: [-2, 1.2, 14.5], lookTo: [2.5, 1.2, 15] }, // the closed-down start room
+    { name: 'Main Hallway', from: [16, 2.4, 4.2], to: [6, 2.0, 3.0], lookFrom: [0, 2.0, 1.5], lookTo: [-12, 2.6, 2.0] },
+    { name: 'Grand Atrium', from: [14.5, 3.8, 12.8], to: [24.5, 4.4, 11.4], lookFrom: [21.0, 2.2, 18.6], lookTo: [19.0, 5.2, 22.0] },
+    { name: 'Atrium Upper Ring', from: [15.5, 8.2, 8.2], to: [26.0, 8.3, 8.6], lookFrom: [21.5, 3.0, 18.6], lookTo: [19.5, 6.2, 27.5] },
+    { name: 'Level 2 Mezzanine', from: [10.5, 8.4, 4.3], to: [-2.0, 8.2, 4.3], lookFrom: [1.5, 5.2, 1.2], lookTo: [-10.5, 6.2, -0.5] },
+    { name: 'Food Court', from: [-15.5, 3.4, -7.8], to: [-5.5, 2.9, -8.5], lookFrom: [-3.5, 1.5, -13.5], lookTo: [8.5, 1.6, -13.2] },
+    { name: 'Build-A-Blaster Workshop', from: [-7.6, 8.4, 14.0], to: [2.4, 8.3, 14.4], lookFrom: [-2.4, 8.0, 19.0], lookTo: [2.8, 7.8, 21.5] },
+    { name: "Hoffman's Department Store", from: [-18.2, 2.5, 7.8], to: [-7.2, 2.3, 8.4], lookFrom: [-13.0, 1.5, 16.5], lookTo: [-12.2, 1.7, 21.5] },
+    { name: 'Customer Service', from: [3.5, 1.7, 0.4], to: [9.5, 1.9, 0.9], lookFrom: [6.4, 1.9, 5.8], lookTo: [8.0, 1.9, 5.8] },
+    { name: 'Byte Me Electronics', from: [12.4, 2.0, -10.4], to: [13.8, 1.85, -8.2], lookFrom: [13.4, 1.75, -3.5], lookTo: [13.5, 1.7, -3.0] },
+    { name: 'Mega Mart', from: [21.9, 2.2, -21], to: [22.4, 1.9, -10.5], lookFrom: [22.1, 1.6, -5], lookTo: [24.2, 1.6, 2] },
+    { name: 'Cinema Lobby', from: [-37.8, 8.5, 1.8], to: [-28.8, 8.4, -3.8], lookFrom: [-25.2, 8.0, -8.5], lookTo: [-30.0, 8.2, 4.2] },
+    { name: 'Cinema Auditorium', from: [-39.0, 8.7, 8.2], to: [-27.5, 8.3, 15.8], lookFrom: [-33.0, 8.6, 26.8], lookTo: [-33.0, 8.8, 27.6] },
+    { name: 'Service Corridor', from: [-21.2, 2.2, 1.8], to: [-22.0, 1.8, -8.2], lookFrom: [-22.3, 1.5, -7.5], lookTo: [-21.8, 1.4, -13.5] },
+    { name: 'Start Room', from: [3.6, 1.9, 7.4], to: [-2.6, 1.8, 8.2], lookFrom: [-2.0, 1.2, 14.5], lookTo: [2.5, 1.2, 15.0] },
+    { name: 'Parking Lot', from: [57.2, 3.6, -1.8], to: [44.5, 2.9, 2.4], lookFrom: [46.5, 2.2, -11.5], lookTo: [36.0, 4.2, -14.5] },
   ];
 
   // The benchmark route (fx/benchmark.js, debug Shift+B): long views through every area at eye height, the worst cases

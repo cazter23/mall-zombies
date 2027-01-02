@@ -54,18 +54,27 @@ function makeStaticTexture() {
   return t;
 }
 
-// The store's last ad, two frames: SALE! / EVERYTHING MUST GO.
+// Parker's Office Supply liquidation broadcast, two frames: PARKER'S STORE CLOSING / EVERYTHING MUST GO.
 function makeAdTexture(frame) {
   const c = canvas(128, 96);
   const g = c.getContext('2d');
-  g.fillStyle = frame ? '#1d3a8a' : '#c8102e';
-  g.fillRect(0, 0, 128, 96);
   if (frame) {
-    drawType(g, 'EVERYTHING', 64, 36, { role: 'clearance', size: 28, fill: '#ffd23f', maxWidth: 116 });
-    drawType(g, 'MUST GO', 64, 64, { role: 'clearance', size: 28, fill: '#ffd23f', maxWidth: 116 });
+    g.fillStyle = '#c81622';
+    g.fillRect(0, 0, 128, 96);
+    g.fillStyle = '#ffe500';
+    g.fillRect(0, 0, 128, 16);
+    drawType(g, 'APEX LIQUIDATION', 64, 8, { role: 'wayfinding', size: 11, fill: '#141418', maxWidth: 116 });
+    drawType(g, 'EVERYTHING', 64, 42, { role: 'clearance', size: 26, fill: '#ffffff', maxWidth: 116 });
+    drawType(g, 'MUST GO!', 64, 70, { role: 'clearance', size: 28, fill: '#ffe500', maxWidth: 116 });
   } else {
-    drawType(g, 'SALE!', 64, 42, { role: 'clearance', size: 56, fill: '#ffffff', maxWidth: 116 });
-    drawType(g, '70% OFF FOREVER', 64, 78, { role: 'wayfinding', size: 16, fill: '#ffffff', maxWidth: 116 });
+    g.fillStyle = '#541c28';
+    g.fillRect(0, 0, 128, 96);
+    g.strokeStyle = '#d4a648';
+    g.lineWidth = 3;
+    g.strokeRect(5, 5, 118, 86);
+    drawType(g, "PARKER'S", 64, 30, { role: 'slab', size: 24, fill: '#f3e7cf', maxWidth: 112 });
+    drawType(g, 'STORE CLOSING', 64, 58, { role: 'clearance', size: 19, fill: '#ffe500', maxWidth: 112 });
+    drawType(g, 'UP TO 70% OFF', 64, 78, { role: 'wayfinding', size: 14, fill: '#ffffff', maxWidth: 112 });
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

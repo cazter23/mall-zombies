@@ -584,7 +584,7 @@ export const locker: LockerConfig = {
   receiptNames: names => names.join(' · '),
   preview: {
     width: 520, height: 320, pixelRatio: 1.5, background: 0x211c2b,
-    fov: 35, near: 0.01, far: 20, framing: 1.45, rotationSpeed: 0.22,
+    fov: 35, near: 0.01, far: 20, framing: 1.06, rotationSpeed: 0.16,
     pitch: -0.12, initialYaw: -0.6, camera: [1, 0.65, 1.6],
     sky: 0xfff0d8, ground: 0x655474, ambientIntensity: 2,
     key: 0xffffff, keyIntensity: 3, keyPosition: [2, 3, 2],

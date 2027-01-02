@@ -72,13 +72,12 @@ tests/docs.test.js fails if a new src/ file or test file isn't described in the 
 ## Docs index (read on demand)
 | When you... | read |
 |---|---|
-| change or add a module | its entry in docs/folder-structure.md (search for the file name) |
+| change or add a module | its entry in docs/folder-structure.md (search for the file name; common tasks: its `## Change recipes`) |
 | work in an area or add a door/spawn/buy spot | its entry in docs/map.md (adding an area: its checklist at the top) |
-| want the background of a past decision, a measured number, or how an area was built | docs/history.md (newest first; older: docs/archive/) |
-| want to know what is still open, or plan something new | docs/open-ideas.md (unbuilt ideas and balance proposals); finished plans are in docs/archive/ (README lists them) |
+| want to know what is still open, or plan something new | docs/open-ideas.md (unbuilt ideas and balance proposals); docs/archive/ holds only the 4 reference plans linked from docs/open-ideas.md (README lists them) |
 | touch behaviour and want to know which test guards it | docs/tests.md |
-| add or restyle a sign, poster, neon or label (fonts, roles) | docs/typefaces.md (the type system); docs/typefaces-ledger.md (the signs as of 13 November) |
-| change a gun | `npm run balance`; the reasons behind today's numbers: docs/archive/balance-review.md and docs/history.md |
+| add or restyle a sign, poster, neon or label (fonts, roles) | docs/typefaces.md (the type system; live role table in src/config/typefaces.js) |
+| change a gun | `npm run balance`; the reasons behind today's numbers: docs/archive/balance-review.md |
 | change a gun's or a hit's sound | docs/gun-sounds.md (config/gunSounds.js; listen and measure: `npm run dev`, /tools/audition.html) |
 | change a zombie's sound, or where sounds come from (3D, walls, the crowd) | docs/spatial-audio.md (config/spatialAudio.ts; the audition page's 3D card) |
 | change a price, a payout or how strong an upgrade is | `npm run sim:economy` (tools/economySim.mjs) |
@@ -94,7 +93,7 @@ src/core/  src/player/  src/weapons/  src/zombies/  src/maps/ (index.js = THE MA
 src/world/ (shared building blocks)  src/fx/  src/audio/  src/ui/
 tests/          node:test files + helpers/headlessGame.js (the real game running headless)
 tools/          the test runner, the single-file build + play, the reports above
-docs/           history, folder-structure, map, tests, open-ideas, topic guides; archive/ (finished plans, old history)
+docs/           folder-structure, map, tests, open-ideas, topic guides; archive/ (4 reference plans only)
 ```
 
 ## How the pieces connect (the full walkthrough: docs/folder-structure.md, "How the pieces connect")
@@ -134,22 +133,21 @@ Nine area purchases total 9500; 15 physical barriers. Player spawn (0, 0, 12); z
 - **Tests: never seed `Math.random` before building the map.** Three.js makes object ids with it, so the scenario then depends on the map's mesh
   count and flips whenever anyone adds a mesh. Build first, seed after.
 - **Adding an area or door** touches a dozen lists (mall.js, shutters, prices, mall.test.js counts, a coplanar region): follow the checklist at the top of docs/map.md.
-- **Speed-ups must give the same result** (config/performance.ts, docs/history.md 15 November 2026). Collision reads a grid of nearby boxes
+- **Speed-ups must give the same result** (config/performance.ts). Collision reads a grid of nearby boxes
   (world/colliderGrid.ts): add / remove boxes and call `markCollidersChanged`, never move a box in place. A still prop a feature adds to the
   scene gets `userData.roomProp = true` so room culling can skip it. tests/drawBudget.test.js fails when a benchmark shot draws too much.
 - **Several tools edit this repo at once.** Each tool works in its OWN worktree + branch (`.claude/worktrees/<tool>`, reused, not one per task) and only
   MERGES into main. Never switch branches in the main folder (another tool's commit lands on your branch and is lost), and before any commit in main check
   `git branch --show-current` says main. Commit only your own changes, never run a bare `git stash`, never overwrite another tool's uncommitted files.
   Say which shared files you changed (mall.js, economy.ts, shutters.ts, CLAUDE.md, tests).
-  docs/history.md, tests.md and folder-structure.md merge with git's union driver (.gitattributes): a merge keeps both sides' lines and never conflicts there; after a merge, glance at the file for a doubled line.
-- **Windows shell:** complicated quoting in Bash heredocs fails; write scripts with the file tools. Line endings are mixed (CRLF and LF): an edit script must keep each file's own.
+  docs/tests.md and folder-structure.md merge with git's union driver (.gitattributes): a merge keeps both sides' lines and never conflicts there; after a merge, glance at the file for a doubled line.
 - **Canvas fonts:** every sign in the 3D world asks for a ROLE (config/typefaces.js) through `world/typeKit.js` (`fontFor`, `drawType`); never a raw
   font string (tests/typefaces.test.js fails on one). Fonts are bundled locally (src/fonts/); adding a family: docs/typefaces.md. HUD/menu type (style.css) is separate.
 - **Browser checks:** build first (`npm run build`) and use `npm run preview`, opening the address with `?debug` (DEBUG MODE: without it there
   is no `window.__mall`, no debug keys and no test range); a hidden pane shows stale frames (take two), and its frame times mean nothing
   (draw calls and triangles still count). `window.__mall` has `step(n)`, `g`, `game.forceRun`; `g.debug.run('doors'|'god')`.
-- **Keep this file small.** It loads in every session. New history goes in docs/history.md, new per-module notes in docs/folder-structure.md, new
-  coordinates in docs/map.md, new test descriptions in docs/tests.md, new ideas in docs/open-ideas.md; change this file only for rules, commands and the short maps above.
+- **Keep this file small.** It loads in every session. Past decisions: `git log` / CHANGELOG.md. New
+  per-module notes in docs/folder-structure.md, new coordinates in docs/map.md, new test descriptions in docs/tests.md, new ideas in docs/open-ideas.md; change this file only for rules, commands and the short maps above.
 
 ## Debug mode and the test range
 Off for players. On for `npm run dev`, an address ending in `?debug`, or Settings > Debug (config/debug.ts `mode`). It turns on the debug

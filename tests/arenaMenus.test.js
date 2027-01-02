@@ -1,6 +1,6 @@
 // ARENA SURVIVAL's menus (ui/screens.js 'runMode' -> 'arenaMode', ui/runStart.js, the 'arenaChoice' setting): Extra Modes on the
 // run-mode screen opens the arena list; keyboard, mouse and controller work; Back returns a level; the choice is remembered;
-// each arena shows its best round; starting one locks the run in it.
+// starting one locks the run in it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { menuDom } from './helpers/menuDom.js';
@@ -26,7 +26,7 @@ function withStorage(t) {
   return { ctx: anything };
 }
 
-test('Extra Modes: listed after Classic, opens the arena list (each with its line and best round), Back returns a level', () => {
+test('Extra Modes: listed after Classic, opens the arena list (descriptions only), Back returns a level', () => {
   const { document, key } = menuDom();
   const screens = createScreens();
   const choices = [];
@@ -45,14 +45,9 @@ test('Extra Modes: listed after Classic, opens the arena list (each with its lin
   assert.deepEqual(listed, [...arenas.list.map(({ id }) => id), 'arenaBack']);
   for (const arena of arenas.list) assert.equal(arenaButton(arena.id).textContent, arena.name);
   assert.equal(document.activeElement, arenaButton('startRoom'), 'the first arena is focused the first time');
-  const best = (id) => document.querySelector('[data-arena-best="' + id + '"]').textContent;
-  screens.setArenaBests({});
-  const cinemaBest = document.querySelector('[data-arena-best="cinema"]');
-  assert.equal(cinemaBest.hidden, true);
-  screens.setArenaBests({ cinema: 12 });
-  assert.equal(cinemaBest.hidden, false);
-  assert.equal(best('cinema'), arenas.menu.best(12));
-  assert.equal(best('parkingLot'), arenas.menu.noBest);
+  for (const arena of arenas.list) {
+    assert.equal(document.querySelector(`[id="arena-${arena.id}-description"]`).textContent, arena.description);
+  }
 
   // Back by button, Escape and the controller: one level, the cursor on Extra Modes.
   button('arenaBack').click();

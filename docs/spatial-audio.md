@@ -120,7 +120,7 @@ Math.random, so sounds never change what a seeded test or a gait roll gets next.
 
 ## Settings
 - **Settings > Audio > 3D sound:** Headphones (HRTF), the default, or Speakers (stereo).
-- **Settings > Graphics > Zombie sound voices:** Full (12, 3D) or Fewer (6, stereo only, no extra rooms). It has a medium cost
+- **Settings > Audio > Zombie sound voices:** Full (12, 3D) or Fewer (6, stereo only, no extra rooms). It has a medium cost
   tag. The Potato preset picks Fewer; Low, Medium and High pick Full.
 
 Both write config/spatialAudio.ts and call `sound.setSpatial()`; live voices switch at once.

@@ -160,19 +160,20 @@ export const look = {
     },
   },
 
-  // The start room: a clearance store in its final week (for about forty years). Faded butter and raspberry, a neon
-  // CLEARANCE that still buzzes, and a goodbye over the shutter you're about to buy. Its own dressing (startRoomDetails.js)
-  // already has the litter, so no clutter here.
+  // The start room: Parker's Office Supply (Est. 1974), an independently operated stationery & business-machine store
+  // weeks into liquidation. Aged warm ivory walls, deep burgundy wainscot, walnut chair rail, mustard pinstripe, and
+  // warm-amber / crimson vintage neon accents that sit distinct from the mall's pastel concourse.
   startRoom: {
-    wall: 0xf2e2bd, // faded butter
-    wainscot: 0xd9768a, // faded raspberry
-    rail: 0xd8dce4,
-    band: 0x8ad0c8, // faded aqua
-    signs: { thanks: NEON_COLORS.hotPink, clearance: NEON_COLORS.electricPurple },
+    wall: 0xe8ddc6, // warm aged ivory
+    wainscot: 0x5c222e, // Parker's deep burgundy
+    rail: 0x6b492c, // walnut wood chair rail
+    band: 0xc89632, // muted mustard corporate stripe
+    baseboard: 0x2c201b, // dark walnut-brown skirting
+    signs: { thanks: '#ffbe55', clearance: '#ff3b3b' },
     satire: {
-      thanks: 'THANK YOU FOR SHOPPING!',
+      thanks: 'THANK YOU FOR SHOPPING',
       clearance: 'CLEARANCE',
-      closing: ['STORE CLOSING', 'Thank you for 40 wonderful years. And counting. And counting.'],
+      closing: ['STORE CLOSING', "After 12 years at Sunset Galleria, Parker's Office Supply is closing its doors. All stock and fixtures must be liquidated. — The Parker Family"],
     },
   },
 
@@ -198,7 +199,7 @@ export const look = {
       megaMart: NEON_COLORS.cyan,
       atrium: NEON_COLORS.sunsetOrange,
       staffOnly: NEON_COLORS.emergencyRed,
-      storefront: NEON_COLORS.electricPurple,
+      storefront: '#ff4838',
       logo: NEON_COLORS.electricPurple,
       sun: NEON_COLORS.sunsetOrange,
       star: NEON_COLORS.hotPink,

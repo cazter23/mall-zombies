@@ -1,32 +1,28 @@
 // =============================================================================
-// IDLE SAVER: the browser half of the idle mode (the decisions are core/idleGovernor.js; the numbers are config/idle.ts).
-// Browser side only (main.js builds one); `win`, `doc`, the clock and the timers can be replaced so a test can drive it.
+// IDLE SAVER: the browser half of the idle mode (the decisions are core/idleGovernor.ts; the numbers are config/idle.ts).
+// Browser side only (main.ts builds one); `win`, `doc`, the clock and the timers can be replaced so a test can drive it.
 //
-//   dim     loop.setMaxFps(config.dimFps)
-//   asleep  loop.pause() and, if config.muteWhenAsleep, sound.setSleeping(true)
-//   awake   the cap lifted, the loop and the audio resumed
+//   unfocused  loop.pause() and, if config.muteWhenUnfocused, sound.setSleeping(true)
+//   focused    the loop and the audio resumed
 // What counts as activity: keys, clicks, mouse / pen / touch movement and the wheel over the focused window, and controller
 // buttons or sticks (a controller makes no browser events, so a timer looks at navigator.getGamepads every pollSeconds).
-// A hidden tab or an unfocused window counts as nobody being there. The browser already stops a hidden tab's frames
-// itself; this covers the tab that is visible but not the one you are using (the case that costs power).
+// A hidden tab or an unfocused window counts as nobody being there: it unfocuses after config.blurGraceSeconds (hiding at once).
 //
-//   const idleSaver = createIdleSaver({ loop, sound, eligible: () => !game.running })
+//   const idleSaver = createIdleSaver({ loop, sound, eligible: () => !game.running, onStageChange: (stage, reason) => {} })
 //   idleSaver.stage, idleSaver.tick(), idleSaver.dispose()
 // =============================================================================
 
 import { idle } from '../config/idle.ts';
 import { createIdleGovernor } from './idleGovernor.ts';
-import type { IdleGovernor, IdleGovernorConfig, IdleStage } from './idleGovernor.ts';
+import type { IdleGovernor, IdleGovernorConfig, IdleStage, UnfocusReason } from './idleGovernor.ts';
 
 export interface IdleSaverConfig extends IdleGovernorConfig {
-  dimFps: number;
-  muteWhenAsleep: boolean;
+  muteWhenUnfocused: boolean;
   pollSeconds: number;
   padThreshold: number;
 }
 
 export interface IdleSaverLoop {
-  setMaxFps(fps: number | null): void;
   pause(): void;
   resume(): void;
 }
@@ -68,11 +64,13 @@ export interface IdleSaverOptions {
   getPads?: () => readonly (IdleSaverPad | null)[] | null | undefined;
   setTimer?: (fn: () => void, ms: number) => IdleSaverTimer;
   clearTimer?: (id: IdleSaverTimer) => void;
+  onStageChange?: ((stage: IdleStage, reason: UnfocusReason) => void) | null;
 }
 
 export interface IdleSaver {
   governor: IdleGovernor;
   readonly stage: IdleStage;
+  readonly reason: UnfocusReason;
   tick(): void;
   dispose(): void;
 }
@@ -90,18 +88,26 @@ export function createIdleSaver({
   getPads = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []),
   setTimer = (fn, ms) => setInterval(fn, ms),
   clearTimer = (id) => clearInterval(id),
+  onStageChange = null,
 }: IdleSaverOptions): IdleSaver {
-  const governor = createIdleGovernor({ config, eligible, onChange: apply });
+  const governor = createIdleGovernor({ config, eligible, onChange: apply, initialNow: now() });
+  let audioSuspended = false;
 
-  function apply(stage: IdleStage, previous: IdleStage) {
-    loop.setMaxFps(stage === 'dim' ? config.dimFps : null);
-    if (stage === 'asleep') {
+  function apply(stage: IdleStage, previous: IdleStage, reason: UnfocusReason) {
+    if (stage === 'unfocused' && previous !== 'unfocused') {
       loop.pause();
-      if (config.muteWhenAsleep) sound?.setSleeping?.(true);
-    } else if (previous === 'asleep') {
+      if (config.muteWhenUnfocused) {
+        sound?.setSleeping?.(true);
+        audioSuspended = true;
+      }
+    } else if (stage === 'focused' && previous === 'unfocused') {
       loop.resume();
-      sound?.setSleeping?.(false);
+      if (audioSuspended) {
+        audioSuspended = false;
+        sound?.setSleeping?.(false);
+      }
     }
+    onStageChange?.(stage, reason);
   }
 
   // Is any controller button down or stick pushed?
@@ -117,23 +123,26 @@ export function createIdleSaver({
   function poke() {
     const t = now();
     governor.touch(t);
-    if (governor.stage !== 'awake') governor.update(t); // asleep or dim: wake now, not at the next timer
+    if (governor.stage !== 'focused') governor.update(t); // unfocused: wake now, not at the next timer
   }
 
-  function setFocus(value: boolean) {
+  const hasFocus = () => doc.visibilityState !== 'hidden' && (doc.hasFocus ? doc.hasFocus() : true);
+  function syncFocus() {
     const t = now();
-    governor.setFocused(value, t);
+    governor.setWindowState(hasFocus(), doc.visibilityState === 'hidden', t);
     governor.update(t);
   }
-  const hasFocus = () => doc.visibilityState !== 'hidden' && (doc.hasFocus ? doc.hasFocus() : true);
-
-  const onFocus = () => setFocus(hasFocus());
-  const onBlur = () => setFocus(false);
+  const onFocus = () => syncFocus();
+  const onBlur = () => {
+    const t = now();
+    governor.setWindowState(false, doc.visibilityState === 'hidden', t);
+    governor.update(t);
+  };
   for (const type of ACTIVITY_EVENTS) win.addEventListener(type, poke, { passive: true });
   win.addEventListener('focus', onFocus);
   win.addEventListener('blur', onBlur);
   doc.addEventListener('visibilitychange', onFocus);
-  governor.setFocused(hasFocus(), now());
+  syncFocus();
 
   function tick() {
     const t = now();
@@ -145,6 +154,7 @@ export function createIdleSaver({
   return {
     governor,
     get stage() { return governor.stage; },
+    get reason() { return governor.reason; },
     tick,
     dispose() {
       clearTimer(timer);
@@ -152,10 +162,13 @@ export function createIdleSaver({
       win.removeEventListener('focus', onFocus);
       win.removeEventListener('blur', onBlur);
       doc.removeEventListener('visibilitychange', onFocus);
-      if (governor.stage === 'asleep') {
-        loop.setMaxFps(null);
+      if (governor.stage === 'unfocused') {
         loop.resume();
-        sound?.setSleeping?.(false);
+        if (audioSuspended) {
+          audioSuspended = false;
+          sound?.setSleeping?.(false);
+        }
+        onStageChange?.('focused', null);
       }
     },
   };

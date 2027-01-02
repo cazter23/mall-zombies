@@ -4,12 +4,12 @@
 // `lookTo` (smoothly eased), and the picture fades to black and back at every cut. Pure math, no DOM, so it can be
 // tested in Node; main.js applies the pose to the real camera and the fade to the title screen.
 //
-//   createTitleCamera(shots, { shotSeconds, fadeSeconds })
+//   createTitleCamera(shots, { shotSeconds, fadeSeconds, shuffle, random })
 //     update(dt)                  advance (seconds)
 //     apply(camera) -> fade 0..1  put the camera at the current pose; returns how black the screen should be
-//     restart()                   back to the first shot (shown when returning to the title)
-//     shotIndex, shotTime         where it is (for tests)
-// A shot: { from: [x, y, z], to: [x, y, z], lookFrom: [x, y, z], lookTo: [x, y, z] }
+//     restart()                   back to the start of a shot cycle (reshuffles when shuffle is enabled)
+//     shotIndex, shotTime         where it is (actual index into `shots`, for tests)
+// A shot: { from: [x, y, z], to: [x, y, z], lookFrom: [x, y, z], lookTo: [x, y, z], name?: string }
 // =============================================================================
 
 import * as THREE from 'three';
@@ -27,6 +27,8 @@ export interface TitleShot {
 export interface TitleCameraOptions {
   shotSeconds?: number;
   fadeSeconds?: number;
+  shuffle?: boolean;
+  random?: () => number;
 }
 
 export interface TitleCamera {
@@ -39,10 +41,28 @@ export interface TitleCamera {
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
-export function createTitleCamera(shots: readonly TitleShot[], { shotSeconds = 9, fadeSeconds = 0.8 }: TitleCameraOptions = {}): TitleCamera {
+function buildOrder(count: number, shuffle: boolean, random: () => number, avoidFirst = -1): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  if (!shuffle || count <= 1) return order;
+  for (let i = count - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  if (avoidFirst >= 0 && order[0] === avoidFirst) {
+    const swapWith = 1 + Math.floor(random() * (count - 1));
+    [order[0], order[swapWith]] = [order[swapWith], order[0]];
+  }
+  return order;
+}
+
+export function createTitleCamera(
+  shots: readonly TitleShot[],
+  { shotSeconds = 9, fadeSeconds = 0.8, shuffle = false, random = Math.random }: TitleCameraOptions = {},
+): TitleCamera {
   if (!shots?.length) throw new Error('titleCamera: the map has no titleShots');
   let preview: TitleShot | null = null;
-  let index = 0;
+  let order = buildOrder(shots.length, shuffle, random);
+  let cursor = 0;
   let time = 0;
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -50,7 +70,7 @@ export function createTitleCamera(shots: readonly TitleShot[], { shotSeconds = 9
   const b = new THREE.Vector3();
 
   function pose(out: THREE.Vector3, outLook: THREE.Vector3): void {
-    const shot = preview ?? shots[index];
+    const shot = preview ?? shots[order[cursor]];
     const t = preview ? (1 - Math.cos(Math.PI * time / shotSeconds)) / 2 : smooth(Math.min(1, time / shotSeconds));
     out.copy(a.fromArray(shot.from)).lerp(b.fromArray(shot.to), t);
     outLook.copy(a.fromArray(shot.lookFrom)).lerp(b.fromArray(shot.lookTo), t);
@@ -58,7 +78,7 @@ export function createTitleCamera(shots: readonly TitleShot[], { shotSeconds = 9
 
   return {
     get shotIndex() {
-      return index;
+      return order[cursor];
     },
     get shotTime() {
       return time;
@@ -78,7 +98,12 @@ export function createTitleCamera(shots: readonly TitleShot[], { shotSeconds = 9
       time += dt;
       while (time >= shotSeconds) {
         time -= shotSeconds;
-        index = (index + 1) % shots.length;
+        cursor += 1;
+        if (cursor >= order.length) {
+          const lastShot = order[order.length - 1];
+          order = buildOrder(shots.length, shuffle, random, lastShot);
+          cursor = 0;
+        }
       }
     },
 
@@ -94,8 +119,10 @@ export function createTitleCamera(shots: readonly TitleShot[], { shotSeconds = 9
     },
 
     restart() {
+      const currentShot = order[cursor];
       preview = null;
-      index = 0;
+      order = buildOrder(shots.length, shuffle, random, currentShot);
+      cursor = 0;
       time = 0;
     },
   };

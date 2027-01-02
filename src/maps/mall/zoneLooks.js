@@ -11,8 +11,8 @@ import { concourse } from '../../config/concourse.js';
 
 // A 1 cm paint panel over the face of a wall the area shares with a neighbour (whose paint is on both faces), with holes for
 // its openings. along 'x': a wall at z = wallAt; 'z': a wall at x = wallAt. holes: [{ from, to, top }] (top = the opening's height).
-function paintPanel(kit, { along, from, to, wallAt, facing, height, holes = [], color, name }) {
-  const material = kit.mat(color);
+function paintPanel(kit, { along, from, to, wallAt, facing, height, holes = [], color, material: customMat = null, name }) {
+  const material = customMat ?? kit.mat(color);
   const d0 = wallAt;
   const d1 = wallAt + facing * 0.01;
   const piece = (u0, u1, y0, y1) => {
@@ -233,40 +233,41 @@ export function buildServiceCorridorLook({ looks, kit, layout, corridor, keepCle
   });
 }
 
-/** The start room (a clearance store): faded butter / raspberry bands, CLEARANCE and THANK YOU FOR SHOPPING! in neon. */
-export function buildStartRoomLook({ looks, kit, layout }) {
+/** The start room (Parker's Office Supply): warm aged ivory walls, burgundy wainscot, walnut rail, mustard pinstripe, and vintage amber/red neon. */
+export function buildStartRoomLook({ looks, kit, layout, wallMat = null }) {
   const L = look.startRoom;
   const R = layout.startRoom;
   const D = layout.doorway;
   const front = layout.hallway.maxZ + layout.wallThickness; // the storefront wall's inside face
-  const colors = { wainscot: L.wainscot, rail: L.rail, band: L.band };
+  const colors = { wainscot: L.wainscot, rail: L.rail, band: L.band, baseboard: L.baseboard };
 
   // The storefront wall is the hallway's (its storefront colour on both faces): paint the inside, round the shutter's doorway.
   paintPanel(kit, {
-    along: 'x', from: R.minX, to: R.maxX, wallAt: front, facing: 1, height: R.height, color: L.wall, name: 'startroom_paint',
+    along: 'x', from: R.minX, to: R.maxX, wallAt: front, facing: 1, height: R.height, color: L.wall, material: wallMat, name: 'startroom_paint',
     holes: [{ from: D.minX, to: D.maxX, top: D.height }],
   });
 
   // Bands round the shelf (west), the Price Gun station (east), the boarded vents (back) and the shutter (front).
-  looks.bands({ along: 'z', from: front, to: R.maxZ, wallAt: R.minX, facing: 1, colors, gaps: [[7.9, 11.6], [layout.departmentStore.startRoomLink.from, layout.departmentStore.startRoomLink.to]], name: 'startroom_wainscot' }); // (the shelf; HOFFMAN'S side door)
-  looks.bands({ along: 'z', from: front, to: R.maxZ, wallAt: R.maxX, facing: -1, colors, gaps: [[9.1, 10.9]], name: 'startroom_wainscot' });
-  looks.bands({ along: 'x', from: R.minX, to: R.maxX, wallAt: R.maxZ, facing: -1, colors, gaps: [[-4.4, -2.6], [2.6, 4.4]], name: 'startroom_wainscot' });
-  looks.bands({ along: 'x', from: R.minX, to: R.maxX, wallAt: front + 0.01, facing: 1, colors, gaps: [[D.minX, D.maxX]], name: 'startroom_wainscot' });
+  const heights = { baseboard: 0.11, wainscot: 1.08, rail: 0.055, band: [1.24, 1.33] };
+  looks.bands({ along: 'z', from: front, to: R.maxZ, wallAt: R.minX, facing: 1, colors, heights, gaps: [[7.9, 11.6], [layout.departmentStore.startRoomLink.from, layout.departmentStore.startRoomLink.to]], name: 'startroom_wainscot' }); // (the shelf; HOFFMAN'S side door)
+  looks.bands({ along: 'z', from: front, to: R.maxZ, wallAt: R.maxX, facing: -1, colors, heights, gaps: [[9.1, 10.9]], name: 'startroom_wainscot' });
+  looks.bands({ along: 'x', from: R.minX, to: R.maxX, wallAt: R.maxZ, facing: -1, colors, heights, gaps: [[-4.4, -2.6], [2.6, 4.4]], name: 'startroom_wainscot' });
+  looks.bands({ along: 'x', from: R.minX, to: R.maxX, wallAt: front + 0.01, facing: 1, colors, heights, gaps: [[D.minX, D.maxX]], name: 'startroom_wainscot' });
 
-  // Neon: CLEARANCE over the west wall (past the shelf), and the goodbye over the shutter: the first thing you see.
+  // Neon: vintage red CLEARANCE over the west side door, warm amber-gold THANK YOU FOR SHOPPING over the exit shutter.
   const neon = looks.neon('startRoom');
   const S = L.signs;
-  const backing = look.hallway.backing;
+  const backing = '#2a161b';
   neon.sign({ text: L.satire.thanks, style: 'script', x: 0, y: 3.5, z: front + 0.05, facing: 1, height: 0.24, color: S.thanks, backing, flickerLetters: [9] });
   neon.sign({ text: L.satire.clearance, style: 'italic', x: R.minX + 0.05, y: 3.25, z: 13.4, facing: 'x+', height: 0.36, color: S.clearance, backing, border: S.thanks, flickerLetters: [4] });
 
   const P = look.hallway.pools;
-  looks.pool(0, 3.5, front + 0.026, 6.5, 1.0, 1, S.thanks, P.wallOpacity);
-  looks.pool(R.minX + 0.026, 3.25, 13.4, 4.2, 1.3, 'x+', S.clearance, P.wallOpacity);
-  looks.pool(R.minX + 1.4, 0.012, 13.4, 2.6, 3.6, 'floor', S.clearance, P.floorOpacity * 0.7);
+  looks.pool(0, 3.5, front + 0.026, 6.5, 1.0, 1, S.thanks, P.wallOpacity * 0.85);
+  looks.pool(R.minX + 0.026, 3.25, 13.4, 4.2, 1.3, 'x+', S.clearance, P.wallOpacity * 0.85);
+  looks.pool(R.minX + 1.4, 0.012, 13.4, 2.6, 3.6, 'floor', S.clearance, P.floorOpacity * 0.45);
 
-  // The store's farewell notice beside the shutter (3 cm proud).
-  looks.poster('notice', { title: L.satire.closing[0], body: L.satire.closing[1], header: '#d9768a' }, 3.4, 2.0, front + 0.03, 1.2, 0.9, 1);
+  // Parker's farewell closing letter beside the front shutter (3 cm proud).
+  looks.poster('notice', { title: L.satire.closing[0], body: L.satire.closing[1], header: '#5c222e' }, 3.4, 2.0, front + 0.03, 1.2, 0.9, 1);
 }
 
 /** Level 2 (the Sunset Promenade): pink trim, THE SUN NEVER SETS ON SAVINGS, YOUR STORE HERE!, posters, light clutter. */

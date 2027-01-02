@@ -149,7 +149,7 @@ test('the board opens from the title, lists a gun\'s three challenges with progr
 
 test('the board says the tracker is off (the default) and stops saying so once it is on', () => {
   const def = settingDefs.find(entry => entry.id === 'challengeTracker');
-  assert.equal(def.tab, 'Comfort');
+  assert.equal(def.tab, 'Interface');
   assert.equal(def.type, 'toggle');
   assert.equal(def.default, false, 'off unless the player turns it on');
   let enabled = null;
