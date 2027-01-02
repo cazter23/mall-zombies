@@ -15,6 +15,10 @@ import * as THREE from 'three';
 import { atmosphere, perchCap } from '../../config/environment.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { drawType } from '../../world/typeKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+
+type SetPieceMapKit = ReturnType<typeof createMapKit>;
+interface SetPieceLayout { hallway: { minZ: number }; }
 
 // Where they go (data, so moving one is one line). Footprints are x0, z0, x1, z1.
 export const SET_PIECES = {
@@ -26,7 +30,7 @@ export const SET_PIECES = {
 
 // ---- canvas textures -------------------------------------------------------------------------------------------------------
 
-function canvas(w, h) {
+function canvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -34,9 +38,9 @@ function canvas(w, h) {
 }
 
 // TV static: grey noise with faint horizontal banding. One image; each screen shows a different window of it.
-function makeStaticTexture() {
+function makeStaticTexture(): THREE.CanvasTexture {
   const c = canvas(128, 96);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   const rand = seededRandom(77);
   for (let y = 0; y < 96; y++) {
     const band = 0.85 + 0.15 * Math.sin(y * 0.7);
@@ -55,9 +59,9 @@ function makeStaticTexture() {
 }
 
 // Parker's Office Supply liquidation broadcast, two frames: PARKER'S STORE CLOSING / EVERYTHING MUST GO.
-function makeAdTexture(frame) {
+function makeAdTexture(frame: number): THREE.CanvasTexture {
   const c = canvas(128, 96);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   if (frame) {
     g.fillStyle = '#c81622';
     g.fillRect(0, 0, 128, 96);
@@ -82,9 +86,9 @@ function makeAdTexture(frame) {
 }
 
 // Pixel-art attract-mode & glass canvas screens (nearest-filtered for crisp 1986 pixels).
-function makeArcadeAttractTexture(kind) {
+function makeArcadeAttractTexture(kind: string): THREE.CanvasTexture {
   const c = canvas(128, 96);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   if (kind === 'cracked') {
     // Dark dead CRT glass with faint reflection and diagonal spiderweb cracks
     const grad = g.createLinearGradient(0, 0, 128, 96);
@@ -223,9 +227,9 @@ function makeArcadeAttractTexture(kind) {
 }
 
 // Per-cabinet retro graphic marquee textures (stripes, borders, stars, checkered corners).
-function makeArcadeMarqueeTexture(kind, title) {
+function makeArcadeMarqueeTexture(kind: string, title: string): THREE.CanvasTexture {
   const c = canvas(256, 84);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   if (kind === 'pac') {
     const bg = g.createLinearGradient(0, 0, 0, 84);
     bg.addColorStop(0, '#ffd23f');
@@ -240,7 +244,7 @@ function makeArcadeMarqueeTexture(kind, title) {
     for (const [px, py] of [[22, 22], [22, 62], [234, 22], [234, 62]]) {
       g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill();
     }
-    drawType(g, title, 128, 46, { role: 'arcade', size: 30, fill: '#d92121', stroke: '#1b3d8f', strokeWidth: 5, maxWidth: 204 });
+    drawType(g, title, 128, 46, { role: 'arcade', size: 30, fill: '#d92121', outline: { color: '#1b3d8f', width: 5 / 30 }, maxWidth: 204 });
   } else if (kind === 'galaxy') {
     const bg = g.createLinearGradient(0, 0, 0, 84);
     bg.addColorStop(0, '#0a0e2c');
@@ -257,7 +261,7 @@ function makeArcadeMarqueeTexture(kind, title) {
     g.strokeStyle = '#22e8ff';
     g.lineWidth = 3;
     g.strokeRect(4, 4, 248, 76);
-    drawType(g, title, 128, 38, { role: 'arcade', size: 28, fill: '#22e8ff', stroke: '#ff4fa3', strokeWidth: 4, maxWidth: 224 });
+    drawType(g, title, 128, 38, { role: 'arcade', size: 28, fill: '#22e8ff', outline: { color: '#ff4fa3', width: 4 / 28 }, maxWidth: 224 });
   } else if (kind === 'fighter') {
     const bg = g.createLinearGradient(0, 0, 256, 84);
     bg.addColorStop(0, '#3a0b1d');
@@ -271,7 +275,7 @@ function makeArcadeMarqueeTexture(kind, title) {
     g.strokeStyle = '#ffd23f';
     g.lineWidth = 5;
     g.strokeRect(4, 4, 248, 76);
-    drawType(g, title, 128, 44, { role: 'arcade', size: 30, fill: '#fff4c2', stroke: '#290710', strokeWidth: 6, maxWidth: 228 });
+    drawType(g, title, 128, 44, { role: 'arcade', size: 30, fill: '#fff4c2', outline: { color: '#290710', width: 6 / 30 }, maxWidth: 228 });
   } else {
     // Unlit faded racer marquee with checkered flag edges
     g.fillStyle = '#1f2930';
@@ -286,7 +290,7 @@ function makeArcadeMarqueeTexture(kind, title) {
         }
       }
     }
-    drawType(g, title, 128, 34, { role: 'arcade', size: 28, fill: '#a9b3ba', stroke: '#101418', strokeWidth: 4, maxWidth: 196 });
+    drawType(g, title, 128, 34, { role: 'arcade', size: 28, fill: '#a9b3ba', outline: { color: '#101418', width: 4 / 28 }, maxWidth: 196 });
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -294,9 +298,9 @@ function makeArcadeMarqueeTexture(kind, title) {
 }
 
 // Diagonal black-and-yellow hazard tape for the broken arcade cabinet.
-function makeCautionTapeTexture() {
+function makeCautionTapeTexture(): THREE.CanvasTexture {
   const c = canvas(128, 24);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   g.fillStyle = '#f2c230';
   g.fillRect(0, 0, 128, 24);
   g.fillStyle = '#1a1b1f';
@@ -312,9 +316,9 @@ function makeCautionTapeTexture() {
 }
 
 // Masking-taped paper note slapped on the dead CRT glass.
-function makeOutOfOrderNoteTexture() {
+function makeOutOfOrderNoteTexture(): THREE.CanvasTexture {
   const c = canvas(128, 84);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   g.fillStyle = '#efe8d5';
   g.fillRect(4, 6, 120, 72);
   g.strokeStyle = '#c4baa0';
@@ -331,9 +335,9 @@ function makeOutOfOrderNoteTexture() {
 }
 
 // Bold retro stripes for the two outer end cheeks visible down the hallway.
-function makeArcadeSideArtTexture(baseHex, stripeA, stripeB, checkered = false) {
+function makeArcadeSideArtTexture(baseHex: string, stripeA: string, stripeB: string, checkered = false): THREE.CanvasTexture {
   const c = canvas(128, 160);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   g.fillStyle = baseHex;
   g.fillRect(0, 0, 128, 160);
   g.fillStyle = stripeA;
@@ -358,25 +362,25 @@ function makeArcadeSideArtTexture(baseHex, stripeA, stripeB, checkered = false) 
   return t;
 }
 
-export function buildSetPieces({ kit, layout, floorY }) {
+export function buildSetPieces({ kit, layout, floorY }: { kit: SetPieceMapKit; layout: SetPieceLayout; floorY: number }) {
   const { box, mat, sign, addCollider } = kit;
   const animated = new THREE.Group();
   animated.name = 'setpiece_animated';
   animated.userData.dynamic = true;
   kit.group.add(animated);
-  const ticking = []; // (dt) => void
-  const resets = [];
-  const parts = {};
+  const ticking: ((dt: number) => void)[] = []; // (dt) => void
+  const resets: (() => void)[] = [];
+  const parts: Record<string, unknown> = {};
 
   // A box in the animated group (kit.box puts everything in the map group; these must stay out of static batching).
-  const liveBox = (x0, y0, z0, x1, y1, z1, material, name) => {
+  const liveBox = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, material: THREE.Material, name: string) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     m.name = name;
     animated.add(m);
     return m;
   };
-  const liveMat = (options) => {
+  const liveMat = (options: THREE.MeshBasicMaterialParameters) => {
     const m = new THREE.MeshBasicMaterial(options);
     m.userData.animated = true;
     return m;
@@ -386,14 +390,14 @@ export function buildSetPieces({ kit, layout, floorY }) {
   {
     const A = SET_PIECES.arcade;
     const f = A.facing; // -1: north wall at wallZ, cabinets face -z (into the hallway)
-    const at = (a) => A.wallZ + f * a; // a point `a` metres out from the wall
-    const span = (a0, a1) => [Math.min(at(a0), at(a1)), Math.max(at(a0), at(a1))];
-    const zBox = (x0, y0, a0, x1, y1, a1, material, opts = {}) => {
+    const at = (a: number) => A.wallZ + f * a; // a point `a` metres out from the wall
+    const span = (a0: number, a1: number): [number, number] => [Math.min(at(a0), at(a1)), Math.max(at(a0), at(a1))];
+    const zBox = (x0: number, y0: number, a0: number, x1: number, y1: number, a1: number, material: THREE.Material, opts: { collide?: boolean; name?: string } = {}) => {
       const [z0, z1] = span(a0, a1);
       return box(x0, y0, z0, x1, y1, z1, material, { collide: false, ...opts });
     };
     const [c0, c1] = span(0, A.depth);
-    addCollider(A.x0, 0, c0, A.x1, A.height, c1).name = 'setpiece_arcade';
+    Object.assign(addCollider(A.x0, 0, c0, A.x1, A.height, c1), { name: 'setpiece_arcade' });
     addCollider(A.x0, A.height, c0, A.x1, A.height + perchCap, c1).ignoreShots = true; // the topper: nothing to stand on (a hop from the prop beside it)
     const games = [
       {
@@ -445,7 +449,7 @@ export function buildSetPieces({ kit, layout, floorY }) {
     const cautionMat = new THREE.MeshStandardMaterial({ map: cautionTex, roughness: 0.55 });
     const noteMat = new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.9 });
 
-    const addJoystick = (x, y, z, ballColor) => {
+    const addJoystick = (x: number, y: number, z: number, ballColor: number) => {
       const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.008, 8), dark);
       washer.position.set(x, y, z);
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.068, 6), chrome);
@@ -454,7 +458,7 @@ export function buildSetPieces({ kit, layout, floorY }) {
       ball.position.set(x, y + 0.074, z);
       kit.group.add(washer, shaft, ball);
     };
-    const addButton = (x, y, z, material, r = 0.016) => {
+    const addButton = (x: number, y: number, z: number, material: THREE.Material, r = 0.016) => {
       const btn = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.002, 0.015, 8), material);
       btn.position.set(x, y, z);
       kit.group.add(btn);
@@ -679,7 +683,7 @@ export function buildSetPieces({ kit, layout, floorY }) {
     const T = SET_PIECES.tvWall;
     const front = T.wallZ - T.depth;
     const standTop = 0.45;
-    addCollider(T.x0, 0, front, T.x1, 1.95, T.wallZ).name = 'setpiece_tv_wall';
+    Object.assign(addCollider(T.x0, 0, front, T.x1, 1.95, T.wallZ), { name: 'setpiece_tv_wall' });
     addCollider(T.x0, 1.95, front, T.x1, 1.95 + perchCap, T.wallZ).ignoreShots = true; // the topper: nothing to stand on (a hop from the crates)
     // Wood TV credenza stand with recessed toe-kick & overhanging top lip
     box(T.x0 + 0.06, 0, front + 0.06, T.x1 - 0.06, 0.06, T.wallZ - 0.01, mat(0x1f1713), { collide: false });
@@ -697,7 +701,7 @@ export function buildSetPieces({ kit, layout, floorY }) {
     const chrome = mat(0xc4c9ce, atmosphere.surfaces.metal);
     const louverMat = mat(0x0f1014);
     const powerRed = mat(0xd62839);
-    const screens = [];
+    const screens: { material: THREE.MeshBasicMaterial; texture: THREE.CanvasTexture; dead: boolean; ad: boolean }[] = [];
     const rand = seededRandom(31);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -811,7 +815,7 @@ export function buildSetPieces({ kit, layout, floorY }) {
     const tmpQ = new THREE.Quaternion();
     const tmpE = new THREE.Euler();
     const up = new THREE.Vector3();
-    const put = (x, y, z, rx, rz, i) => {
+    const put = (x: number, y: number, z: number, rx: number, rz: number, i: number) => {
       const ry = rand() * Math.PI;
       const body = new THREE.Mesh(canGeo, labels[i % labels.length]);
       body.position.set(x, y, z);
@@ -849,26 +853,26 @@ export function buildSetPieces({ kit, layout, floorY }) {
   // --- Level 2: the mannequin display (rounded heads, sculpted shoes, stepped circular plinths) ----------------------------
   {
     const M = SET_PIECES.mannequins;
-    const y = (h) => floorY + h;
-    addCollider(M.x0, floorY, M.z0, M.x1, y(2.0), M.z1).name = 'setpiece_mannequins';
+    const y = (h: number) => floorY + h;
+    Object.assign(addCollider(M.x0, floorY, M.z0, M.x1, y(2.0), M.z1), { name: 'setpiece_mannequins' });
     box(M.x0 + 0.03, floorY, M.z0 + 0.03, M.x1 - 0.03, y(0.04), M.z1 - 0.03, mat(0x2a1838), { collide: false }); // dark recessed skirt
     box(M.x0, y(0.04), M.z0, M.x1, y(0.15), M.z1, mat(0xe9dcc8), { collide: false, name: 'mannequin_platform' });
     const skin = mat(0xe8dccb, { roughness: 0.35 });
     const chrome = mat(0xc4c9ce, atmosphere.surfaces.metal);
     const shoeMat = mat(0x26202c);
     const clothes = [mat(0xff8ab3), mat(0x7fd3c8), mat(0xc9b6e4)];
-    const figure = (x, z, turn, { headless = false, tilt = 0, point = false, outfit }) => {
+    const figure = (x: number, z: number, turn: number, { headless = false, tilt = 0, point = false, outfit }: { headless?: boolean; tilt?: number; point?: boolean; outfit: THREE.Material }) => {
       const g = new THREE.Group();
       g.position.set(x, y(0.15), z);
       g.rotation.y = turn;
-      const part = (w, h, d, px, py, material, rz = 0, pz = 0) => {
+      const part = (w: number, h: number, d: number, px: number, py: number, material: THREE.Material, rz = 0, pz = 0) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
         m.position.set(px, py, pz);
         m.rotation.z = rz;
         g.add(m);
         return m;
       };
-      const addCyl = (rt, rb, h, px, py, material, seg = 12) => {
+      const addCyl = (rt: number, rb: number, h: number, px: number, py: number, material: THREE.Material, seg = 12) => {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), material);
         m.position.set(px, py, 0);
         g.add(m);
@@ -921,7 +925,7 @@ export function buildSetPieces({ kit, layout, floorY }) {
 
   return {
     parts,
-    update(dt) {
+    update(dt: number) {
       if (!atmosphere.ambient.enabled) return; // (Graphics > Dust and flickering lights off: the screens hold still)
       for (const tick of ticking) tick(dt);
     },

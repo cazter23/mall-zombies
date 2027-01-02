@@ -5,7 +5,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../../world/textures.ts';
 import { megaMartLighting, atmosphere } from '../../config/environment.ts';
 import { martPrint, wrapPrint } from './martPrint.ts';
-import { buildMartProduct, MART_PRODUCTS } from './martProducts.js';
+import { buildMartProduct, MART_PRODUCTS } from './martProducts.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+
+type MegaMartKit = Pick<ReturnType<typeof createMapKit>, 'group' | 'mat' | 'sign' | 'addCollider'>;
+
+export interface MegaMartRoom {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  height: number;
+}
 
 export const MART_FIXTURES = {
   gondolas: [
@@ -27,41 +38,42 @@ export const MART_FIXTURES = {
   },
 };
 
-export function buildMegaMartDetails(kit, room) {
+export function buildMegaMartDetails(kit: MegaMartKit, room: MegaMartRoom): THREE.Group {
   const details = new THREE.Group(); details.name = 'mega_mart_details'; kit.group.add(details);
-  const meshes = [];
-  const mat = (color, options) => kit.mat(color, options);
+  const meshes: THREE.Mesh[] = [];
+  const mat = (color: number, options?: THREE.MeshStandardMaterialParameters) => kit.mat(color, options);
   const cream = mat(0xeee5ca), metal = mat(0x78868b, atmosphere.surfaces.metal), dark = mat(0x354044);
   const red = mat(0xc95045), blue = mat(0x4479a6), green = mat(0x638363);
   const cardboard = mat(0xb48b56, atmosphere.surfaces.cardboard), yellow = mat(0xe8bd56), white = mat(0xd8ded9);
   const orange = mat(0xf58a39, { roughness: .6 }), navy = mat(0x263d5c);
   const blisterGlass = mat(0xdceef5, { transparent: true, opacity: .34, roughness: .1, depthWrite: false });
-  function addStock(product) {
+  function addStock(product: THREE.Object3D): void {
     product.updateMatrixWorld(true);
-    product.traverse(mesh => {
+    product.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.geometry.applyMatrix4(mesh.matrixWorld);
       mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1);
       meshes.push(mesh);
     });
   }
-  function shape(name, geometry, material, x, y, z, rotation = [0, 0, 0]) {
+  function shape(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rotation: [number, number, number] = [0, 0, 0]): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, material); mesh.name = name;
     mesh.position.set(x, y, z); mesh.rotation.set(...rotation); meshes.push(mesh); return mesh;
   }
-  const box = (name, x, y, z, w, h, d, material, rotation) =>
+  const box = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material, rotation?: [number, number, number]) =>
     shape(name, new THREE.BoxGeometry(w, h, d), material, x, y, z, rotation);
-  const cylinder = (name, x, y, z, radius, height, material, rotation, top = radius) =>
+  const cylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, material: THREE.Material, rotation?: [number, number, number], top = radius) =>
     shape(name, new THREE.CylinderGeometry(top, radius, height, 8), material, x, y, z, rotation);
-  function sign(name, text, x, y, z, width, height, facing = 1, background = '#244d79', color = '#f7e7b8', font = 'martBrand') {
+  function sign(name: string, text: string, x: number, y: number, z: number, width: number, height: number, facing: 1 | -1 | 'x-' | 'x+' = 1, background = '#244d79', color = '#f7e7b8', font = 'martBrand') {
     const mesh = kit.sign(text, { x, y, z, width, height, facing, background, color, font });
     mesh.name = name; details.add(mesh); return mesh;
   }
   const print = martPrint();
-  const printedCard = (id, x, y, z, w, h, side) =>
+  const printedCard = (id: string, x: number, y: number, z: number, w: number, h: number, side: number) =>
     shape(id, wrapPrint(new THREE.PlaneGeometry(w, h), id), print, x, y, z, [0, side * Math.PI / 2, 0]);
 
-  const tickets = {
+  const tickets: Record<string, string> = {
     can: 'priceD', noodleCup: 'priceD', crisps: 'priceA', tissues: 'priceA', candyCane: 'priceA',
     biscuits: 'priceA', dishSoap: 'priceA', sodaPack: 'priceB', batteries: 'priceB', cereal: 'priceB',
     sprayBottle: 'priceB', jar: 'priceB', pumpkin: 'priceB', halloweenBucket: 'priceB', candy: 'priceB',
@@ -112,7 +124,7 @@ export function buildMegaMartDetails(kit, room) {
             product.scale.setScalar(scale);
             size.multiplyScalar(scale);
             if (cursor + size.z > end - .006) {
-              product.traverse(mesh => { if (mesh.isMesh) mesh.geometry.dispose(); });
+              product.traverse((obj) => { const m = obj as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
               break;
             }
             const offset = bounds.getCenter(new THREE.Vector3()).multiplyScalar(scale);
@@ -124,7 +136,7 @@ export function buildMegaMartDetails(kit, room) {
             // geometry, so each copy needs its own vertices.
             if (!disturbed && !depleted && size.x < .185 && id !== 'batteries') {
               const back = product.clone();
-              back.traverse(m => { if (m.isMesh) m.geometry = m.geometry.clone(); });
+              back.traverse((obj) => { const m = obj as THREE.Mesh; if (m.isMesh) m.geometry = m.geometry.clone(); });
               back.position.x -= side * (size.x + .015);
               addStock(back);
             }
@@ -245,7 +257,7 @@ export function buildMegaMartDetails(kit, room) {
     // The last returned cart still has a Halloween bucket and a box of cereal in it.
     if (i === 2) {
       box('cart_basket_floor', cx + .06, .52, cz, .51, .022, .38, metal);
-      for (const [id, dx] of [['halloweenBucket', -.073], ['cereal', .17]]) {
+      for (const [id, dx] of [['halloweenBucket', -.073], ['cereal', .17]] as const) {
         const stock = buildMartProduct(id, mat, print);
         stock.position.set(cx + dx, .531, cz);
         stock.rotation.y = -Math.PI / 2;
@@ -286,7 +298,7 @@ export function buildMegaMartDetails(kit, room) {
   kit.addCollider(tx - 0.24, 0, tz - 0.40, tx + 0.24, 1, tz + 0.42);
 
   // Slim housings around existing strips; missing/broken diffusers only on the dead fittings.
-  const strips = [
+  const strips: { x: number; z: number; w: number; d: number; dead?: boolean }[] = [
     ...[21.9, 25.75, 29.25, 32.75].flatMap((x) => [
       { x, z: -16.5, w: 0.5, d: 5, dead: x === 29.25 }, { x, z: -10.5, w: 0.5, d: 5 },
     ]),
@@ -342,11 +354,15 @@ export function buildMegaMartDetails(kit, room) {
     sign('overstock_sign', rack.sign, wallX + out * .054, O.signY, zc, signW, .42, east ? 'x-' : 'x+', '#182b49', '#ffe2a3', 'clearance');
   }
 
-  const batches = new Map();
+  const batches = new Map<THREE.Material | THREE.Material[], THREE.BufferGeometry[]>();
   for (const mesh of meshes) {
     mesh.updateMatrix(); mesh.geometry.applyMatrix4(mesh.matrix);
-    if (!batches.has(mesh.material)) batches.set(mesh.material, []);
-    batches.get(mesh.material).push(mesh.geometry);
+    let list = batches.get(mesh.material);
+    if (!list) {
+      list = [];
+      batches.set(mesh.material, list);
+    }
+    list.push(mesh.geometry);
   }
   for (const [material, geometries] of batches) {
     const merged = new THREE.Mesh(mergeGeometries(geometries), material);

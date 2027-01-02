@@ -7,11 +7,13 @@ import { upgrades } from '../../config/upgrades.ts';
 
 const ivory = '#fff1cd', green = '#103f40', gold = '#ce913e', mint = '#b7efd6';
 
-function print(w, h, paint) {
+type PaintFn = (c: CanvasRenderingContext2D, w: number, h: number) => void;
+
+function print(w: number, h: number, paint: PaintFn): THREE.MeshBasicMaterial {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  paint(canvas.getContext('2d'), w, h);
+  paint(canvas.getContext('2d')!, w, h);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -20,16 +22,16 @@ function print(w, h, paint) {
   return new THREE.MeshBasicMaterial({ map: texture, color: 0xe4dfd8 });
 }
 
-function fill(c, color, x, y, w, h) {
+function fill(c: CanvasRenderingContext2D, color: string | CanvasGradient, x: number, y: number, w: number, h: number): void {
   c.fillStyle = color;
   c.fillRect(x, y, w, h);
 }
 
-function label(c, text, x, y, size, maxWidth, color = green, role = 'wayfinding', tracking = .05) {
+function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, maxWidth: number, color = green, role = 'wayfinding', tracking = .05): void {
   drawType(c, text, x, y, { role, size, maxWidth, fill: color, tracking, shadow: false });
 }
 
-function sun(c, x, y, scale, color) {
+function sun(c: CanvasRenderingContext2D, x: number, y: number, scale: number, color: string): void {
   c.save();
   c.translate(x, y);
   c.scale(scale, scale);
@@ -54,7 +56,7 @@ function sun(c, x, y, scale, color) {
   c.restore();
 }
 
-function header(c, w, h) {
+function header(c: CanvasRenderingContext2D, w: number, h: number): void {
   const light = c.createLinearGradient(0, 0, 0, h);
   light.addColorStop(0, '#d1aa67');
   light.addColorStop(.23, '#fff7d9');
@@ -71,10 +73,10 @@ function header(c, w, h) {
 // Baked walnut veneer with fine vertical grain, soft top/bottom ambient occlusion,
 // and separate lit/shaded bevel and recessed-groove strips so the 3D beveled boards
 // pack into the booth's static print atlas (MeshBasicMaterial) with zero lighting cost.
-function walnut() {
+function walnut(): THREE.MeshBasicMaterial {
   return print(256, 256, (c, w, h) => {
     const rand = seededRandom(1986);
-    const grain = (x0, sw, base, light, dark, count) => {
+    const grain = (x0: number, sw: number, base: string, light: string, dark: string, count: number) => {
       fill(c, base, x0, 0, sw, h);
       c.save();
       c.beginPath();
@@ -107,13 +109,15 @@ function walnut() {
 
 // Physical 3D beveled walnut boards with baked bevel UVs and recessed dark grooves.
 // Optional `cutout` omits the hidden interior behind mounted frames (e.g. policy sign).
-function boards(width, height, count, { cutout = null, flipBevel = false } = {}) {
+interface BoardCutout { x0: number; x1: number; y0: number; y1: number; }
+
+function boards(width: number, height: number, count: number, { cutout = null, flipBevel = false }: { cutout?: BoardCutout | null; flipBevel?: boolean } = {}): THREE.BufferGeometry {
   const pitch = width / count;
-  const pos = [], norm = [], uv = [], idx = [];
+  const pos: number[] = [], norm: number[] = [], uv: number[] = [], idx: number[] = [];
   const uLit = flipBevel ? [214 / 256, 230 / 256] : [186 / 256, 202 / 256];
   const uShd = flipBevel ? [186 / 256, 202 / 256] : [214 / 256, 230 / 256];
   const uGrv = [242 / 256, 250 / 256];
-  const addQuad = (x0, z0, x1, z1, y0, y1, u0, u1, v0, v1, nx, nz) => {
+  const addQuad = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, u0: number, u1: number, v0: number, v1: number, nx: number, nz: number) => {
     const base = pos.length / 3;
     pos.push(x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0);
     norm.push(nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz);
@@ -149,11 +153,11 @@ function boards(width, height, count, { cutout = null, flipBevel = false } = {})
 
 // Hollow rectangular bezel (front border + 4 outer sides, no hidden center or back face)
 // to eliminate fragment overdraw behind mounted signage.
-function hollowFrame(w, h, d, border) {
+function hollowFrame(w: number, h: number, d: number, border: number): THREE.BufferGeometry {
   const hw = w / 2, hh = h / 2, hd = d / 2;
   const iw = Math.max(0, hw - border), ih = Math.max(0, hh - border);
-  const pos = [], norm = [], uv = [], idx = [];
-  const quad = (a, b, c, e, n) => {
+  const pos: number[] = [], norm: number[] = [], uv: number[] = [], idx: number[] = [];
+  const quad = (a: [number, number, number], b: [number, number, number], c: [number, number, number], e: [number, number, number], n: [number, number, number]) => {
     const base = pos.length / 3;
     pos.push(...a, ...b, ...c, ...e);
     norm.push(...n, ...n, ...n, ...n);
@@ -178,7 +182,7 @@ function hollowFrame(w, h, d, border) {
   return geometry;
 }
 
-function queue(c) {
+function queue(c: CanvasRenderingContext2D): void {
   fill(c, '#201819', 0, 0, 256, 92);
   label(c, 'NOW', 55, 32, 26, 86, ivory);
   label(c, 'SERVING', 55, 61, 26, 86, ivory);
@@ -193,7 +197,7 @@ function queue(c) {
   }
 }
 
-function policy(c, colors) {
+function policy(c: CanvasRenderingContext2D, colors: number[]): void {
   fill(c, green, 0, 0, 640, 192);
   sun(c, 72, 106, 1.12, '#edbf6c');
   label(c, 'Protect your purchase', 376, 33, 35, 460, ivory, 'hoffmanSub');
@@ -208,7 +212,7 @@ function policy(c, colors) {
   });
 }
 
-function officeBoard(c, w, h) {
+function officeBoard(c: CanvasRenderingContext2D, w: number, h: number): void {
   fill(c, '#a4714b', 0, 0, w, h);
   fill(c, ivory, 12, 10, 145, 141);
   label(c, 'STAFF  /  OCT 86', 85, 29, 18, 136);
@@ -227,7 +231,7 @@ function officeBoard(c, w, h) {
   label(c, 'Call Gary', -12, 49, 14, 70, '#32334e', 'marker');
 }
 
-function terminal(c) {
+function terminal(c: CanvasRenderingContext2D): void {
   fill(c, '#102624', 0, 0, 192, 128);
   for (let y = 0; y < 128; y += 4) fill(c, '#46797055', 0, y, 192, 1);
   for (const [i, line] of ['SG / CLAIMS', '----------------', 'REF  000042', 'STATUS: PENDING', '> _'].entries()) {
@@ -235,20 +239,33 @@ function terminal(c) {
   }
 }
 
-export function buildServiceBooth({ group, mat, along, center, wallAt, facing, width, depth, chanceX, tierColors }) {
+export interface BuildServiceBoothOptions {
+  group: THREE.Group;
+  mat: (color: number, opts?: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial;
+  along: 'x' | 'z';
+  center: number;
+  wallAt: number;
+  facing: number;
+  width: number;
+  depth: number;
+  chanceX: number;
+  tierColors: number[];
+}
+
+export function buildServiceBooth({ group, mat, along, center, wallAt, facing, width, depth, chanceX, tierColors }: BuildServiceBoothOptions): void {
   const booth = new THREE.Group();
   booth.rotation.y = along === 'x' ? (facing > 0 ? 0 : Math.PI) : facing * Math.PI / 2;
   booth.position.set(along === 'x' ? center : wallAt, 0, along === 'x' ? wallAt : center);
-  function mesh(geometry, material, x, y, z) {
+  function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
     const part = new THREE.Mesh(geometry, material);
     part.position.set(x, y, z);
     booth.add(part);
     return part;
   }
-  function block(x, y, z, w, h, d, material) {
+  function block(x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material): THREE.Mesh {
     return mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
   }
-  function panel(x, y, z, w, h, material, yaw = 0) {
+  function panel(x: number, y: number, z: number, w: number, h: number, material: THREE.Material, yaw = 0): THREE.Mesh {
     const part = mesh(new THREE.PlaneGeometry(w, h), material, x, y, z);
     part.rotation.y = yaw;
     return part;
@@ -258,7 +275,7 @@ export function buildServiceBooth({ group, mat, along, center, wallAt, facing, w
   const cream = mat(0xffedc9), paper = mat(0xfff9e0), black = mat(0x222123);
   const veneer = walnut();
   const edge = width / 2, z = depth;
-  const frame = (x, y, fz, w, h, d, border, material) => mesh(hollowFrame(w, h, d, border), material, x, y, fz);
+  const frame = (x: number, y: number, fz: number, w: number, h: number, d: number, border: number, material: THREE.Material) => mesh(hollowFrame(w, h, d, border), material, x, y, fz);
 
   // Interior walls (trimmed to what's visible through the window), kick plates and glass.
   panel(0, 1.9, .04, width - .2, 2.0, mat(0xdac7a5));
@@ -300,7 +317,7 @@ export function buildServiceBooth({ group, mat, along, center, wallAt, facing, w
     fill(c, ivory, 0, 0, 352, 96);
     label(c, 'Extended Warranty', 176, 48, 44, 326);
   });
-  const upperSigns = [[-chanceX, .9, print(256, 92, queue)], [0, 1.27, warranty], [chanceX, .98, chance]];
+  const upperSigns: [number, number, THREE.MeshBasicMaterial][] = [[-chanceX, .9, print(256, 92, queue)], [0, 1.27, warranty], [chanceX, .98, chance]];
   // Teal fascia split cleanly around the three upper signs (no hidden PBR fill behind them).
   block(0, 2.37, z - .08, width - .2, .10, .16, teal);
   block(0, 2.84, z - .08, width - .2, .14, .16, teal);

@@ -26,7 +26,55 @@ import * as THREE from 'three';
 import { makeTileTexture } from '../../world/textures.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { upgrades } from '../../config/upgrades.ts';
-import { storeFacades } from './storeFacades.js';
+import { storeFacades } from './storeFacades.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { createMallProps } from './props.ts';
+
+type StoresMapKit = ReturnType<typeof createMapKit>;
+type StoresProps = ReturnType<typeof createMallProps>;
+
+export interface StoreExteriorConfig {
+  side: 'east' | 'west';
+  sign: string;
+  blocks: [string, number, number, number][];
+}
+
+export interface StoreConfig {
+  id: string;
+  name: string;
+  slot: string;
+  side: 'south' | 'north';
+  from: number;
+  to: number;
+  depth: number;
+  doorWidth: number;
+  theme: string;
+  color: number;
+  signColor: string;
+  signStyle?: string;
+  wall: number;
+  floor: Parameters<typeof makeTileTexture>[0];
+  apron: number;
+  title: string;
+  titleColor: string;
+  exterior?: StoreExteriorConfig;
+}
+
+export interface StoreCourtRect {
+  minZ: number;
+  maxZ: number;
+}
+
+interface StoreRoomInfo {
+  south: boolean;
+  facingOut: 1 | -1;
+  zOut: number;
+  zIn: number;
+  zBack: number;
+  cx: number;
+  zAt: (d: number) => number;
+  out: (d: number) => number;
+}
 
 const WALL_H = 4.5; // store walls
 const CEIL_Y = 4.2; // interior ceiling
@@ -37,9 +85,9 @@ const COUNTER_GAP = 1.0; // the clerk's strip between the back wall and the coun
 const STRIPES = [0xf1faee]; // awning stripe color besides the store color
 
 /** Where everything of a store is, in z (both sides): see the header. `zAt(d)` = z at distance d in from the back wall. */
-export function storeRoom(store, court, T) {
+export function storeRoom(store: StoreConfig, court: StoreCourtRect, T: number): StoreRoomInfo {
   const south = store.side === 'south';
-  const facingOut = south ? 1 : -1; // direction from the back wall toward the front (= out to the Food Court)
+  const facingOut: 1 | -1 = south ? 1 : -1; // direction from the back wall toward the front (= out to the Food Court)
   let zOut; // outer face of the front wall
   let zIn; // inner face of the front wall
   let zBack; // inner face of the back wall
@@ -59,24 +107,24 @@ export function storeRoom(store, court, T) {
   };
 }
 
-export function storeOpening(store) {
+export function storeOpening(store: StoreConfig): { from: number; to: number; top: number } {
   return { from: store.from + MARGIN, to: store.to - MARGIN, top: OPENING_TOP };
 }
 
 /** The front-wall openings of one side's stores (for the Food Court's existing south wall). */
-export function storeOpenings(stores, side) {
+export function storeOpenings(stores: StoreConfig[], side: 'south' | 'north'): { from: number; to: number; top: number }[] {
   return stores.filter((s) => s.side === side).map(storeOpening);
 }
 
 // A pod's outside side wall, facing the court: a printed ad board, and giant alphabet blocks stacked at its foot (solid,
 // vaultable: knee and waist height). store.exterior = { side 'east' | 'west', sign, blocks: [[letter, colour, z, level]] }.
 const BLOCK = 0.45;
-function dressExterior(kit, store, { x, sideMin, sideMax }) {
-  const E = store.exterior, out = E.side === 'east' ? 1 : -1, facing = out > 0 ? 'x+' : 'x-';
+function dressExterior(kit: StoresMapKit, store: StoreConfig, { x, sideMin, sideMax }: { x: number; sideMin: number; sideMax: number }): void {
+  const E = store.exterior!, out = E.side === 'east' ? 1 : -1, facing = out > 0 ? 'x+' : 'x-';
   const zc = (sideMin + sideMax) / 2, span = sideMax - sideMin;
   kit.sign(E.sign, { x: x + out * 0.025, y: 2.75, z: zc, width: Math.min(3.8, span - 0.8), height: 1.25, facing, style: 'toy' })
     .name = `store_${store.id}_side_ad`;
-  const stacks = new Map();
+  const stacks = new Map<number, number>();
   for (const [letter, color, z, level] of E.blocks) {
     const x0 = out > 0 ? x + 0.01 : x - 0.01 - BLOCK, y0 = level * BLOCK;
     kit.box(x0, y0, z - BLOCK / 2, x0 + BLOCK, y0 + BLOCK, z + BLOCK / 2, kit.mat(color, { roughness: 0.6 }), { collide: false, name: 'toy_block' });
@@ -92,7 +140,7 @@ function dressExterior(kit, store, { x, sideMin, sideMax }) {
 
 // Byte Me Electronics' west pod exterior wall facing the Food Court seating area: purely decorative ({ collide: false }),
 // shallow (<= 0.14 m proud) so corridor width and colliders stay untouched. Framed tech promo display + recessed 3D CRT showcase + conduit trim.
-function dressByteMeWestWall(kit, { x, sideMin, sideMax }) {
+function dressByteMeWestWall(kit: StoresMapKit, { x, sideMin, sideMax }: { x: number; sideMin: number; sideMax: number }): void {
   const zc = (sideMin + sideMax) / 2;
   const darkCase = kit.mat(0x161e30);
   const bayBack = kit.mat(0x0d1322);
@@ -184,10 +232,32 @@ function dressByteMeWestWall(kit, { x, sideMin, sideMax }) {
   kit.box(x - 0.035, 0, sideMin + 0.02, x, 0.12, sideMax - 0.02, darkCase, NC);
 }
 
-export function buildStores({ kit, props, court, thickness: T, stores }) {
+export interface BuildStoresOptions {
+  kit: StoresMapKit;
+  props: StoresProps;
+  court: StoreCourtRect;
+  thickness: number;
+  stores: StoreConfig[];
+}
+
+export interface StoreSpot {
+  id: string;
+  slot: string;
+  zone: string;
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
+export interface StoreSpawn {
+  name: string;
+  zone: string;
+  position: THREE.Vector3;
+}
+
+export function buildStores({ kit, props, court, thickness: T, stores }: BuildStoresOptions): { spots: StoreSpot[]; spawns: StoreSpawn[] } {
   const { box, mat, sign, addCollider, group } = kit;
-  const spots = [];
-  const spawns = [];
+  const spots: StoreSpot[] = [];
+  const spawns: StoreSpawn[] = [];
   const glass = mat(0xbfe6ef, { transparent: true, opacity: 0.3, ...atmosphere.surfaces.glass });
 
   for (const store of stores) {
@@ -197,11 +267,11 @@ export function buildStores({ kit, props, court, thickness: T, stores }) {
     const width = to - from;
     const opening = storeOpening(store);
     const wallMat = mat(store.wall);
-    const zLo = (a, b) => Math.min(a, b);
-    const zHi = (a, b) => Math.max(a, b);
+    const zLo = (a: number, b: number) => Math.min(a, b);
+    const zHi = (a: number, b: number) => Math.max(a, b);
     // A box measured from the back wall: x0..x1, y0..y1, d0..d1 in from the back wall.
-    const B = (x0, y0, d0, x1, y1, d1, material, options) => box(x0, y0, zLo(zAt(d0), zAt(d1)), x1, y1, zHi(zAt(d0), zAt(d1)), material, options);
-    const S = (text, x, y, d, w, h, background, color) => sign(text, { x, y, z: zAt(d), width: w, height: h, facing: facingOut, background, color });
+    const B = (x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, material: THREE.Material, options?: { collide?: boolean; name?: string }) => box(x0, y0, zLo(zAt(d0), zAt(d1)), x1, y1, zHi(zAt(d0), zAt(d1)), material, options);
+    const S = (text: string, x: number, y: number, d: number, w: number, h: number, background: string, color: string) => sign(text, { x, y, z: zAt(d), width: w, height: h, facing: facingOut, background, color });
 
     // --- Floor, ceiling, walls ---------------------------------------------------
     if (south) {
@@ -251,7 +321,7 @@ export function buildStores({ kit, props, court, thickness: T, stores }) {
     for (const x of [doorLo - 0.05, doorHi + 0.05]) box(x - 0.06, 0, zLo(zIn, zOut) - 0.02, x + 0.06, OPENING_TOP - 0.02, zHi(zIn, zOut) + 0.02, mat(0x3a3f47), NC); // door frame (2cm proud)
 
     // --- Facade (the outside of the front wall) ----------------------------------
-    const F = (x0, y0, x1, y1, d0, d1, material) => box(x0, y0, zLo(out(d0), out(d1)), x1, y1, zHi(out(d0), out(d1)), material, NC);
+    const F = (x0: number, y0: number, x1: number, y1: number, d0: number, d1: number, material: THREE.Material) => box(x0, y0, zLo(out(d0), out(d1)), x1, y1, zHi(out(d0), out(d1)), material, NC);
     F(from, 0, from + MARGIN, OPENING_TOP, 0, 0.12, mat(store.color));
     F(to - MARGIN, 0, to, OPENING_TOP, 0, 0.12, mat(store.color));
     F(from, OPENING_TOP, to, WALL_H, 0, 0.12, mat(store.color));
@@ -307,13 +377,28 @@ export function buildStores({ kit, props, court, thickness: T, stores }) {
 // ----- Theme dressing: each gets { x0, x1, width, depth, cx, B, S, M, box, addCollider, group, zAt } -----
 // Side shelves run along both side walls from d 1.9 (past the counter) to depth - 1.2 (a clear door end), solid.
 
-function sideShelves(r, color, height = 1.7) {
+interface StoreThemeRoom {
+  x0: number;
+  x1: number;
+  width: number;
+  depth: number;
+  cx: number;
+  B: (x0: number, y0: number, d0: number, x1: number, y1: number, d1: number, material: THREE.Material, options?: { collide?: boolean; name?: string }) => THREE.Mesh;
+  S: (text: string, x: number, y: number, d: number, w: number, h: number, background: string, color: string) => THREE.Mesh;
+  M: StoresMapKit['mat'];
+  box: StoresMapKit['box'];
+  addCollider: StoresMapKit['addCollider'];
+  group: StoresMapKit['group'];
+  zAt: (d: number) => number;
+}
+
+function sideShelves(r: StoreThemeRoom, color: number, height = 1.7): void {
   for (const x of [r.x0, r.x1 - 0.5]) r.B(x, 0, 1.9, x + 0.5, height, r.depth - 1.2, r.M(color));
 }
 
-const glowing = (color) => new THREE.MeshBasicMaterial({ color });
+const glowing = (color: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color });
 
-function mesh(group, geometry, material, x, y, z, rotation = [0, 0, 0]) {
+function mesh(group: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rotation: [number, number, number] = [0, 0, 0]): THREE.Mesh {
   const m = new THREE.Mesh(geometry, material);
   m.position.set(x, y, z);
   m.rotation.set(...rotation);
@@ -323,11 +408,11 @@ function mesh(group, geometry, material, x, y, z, rotation = [0, 0, 0]) {
 
 const NC = { collide: false };
 
-const THEMES = {
+const THEMES: Record<string, (r: StoreThemeRoom) => void> = {
   // Blue demo-wall electronics: a wall of screens, CRT TV stacks, vintage beige PC towers, shelves of glowing laptops, neon.
   byteMe(r) {
     const { B, S, M, cx } = r;
-    [['BYTE ME', '#0b1d3a', '#63b3ff'], ['LOADING...', '#102a1a', '#63ff9b'], ['NO SIGNAL', '#2a0b2a', '#ff7bd5']]
+    ([['BYTE ME', '#0b1d3a', '#63b3ff'], ['LOADING...', '#102a1a', '#63ff9b'], ['NO SIGNAL', '#2a0b2a', '#ff7bd5']] as const)
       .forEach(([text, bg, fg], i) => S(text, cx + (i - 1) * 1.9, 2.4, 0.03, 1.5, 0.95, bg, fg));
     B(r.x0, 3.92, 0.02, r.x1, 3.99, 0.07, glowing(0x63e6ff), NC); // neon strip
     sideShelves(r, 0x2c3a5c);
@@ -363,7 +448,7 @@ const THEMES = {
     const { B, S, M, cx, group, zAt } = r;
     B(r.x0, 0, 0.02, r.x1, 0.9, 0.06, M(0xff8a3d), NC); // orange wainscot
     for (const x of [r.x0, r.x1 - 0.03]) B(x, 0, 0, x + 0.03, 0.9, r.depth, M(0xff8a3d), NC);
-    [['07', '#d62839'], ['23', '#3a86ff'], ['99', '#2d6a4f']].forEach(([n, bg], i) => S(n, cx + (i - 1) * 1.6, 2.4, 0.03, 0.95, 1.15, bg, '#ffffff'));
+    ([['07', '#d62839'], ['23', '#3a86ff'], ['99', '#2d6a4f']] as const).forEach(([n, bg], i) => S(n, cx + (i - 1) * 1.6, 2.4, 0.03, 0.95, 1.15, bg, '#ffffff'));
     B(cx - 1.4, 3.1, 0.03, cx + 1.4, 3.16, 0.4, M(0x6e4a26), NC); // trophy shelf
     for (let i = 0; i < 5; i++) B(cx - 1.2 + i * 0.6, 3.16, 0.1, cx - 1.04 + i * 0.6, 3.34 + (i % 2) * 0.1, 0.26, M(0xffd23f), NC); // trophies
     // Bat rack on the west side: a base and tilted bats.

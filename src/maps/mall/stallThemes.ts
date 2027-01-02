@@ -9,6 +9,33 @@
 
 import * as THREE from 'three';
 
+export interface StallThemeContext {
+  place: (u0: number, y0: number, u1: number, y1: number, depthA: number, depthB: number, material: THREE.Material, opts?: { collide?: boolean }) => THREE.Mesh;
+  d: (offset: number) => number;
+  mat: (color: number, opts?: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial;
+  addMesh: (
+    geo: THREE.BufferGeometry,
+    material: THREE.Material,
+    u: number,
+    y: number,
+    dep: number,
+    rot?: [number, number, number],
+    scale?: [number, number, number],
+  ) => THREE.Mesh;
+  along: 'x' | 'z';
+  facing: number;
+  sneezeGlass: THREE.Material;
+  steelMat: THREE.Material;
+  metalMat: THREE.Material;
+  from: number;
+  to: number;
+  mid: number;
+  depth: number;
+  counterHeight: number;
+  sign: { width: number; y: number; height: number };
+  colors: { main: number; accent: number; [key: string]: number };
+}
+
 const FLAT = { collide: false };
 
 /**
@@ -17,7 +44,7 @@ const FLAT = { collide: false };
  * roof steps stop short of it), recessed hay-loft doors with real diagonal white X-braces, a 3D sculpted weathervane,
  * a checkerboard diner band on the counter, cylindrical squeeze bottles with conical tips, and a heat lamp.
  */
-function barn(c) {
+function barn(c: StallThemeContext): void {
   const { place, d, mat, addMesh, along, facing, steelMat, metalMat, from, to, mid, depth, counterHeight: ch, sign } = c;
   const red = mat(c.colors.main), dark = mat(c.colors.accent), white = mat(0xfff3e0), wood = mat(0x5b3421);
   const gold = mat(0xffd23f);
@@ -87,7 +114,7 @@ function barn(c) {
   addMesh(new THREE.ConeGeometry(0.026, 0.08, 5), gold, vx - 0.06, 5.65, vd, [0, 0, 0.75]); // tail plume
 
   // Checkerboard band on the counter front (two rows of 0.2 m tiles on a white strip).
-  const bandZ = [d(depth), d(depth + 0.02)];
+  const bandZ: [number, number] = [d(depth), d(depth + 0.02)];
   place(from + 0.12, 0.84, to - 0.12, 1.08, ...bandZ, white, FLAT);
   const black = mat(0x16141a);
   for (let row = 0; row < 2; row++) {
@@ -114,7 +141,7 @@ function barn(c) {
  * y 4.9+), gold trim round the sign, a lattice band under it, spherical/ribbed paper lanterns with tassels hanging from the awning,
  * flames under the woks, cylindrical stacked bamboo steamers with woven lid rim, and a cylindrical glass fortune-cookie jar.
  */
-function wok(c) {
+function wok(c: StallThemeContext): void {
   const { place, d, mat, addMesh, sneezeGlass, from, to, mid, depth, counterHeight: ch, sign } = c;
   const lacquer = mat(0xa3141f), dark = mat(c.colors.accent), gold = mat(0xffd23f), bamboo = mat(0xc89b5a);
   const bambooDark = mat(0xa97b40);
@@ -203,7 +230,7 @@ function wok(c) {
  * counter panels (the Fryer Valve stands on the counter's centre, x 5.75: that stays clear), a cylindrical clear lemonade dispenser
  * with lemon slices & curved tap, and cylindrical condiment pumps.
  */
-function cornDog(c) {
+function cornDog(c: StallThemeContext): void {
   const { place, d, mat, addMesh, along, sneezeGlass, steelMat, metalMat, from, to, mid, depth, counterHeight: ch, sign } = c;
   const wood = mat(0x7a4a24), batter = mat(0xe0a030), mustard = mat(0xffd23f), white = mat(0xf6f1e6);
   const red = mat(0xc4262e);
@@ -215,7 +242,7 @@ function cornDog(c) {
   }
   const dogY = 5.02;
   const dogD = 0.29;
-  const dogRot = along === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0];
+  const dogRot: [number, number, number] = along === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0];
   addMesh(new THREE.CylinderGeometry(0.145, 0.175, 1.12, 12), batter, mid - 0.10, dogY, dogD, dogRot); // tapered batter body
   addMesh(new THREE.SphereGeometry(0.145, 10, 8), batter, mid - 0.66, dogY, dogD); // rounded left end
   addMesh(new THREE.SphereGeometry(0.175, 10, 8), batter, mid + 0.46, dogY, dogD); // rounded right end
@@ -278,7 +305,7 @@ function cornDog(c) {
   addMesh(new THREE.CylinderGeometry(0.122, 0.122, 0.27, 12), mat(0xfff078), lemU, ch + 0.225, lemD); // yellow lemonade fill
   addMesh(new THREE.CylinderGeometry(0.136, 0.136, 0.34, 12), sneezeGlass, lemU, ch + 0.26, lemD); // clear glass tank
   // Floating lemon-slice discs pressed inside the tank wall + decorative lemon finial on the white lid
-  const sliceRot = along === 'x' ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2];
+  const sliceRot: [number, number, number] = along === 'x' ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2];
   for (const [du, dy, dd] of [[-0.04, 0.24, 0.123], [0.055, 0.18, 0.112], [-0.01, 0.31, 0.124]]) {
     addMesh(new THREE.CylinderGeometry(0.038, 0.038, 0.008, 8), mustard, lemU + du, ch + dy, lemD + dd, sliceRot);
     addMesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 8), white, lemU + du, ch + dy, lemD + dd, sliceRot);
@@ -291,4 +318,5 @@ function cornDog(c) {
   addMesh(new THREE.BoxGeometry(0.018, 0.042, 0.012), red, lemU, ch + 0.135, lemD + 0.175); // tap handle
 }
 
-export const stallThemes = { barn, wok, cornDog };
+export type StallThemeBuilder = (c: StallThemeContext) => void;
+export const stallThemes: Record<string, StallThemeBuilder> = { barn, wok, cornDog };

@@ -7,34 +7,53 @@ import { seededRandom } from '../../world/textures.ts';
 import { createCanvasAtlas, atlasQuad } from '../../world/canvasAtlas.ts';
 import { drawType } from '../../world/typeKit.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
 
-export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceilingHoles = ceilingHole ? [ceilingHole] : [] }) {
+type AtmosphereMapKit = ReturnType<typeof createMapKit>;
+interface Rect2D { minX: number; maxX: number; minZ: number; maxZ: number; }
+interface RoomRect extends Rect2D { height: number; }
+interface AtmosphereLayout {
+  startRoom: RoomRect;
+  hallway: RoomRect;
+  foodCourt: RoomRect;
+  megaMart: RoomRect;
+  serviceCorridor: { height: number; width: number };
+  [key: string]: unknown;
+}
+interface BuildMallAtmosphereOptions {
+  service: { points: { x: number; z: number }[] };
+  ceilingHole?: Rect2D;
+  ceilingHoles?: Rect2D[];
+}
+
+export function buildMallAtmosphere(kit: AtmosphereMapKit, layout: AtmosphereLayout, { service, ceilingHole, ceilingHoles = ceilingHole ? [ceilingHole] : [] }: BuildMallAtmosphereOptions) {
   const group = new THREE.Group(); group.name = 'mall_atmosphere'; kit.group.add(group);
-  const batches = new Map();
+  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const metal = kit.mat(0x849395, atmosphere.surfaces.metal);
   const trim = kit.mat(0xaaa99e), dark = kit.mat(0x333f42), teal = kit.mat(0x237d83);
   const cream = kit.mat(0xf1dfb9), paper = kit.mat(0xf3e7cd, atmosphere.surfaces.cardboard);
   const red = kit.mat(0xb95448), ochre = kit.mat(0xb18c51, atmosphere.surfaces.cardboard);
   const yellow = kit.mat(0xffd23f, atmosphere.surfaces.plastic);
   const exitGlow = kit.mat(0xff4a3d, { emissive: 0xff2b1f, emissiveIntensity: 1.45, roughness: 0.25 });
-  function box(name, x, y, z, w, h, d, material, rotation = [0, 0, 0]) {
+  function box(name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material, rotation: [number, number, number] = [0, 0, 0]) {
     const geometry = new THREE.BoxGeometry(w, h, d);
     const transform = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)), new THREE.Vector3(1, 1, 1));
     geometry.applyMatrix4(transform);
-    if (!batches.has(material)) batches.set(material, []);
-    batches.get(material).push(geometry);
+    let list = batches.get(material);
+    if (!list) { list = []; batches.set(material, list); }
+    list.push(geometry);
     return { name, x, y, z, w, h, d };
   }
-  function sign(text, options) {
+  function sign(text: string, options: Parameters<AtmosphereMapKit['sign']>[1]) {
     const mesh = kit.sign(text, { background: '#246d76', color: '#fff0cb', ...options });
     group.attach(mesh); mesh.name = 'galleria_notice'; return mesh;
   }
 
   // Ceiling seams follow the actual rooms. The escalator well and the balcony voids remain completely open.
-  for (const key of ['startRoom', 'hallway', 'foodCourt', 'megaMart']) {
+  for (const key of ['startRoom', 'hallway', 'foodCourt', 'megaMart'] as const) {
     const r = layout[key], y = r.height - 0.012;
-    const inHole = (x, z, w = 0, d = 0) => key === 'hallway' && ceilingHoles.some((hole) =>
+    const inHole = (x: number, z: number, w = 0, d = 0) => key === 'hallway' && ceilingHoles.some((hole) =>
       x + w / 2 > hole.minX - 0.03 && x - w / 2 < hole.maxX + 0.03
       && z + d / 2 > hole.minZ - 0.03 && z - d / 2 < hole.maxZ + 0.03);
     // Start Room uses a procedural 2'x4' acoustic drop-ceiling texture with baked T-bar seams, so skip redundant 3D seam strips there.
@@ -107,7 +126,7 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
       drawType(ctx, b.sub, cw / 2, ch * 0.73, { role: 'wayfinding', size: Math.round(ch * 0.085), maxWidth: cw * 0.84, fill: b.ink });
     },
   })), { width: 1024, rowHeight: 128 });
-  const bannerQuads = [];
+  const bannerQuads: THREE.BufferGeometry[] = [];
   bannerSpecs.forEach((b, idx) => {
     for (const dx of [-0.85, 0.85]) box('banner_wire', b.x + dx, 5.55, b.z, 0.02, 0.88, 0.02, metal);
     box('banner_top_rod', b.x, 5.12, b.z, 1.95, 0.035, 0.035, metal);
@@ -149,7 +168,7 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
   box('exit_beacon_service', cx, 2.75, -13.93, 0.48, 0.18, 0.07, exitGlow);
   box('exit_beacon_upper', -19.96, upperY + 2.95, 2, 0.07, 0.2, 0.52, exitGlow); // level 2, over the escalator
 
-  const emergencyLights = []; // (dimmed to 0 by Settings > Video > Dust and flickering lights)
+  const emergencyLights: THREE.PointLight[] = []; // (dimmed to 0 by Settings > Video > Dust and flickering lights)
   if (atmosphere.flicker) {
     const { emergencyLightColor, emergencyLightIntensity, emergencyLightDistance } = atmosphere.flicker;
     for (const [ex, ey, ez] of [[cx, 2.8, -12.8], [-19.3, upperY + 2.6, 2.0]]) {
@@ -168,7 +187,7 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
   const dirBrass = kit.mat(0xc9a35a, { metalness: 0.45, roughness: 0.38 });
   const dirGlow = kit.mat(0xffe7b8, { emissive: 0xffd27d, emissiveIntensity: 0.85, roughness: 0.25 });
   // Place directory case pieces via kit.box so roomCulling tags them to the hallway layer (not global atmosphere batch).
-  const dirBox = (name, x, y, z, w, h, d, m) =>
+  const dirBox = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, m: THREE.Material) =>
     kit.box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2, m, { collide: false, name });
   dirBox('directory_case_back', dirX, (dirY0 + dirY1) / 2, dirZ - 0.02, dirW, dirY1 - dirY0, 0.04, dark);
   dirBox('directory_case_top', dirX, dirY1 + 0.03, dirZ - 0.065, dirW + 0.08, 0.07, 0.13, dark);
@@ -227,7 +246,7 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
     0.22, 0.016, 0.49, ochre, [0, 0, side * 0.35]);
 
   // Yellow "CAUTION: WET FLOOR" A-frame cones & janitor mop bucket near spills and leaks.
-  function wetFloorCone(wx, wz, yaw = 0, fallen = false) {
+  function wetFloorCone(wx: number, wz: number, yaw = 0, fallen = false): void {
     if (fallen) {
       box('wet_cone_fallen_a', wx, 0.045, wz, 0.28, 0.022, 0.56, yellow, [0.06, yaw, 0.08]);
       box('wet_cone_fallen_b', wx, 0.022, wz + 0.04, 0.28, 0.022, 0.56, yellow, [-0.04, yaw, 0]);
@@ -271,7 +290,7 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
     [18.38, 4.72, 0.2, 0.12, 0.22, yellow, -0.35],
     [17.92, 5.28, 0.22, 0.18, 0.16, teal, 0.7],
     [18.45, 5.42, 0.28, 0.14, 0.2, ochre, -0.18],
-  ]) {
+  ] as const) {
     box('spilled_cart_item', gx, gh / 2, gz, gw, gh, gd, gmat, [0, rotY, 0]);
   }
 
@@ -288,10 +307,10 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
 
   // A single shared texture/material family for localized leaks, dust and contact shadows.
   const soft = makeSoftFootprint();
-  function patches(name, entries, color, opacity) {
+  function patches(name: string, entries: [number, number, number, number][], color: number, opacity: number): void {
     const material = new THREE.MeshBasicMaterial({ map: soft, color, transparent: true, opacity,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    const pieces = [];
+    const pieces: THREE.BufferGeometry[] = [];
     for (const [x, z, w, d] of entries) {
       const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.translate(x, atmosphere.contact.lift, z); pieces.push(g);
     }
@@ -405,7 +424,7 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
     { id: 'level2_hvac', kind: 'ventilation', zone: 'upstairs', position: [12, upperY + 3.2, 2], range: 12 },
   ];
   let time = 0;
-  function ballastWave(t) {
+  function ballastWave(t: number): number {
     const slow = 0.5 + 0.5 * Math.sin((t * Math.PI * 2) / atmosphere.motion.tubePeriod);
     // Failing fluorescent starter stutter when the ballast cycle dips into its trough
     const stutter = slow < 0.35 ? 0.55 + 0.45 * Math.sin(t * 43) * Math.cos(t * 29) : 1;
@@ -436,5 +455,5 @@ export function buildMallAtmosphere(kit, layout, { service, ceilingHole, ceiling
     dustPosAttr.needsUpdate = true;
   }
   pose();
-  return { group, emitters, update(dt) { time += dt; pose(); }, reset() { time = 0; pose(); } };
+  return { group, emitters, update(dt: number) { time += dt; pose(); }, reset() { time = 0; pose(); } };
 }

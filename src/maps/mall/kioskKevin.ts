@@ -23,8 +23,30 @@ const V = kiosk.vendor;
 const DOWN = -0.78; // m: his whole height drops this far when he ducks (his head ends below the counter top)
 const PEEK = -0.56; // m: peeking (his eyes clear the counter)
 
+export type KevinMode = 'open' | 'hiding' | 'gone';
+
+export interface KevinAnimateOptions {
+  mode?: KevinMode;
+  talking?: number;
+  look?: number | null;
+}
+
+export interface KevinHandle {
+  group: THREE.Group;
+  popUp: () => void;
+  animate: (dt: number, time: number, opts?: KevinAnimateOptions) => void;
+}
+
+export interface SpeechBubbleHandle {
+  sprite: THREE.Sprite;
+  readonly talking: number;
+  say: (text: string) => void;
+  hide: () => void;
+  animate: (dt: number) => void;
+}
+
 /** A box between two corners, in the parent's frame. */
-function block(parent, material, x0, y0, z0, x1, y1, z1, name) {
+function block(parent: THREE.Object3D, material: THREE.Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, name?: string): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
   mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   if (name) mesh.name = name;
@@ -33,11 +55,11 @@ function block(parent, material, x0, y0, z0, x1, y1, z1, name) {
 }
 
 /** A small canvas texture with his badge on it (KEVIN, and the line under it). */
-function badgeTexture() {
+function badgeTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 160;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#f4f1e8';
   ctx.fillRect(0, 0, 128, 160);
   ctx.fillStyle = '#d8323a';
@@ -49,7 +71,7 @@ function badgeTexture() {
   return texture;
 }
 
-export function buildKevin(mat) {
+export function buildKevin(mat: (color: number) => THREE.Material): KevinHandle {
   const group = new THREE.Group(); // (on his stand point)
   group.name = 'kevin';
   const body = new THREE.Group(); // (ducks: moves down into the cart)
@@ -112,7 +134,7 @@ export function buildKevin(mat) {
   block(neck, headset, -0.068, 0.095, 0.1, -0.044, 0.12, 0.125); // (the mic)
 
   // Arms: a shoulder pivot each, a short sleeve, a forearm on an elbow pivot, a hand.
-  const arm = (side) => {
+  const arm = (side: number) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.235, 1.38, 0);
     shoulder.userData.keep = true;
@@ -139,8 +161,8 @@ export function buildKevin(mat) {
   let speed = 0;
   let heading = 0; // turn.rotation.y
   let peekClock = 0;
-  const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
-  const pose = (limb, shoulderX, shoulderZ, elbowX, rate, dt) => {
+  const ease = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
+  const pose = (limb: { shoulder: THREE.Group; elbow: THREE.Group }, shoulderX: number, shoulderZ: number, elbowX: number, rate: number, dt: number) => {
     limb.shoulder.rotation.x = ease(limb.shoulder.rotation.x, shoulderX, rate, dt);
     limb.shoulder.rotation.z = ease(limb.shoulder.rotation.z, shoulderZ, rate, dt);
     limb.elbow.rotation.x = ease(limb.elbow.rotation.x, elbowX, rate, dt);
@@ -152,7 +174,7 @@ export function buildKevin(mat) {
       height = DOWN;
       speed = 0;
     },
-    animate(dt, time, { mode = 'open', talking = 0, look = null } = {}) {
+    animate(dt, time, { mode = 'open', talking = 0, look = null }: KevinAnimateOptions = {}) {
       group.visible = mode !== 'gone';
       if (!group.visible) {
         height = DOWN; // (he arrives from down in the cart)
@@ -192,7 +214,7 @@ export function buildKevin(mat) {
 }
 
 /** Kevin's speech bubble: a sprite whose canvas holds the line (two lines at most, wrapped by words). */
-export function buildSpeechBubble() {
+export function buildSpeechBubble(): SpeechBubbleHandle {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 200;
@@ -210,8 +232,8 @@ export function buildSpeechBubble() {
   sprite.scale.set(WIDTH, WIDTH * canvas.height / canvas.width, 1);
   let age = Infinity;
 
-  function draw(text) {
-    const ctx = canvas.getContext('2d');
+  function draw(text: string): void {
+    const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     // The bubble: a rounded box with a tail pointing down at Kevin, white with an ink outline.
     const x = 10, y = 10, w = canvas.width - 20, h = 140, r = 36;
@@ -234,7 +256,7 @@ export function buildSpeechBubble() {
     const room = w - 44;
     let lines = [text];
     if (fitSize(ctx, text, 'toyBody', 46, room) < 46) {
-      const spaces = [...text.matchAll(/ /g)].map((match) => match.index);
+      const spaces = [...text.matchAll(/ /g)].map((match) => match.index ?? 0);
       const cut = spaces.reduce((best, i) => (Math.abs(i - text.length / 2) < Math.abs(best - text.length / 2) ? i : best), spaces[0] ?? -1);
       if (cut > 0) lines = [text.slice(0, cut), text.slice(cut + 1)];
     }

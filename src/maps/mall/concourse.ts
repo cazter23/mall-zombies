@@ -27,28 +27,41 @@ import { paintTenantSign } from '../../world/tenantSigns.ts';
 import { paintShopSign, paintCampaign, paintMedallion } from '../../world/paintedInteriors.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { createLookKit } from './lookKit.ts';
+import type { createMallProps } from './props.ts';
 import { proofs } from './windowPrints.ts';
 import { buildPromenadeStorefronts } from './promenadeStorefronts.ts';
 
+type ConcourseMapKit = ReturnType<typeof createMapKit>;
+type ConcourseLooks = ReturnType<typeof createLookKit>;
+type ConcourseProps = ReturnType<typeof createMallProps>;
+type ConcourseLayout = Parameters<typeof buildPromenadeStorefronts>[0]['layout'] & {
+  hallway: { minX: number; maxX: number; minZ: number; maxZ: number; height: number };
+  level2: { rect: { minX: number; maxX: number; minZ: number; maxZ: number }; height: number };
+  atrium: { upperHeight: number };
+};
 
-export function buildConcourse({ kit, looks, props, layout, upperY }) {
+export function buildConcourse({ kit, looks, props, layout, upperY }: { kit: ConcourseMapKit; looks: ConcourseLooks; props: ConcourseProps; layout: ConcourseLayout; upperY: number }) {
   const { box, mat, addCollider, group } = kit;
-  const metal = (color) => mat(color, atmosphere.surfaces.metal);
+  const metal = (color: number) => mat(color, atmosphere.surfaces.metal);
   const L2 = layout.level2.rect;
   const roofY = upperY + layout.atrium.upperHeight;
 
   // --- Finding the floor (and how shiny it is) under a point: the topmost floor surface below it --------------------
   group.updateMatrixWorld(true);
-  const floors = [];
-  group.traverse((o) => { if (o.isMesh && /floor/i.test(o.name)) floors.push(o); });
+  const floors: THREE.Mesh[] = [];
+  group.traverse((o) => { if ((o as THREE.Mesh).isMesh && /floor/i.test(o.name)) floors.push(o as THREE.Mesh); });
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
   const from = new THREE.Vector3();
-  function floorBelow(x, y, z, far = 7) {
+  function floorBelow(x: number, y: number, z: number, far = 7): { y: number; roughness: number } | null {
     ray.set(from.set(x, y, z), down);
     ray.far = far;
     const hit = ray.intersectObjects(floors, false)[0];
-    return hit ? { y: hit.point.y, roughness: hit.object.material?.roughness ?? 1 } : null;
+    if (!hit) return null;
+    const matHit = (hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    return { y: hit.point.y, roughness: matHit?.roughness ?? 1 };
   }
 
   const soft = looks.glowSet('panels', 'soft');
@@ -56,8 +69,8 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
 
   // --- Shopfronts + vitrines: their painted panels (interiors and signs) all go on one atlas ---------------------------
   const S = C.shopfronts;
-  const cells = [];
-  const cell = (aspect, draw) => cells.push({ aspect, draw }) - 1;
+  const cells: { aspect: number; draw: (ctx: CanvasRenderingContext2D, cw: number, ch: number) => void }[] = [];
+  const cell = (aspect: number, draw: (ctx: CanvasRenderingContext2D, cw: number, ch: number) => void) => cells.push({ aspect, draw }) - 1;
   const shops = S.level2.map((shop) => {
     const w = shop.to - shop.from - 2 * S.pilaster;
     return {
@@ -79,9 +92,9 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     plate: cell(Math.min(2.4, (v.to - v.from) * .7) / .36, (ctx, cw, ch) => paintTenantSign(ctx, cw, ch, v.name)),
   }));
   const atlas = createCanvasAtlas(cells);
-  const painted = { level2: [], hallway: [] }; // atlas quads per area (one mesh each)
-  const glass = []; // every pane, one see-through mesh
-  const quad = (area, i, w, h, x, y, z, rotY = 0) => {
+  const painted: { level2: THREE.BufferGeometry[]; hallway: THREE.BufferGeometry[] } = { level2: [], hallway: [] }; // atlas quads per area (one mesh each)
+  const glass: THREE.BufferGeometry[] = []; // every pane, one see-through mesh
+  const quad = (area: 'level2' | 'hallway', i: number, w: number, h: number, x: number, y: number, z: number, rotY = 0) => {
     const g = atlasQuad(w, h, atlas.uv(i));
     if (rotY) g.rotateY(rotY);
     g.translate(x, y, z);
@@ -90,14 +103,14 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   buildPromenadeStorefronts({ kit, layout, upperY, addProofs(x, y, z) {
     quad('level2', proofStrip, 1.08, .37, x, y, z);
   } });
-  const pane = (w, h, x, y, z, rotY) => {
+  const pane = (w: number, h: number, x: number, y: number, z: number, rotY: number) => {
     const g = new THREE.PlaneGeometry(w, h);
     if (rotY) g.rotateY(rotY);
     g.translate(x, y, z);
     glass.push(g);
   };
   // Boxes in wall coordinates: u along the wall (x), d out from it, y above `floorY`.
-  const wallBox = (wallZ, n, floorY) => (u0, u1, y0, y1, d0, d1, material, name) => {
+  const wallBox = (wallZ: number, n: number, floorY: number) => (u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, material: THREE.Material, name: string) => {
     const za = wallZ + n * d0, zb = wallZ + n * d1;
     return box(u0, floorY + y0, Math.min(za, zb), u1, floorY + y1, Math.max(za, zb), material, { collide: false, name });
   };
@@ -128,7 +141,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     for (const bx of [doorL + 0.14, x1 - 0.18]) wb(bx, bx + 0.035, 0.965, 1.005, D - 0.05, D - 0.02, darkFrame, 'shopfront_door_bracket');
     // Display trim stops at the door. Leave the blade bracket and the taped note clear.
     const finish = mat(shop.color);
-    const sillDepth = { music: .315, photo: .285, jewelry: .30, keys: .265 }[shop.kind];
+    const sillDepth = ({ music: .315, photo: .285, jewelry: .30, keys: .265 } as Record<string, number>)[shop.kind] ?? .285;
     wb(x0, doorL, S.sill, S.sill + .055, .06, sillDepth, finish, 'shopfront_sill');
     wb(doorL - .065, doorL + .024, 0, glassTop, D - .018, D + .025, finish, 'shopfront_door_reveal');
     wb(x0, doorL - .07, glassTop - .105, glassTop, .05, sillDepth + .15, darkFrame, 'shopfront_hood');
@@ -168,7 +181,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
       wb(x0 + 0.04, x1 - 0.04, gateBottom, glassTop, D - 0.09, D - 0.07, metal(0x9aa3ab), 'shopfront_gate');
       for (let y = gateBottom + 0.12; y < glassTop - 0.05; y += 0.16) wb(x0 + 0.04, x1 - 0.04, y, y + 0.02, D - 0.07, D - 0.06, darkFrame, 'shopfront_gate_slat');
     }
-    const z = (d) => shop.wallZ + n * d;
+    const z = (d: number) => shop.wallZ + n * d;
     pane(w, glassTop - S.sill, mid, upperY + (S.sill + glassTop) / 2, z(D - 0.05), face);
     const sloganW = Math.min(winW - .08, 1.54);
     quad('level2', shop.slogan, sloganW, sloganW / 7, (x0 + doorL) / 2, upperY + S.sill / 2, z(D - .025), face);
@@ -206,7 +219,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   for (const v of windows) {
     const n = v.n, wb = wallBox(v.wallZ, n, 0), face = n > 0 ? 0 : Math.PI, mid = (v.from + v.to) / 2, w = v.to - v.from;
     const frame = mat(v.frame), t = 0.1, backD = -0.26, frontD = 0.24, inset = 0.016;
-    const z = (d) => v.wallZ + n * d;
+    const z = (d: number) => v.wallZ + n * d;
     // Deep perimeter display surround (inset 1.6 cm inside the wall cutout so inner cheeks/head/sill never Z-fight with hallway_wall_south)
     wb(v.from - t, v.from + inset, v.sill - t, v.top + t, backD, frontD, frame, 'vitrine_frame');
     wb(v.to - inset, v.to + t, v.sill - t, v.top + t, backD, frontD, frame, 'vitrine_frame');
@@ -236,7 +249,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
       for (const [tx, ty, tw, th, scr] of [
         [v.from + 0.68, v.sill + 0.28, 0.56, 0.46, crtGlow],
         [mid, v.sill + 0.48, 0.62, 0.50, crtAlt],
-      ]) {
+      ] as const) {
         wb(tx - tw / 2, tx + tw / 2, ty, ty + th, -0.18, 0.08, tvCase, 'vitrine_tv');
         wb(tx - tw / 2 + 0.05, tx + tw / 2 - 0.14, ty + 0.06, ty + th - 0.06, 0.075, 0.095, scr, 'vitrine_tv_screen');
         wb(tx + tw / 2 - 0.11, tx + tw / 2 - 0.04, ty + 0.08, ty + th - 0.18, 0.08, 0.095, chrome, 'vitrine_tv_grille');
@@ -335,8 +348,8 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
 
   // --- The mall section: Level 2 soffits, the trim along their edge, the cove past them; the hallway cornice ----------
   const SO = C.soffits.level2, roomTop = layout.level2.height;
-  const level2Trim = [];
-  for (const wall of ['north', 'south']) {
+  const level2Trim: { from: number; to: number; z: number; y: number; wall: 'north' | 'south' }[] = [];
+  for (const wall of ['north', 'south'] as const) {
     const n = wall === 'south' ? 1 : -1, wallZ = wall === 'south' ? L2.minZ : L2.maxZ, wb = wallBox(wallZ, n, upperY);
     for (const [a, b] of SO[wall]) {
       wb(a, b, SO.bottom, roomTop - 0.005, 0, SO.depth, mat(SO.color), 'level2_soffit');
@@ -346,7 +359,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     }
   }
   const HC = C.soffits.hallway, H = layout.hallway;
-  for (const wall of ['north', 'south']) {
+  for (const wall of ['north', 'south'] as const) {
     const n = wall === 'south' ? 1 : -1, wb = wallBox(wall === 'south' ? H.minZ : H.maxZ, n, 0);
     for (const [a, b] of HC[wall]) wb(a, b, HC.bottom, H.height - 0.01, 0, HC.depth, mat(HC.color), 'hallway_cornice');
   }
@@ -363,7 +376,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   const medallionTexture = (() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 256;
-    paintMedallion(canvas.getContext('2d'), 256);
+    paintMedallion(canvas.getContext('2d')!, 256);
     const t = new THREE.CanvasTexture(canvas);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
@@ -380,7 +393,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   const smudge = (() => { // soft dark blotches: forty years of feet
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 128;
-    const c = canvas.getContext('2d');
+    const c = canvas.getContext('2d')!;
     let seed = 41;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 60; i++) {
@@ -417,7 +430,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     soft.add({ x: (p.x0 + p.x1) / 2, y: f.y + G.panels.lift, z: (p.z0 + p.z1) / 2, width: (p.x1 - p.x0) * G.panels.scale,
       depth: (p.z1 - p.z0) * G.panels.scale, color: G.panels.color, strength: G.panels.strength });
   }
-  const outOf = { 1: [0, 1], '-1': [0, -1], 'x+': [1, 0], 'x-': [-1, 0] };
+  const outOf: Record<string, [number, number]> = { 1: [0, 1], '-1': [0, -1], 'x+': [1, 0], 'x-': [-1, 0] };
   for (const s of looks.parts.neonPlacements) {
     const dir = outOf[s.facing];
     if (!dir) continue;
@@ -430,14 +443,14 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
 
   // --- Fixtures --------------------------------------------------------------------------------------------------------
   const X = C.fixtures, white = mat(0xf2f0ea), grille = mat(0x55595c);
-  const disc = (r, h, x, y, z, material, name, segments = 10) => {
+  const disc = (r: number, h: number, x: number, y: number, z: number, material: THREE.Material, name: string, segments = 10) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, segments), material);
     m.position.set(x, y, z);
     m.name = name;
     group.add(m);
     return m;
   };
-  const nearPanel = (x, y, z) => props.panels.some((p) => Math.abs(p.ceilingY - y) < 0.25
+  const nearPanel = (x: number, y: number, z: number) => props.panels.some((p) => Math.abs(p.ceilingY - y) < 0.25
     && x > p.x0 - 0.5 && x < p.x1 + 0.5 && z > p.z0 - 0.5 && z < p.z1 + 0.5);
   for (const row of X.ceilingRows) {
     let i = 0;
@@ -540,7 +553,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   for (const p of X.pullStations) {
     const alongZ = p.wall === 'west' || p.wall === 'east';
     const dir = p.wall === 'west' || p.wall === 'south' ? 1 : -1;
-    const fbox = (u0, u1, y0, y1, d0, d1, m, name) => {
+    const fbox = (u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, m: THREE.Material, name: string) => {
       if (alongZ) {
         const xa = p.x + dir * d0, xb = p.x + dir * d1;
         return box(Math.min(xa, xb), y0, p.z + u0, Math.max(xa, xb), y1, p.z + u1, m, { collide: false, name });
@@ -580,7 +593,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     const K = X.kiddieRide, ride = new THREE.Group();
     ride.position.set(K.x, 0, K.z);
     ride.rotation.y = K.yaw;
-    const part = (geo, color, x, y, z, rx = 0) => {
+    const part = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, rx = 0) => {
       const m = new THREE.Mesh(geo, mat(color));
       m.position.set(x, y, z);
       m.rotation.x = rx;
@@ -624,7 +637,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     const P = T.stroller, s = new THREE.Group();
     s.position.set(P.x, 0, P.z);
     s.rotation.y = P.yaw;
-    const part = (w, h, d, color, x, y, z) => {
+    const part = (w: number, h: number, d: number, color: number, x: number, y: number, z: number) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
       m.position.set(x, y, z);
       m.name = 'stroller';
@@ -663,11 +676,11 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   const K = C.campaign;
   const campaignCanvas = document.createElement('canvas');
   campaignCanvas.width = 256; campaignCanvas.height = 512;
-  paintCampaign(campaignCanvas.getContext('2d'), 256, 512, K);
+  paintCampaign(campaignCanvas.getContext('2d')!, 256, 512, K);
   const campaignTexture = new THREE.CanvasTexture(campaignCanvas);
   campaignTexture.colorSpace = THREE.SRGBColorSpace;
-  const flags = [];
-  const flag = (w, h, x, y, z, rotY) => {
+  const flags: THREE.BufferGeometry[] = [];
+  const flag = (w: number, h: number, x: number, y: number, z: number, rotY: number) => {
     const g = new THREE.PlaneGeometry(w, h);
     if (rotY) g.rotateY(rotY);
     flags.push(g.translate(x, y, z));
@@ -681,7 +694,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     }
   }
   for (const p of K.posters) {
-    const rot = { 1: 0, '-1': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 }[p.facing];
+    const rot = ({ 1: 0, '-1': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 } as Record<string, number>)[p.facing] ?? 0;
     flag(p.width, p.height, p.x, p.y, p.z, rot);
   }
   const campaign = new THREE.Mesh(mergeGeometries(flags, false), printedMaterial(campaignTexture, { glow: 0.35 }));
@@ -709,7 +722,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
   const totemBrass = mat(0xcfa85c, { metalness: 0.5, roughness: 0.35 });
   const totemGlow = mat(0xffe2a8, { emissive: 0xffcc70, emissiveIntensity: 0.85, roughness: 0.25 });
   for (const t of C.totems) {
-    addCollider(t.x - 0.36, 0, t.z - 0.12, t.x + 0.36, 2.2, t.z + 0.12).name = 'directory_totem';
+    Object.assign(addCollider(t.x - 0.36, 0, t.z - 0.12, t.x + 0.36, 2.2, t.z + 0.12), { name: 'directory_totem' });
     // Stepped stone & brass base plinth
     box(t.x - 0.42, 0, t.z - 0.18, t.x + 0.42, 0.11, t.z + 0.18, totemStone, { collide: false, name: 'directory_totem_plinth' });
     box(t.x - 0.38, 0.11, t.z - 0.15, t.x + 0.38, 0.18, t.z + 0.15, totemBrass, { collide: false, name: 'directory_totem_plinth' });
@@ -722,7 +735,7 @@ export function buildConcourse({ kit, looks, props, layout, upperY }) {
     box(t.x - 0.41, 2.10, t.z - 0.16, t.x + 0.41, 2.14, t.z + 0.16, totemBrass, { collide: false, name: 'directory_totem_cap' });
     box(t.x - 0.37, 2.14, t.z - 0.13, t.x + 0.37, 2.19, t.z + 0.13, totemGlow, { collide: false, name: 'directory_totem_light' });
     box(t.x - 0.42, 2.19, t.z - 0.17, t.x + 0.42, 2.24, t.z + 0.17, totemStone, { collide: false, name: 'directory_totem_cap' });
-    for (const n of [1, -1]) {
+    for (const n of [1, -1] as const) {
       looks.poster('mallMap', { caption: 'YOU ARE HERE. THE EXITS ARE DECORATIVE.' }, t.x, 1.42, t.z + n * 0.125, 0.58, 0.88, n, { frameColor: 0xcfa85c, border: 0.022 });
       kit.sign('DIRECTORY', { x: t.x, y: 2.00, z: t.z + n * 0.12, width: 0.60, height: 0.18, facing: n, ...wayfinding });
     }

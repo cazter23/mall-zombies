@@ -28,9 +28,55 @@ import { makePosterTexture } from '../../world/posterTextures.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { look } from '../../config/look.ts';
 import { printedMaterial } from '../../world/mapKit.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { VaultCollider } from '../../world/collision.ts';
 import { atmosphere } from '../../config/environment.ts';
 
-const facingRotation = (mesh, facing) => {
+type PoolFacing = 1 | -1 | 'x+' | 'x-' | 'floor';
+type LookMapKit = ReturnType<typeof createMapKit>;
+type NeonHandle = ReturnType<typeof createNeon>;
+type ClutterHandle = ReturnType<typeof scatter>;
+
+export interface NeonPlacement {
+  area: string;
+  x: number;
+  y: number;
+  z: number;
+  facing: number | 'x+' | 'x-';
+  width: number;
+  color?: THREE.ColorRepresentation;
+}
+
+export interface LookBandOptions {
+  along: 'x' | 'z';
+  from: number;
+  to: number;
+  wallAt: number;
+  facing: number;
+  gaps?: [number, number][];
+  colors: {
+    baseboard?: number | false | null;
+    wainscot?: number | null;
+    rail?: number | null;
+    band?: number | null;
+  };
+  heights?: {
+    baseboard?: number;
+    wainscot?: number;
+    rail?: number;
+    band?: readonly number[];
+  };
+  name?: string;
+  floorY?: number;
+}
+
+export interface LookPosterMount {
+  frame?: boolean | string;
+  frameColor?: number;
+  border?: number;
+}
+
+const facingRotation = (mesh: THREE.Object3D, facing: PoolFacing): void => {
   if (facing === 'floor') mesh.rotation.x = -Math.PI / 2;
   else if (facing === -1) mesh.rotation.y = Math.PI;
   else if (facing === 'x+') mesh.rotation.y = Math.PI / 2;
@@ -38,11 +84,11 @@ const facingRotation = (mesh, facing) => {
 };
 
 // A soft wash for long strips (under trim tubes): bright along its top edge, fading downwards, the same all along.
-function makeWashTexture() {
+function makeWashTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
   canvas.height = 64;
-  const c = canvas.getContext('2d');
+  const c = canvas.getContext('2d')!;
   const fade = c.createLinearGradient(0, 0, 0, 64);
   fade.addColorStop(0, 'rgba(255,255,255,0.85)');
   fade.addColorStop(0.35, 'rgba(255,255,255,0.35)');
@@ -54,16 +100,17 @@ function makeWashTexture() {
   return texture;
 }
 
-export function createLookKit({ kit, colliders }) {
+export function createLookKit({ kit, colliders }: { kit: LookMapKit; colliders: VaultCollider[] }) {
   const { box, mat } = kit;
-  const neons = [];
-  const neonsByName = {}; // area name -> its neon builder (the horror layer cuts an area's power)
-  const clutters = [];
-  const posters = [];
-  const groups = new Map();
+  const neons: NeonHandle[] = [];
+  const neonsByName: Record<string, NeonHandle> = {}; // area name -> its neon builder (the horror layer cuts an area's power)
+  const clutters: ClutterHandle[] = [];
+  const posters: THREE.Mesh[] = [];
+  const groups = new Map<string, THREE.Group>();
 
-  const dynamicGroup = (name) => {
-    if (groups.has(name)) return groups.get(name);
+  const dynamicGroup = (name: string): THREE.Group => {
+    const existing = groups.get(name);
+    if (existing) return existing;
     const g = new THREE.Group();
     g.name = name;
     g.userData.dynamic = true;
@@ -74,15 +121,15 @@ export function createLookKit({ kit, colliders }) {
   const poolGroup = dynamicGroup('look_light_pools');
 
   /** Wainscot (baseboard .. heights.wainscot), a chrome rail on top, a colour band, and a subtle 0.03 m dark baseboard skirting strip at floor level, round `gaps` ([from, to]). `floorY`: an upper floor. */
-  function bands({ along, from, to, wallAt, facing, gaps = [], colors, heights = {}, name = 'look_wainscot', floorY = 0 }) {
-    const h = { baseboard: 0.11, wainscot: 1.1, rail: 0.05, band: [1.32, 1.5], ...heights };
+  function bands({ along, from, to, wallAt, facing, gaps = [], colors, heights = {}, name = 'look_wainscot', floorY = 0 }: LookBandOptions): void {
+    const h = { baseboard: 0.11, wainscot: 1.1, rail: 0.05, band: [1.32, 1.5] as [number, number], ...heights };
     const showBaseboard = colors.baseboard !== false && (colors.wainscot != null || colors.baseboard != null);
-    const baseboard = showBaseboard ? mat(colors.baseboard ?? 0x26212c, { roughness: 0.6 }) : null;
+    const baseboard = showBaseboard ? mat(typeof colors.baseboard === 'number' ? colors.baseboard : 0x26212c, { roughness: 0.6 }) : null;
     const wainscot = colors.wainscot != null ? mat(colors.wainscot, { roughness: 0.6 }) : null;
     const rail = colors.rail != null ? mat(colors.rail, { roughness: 0.25, metalness: 0.8 }) : null;
     const band = colors.band != null ? mat(colors.band, { roughness: 0.55 }) : null;
     let cursor = from;
-    const pieces = [];
+    const pieces: [number, number][] = [];
     for (const g of [...gaps].sort((a, b) => a[0] - b[0])) {
       if (g[0] > cursor) pieces.push([cursor, g[0]]);
       cursor = Math.max(cursor, g[1]);
@@ -94,7 +141,7 @@ export function createLookKit({ kit, colliders }) {
     const c = wallAt + facing * 0.035;
     for (const [u0, u1] of pieces) {
       if (u1 - u0 < 0.05) continue;
-      const place = (y0, y1, d0, d1, m) => (along === 'x'
+      const place = (y0: number, y1: number, d0: number, d1: number, m: THREE.Material) => (along === 'x'
         ? box(u0, floorY + y0, Math.min(d0, d1), u1, floorY + y1, Math.max(d0, d1), m, { collide: false, name })
         : box(Math.min(d0, d1), floorY + y0, u0, Math.max(d0, d1), floorY + y1, u1, m, { collide: false, name }));
       if (baseboard) place(0, h.baseboard, a, baseOut, baseboard);
@@ -104,12 +151,12 @@ export function createLookKit({ kit, colliders }) {
     }
   }
 
-  const neonPlacements = []; // where every neon sign and text went (the concourse pass reflects them on shiny floors)
-  function neon(name) {
+  const neonPlacements: NeonPlacement[] = []; // where every neon sign and text went (the concourse pass reflects them on shiny floors)
+  function neon(name: string): NeonHandle {
     const n = createNeon({ group: dynamicGroup(`look_neon_${name}`) });
-    const record = (opts, made) => {
+    const record = (opts: { x?: number; y?: number; z?: number; facing?: number | string; color?: THREE.ColorRepresentation }, made: { width?: number }) => {
       if (opts?.x == null || opts?.y == null || opts?.z == null || !made?.width) return;
-      neonPlacements.push({ area: name, x: opts.x, y: opts.y, z: opts.z, facing: opts.facing ?? 1, width: made.width, color: opts.color });
+      neonPlacements.push({ area: name, x: opts.x, y: opts.y, z: opts.z, facing: (opts.facing ?? 1) as NeonPlacement['facing'], width: made.width, color: opts.color });
     };
     const { sign, text } = n;
     n.sign = (opts = {}) => { const made = sign(opts); record(opts, made); return made; };
@@ -121,19 +168,21 @@ export function createLookKit({ kit, colliders }) {
 
   const soft = makeSoftFootprint();
   const wash = makeWashTexture();
-  const poolMaterials = new Map();
-  const poolMat = (color, opacity, texture, vertexColors = false) => {
+  const poolMaterials = new Map<string, THREE.MeshBasicMaterial>();
+  const poolMat = (color: number | string, opacity: number, texture: THREE.CanvasTexture, vertexColors = false): THREE.MeshBasicMaterial => {
     const key = `${color}|${opacity}|${texture.uuid}|${vertexColors}`;
-    if (!poolMaterials.has(key)) {
-      poolMaterials.set(key, new THREE.MeshBasicMaterial({
+    let m = poolMaterials.get(key);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({
         map: texture, color, vertexColors, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      }));
+      });
+      poolMaterials.set(key, m);
     }
-    return poolMaterials.get(key);
+    return m;
   };
   /** A glow on a wall (facing as for signs) or on the floor ('floor'), centred at (x, y, z), w x h metres. */
-  function pool(x, y, z, w, h, facing, color, opacity, { wash: isWash = false, animated = false } = {}) {
+  function pool(x: number, y: number, z: number, w: number, h: number, facing: PoolFacing, color: number | string, opacity: number, { wash: isWash = false, animated = false } = {}): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), poolMat(color, opacity, isWash ? wash : soft));
     m.position.set(x, y, z);
     facingRotation(m, facing);
@@ -145,8 +194,9 @@ export function createLookKit({ kit, colliders }) {
 
   // Only group fixed additive patches within one room. RGBA keeps opacity separate
   // from tint through tone mapping. Animated pools (e.g. the projector) stay individual.
-  function staticPools(name, paint) {
-    const sheets = new Map();
+  type StaticPoolFn = (x: number, y: number, z: number, w: number, h: number, facing: PoolFacing, color: number | string, opacity: number, opts?: { wash?: boolean }) => void;
+  function staticPools(name: string, paint: (add: StaticPoolFn) => void): void {
+    const sheets = new Map<THREE.CanvasTexture, THREE.BufferGeometry[]>();
     paint((x, y, z, w, h, facing, color, opacity, { wash: isWash = false } = {}) => {
       const texture = isWash ? wash : soft;
       const plane = new THREE.PlaneGeometry(w, h);
@@ -157,8 +207,12 @@ export function createLookKit({ kit, colliders }) {
       const rgba = new THREE.Float32BufferAttribute(new Float32Array(16), 4);
       for (let i = 0; i < 4; i++) rgba.setXYZW(i, tint.r, tint.g, tint.b, opacity);
       plane.setAttribute('color', rgba);
-      if (!sheets.has(texture)) sheets.set(texture, []);
-      sheets.get(texture).push(plane);
+      let list = sheets.get(texture);
+      if (!list) {
+        list = [];
+        sheets.set(texture, list);
+      }
+      list.push(plane);
     });
     for (const [texture, planes] of sheets) {
       const material = poolMat(0xffffff, 1, texture, true);
@@ -169,13 +223,13 @@ export function createLookKit({ kit, colliders }) {
     }
   }
 
-  const posterCache = new Map();
+  const posterCache = new Map<string, THREE.MeshLambertMaterial>();
   /**
    * A poster / banner / notice (world/posterTextures.js): printed, so it takes the room's light (world/mapKit.js printedMaterial).
    * Mounts onto a flush 0.025 m backing/bezel by default so wall posters never float in mid-air; casual handwritten flyers
    * default to lightweight tape tabs (`frame: 'taped'`), ghost murals default to `frame: false`.
    */
-  function poster(kind, options, x, y, z, w, h, facing, mount = {}) {
+  function poster(kind: string, options: Record<string, unknown> | undefined, x: number, y: number, z: number, w: number, h: number, facing: PoolFacing, mount: LookPosterMount = {}): THREE.Mesh {
     const key = JSON.stringify([kind, options ?? null]);
     let material = posterCache.get(key);
     if (!material) {
@@ -196,7 +250,7 @@ export function createLookKit({ kit, colliders }) {
       const dir = facing === 1 || facing === 'x+' ? 1 : -1;
       const wallCoord = alongX ? z : x;
       const centerU = alongX ? x : z;
-      const place = (u0, y0, u1, y1, d0, d1, material) => {
+      const place = (u0: number, y0: number, u1: number, y1: number, d0: number, d1: number, material: THREE.Material) => {
         const a = wallCoord + dir * d0, b = wallCoord + dir * d1;
         return alongX
           ? box(u0, y0, Math.min(a, b), u1, y1, Math.max(a, b), material, { collide: false, name: `hallway_poster_mount_${kind}` })
@@ -227,10 +281,10 @@ export function createLookKit({ kit, colliders }) {
   }
 
   // A streak's texture: bright along its starting edge (v = 0), fading out along it, soft at both sides.
-  function makeStreakTexture() {
+  function makeStreakTexture(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
     canvas.width = 32; canvas.height = 64;
-    const c = canvas.getContext('2d');
+    const c = canvas.getContext('2d')!;
     const along = c.createLinearGradient(0, 64, 0, 0); // canvas bottom = v 0 (CanvasTexture flips Y)
     along.addColorStop(0, 'rgba(255,255,255,1)'); along.addColorStop(0.35, 'rgba(255,255,255,0.45)'); along.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = along; c.fillRect(0, 0, 32, 64);
@@ -242,15 +296,15 @@ export function createLookKit({ kit, colliders }) {
     texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
   }
-  let streak = null;
+  let streak: THREE.CanvasTexture | null = null;
   /** Many glows as one additive, vertex-coloured mesh in the light-pool group (so Neon glow switches them). */
-  function glowSet(name, kind = 'soft') {
-    const quads = [];
+  function glowSet(name: string, kind: 'soft' | 'streak' = 'soft') {
+    const quads: THREE.BufferGeometry[] = [];
     const tint = new THREE.Color();
     return {
-      add({ x, y, z, width, depth, dir = [0, 1], color, strength = 0.2, ceiling = false }) {
+      add({ x, y, z, width, depth, dir = [0, 1] as [number, number], color, strength = 0.2, ceiling = false }: { x: number; y: number; z: number; width: number; depth: number; dir?: [number, number]; color: THREE.ColorRepresentation; strength?: number; ceiling?: boolean }) {
         const [dx, dz] = dir, tx = -dz, tz = dx; // along the glow / across it
-        const p = (a, b) => [x + tx * a + dx * b, y, z + tz * a + dz * b];
+        const p = (a: number, b: number): [number, number, number] => [x + tx * a + dx * b, y, z + tz * a + dz * b];
         const corners = [p(-width / 2, -depth / 2), p(width / 2, -depth / 2), p(width / 2, depth / 2), p(-width / 2, depth / 2)];
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(corners.flat(), 3));
@@ -278,8 +332,8 @@ export function createLookKit({ kit, colliders }) {
     };
   }
 
-  let decorKit = null;
-  function clutter({ name, area, kinds, seed, perSquareMeter, keepClear = [] }) {
+  let decorKit: ReturnType<typeof createDecorKit> | null = null;
+  function clutter({ name, area, kinds, seed, perSquareMeter, keepClear = [] }: { name: string; area: Parameters<typeof scatter>[0]['area']; kinds: Parameters<typeof scatter>[0]['kinds']; seed: number; perSquareMeter: number; keepClear?: Parameters<typeof scatter>[0]['keepClear'] }) {
     decorKit ??= createDecorKit();
     const c = scatter({
       kit: decorKit, area, kinds, density: look.runtime.clutter, seed, perSquareMeter, keepClear, colliders,
@@ -290,7 +344,7 @@ export function createLookKit({ kit, colliders }) {
   }
 
   // Following the Graphics settings (only when they change).
-  let shown = null;
+  let shown: string | null = null;
   function follow() {
     const glow = look.runtime.neonGlow;
     const flicker = atmosphere.ambient.enabled;
@@ -304,9 +358,9 @@ export function createLookKit({ kit, colliders }) {
   }
 
   // Merge steady neon tubes per area/cell and static light_pool quads per cell (zero visual change, big draw-call drop).
-  function compact({ cellSize = 16, upperY = 6 } = {}) {
+  function compact({ cellSize = 16, upperY = 6 } = {}): void {
     for (const n of neons) n.compact({ cellSize, upperY });
-    const buckets = new Map();
+    const buckets = new Map<string, THREE.Mesh[]>();
     for (const child of poolGroup.children) {
       const spec = child.userData?._poolSpec;
       if (!spec) continue;
@@ -314,14 +368,14 @@ export function createLookKit({ kit, colliders }) {
       const key = `${spec.isWash ? 1 : 0}|${spec.facing}|${Math.floor(spec.x / cellSize)}|${Math.floor(spec.z / cellSize)}|${spec.y > upperY ? 1 : 0}`;
       let list = buckets.get(key);
       if (!list) { list = []; buckets.set(key, list); }
-      list.push(child);
+      list.push(child as THREE.Mesh);
     }
     const pose = new THREE.Object3D();
     const tint = new THREE.Color();
     for (const list of buckets.values()) {
       if (list.length < 2) continue;
       const texture = list[0].userData._poolSpec.isWash ? wash : soft;
-      const planes = [];
+      const planes: THREE.BufferGeometry[] = [];
       for (const m of list) {
         const s = m.userData._poolSpec;
         const plane = new THREE.PlaneGeometry(s.w, s.h);
@@ -353,7 +407,7 @@ export function createLookKit({ kit, colliders }) {
   return {
     bands, neon, pool, staticPools, poster, clutter, glowSet, compact,
     parts: { neons, neonsByName, clutters, posters, pools: poolGroup, neonPlacements },
-    update(dt) {
+    update(dt: number) {
       follow();
       for (const n of neons) n.update(dt);
     },

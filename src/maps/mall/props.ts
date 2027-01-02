@@ -33,10 +33,57 @@ import { COLORS } from './palette.ts';
 import { atmosphere, perchCap } from '../../config/environment.ts';
 import { concourse } from '../../config/concourse.ts';
 import { seededRandom } from '../../world/textures.ts';
-import { buildServiceBooth } from './serviceDesk.js';
-import { stallThemes } from './stallThemes.js';
+import { buildServiceBooth } from './serviceDesk.ts';
+import { stallThemes } from './stallThemes.ts';
 import { buildAttachmentPart } from '../../weapons/models/upgradeParts.ts';
 import { buildClerkFigure } from '../../zombies/zombieModel.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { VaultCollider } from '../../world/collision.ts';
+
+type PropsMapKit = ReturnType<typeof createMapKit>;
+type BoxOpts = { collide?: boolean; name?: string };
+type Along = 'x' | 'z';
+type Facing = 1 | -1;
+
+export interface LightPanelRecord {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  ceilingY: number;
+  dead: boolean;
+  tint: number;
+  mesh: THREE.Mesh;
+}
+
+export interface AttachmentDisplayItem {
+  id: string;
+  name: string;
+}
+
+export interface AttachmentDisplaySpot {
+  id: string;
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
+export interface AttachmentDisplayOptions {
+  along: Along;
+  center: number;
+  wallAt: number;
+  facing: Facing;
+  floorY?: number;
+  style?: 'case' | 'pegboard';
+  items: readonly AttachmentDisplayItem[];
+  title?: string;
+  titleColor?: string;
+  gap?: number;
+  width?: number;
+  height?: number;
+  capTo?: number | null;
+  bottom?: number;
+  top?: number;
+}
 
 const METAL_COLORS = new Set([
   COLORS.metal, COLORS.tableLeg, COLORS.stainless, COLORS.elevatorSteel, COLORS.elevatorFrame,
@@ -56,9 +103,9 @@ const GLASS_COLORS = new Set([
   COLORS.glass, COLORS.doorWindow, COLORS.balustradeGlass, COLORS.caseGlass, COLORS.vendGlass,
 ]);
 
-export function createMallProps(kit) {
+export function createMallProps(kit: PropsMapKit) {
   const { box, sign, addCollider, group } = kit;
-  const mat = (color, options = {}) => kit.mat(color, {
+  const mat = (color: number, options: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial => kit.mat(color, {
     ...(METAL_COLORS.has(color) ? atmosphere.surfaces.metal : {}),
     ...(PLASTIC_COLORS.has(color) ? atmosphere.surfaces.plastic : {}),
     ...(WOOD_COLORS.has(color) ? atmosphere.surfaces.wood : {}),
@@ -74,11 +121,11 @@ export function createMallProps(kit) {
    *   wallAt:  the wall's inner face (z for along 'x', x for along 'z')
    *   facing:  +1 or -1, the direction the shop front faces (into the room)
    */
-  function shopFront({ along = 'x', from, to, wallAt, facing, color, text, textColor }) {
-    const d = (offset) => wallAt + facing * offset; // depth out from the wall
-    const depth = (a, b) => [Math.min(d(a), d(b)), Math.max(d(a), d(b))];
+  function shopFront({ along = 'x', from, to, wallAt, facing, color, text, textColor }: { along?: Along; from: number; to: number; wallAt: number; facing: Facing; color: number; text: string; textColor: string }): void {
+    const d = (offset: number) => wallAt + facing * offset; // depth out from the wall
+    const depth = (a: number, b: number): [number, number] => [Math.min(d(a), d(b)), Math.max(d(a), d(b))];
     // A box from u0..u1 along the wall, y0..y1 high, a..b out from the wall.
-    const place = (u0, y0, u1, y1, [a, b], material, options) => (along === 'x'
+    const place = (u0: number, y0: number, u1: number, y1: number, [a, b]: [number, number], material: THREE.Material, options?: BoxOpts) => (along === 'x'
       ? box(u0, y0, a, u1, y1, b, material, options)
       : box(a, y0, u0, b, y1, u1, material, options));
 
@@ -102,7 +149,7 @@ export function createMallProps(kit) {
   }
 
   /** A full-height pillar centered at (x, z). The collider includes the wider base. */
-  function pillar(x, z, height) {
+  function pillar(x: number, z: number, height: number): void {
     box(x - 0.4, 0.3, z - 0.4, x + 0.4, height, z + 0.4, mat(COLORS.pillar), { collide: false, name: 'pillar' });
     const wrap = concourse.fixtures.pillarWraps; // a mirrored wrap at eye level (2 cm proud), very 1986
     box(x - 0.42, wrap.from, z - 0.42, x + 0.42, wrap.to, z + 0.42, kit.mat(wrap.color, atmosphere.surfaces.metal), { collide: false, name: 'pillar_wrap' });
@@ -111,7 +158,7 @@ export function createMallProps(kit) {
   }
 
   /** A bench: low enough (0.45m) to jump onto, and marked vaultable. */
-  function bench(x0, z0, x1, z1) {
+  function bench(x0: number, z0: number, x1: number, z1: number): void {
     const legs = mat(COLORS.metal);
     const wood = mat(COLORS.wood);
     const alongX = x1 - x0 > z1 - z0;
@@ -151,7 +198,7 @@ export function createMallProps(kit) {
    * the long side, low enough to see the signs beyond). Each planter turns and sizes its foliage a little by where it
    * stands (no Math.random: the map must build the same every time), so repeated trees don't read as copies.
    */
-  function planter(x0, z0, x1, z1, { tree = false, hedge = false } = {}) {
+  function planter(x0: number, z0: number, x1: number, z1: number, { tree = false, hedge = false }: { tree?: boolean | 'tall'; hedge?: boolean } = {}): void {
     const h = 0.6;
     const bodyMat = mat(COLORS.planter);
     const copingMat = mat(COLORS.pillarBase);
@@ -175,7 +222,7 @@ export function createMallProps(kit) {
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
     const vary = seededRandom(Math.abs(Math.round(cx * 73 + cz * 151)) + 1);
-    const leafy = (radius, color, x, y, z) => {
+    const leafy = (radius: number, color: number, x: number, y: number, z: number) => {
       const m = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 0), mat(color));
       m.position.set(x, y, z);
       m.rotation.set(vary() * Math.PI, vary() * Math.PI, 0);
@@ -221,8 +268,8 @@ export function createMallProps(kit) {
   }
 
   /** A ceiling light panel spanning x0..x1 / z0..z1, just under a ceiling at `ceilingY`. */
-  const panels = []; // every light panel built (the concourse pass paints a soft pool on the floor under the lit ones)
-  function lightPanel(x0, z0, x1, z1, ceilingY, { dead = false, tint = COLORS.lightPanel, glow = 1.35 } = {}) {
+  const panels: LightPanelRecord[] = []; // every light panel built (the concourse pass paints a soft pool on the floor under the lit ones)
+  function lightPanel(x0: number, z0: number, x1: number, z1: number, ceilingY: number, { dead = false, tint = COLORS.lightPanel, glow = 1.35 } = {}): void {
     const material = dead
       ? mat(COLORS.deadLightPanel, { roughness: 0.45, metalness: 0.15 })
       : mat(tint, { emissive: tint, emissiveIntensity: glow, roughness: 0.2 });
@@ -253,8 +300,8 @@ export function createMallProps(kit) {
 
   // Maps a position along a wall + depth out of it to x/z, for props that can sit on either kind of
   // wall: along 'x' -> (u, depth) = (x, z); along 'z' -> (u, depth) = (z, x).
-  function wallPlacer(along) {
-    return (u0, y0, u1, y1, a, b, material, options) => (along === 'x'
+  function wallPlacer(along: Along) {
+    return (u0: number, y0: number, u1: number, y1: number, a: number, b: number, material: THREE.Material, options?: BoxOpts) => (along === 'x'
       ? box(u0, y0, Math.min(a, b), u1, y1, Math.max(a, b), material, options)
       : box(Math.min(a, b), y0, u0, Math.max(a, b), y1, u1, material, options));
   }
@@ -265,14 +312,14 @@ export function createMallProps(kit) {
    * InstancedMesh per gondola (hundreds of boxes, one draw call); `seed` keeps the stock the
    * same every load; about `looted` of the slots are empty.
    */
-  function gondola(x0, z0, x1, z1, { height = 2.0, seed = 1, looted = 0.12, stock = true } = {}) {
+  function gondola(x0: number, z0: number, x1: number, z1: number, { height = 2.0, seed = 1, looted = 0.12, stock = true } = {}): void {
     addCollider(x0, 0, z0, x1, height, z1);
     addCollider(x0, height, z0, x1, height + perchCap, z1).ignoreShots = true; // the topper: nothing to stand on (2.0 m is one sprint-jump from a checkout counter)
     const alongX = x1 - x0 >= z1 - z0;
     // Work in (u = along the gondola, w = across it) and map back to (x, z).
     const [u0, u1, w0, w1] = alongX ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
     const wMid = (w0 + w1) / 2;
-    const put = (a0, y0, a1, y1, b0, b1, material) => (alongX
+    const put = (a0: number, y0: number, a1: number, y1: number, b0: number, b1: number, material: THREE.Material) => (alongX
       ? box(a0, y0, b0, a1, y1, b1, material, { collide: false })
       : box(b0, y0, a0, b1, y1, a1, material, { collide: false }));
 
@@ -327,7 +374,7 @@ export function createMallProps(kit) {
    * A checkout counter running along X (vaultable across its short side, like the start room's
    * counter) with a belt, a register at the +X end and a numbered lane light.
    */
-  function checkout(x0, z0, x1, z1, lane, { drawerOpen = false } = {}) {
+  function checkout(x0: number, z0: number, x1: number, z1: number, lane: number, { drawerOpen = false } = {}): void {
     addCollider(x0, 0, z0, x1, 0.95, z1).vaultable = true;
     const bodyMat = mat(COLORS.checkoutBody);
     const kickMat = mat(COLORS.shopFrame);
@@ -398,7 +445,7 @@ export function createMallProps(kit) {
     // The pole enters a solid housing; two detached planes left a visible gap above the old post.
     box(px - 0.03, 1.0, pz - 0.03, px + 0.03, 2.48, pz + 0.03, mat(COLORS.metal), { collide: false, name: 'checkout_lane_post' });
     box(px - 0.16, 2.32, pz - 0.04, px + 0.16, 2.64, pz + 0.04, mat(0x1d4e89), { collide: false, name: 'checkout_lane_housing' });
-    for (const facing of [1, -1]) {
+    for (const facing of [1, -1] as const) {
       sign(String(lane), {
         x: px, y: 2.48, z: pz + facing * 0.045, width: 0.32, height: 0.32, facing,
         background: '#1d4e89', color: '#ffd23f',
@@ -412,9 +459,9 @@ export function createMallProps(kit) {
    * and an optional sign above.
    *   along/wallAt/facing as for shopFront; `center` = middle of the door along the wall.
    */
-  function wallDoor({ along, center, wallAt, facing, width = 1.6, height = 2.2, leaves = 2, color, label, labelColor = '#ffffff', labelBackground = '#2b2b2b' }) {
+  function wallDoor({ along, center, wallAt, facing, width = 1.6, height = 2.2, leaves = 2, color, label, labelColor = '#ffffff', labelBackground = '#2b2b2b' }: { along: Along; center: number; wallAt: number; facing: Facing; width?: number; height?: number; leaves?: number; color: number; label?: string; labelColor?: string; labelBackground?: string }): void {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const half = width / 2;
     const leafW = width / leaves;
     const frameMat = mat(COLORS.shopFrame);
@@ -464,9 +511,9 @@ export function createMallProps(kit) {
   }
 
   /** A boarded-up vent low on a wall (where zombies crawl in): recessed dark duct, metal flange frame, bent louvers & crooked planks with nails. */
-  function boardedVent({ along, center, wallAt, facing, width = 1.4 }) {
+  function boardedVent({ along, center, wallAt, facing, width = 1.4 }: { along: Along; center: number; wallAt: number; facing: Facing; width?: number }): void {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const half = width / 2;
     const y0 = 0.36, y1 = 1.44;
     const frameMat = mat(COLORS.metal);
@@ -527,7 +574,7 @@ export function createMallProps(kit) {
   }
 
   /** A painted stripe along a wall's inner face (decorative), from..to along the wall, y0..y1 high. */
-  function wallStripe({ along, from, to, wallAt, facing, y0, y1, color }) {
+  function wallStripe({ along, from, to, wallAt, facing, y0, y1, color }: { along: Along; from: number; to: number; wallAt: number; facing: Facing; y0: number; y1: number; color: number }): void {
     wallPlacer(along)(from, y0, to, y1, wallAt, wallAt + facing * 0.02, mat(color), { collide: false });
   }
 
@@ -547,7 +594,7 @@ export function createMallProps(kit) {
    * zombie routes), overhead where it's high. Returns { hole, topLanding }: the rect the ceiling
    * must leave open above it, and the x range of the flat top landing (over the upper floor).
    */
-  function escalator({ bottomX, dir = -1, minZ, maxZ, upperY, ceilingY, landing = 1.4, angleDegrees = 30, walkUnder = 2.0, headroom = 2.1, sealed = true, hangingSign = true, cladding = null, skirtSign = null }) {
+  function escalator({ bottomX, dir = -1, minZ, maxZ, upperY, ceilingY, landing = 1.4, angleDegrees = 30, walkUnder = 2.0, headroom = 2.1, sealed = true, hangingSign = true, cladding = null, skirtSign = null }: { bottomX: number; dir?: 1 | -1; minZ: number; maxZ: number; upperY: number; ceilingY: number; landing?: number; angleDegrees?: number; walkUnder?: number; headroom?: number; sealed?: boolean; hangingSign?: boolean; cladding?: number | null; skirtSign?: ({ text: string } & Partial<Parameters<PropsMapKit['sign']>[1]>) | null }) {
     const tan = Math.tan((angleDegrees * Math.PI) / 180);
     const plate = 0.12; // bottom landing plate height (the steps start here)
     const truss = 1.0; // depth of the structure under the steps
@@ -555,12 +602,12 @@ export function createMallProps(kit) {
     const run = (upperY - plate) / tan; // horizontal length of the slope
     const slopeEnd = landing + run;
     const length = slopeEnd + landing;
-    const xAt = (u) => bottomX + dir * u; // u = meters along the escalator from its bottom end
-    const surface = (u) => (u <= landing ? plate : u >= slopeEnd ? upperY : plate + (u - landing) * tan);
+    const xAt = (u: number) => bottomX + dir * u; // u = meters along the escalator from its bottom end
+    const surface = (u: number) => (u <= landing ? plate : u >= slopeEnd ? upperY : plate + (u - landing) * tan);
     const uOpen = Math.min(slopeEnd, landing + (walkUnder + truss - plate) / tan); // underside reaches walkUnder
     const width = maxZ - minZ;
     const zMid = (minZ + maxZ) / 2;
-    const span = (u0, u1) => [Math.min(xAt(u0), xAt(u1)), Math.max(xAt(u0), xAt(u1))];
+    const span = (u0: number, u1: number): [number, number] => [Math.min(xAt(u0), xAt(u1)), Math.max(xAt(u0), xAt(u1))];
 
     // Body: one extruded side profile (bottom landing, solid skirt, open truss, top landing).
     const profile = new THREE.Shape();
@@ -578,12 +625,14 @@ export function createMallProps(kit) {
     // `skirtSign` { text, subtext, width, height, background, color }: one sign on each side of the solid skirt, just short
     // of where you can walk under, sized to stay below the slope. Both sides share one texture (one material to batch).
     if (skirtSign) {
-      const u1 = uOpen - 0.25, u0 = u1 - skirtSign.width;
-      const top = surface(u0) - 0.12, y = top - skirtSign.height / 2;
-      if (u0 > 0 && y - skirtSign.height / 2 > 0.15) {
+      const sw = skirtSign.width ?? 1;
+      const sh = skirtSign.height ?? 0.5;
+      const u1 = uOpen - 0.25, u0 = u1 - sw;
+      const top = surface(u0) - 0.12, y = top - sh / 2;
+      if (u0 > 0 && y - sh / 2 > 0.15) {
         const [sx0, sx1] = span(u0, u1);
         const { text, ...style } = skirtSign;
-        const south = sign(text, { ...style, x: (sx0 + sx1) / 2, y, z: minZ - 0.025, facing: -1 });
+        const south = sign(text, { ...style, width: sw, height: sh, x: (sx0 + sx1) / 2, y, z: minZ - 0.025, facing: -1 });
         const north = south.clone();
         north.rotation.y = 0;
         north.position.z = maxZ + 0.025;
@@ -592,7 +641,7 @@ export function createMallProps(kit) {
     }
 
     // A band following the escalator's top surface, from `low` to `high` above it (glass, handrails).
-    function band(u0, u1, low, high, z0, thickness, material) {
+    function band(u0: number, u1: number, low: number, high: number, z0: number, thickness: number, material: THREE.Material) {
       const lower = [[u0, surface(u0)]];
       for (const corner of [landing, slopeEnd]) if (corner > u0 && corner < u1) lower.push([corner, surface(corner)]);
       lower.push([u1, surface(u1)]);
@@ -636,7 +685,7 @@ export function createMallProps(kit) {
     const out = -dir;
     const facing = out > 0 ? 'x+' : 'x-';
     const postX = xAt(-0.3);
-    const barrierParts = []; // everything that goes away when the escalator is repaired
+    const barrierParts: THREE.Mesh[] = []; // everything that goes away when the escalator is repaired
     for (const z of sealed ? [minZ + 0.1, maxZ - 0.1] : []) {
       barrierParts.push(box(postX - 0.035, 0, z - 0.035, postX + 0.035, 1.0, z + 0.035, mat(COLORS.metal), { collide: false }));
       barrierParts.push(box(postX - 0.12, 0, z - 0.12, postX + 0.12, 0.04, z + 0.12, mat(COLORS.metal), { collide: false }));
@@ -707,13 +756,13 @@ export function createMallProps(kit) {
     // The foot barrier's topper (unseen, shot-through): a planter beside the escalator is a step up onto a 1.25 m barrier. It goes with the barrier.
     const barrierCap = barrier ? addCollider(barrier.min.x, 1.25, minZ, barrier.max.x, 1.25 + perchCap, maxZ) : null;
     if (barrierCap) barrierCap.ignoreShots = true;
-    const barriers = [barrier, barrierCap, upperBarrier].filter(Boolean);
+    const barriers = [barrier, barrierCap, upperBarrier].filter((b): b is VaultCollider => b !== null);
     // Where the ceiling must be open: from where a rider's head would hit it to the top of the slope.
     const uHole = Math.max(landing, landing + (ceilingY - headroom - plate) / tan);
     // Side walls: the bottom landing, the slope in segments, the top landing.
     // Below `uHole` the solid ceiling slab sits overhead (`ceilingY .. upperY`), so clamp both the side wall and its
     // invisible `perchCap` topper to `ceilingY` there — otherwise they poke through the upper floor as an invisible barrier.
-    const sides = (ua, ub, bottom, top) => {
+    const sides = (ua: number, ub: number, bottom: number, top: number) => {
       if (ua < uHole && ub > uHole) {
         sides(ua, uHole, bottom, top);
         sides(uHole, ub, bottom, top);
@@ -735,7 +784,7 @@ export function createMallProps(kit) {
       }
     };
     sides(0, landing, 0, plate + wallAbove);
-    const segments = (u0, u1, n, raised) => {
+    const segments = (u0: number, u1: number, n: number, raised: boolean) => {
       for (let i = 0; i < n; i++) {
         const ua = u0 + ((u1 - u0) * i) / n;
         const ub = u0 + ((u1 - u0) * (i + 1)) / n;
@@ -754,7 +803,7 @@ export function createMallProps(kit) {
     // The walkable surface: the bottom plate, the slope, the top plate.
     [x0, x1] = span(0, length);
     const ramp = kit.ramp({
-      id: 'escalator', axis: 'x', origin: bottomX, dir,
+      axis: 'x', origin: bottomX, dir,
       minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: laneMin, maxZ: laneMax,
       points: [[0, plate], [landing, plate], [slopeEnd, upperY], [length, upperY]],
     });
@@ -780,7 +829,7 @@ export function createMallProps(kit) {
    * (1.5m: taller than a jump peaks), see-through, and bullets pass (ignoreShots). Used round escalator wells and balconies.
    * `ledge`: a jump at it climbs over and drops to the floor below (player/vault.ts), if there is open floor to land on.
    */
-  function railing(x0, z0, x1, z1, floorY) {
+  function railing(x0: number, z0: number, x1: number, z1: number, floorY: number): void {
     const collider = addCollider(x0, floorY, z0, x1, floorY + 1.5, z1);
     collider.ignoreShots = true;
     collider.ledge = true;
@@ -813,13 +862,13 @@ export function createMallProps(kit) {
    * call buttons, extruded hall-lantern housing, and angled caution-tape strips.
    *   along/wallAt/facing as for shopFront; `center` = middle of the doors along the wall.
    */
-  function elevatorDoors({ along, center, wallAt, facing, width = 2.2, height = 2.5, floor = '1' }) {
+  function elevatorDoors({ along, center, wallAt, facing, width = 2.2, height = 2.5, floor = '1' }: { along: Along; center: number; wallAt: number; facing: Facing; width?: number; height?: number; floor?: string }): void {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const half = width / 2;
-    const signAt = (u, y, offset) => (along === 'x'
+    const signAt = (u: number, y: number, offset: number) => (along === 'x'
       ? { x: u, y, z: d(offset), facing }
-      : { x: d(offset), y, z: u, facing: facing > 0 ? 'x+' : 'x-' });
+      : { x: d(offset), y, z: u, facing: facing > 0 ? 'x+' as const : 'x-' as const });
     const frameMat = mat(COLORS.elevatorFrame);
     const steelMat = mat(COLORS.elevatorSteel);
     const darkMat = mat(0x1b1b20);
@@ -892,9 +941,9 @@ export function createMallProps(kit) {
    *   gear: what's behind the counter, left to right: 'grill' | 'fryer' | 'wok' | 'soda' | 'shake'
    *   theme: a key of mall/stallThemes.js, extra decoration that makes the stall look like what it is named
    */
-  function foodStall({ along = 'x', from, to, wallAt, facing, depth = 1.3, name, menu, colors, gear = [], theme }) {
+  function foodStall({ along = 'x', from, to, wallAt, facing, depth = 1.3, name, menu, colors, gear = [], theme }: { along?: Along; from: number; to: number; wallAt: number; facing: Facing; depth?: number; name: string; menu: string; colors: { main: number; accent: number; awning: [number, number]; signBackground: string; signText: string; [key: string]: unknown }; gear?: string[]; theme?: string }): void {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const flat = { collide: false };
     const counterHeight = 1.2;
     const [c0, c1] = [d(0), d(depth)].sort((a, b) => a - b);
@@ -904,7 +953,7 @@ export function createMallProps(kit) {
     const mid = (from + to) / 2;
     const width = to - from;
     const facingY = along === 'x' ? (facing > 0 ? 0 : Math.PI) : (facing > 0 ? Math.PI / 2 : -Math.PI / 2);
-    const addMesh = (geo, material, u, y, depthOff, rot = [0, 0, 0], scale = [1, 1, 1]) => {
+    const addMesh = (geo: THREE.BufferGeometry, material: THREE.Material, u: number, y: number, depthOff: number, rot: [number, number, number] = [0, 0, 0], scale: [number, number, number] = [1, 1, 1]) => {
       const m = new THREE.Mesh(geo, material);
       if (along === 'x') m.position.set(u, y, d(depthOff));
       else m.position.set(d(depthOff), y, u);
@@ -1021,7 +1070,7 @@ export function createMallProps(kit) {
       const u1 = u0 + slot - 0.2;
       const uc = (u0 + u1) / 2;
       const uw = u1 - u0;
-      const back = [d(0.1), d(0.65)];
+      const back: [number, number] = [d(0.1), d(0.65)];
       if (kind === 'shake') {
         // Milkshake machine: stainless body, glowing pink flavour panel, cylindrical spindles, cups & drip tray
         place(u0, 0, u1, 1.45, ...back, steelMat, flat);
@@ -1134,14 +1183,14 @@ export function createMallProps(kit) {
     }
 
     // The stall's own theme (barn, wok, cornDog) decorates it further, round the name sign
-    stallThemes[theme]?.({
-      place, d, mat, addMesh, along, facing, group, sneezeGlass, steelMat, metalMat,
+    if (theme) stallThemes[theme]?.({
+      place, d, mat, addMesh, along, facing, sneezeGlass, steelMat, metalMat,
       from, to, mid, depth, counterHeight,
-      sign: { width: width - 0.5, y: 3.9, height: 0.8 }, colors,
+      sign: { width: width - 0.5, y: 3.9, height: 0.8 }, colors: colors as { main: number; accent: number; [key: string]: number },
     });
 
     // Name sign up top
-    const at = (offset) => (along === 'x' ? { x: mid, z: d(offset), facing } : { x: d(offset), z: mid, facing: facing > 0 ? 'x+' : 'x-' });
+    const at = (offset: number) => (along === 'x' ? { x: mid, z: d(offset), facing } : { x: d(offset), z: mid, facing: facing > 0 ? 'x+' as const : 'x-' as const });
     sign(name, { ...at(0.12), y: 3.9, width: width - 0.5, height: 0.8, background: colors.signBackground, color: colors.signText });
 
     // Angled backlit menu lightbox housing mounted cleanly in front of/above the exhaust hood under the awning
@@ -1158,7 +1207,7 @@ export function createMallProps(kit) {
     const tiltPivot = new THREE.Group();
     tiltPivot.rotation.x = menuTilt;
     menuGroup.add(tiltPivot);
-    const addMenuPart = (w, h, dep, px, py, pz, material) => {
+    const addMenuPart = (w: number, h: number, dep: number, px: number, py: number, pz: number, material: THREE.Material) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dep), material);
       m.position.set(px, py, pz);
       tiltPivot.add(m);
@@ -1187,12 +1236,12 @@ export function createMallProps(kit) {
    * table and a "plus" of two low strips under the stools (the corners stay open), so you can hop
    * onto a stool then the table; zombies walk round it (and still reach you up there).
    */
-  function tableSet(cx, cz, { stoolColor = COLORS.stool } = {}) {
+  function tableSet(cx: number, cz: number, { stoolColor = COLORS.stool } = {}): void {
     addCollider(cx - 0.4, 0, cz - 0.4, cx + 0.4, 0.75, cz + 0.4);
     addCollider(cx - 0.25, 0, cz - 0.85, cx + 0.25, 0.45, cz + 0.85);
     addCollider(cx - 0.85, 0, cz - 0.25, cx + 0.85, 0.45, cz + 0.25);
     const chrome = mat(COLORS.stainless);
-    const cyl = (rt, rb, h, y, x, z, material, seg = 10) => {
+    const cyl = (rt: number, rb: number, h: number, y: number, x: number, z: number, material: THREE.Material, seg = 10) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), material);
       m.position.set(x, y, z);
       group.add(m);
@@ -1217,12 +1266,12 @@ export function createMallProps(kit) {
   }
 
   /** A hooded/domed trash can with recessed dark trash slots (solid, 0.9m). */
-  function trashCan(x, z) {
+  function trashCan(x: number, z: number): void {
     addCollider(x - 0.25, 0, z - 0.25, x + 0.25, 0.9, z + 0.25);
     const bodyMat = mat(COLORS.trashCan);
     const chromeMat = mat(COLORS.stainless);
     const darkMat = mat(COLORS.shopFrame);
-    const add = (geo, material, px, py, pz, scale = [1, 1, 1]) => {
+    const add = (geo: THREE.BufferGeometry, material: THREE.Material, px: number, py: number, pz: number, scale: [number, number, number] = [1, 1, 1]) => {
       const m = new THREE.Mesh(geo, material);
       m.position.set(px, py, pz);
       m.scale.set(scale[0], scale[1], scale[2]);
@@ -1249,9 +1298,9 @@ export function createMallProps(kit) {
   // --- Service Corridor (back of house) ------------------------------------------
 
   /** A bank of staff lockers against a wall, from..to along it (solid, 1.9m: not climbable). */
-  function lockerBank({ along, from, to, wallAt, facing, depth = 0.45, height = 1.9 }) {
+  function lockerBank({ along, from, to, wallAt, facing, depth = 0.45, height = 1.9 }: { along: Along; from: number; to: number; wallAt: number; facing: Facing; depth?: number; height?: number }): void {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const [a, b] = [d(0), d(depth)].sort((x, y) => x - y);
     if (along === 'x') addCollider(from, 0, a, to, height, b);
     else addCollider(a, 0, from, b, height, to);
@@ -1304,9 +1353,9 @@ export function createMallProps(kit) {
   }
 
   /** An electrical panel on a wall with top/bottom conduit pipes, hinged door bezel, latch handle & warning placard. */
-  function electricalPanel({ along, center, wallAt, facing, y = 1.5 }) {
+  function electricalPanel({ along, center, wallAt, facing, y = 1.5 }: { along: Along; center: number; wallAt: number; facing: Facing; y?: number }): void {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const bodyMat = mat(COLORS.electricalPanel);
     const metalMat = mat(COLORS.metal);
     const pipeMat = mat(COLORS.pipeGrey);
@@ -1326,7 +1375,7 @@ export function createMallProps(kit) {
     place(center + 0.21, y - 0.02, center + 0.31, y + 0.02, d(0.19), d(0.21), latchMat, { collide: false }); // T-handle
     place(center + 0.08, y - 0.12, center + 0.15, y + 0.14, d(0.152), d(0.225), mat(COLORS.rope), { collide: false }); // throw lever
     // Top & bottom vertical cylindrical conduit pipes with wall clamps
-    const addConduit = (cu, cy0, cy1) => {
+    const addConduit = (cu: number, cy0: number, cy1: number) => {
       const len = cy1 - cy0;
       const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, len, 8), pipeMat);
       if (along === 'x') pipe.position.set(cu, (cy0 + cy1) / 2, d(0.055));
@@ -1339,14 +1388,14 @@ export function createMallProps(kit) {
     addConduit(center, Math.max(0.08, y - 1.38), y - 0.6);
     // Framed warning placard mounted cleanly above panel
     place(center - 0.47, y + 0.70, center + 0.47, y + 0.94, d(0.08), d(0.11), mat(0x1d1626), { collide: false });
-    const at = along === 'x' ? { x: center, z: d(0.12), facing } : { x: d(0.12), z: center, facing: facing > 0 ? 'x+' : 'x-' };
+    const at = along === 'x' ? { x: center, z: d(0.12), facing } : { x: d(0.12), z: center, facing: facing > 0 ? 'x+' as const : 'x-' as const };
     sign('DANGER · HIGH VOLTAGE', { ...at, y: y + 0.82, width: 0.9, height: 0.22, background: '#ffd23f', color: '#1d1626' });
   }
 
   /** Exposed cylindrical pipes along a wall near the ceiling with wall clamps, flange collars & red handwheel valves. */
-  function pipeRun({ along, from, to, wallAt, facing, y }) {
+  function pipeRun({ along, from, to, wallAt, facing, y }: { along: Along; from: number; to: number; wallAt: number; facing: Facing; y: number }): void {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const len = to - from;
     const mid = (from + to) / 2;
     const greyMat = mat(COLORS.pipeGrey);
@@ -1424,9 +1473,9 @@ export function createMallProps(kit) {
    * transparent glass and a recessed bottom delivery chute.
    * Returns { position, normal }: the buy spot on its front (the interaction point) and the outward direction.
    */
-  function vendingMachine({ along, center, wallAt, facing, width = 1.1, depth = 0.6, height = 1.95, name = 'STAPLE-O-MAT' }) {
+  function vendingMachine({ along, center, wallAt, facing, width = 1.1, depth = 0.6, height = 1.95, name = 'STAPLE-O-MAT' }: { along: Along; center: number; wallAt: number; facing: Facing; width?: number; depth?: number; height?: number; name?: string }): { position: THREE.Vector3; normal: THREE.Vector3 } {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const u0 = center - width / 2;
     const u1 = center + width / 2;
     const bodyMat = mat(COLORS.vendBody);
@@ -1522,7 +1571,7 @@ export function createMallProps(kit) {
     group.add(flap);
 
     // Header sign.
-    const at = along === 'x' ? { x: center, z: d(depth + 0.022), facing } : { x: d(depth + 0.022), z: center, facing: facing > 0 ? 'x+' : 'x-' };
+    const at = along === 'x' ? { x: center, z: d(depth + 0.022), facing } : { x: d(depth + 0.022), z: center, facing: facing > 0 ? 'x+' as const : 'x-' as const };
     sign(name, { ...at, y: height - 0.14, width: width - 0.1, height: 0.2, background: '#1d1626', color: '#ffd23f' });
     // Where the player buys: on the keypad column, just in front of the machine.
     const front = d(depth + 0.04);
@@ -1537,8 +1586,8 @@ export function createMallProps(kit) {
    * Taller than the counter, so you see torso and head over it. `depth` = how far out from the wall it stands.
    * Decoration only (no collider; nobody can reach the space behind a counter).
    */
-  function clerk({ along, center, wallAt, facing, depth = 0.5, apron = 0xd62839, hair = 0x6b6b6b }) {
-    const d = (offset) => wallAt + facing * offset;
+  function clerk({ along, center, wallAt, facing, depth = 0.5, apron = 0xd62839, hair = 0x6b6b6b }: { along: Along; center: number; wallAt: number; facing: Facing; depth?: number; apron?: number; hair?: number }) {
+    const d = (offset: number) => wallAt + facing * offset;
     const x = along === 'x' ? center : d(depth);
     const z = along === 'x' ? d(depth) : center;
     // buildClerkFigure faces -Z at rotationY = 0
@@ -1555,23 +1604,22 @@ export function createMallProps(kit) {
    * You buy at the window; nobody goes inside: ONE solid full-height collider wall-to-counter (so it can't be
    * climbed, and moving it along its wall never needs room behind it). Returns { position, normal }: the buy spot.
    */
-  function serviceDesk({ along, center, wallAt, facing, width = 3.6, depth = 1.6, secondChanceOffset = 1.25, tierColors = [] }) {
-    const d = (offset) => wallAt + facing * offset;
+  function serviceDesk({ along, center, wallAt, facing, width = 3.6, depth = 1.6, secondChanceOffset = 1.25, tierColors = [] }: { along: Along; center: number; wallAt: number; facing: Facing; width?: number; depth?: number; secondChanceOffset?: number; tierColors?: number[] }): { position: THREE.Vector3; normal: THREE.Vector3; secondChancePosition: THREE.Vector3 } {
+    const d = (offset: number) => wallAt + facing * offset;
     const u0 = center - width / 2;
     const u1 = center + width / 2;
     const H = 3.0;
     const ledge = 0.3;
     // The one collider: the whole footprint, floor to the roof.
-    addCollider(...(along === 'x'
-      ? [u0, 0, Math.min(d(0), d(depth + ledge)), u1, H, Math.max(d(0), d(depth + ledge))]
-      : [Math.min(d(0), d(depth + ledge)), 0, u0, Math.max(d(0), d(depth + ledge)), H, u1]));
+    if (along === 'x') addCollider(u0, 0, Math.min(d(0), d(depth + ledge)), u1, H, Math.max(d(0), d(depth + ledge)));
+    else addCollider(Math.min(d(0), d(depth + ledge)), 0, u0, Math.max(d(0), d(depth + ledge)), H, u1);
     const rightward = along === 'x' ? facing : -facing;
     buildServiceBooth({ group, mat, along, center, wallAt, facing, width, depth, tierColors,
       chanceX: -rightward * secondChanceOffset });
     clerk({ along, center, wallAt, facing, depth: 0.85, apron: 0x185352 });
     // Where the player buys: the middle of the counter front, at counter height.
     const front = d(depth + ledge + 0.1);
-    const buySpot = (u) => along === 'x' ? new THREE.Vector3(u, 1.1, front) : new THREE.Vector3(front, 1.1, u);
+    const buySpot = (u: number) => along === 'x' ? new THREE.Vector3(u, 1.1, front) : new THREE.Vector3(front, 1.1, u);
     const normal = along === 'x' ? new THREE.Vector3(0, 0, facing) : new THREE.Vector3(facing, 0, 0);
     return {
       position: buySpot(center), normal,
@@ -1588,32 +1636,32 @@ export function createMallProps(kit) {
    * items: [{ id, name }] (config/upgrades.ts attachments). Returns [{ id, position, normal }], one buy spot each,
    * spread along the wall in item order, left to right as a customer sees them.
    */
-  function attachmentDisplay({ along, center, wallAt, facing, floorY = 0, style = 'case', items, title, titleColor = '#ffd23f', gap = 0.25, width = 2.4, height = 1.25, capTo = null, bottom = 0.9, top = 2.3 }) {
+  function attachmentDisplay({ along, center, wallAt, facing, floorY = 0, style = 'case', items, title, titleColor = '#ffd23f', gap = 0.25, width = 2.4, height = 1.25, capTo = null, bottom = 0.9, top = 2.3 }: AttachmentDisplayOptions): AttachmentDisplaySpot[] {
     const place = wallPlacer(along);
-    const d = (offset) => wallAt + facing * offset;
+    const d = (offset: number) => wallAt + facing * offset;
     const rightward = along === 'x' ? facing : -facing;
     const spacing = width / items.length;
-    const uOf = (i) => center + rightward * (i - (items.length - 1) / 2) * spacing;
-    const signAt = (u, y, offset) => (along === 'x'
+    const uOf = (i: number) => center + rightward * (i - (items.length - 1) / 2) * spacing;
+    const signAt = (u: number, y: number, offset: number) => (along === 'x'
       ? { x: u, y: floorY + y, z: d(offset), facing }
-      : { x: d(offset), y: floorY + y, z: u, facing: facing > 0 ? 'x+' : 'x-' });
+      : { x: d(offset), y: floorY + y, z: u, facing: facing > 0 ? 'x+' as const : 'x-' as const });
     const u0 = center - width / 2;
     const u1 = center + width / 2;
-    let front; // how far the buy spots stand out from the wall
-    let partY; // height of the displayed parts
+    let front: number; // how far the buy spots stand out from the wall
+    let partY: number; // height of the displayed parts
     if (style === 'case') {
       const depth = 0.6;
       // Match the visible counter to its solid height, rather than blocking bullets above the glass.
       place(u0, floorY, u1, floorY + height - 0.03, d(gap), d(gap + depth), mat(COLORS.caseBody), { collide: false, name: 'attachment_case' });
       place(u0, floorY + height - 0.03, u1, floorY + height, d(gap), d(gap + depth), mat(COLORS.caseGlass, { transparent: true, opacity: 0.45, roughness: 0.1 }), { collide: false, name: 'attachment_case_glass' });
-      addCollider(...(along === 'x'
-        ? [u0, floorY, Math.min(d(gap), d(gap + depth)), u1, floorY + height, Math.max(d(gap), d(gap + depth))]
-        : [Math.min(d(gap), d(gap + depth)), floorY, u0, Math.max(d(gap), d(gap + depth)), floorY + height, u1]));
+      if (along === 'x') addCollider(u0, floorY, Math.min(d(gap), d(gap + depth)), u1, floorY + height, Math.max(d(gap), d(gap + depth)));
+      else addCollider(Math.min(d(gap), d(gap + depth)), floorY, u0, Math.max(d(gap), d(gap + depth)), floorY + height, u1);
       // capTo (a height): an unseen, shot-through block from the glass up to there, where nobody may get over the case.
       if (capTo !== null) {
-        addCollider(...(along === 'x'
-          ? [u0, floorY + height, Math.min(d(gap), d(gap + depth)), u1, floorY + capTo, Math.max(d(gap), d(gap + depth))]
-          : [Math.min(d(gap), d(gap + depth)), floorY + height, u0, Math.max(d(gap), d(gap + depth)), floorY + capTo, u1])).ignoreShots = true;
+        const cap = along === 'x'
+          ? addCollider(u0, floorY + height, Math.min(d(gap), d(gap + depth)), u1, floorY + capTo, Math.max(d(gap), d(gap + depth)))
+          : addCollider(Math.min(d(gap), d(gap + depth)), floorY + height, u0, Math.max(d(gap), d(gap + depth)), floorY + capTo, u1);
+        cap.ignoreShots = true;
       }
       if (title) sign(title, { ...signAt(center, 0.35, gap + depth + 0.01), width: width - 0.3, height: 0.28, background: '#1d1626', color: titleColor });
       front = gap + depth + 0.1;
@@ -1647,14 +1695,16 @@ export function createMallProps(kit) {
       // The part, big, turned side-on so it reads as "this goes on a gun".
       // Clone shared upgradeParts materials so each map/arena kit owns and disposes its own display copies cleanly.
       const part = buildAttachmentPart(item.id, {}, { display: true });
-      const clonedMats = new Map();
+      const clonedMats = new Map<THREE.Material, THREE.Material>();
       part.traverse((o) => {
-        if (!o.isMesh || !o.material) return;
-        const cloneMat = (m) => {
-          if (!clonedMats.has(m)) clonedMats.set(m, m.clone());
-          return clonedMats.get(m);
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.material) return;
+        const cloneMat = (m: THREE.Material) => {
+          let copy = clonedMats.get(m);
+          if (!copy) { copy = m.clone(); clonedMats.set(m, copy); }
+          return copy;
         };
-        o.material = Array.isArray(o.material) ? o.material.map(cloneMat) : cloneMat(o.material);
+        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(cloneMat) : cloneMat(mesh.material);
       });
       part.scale.setScalar(7);
       part.rotation.y = along === 'x' ? Math.PI / 2 : 0;
