@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
+import { headlessGame, snapshot, dt } from './helpers/headlessGame.ts';
 import { createSkinSave } from '../src/game/skinSave.ts';
 import { skins, skinStorage, skinContrast, locker } from '../src/config/skins.ts';
 import { weapons, melee } from '../src/config/weapons.ts';

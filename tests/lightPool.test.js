@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js'; // (stubs the browser globals the mall reads)
+import './helpers/headlessGame.ts'; // (stubs the browser globals the mall reads)
 import { createLightPool, collectPointLights } from '../src/fx/lightPool.ts';
 import { settingDefs, settingPresets } from '../src/config/settings.ts';
 

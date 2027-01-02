@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 import { feel } from '../src/config/feel.ts';
 
 const DEG = Math.PI / 180;

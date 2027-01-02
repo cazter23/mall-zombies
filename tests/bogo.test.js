@@ -9,7 +9,7 @@ import { clawMachine } from '../src/config/clawMachine.ts';
 import { economy } from '../src/config/economy.ts';
 import { buildWeaponModel, buildWeaponDisplay } from '../src/weapons/models/index.ts';
 import { createViewmodel } from '../src/weapons/viewmodel.ts';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { createPlayerGun } from '../src/weapons/playerGun.ts';

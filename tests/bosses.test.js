@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { dt, headlessGame } from './helpers/headlessGame.js';
+import { dt, headlessGame } from './helpers/headlessGame.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 import { economy, zombieCountForRound, zombieHealthForRound } from '../src/config/economy.ts';
 import { zombieTypes } from '../src/config/zombies.ts';

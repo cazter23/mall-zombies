@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { economy, zombieHealthFor } from '../src/config/economy.ts';
 import { hitDamage, isReturnable, resolveGun, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';

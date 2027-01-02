@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { spatialAudio } from '../src/config/spatialAudio.ts';
 import { zombieTypes, zombieSoundCues } from '../src/config/zombies.ts';
 import { audio } from '../src/config/audio.ts';

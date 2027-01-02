@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { atriumDetails as cfg } from '../src/config/atrium.ts';
 
 test('every atrium shop has an exposed interior behind continuous sealed glazing on both floors', () => {

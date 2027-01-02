@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { findInCone, blowAway, createBlastPay } from '../src/weapons/coneBlast.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 const cone = { range: 7, halfAngleDegrees: 28, targetRadius: 0.35, knockback: 8, farFraction: 0.4, staggerSeconds: 0.35, drag: 2.2, mascotScale: 0.5,
   knockdownRange: 3.5, knockdownSeconds: 1, knockdownDrag: 1.6 };

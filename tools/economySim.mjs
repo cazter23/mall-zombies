@@ -91,7 +91,7 @@ function codeHash() {
   const hash = createHash('sha1');
   const files = readdirSync(join(root, 'src'), { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith('.js')).map((e) => join(e.parentPath, e.name)).sort();
-  for (const file of [...files, join(root, 'tools/economyBot.js'), join(root, 'tools/balance.js'), join(root, 'tests/helpers/headlessGame.js')]) hash.update(readFileSync(file));
+  for (const file of [...files, join(root, 'tools/economyBot.js'), join(root, 'tools/balance.js'), join(root, 'tests/helpers/headlessGame.ts')]) hash.update(readFileSync(file));
   return hash.digest('hex');
 }
 const CODE = flag('tables') ? 'none' : codeHash();

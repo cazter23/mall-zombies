@@ -3,7 +3,7 @@
 // (createNavigation(..., { queue: 'heap' }) is the reference), and this compares them on the real mall.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { createNavigation } from '../src/zombies/navigation.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 

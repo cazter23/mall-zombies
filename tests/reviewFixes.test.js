@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 import { featuresOf } from '../src/game/features/index.ts';
 import { bossVouchers } from '../src/config/bosses.ts';
 import { powerUps as incentiveConfig } from '../src/config/powerUps.ts';

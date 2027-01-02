@@ -2,7 +2,7 @@
 // while the game is not running it pauses and mutes when nobody is there, and any input wakes it. Never during a live run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
+import './helpers/headlessGame.ts'; // (first: it stubs the browser globals settings.js reads)
 import { startLoop } from '../src/core/loop.ts';
 import { createIdleGovernor } from '../src/core/idleGovernor.ts';
 import { createIdleSaver } from '../src/core/idleSaver.ts';

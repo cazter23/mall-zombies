@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame,dt } from './helpers/headlessGame.js';
+import { headlessGame,dt } from './helpers/headlessGame.ts';
 import { bossTypes,bossVouchers,bossSpectacle } from '../src/config/bosses.ts';
 import { returnToSender } from '../src/weapons/returnToSender.ts';
 import { weapons } from '../src/config/weapons.ts';

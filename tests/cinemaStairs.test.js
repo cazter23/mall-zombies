@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { cinemaStairs as S } from '../src/config/cinemaStairs.ts';
 import { seededRandom } from '../src/world/textures.ts';
 import { areaAt, createRoomCulling, visibleAreas } from '../src/fx/roomCulling.ts';

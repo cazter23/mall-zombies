@@ -2,7 +2,7 @@
 // lines stay silent in Classic, and the order the tables were registered in still holds where it matters.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { createAnnouncer, pickPaLine } from '../src/game/announcer.ts';
 import { createEvents, EVENT_ORDER } from '../src/game/events.ts';
 import { createWarranty } from '../src/game/warranty.ts';

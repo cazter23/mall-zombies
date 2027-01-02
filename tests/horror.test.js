@@ -3,7 +3,7 @@
 // never faster than 3 flashes a second. Comfort > Horror lighting off = none of it; Play again puts every light back.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame, snapshot } from './helpers/headlessGame.js';
+import { headlessGame, snapshot } from './helpers/headlessGame.ts';
 import { look } from '../src/config/look.ts';
 import { powerUps } from '../src/config/powerUps.ts';
 import { bossComfort } from '../src/config/bosses.ts';

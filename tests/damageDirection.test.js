@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeDamageAngle, createDamageIndicatorQueue } from '../src/ui/damageDirection.ts';
-import { headlessGame } from './helpers/headlessGame.js';
-import { menuDom } from './helpers/menuDom.js';
+import { headlessGame } from './helpers/headlessGame.ts';
+import { menuDom } from './helpers/menuDom.ts';
 import { createHud } from '../src/ui/hud.ts';
 
 test('computeDamageAngle computes relative angles correctly for cardinal directions with camera looking down -Z (yaw = 0)', () => {

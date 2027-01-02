@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
+import { headlessGame, snapshot, dt } from './helpers/headlessGame.ts';
 import { hazards } from '../src/config/hazards.ts';
 import { printTexture, spillMap } from '../src/game/features/hazardArt.ts';
 import { audio } from '../src/config/audio.ts';

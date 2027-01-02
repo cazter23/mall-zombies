@@ -28,7 +28,7 @@ const loadout = (def) => ({ def, weapon: new Weapon(def, { reloadSpeed: 1 }) });
 const cacheAt = { zone: 'foodCourt', position: new THREE.Vector3() };
 
 test('Atrium and Cinema machines refill through real interactions, respect ownership, and reset with the run', async () => {
-  const { headlessGame } = await import('./helpers/headlessGame.js');
+  const { headlessGame } = await import('./helpers/headlessGame.ts');
   const t = headlessGame(), { g } = t;
   t.tick(); g.rounds.update = () => {}; g.zombies.clear();
   g.wallet.earn(10000);
@@ -220,7 +220,7 @@ test('the screen shows the gun in hand and its ammo: the price when it needs a r
 });
 
 test('Return to Sender ammo redirects to the Returns Desk in whole-mall mode, but is buyable at RESTOCK-O-MATIC in sealed arenas', async () => {
-  const { headlessGame } = await import('./helpers/headlessGame.js');
+  const { headlessGame } = await import('./helpers/headlessGame.ts');
   const t = headlessGame(), { g } = t;
   try {
     g.gun.give(weapons.returnToSender);

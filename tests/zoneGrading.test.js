@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js'; // (stubs <canvas>)
+import './helpers/headlessGame.ts'; // (stubs <canvas>)
 import { createZoneGrading, gradeZoneAt, NEUTRAL_GRADE } from '../src/fx/zoneGrading.ts';
 import { look } from '../src/config/look.ts';
 

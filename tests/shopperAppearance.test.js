@@ -337,7 +337,7 @@ test('static shop clerks use the shared faceted builder, batch cleanly, and disp
 });
 
 test('in the real game: the same seeded spawns are the same Shoppers, each spawn takes the same random numbers whatever it wears, and a cleared crowd frees its geometry', async () => {
-  const { headlessGame } = await import('./helpers/headlessGame.js');
+  const { headlessGame } = await import('./helpers/headlessGame.ts');
   const t = headlessGame(), { g } = t;
   t.tick();
   g.rounds.update = () => {};

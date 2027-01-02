@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Vector3 } from 'three';
-import { dt, headlessGame, snapshot } from './helpers/headlessGame.js';
+import { dt, headlessGame, snapshot } from './helpers/headlessGame.ts';
 import { bossTypes, bossTiming, bossVouchers } from '../src/config/bosses.ts';
 import { closingTime } from '../src/config/closingTime.ts';
 import { returnQuest } from '../src/config/returnQuest.ts';
@@ -21,9 +21,9 @@ import { powerUps as pickupConfig } from '../src/config/powerUps.ts';
 import { parkingLot } from '../src/config/parkingLot.ts';
 import { overlapsSolid, rampHeightAt } from '../src/world/collision.ts';
 import { createHud } from '../src/ui/hud.ts';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { createScreens, receiptLinesFor } from '../src/ui/screens.ts';
-import { padInput } from './helpers/padInput.js';
+import { padInput } from './helpers/padInput.ts';
 
 const bossIds = Object.keys(closingTime.lines);
 

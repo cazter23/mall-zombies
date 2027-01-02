@@ -2,8 +2,8 @@
 // counter, off by default, shown when one moves; a lost feat attempt struck through, then dropped until the next attempt).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
-import { menuDom } from './helpers/menuDom.js';
+import './helpers/headlessGame.ts'; // (first: it stubs the browser globals settings.js reads)
+import { menuDom } from './helpers/menuDom.ts';
 import { challengeBoard as cfg } from '../src/config/challengeBoard.ts';
 import { skins, closingRewards, challengeText, locker as lockerWords } from '../src/config/skins.ts';
 import { weapons } from '../src/config/weapons.ts';
@@ -15,7 +15,7 @@ import { createChallengePins } from '../src/game/challengePins.ts';
 import { challengeCatalog, catalogEntry, skinPinId } from '../src/game/challengeCatalog.ts';
 import { createChallengeBoard } from '../src/ui/challengeBoard.ts';
 import { createChallengeTracker, connectChallengeTracker } from '../src/ui/challengeTracker.ts';
-import { padInput } from './helpers/padInput.js';
+import { padInput } from './helpers/padInput.ts';
 
 const STREAK = skins.rivetRifle[2].challenge.count; // (phase 8 tunes it)
 menuDom();

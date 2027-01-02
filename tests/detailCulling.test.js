@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
+import './helpers/headlessGame.ts'; // (first: it stubs the browser globals settings.js reads)
 import { createDetailCulling, isSmallDetail } from '../src/fx/detailCulling.ts';
 import { signPixels } from '../src/world/mapKit.ts';
 import { look } from '../src/config/look.ts';

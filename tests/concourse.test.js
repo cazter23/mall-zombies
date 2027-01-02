@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js'; // (stubs <canvas>)
+import './helpers/headlessGame.ts'; // (stubs <canvas>)
 import { buildMall } from '../src/maps/mall/mall.ts';
 import { createCanvasAtlas, atlasQuad } from '../src/world/canvasAtlas.ts';
 import { concourse } from '../src/config/concourse.ts';

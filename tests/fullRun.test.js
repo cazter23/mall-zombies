@@ -1,10 +1,10 @@
-// Whole runs of the REAL game in Node (game/createGame.js via tests/helpers/headlessGame.js): systems
+// Whole runs of the REAL game in Node (game/createGame.js via tests/helpers/headlessGame.ts): systems
 // working together, the way a player uses them. This is the safety net for changes that cut across
 // several systems (buying, rounds, shooting, points, dying, Play again).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, snapshot } from './helpers/headlessGame.js';
+import { headlessGame, snapshot } from './helpers/headlessGame.ts';
 import { economy } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { toggleDoors } from '../src/world/door.ts';

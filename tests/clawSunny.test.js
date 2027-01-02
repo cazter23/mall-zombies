@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
+import { headlessGame, snapshot, dt } from './helpers/headlessGame.ts';
 import { clawMachine as cfg } from '../src/config/clawMachine.ts';
 import { assistable } from '../src/weapons/aimAssist.ts';
 import { blocksVault } from '../src/player/vault.ts';

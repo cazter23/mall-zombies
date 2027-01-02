@@ -15,7 +15,7 @@ import { createReturnQuest } from '../src/game/returnQuest.ts';
 import { returnToSender } from '../src/weapons/returnToSender.ts';
 import { featuresOf } from '../src/game/features/index.ts';
 import { PRICE_CATEGORIES } from '../src/game/pricing.ts';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 
 const GUN = cfg.weaponId;
 const hold = (seconds) => Math.ceil(seconds / dt) + 2;

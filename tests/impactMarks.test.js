@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { createImpactMarks } from '../src/fx/impactMarks.ts';
 import { impacts } from '../src/config/impacts.ts';
 import { weapons } from '../src/config/weapons.ts';

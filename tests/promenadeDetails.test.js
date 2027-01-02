@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js';
+import './helpers/headlessGame.ts';
 import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { createLookKit } from '../src/maps/mall/lookKit.ts';
 import { buildPromenadeDetails } from '../src/maps/mall/promenadeDetails.ts';
 import { batchStatic } from '../src/world/staticBatch.ts';
 import { areaAt, visibleAreas } from '../src/fx/roomCulling.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 const Y = LAYOUT.hallway.height + .3;
 function make() {

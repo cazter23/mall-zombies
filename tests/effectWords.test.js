@@ -3,7 +3,7 @@
 // the real prompts the game builds from them) must have no digit followed by %, x, s, m, a degree sign or an arrow, and no spelled-out percentages.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { sizeBands, sizeWord, changeOf, fillSize, describeEffects, hasStatNumber } from '../src/config/effectWords.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { wardrobeItems } from '../src/config/wardrobe.ts';
@@ -18,7 +18,7 @@ import { ui } from '../src/config/ui.ts';
 import * as THREE from 'three';
 import { clawMachine } from '../src/config/clawMachine.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { dt } from './helpers/headlessGame.js';
+import { dt } from './helpers/headlessGame.ts';
 
 const clean = (text, where) => {
   assert.ok(!hasStatNumber(text), `${where}: "${text}" shows a stat number`);

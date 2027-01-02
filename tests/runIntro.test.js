@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { wireRunIntro } from '../src/game/runIntro.ts';
 import { createEvents } from '../src/game/events.ts';
 import { feel } from '../src/config/feel.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 function fake() {
   const banners = [];

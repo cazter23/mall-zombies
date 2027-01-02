@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { moveAndCollide, overlapsSolid, hasHeadroom, markCollidersChanged } from '../src/world/collision.ts';
 import { cellFor, checkColliderGrid, boxesAtXZ, raycastColliders, segmentBlocked2D } from '../src/world/colliderGrid.ts';
 import { castShot } from '../src/weapons/hitscan.ts';

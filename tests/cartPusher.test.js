@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
+import { headlessGame } from './helpers/headlessGame.ts'; // (first: it stubs the browser globals)
 import { Zombie } from '../src/zombies/zombie.ts';
 import { createZombieModel } from '../src/zombies/zombieModel.ts';
 import { zombieTypes } from '../src/config/zombies.ts';

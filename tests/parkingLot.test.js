@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { parkingLot } from '../src/config/parkingLot.ts';
 import { economy } from '../src/config/economy.ts';
 import { buildTestRange } from '../src/maps/testRange/testRange.ts';

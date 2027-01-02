@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './helpers/headlessGame.js';
+import './helpers/headlessGame.ts';
 import * as THREE from 'three';
 import { PlayerController } from '../src/player/controller.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
@@ -8,7 +8,7 @@ import { createAim } from '../src/weapons/aim.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { feel } from '../src/config/feel.ts';
 import { settingDefs, settingPresets } from '../src/config/settings.ts';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { Input } from '../src/core/input.ts';
 import { createControlsMenu } from '../src/ui/controlsMenu.ts';
 

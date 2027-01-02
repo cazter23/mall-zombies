@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js'; // (stubs <canvas>)
+import './helpers/headlessGame.ts'; // (stubs <canvas>)
 import { makePosterTexture, POSTER_KINDS } from '../src/world/posterTextures.ts';
 import { look } from '../src/config/look.ts';
 

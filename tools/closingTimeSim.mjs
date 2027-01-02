@@ -39,7 +39,7 @@ for (const dir of ['src', 'tools']) {
     hash.update(file).update(readFileSync(join(root, dir, file)));
   }
 }
-hash.update(readFileSync(join(root, 'tests/helpers/headlessGame.js')));
+hash.update(readFileSync(join(root, 'tests/helpers/headlessGame.ts')));
 const fingerprint = hash.digest('hex');
 const output = resolve(root, option('out', 'scratch/closing-time-sim'));
 mkdirSync(output, { recursive: true });

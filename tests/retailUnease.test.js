@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './helpers/headlessGame.js';
+import './helpers/headlessGame.ts';
 import * as THREE from 'three';
 import { buildRetailUnease } from '../src/game/features/retailUnease.ts';
 import { retailUnease as cfg } from '../src/config/retailUnease.ts';

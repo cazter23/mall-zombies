@@ -14,7 +14,7 @@ import { createLostFound, lostFoundProgress } from '../src/game/lostFound.ts';
 import { buildLostPropertyModel } from '../src/game/features/lostProperty.ts';
 import { featuresOf } from '../src/game/features/index.ts';
 import { createNavigation } from '../src/zombies/navigation.ts';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 
 function memoryStorage(record = null) {
   const values = new Map(record === null ? [] : [[guideStorage.key, JSON.stringify(record)]]);
@@ -235,7 +235,7 @@ test('near an item you have not logged its cue plays, louder up close, and not f
 // --- The Challenges tab and the tracker (ui/challengeBoard.js, ui/challengeTracker.js) --------------------------------
 
 test('the Challenges tab lists Lost and Found as one collection: the count from the guide record, never an item\'s name', async () => {
-  const { menuDom } = await import('./helpers/menuDom.js');
+  const { menuDom } = await import('./helpers/menuDom.ts');
   const { challengeBoard: words } = await import('../src/config/challengeBoard.ts');
   const { challengeCatalog, catalogEntry, LOST_FOUND_PIN } = await import('../src/game/challengeCatalog.ts');
   const { createChallengePins } = await import('../src/game/challengePins.ts');

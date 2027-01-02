@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWeaponTrial } from './helpers/weaponTrial.js';
+import { createWeaponTrial } from './helpers/weaponTrial.ts';
 import { weapons } from '../src/config/weapons.ts';
 
 test('weapon pass: bounded headshot rewards and real round-8/10 combat separate the early gun from premium automatics', () => {

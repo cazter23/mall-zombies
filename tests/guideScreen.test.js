@@ -1,7 +1,7 @@
 // The Staff Survival Guide screen (ui/guide.js): what a page shows at each stage, navigation, and the turning model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { createGuideSave } from '../src/game/guideSave.ts';
 import { guide as cfg, guideEntries, guideEntry, guideSections, incentiveEntries, incentiveEntry } from '../src/config/guide.ts';
 import { powerUps } from '../src/config/powerUps.ts';
@@ -10,7 +10,7 @@ import { lostFound, lostItem } from '../src/config/lostFound.ts';
 const VISIBLE_ENTRIES = guideEntries.filter((entry) => !entry.hiddenUntilSeen);
 const PAGES = VISIBLE_ENTRIES.length + incentiveEntries.length + lostFound.items.length + 1; // visible zombies/bosses, incentives, lost property, summary
 import { createGuideScreen, createGuidePreview } from '../src/ui/guide.ts';
-import { padInput } from './helpers/padInput.js';
+import { padInput } from './helpers/padInput.ts';
 
 menuDom();
 const { createScreens } = await import('../src/ui/screens.ts');

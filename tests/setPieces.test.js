@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js'; // (stubs <canvas>)
+import './helpers/headlessGame.ts'; // (stubs <canvas>)
 import { atmosphere } from '../src/config/environment.ts';
 
 const { buildMall } = await import('../src/maps/mall/mall.ts');

@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
+import { headlessGame } from './helpers/headlessGame.ts'; // (first: it stubs the browser globals)
 import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { departmentStoreDetails as D } from '../src/config/departmentStoreDetails.ts';
 

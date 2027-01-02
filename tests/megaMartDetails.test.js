@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { buildMegaMartDetails, MART_FIXTURES } from '../src/maps/mall/megaMartDetails.ts';
 import { LAYOUT } from '../src/maps/mall/mall.ts';

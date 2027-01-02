@@ -4,7 +4,7 @@
 // from tests/closingTime.test.js.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame, snapshot } from './helpers/headlessGame.js';
+import { headlessGame, snapshot } from './helpers/headlessGame.ts';
 import { closingTime } from '../src/config/closingTime.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 import { zombieHealthFor } from '../src/config/economy.ts';

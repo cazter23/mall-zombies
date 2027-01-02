@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, snapshot } from './helpers/headlessGame.js';
+import { headlessGame, snapshot } from './helpers/headlessGame.ts';
 import { LAYOUT } from '../src/maps/mall/mall.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { workshopRitual as cfg, buildOf, qualityFor } from '../src/config/workshop.ts';

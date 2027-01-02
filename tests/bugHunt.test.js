@@ -1,5 +1,5 @@
 // THE NOVEMBER 2026 BUG HUNT: one regression test per bug found by reading the whole game and proving each suspicion
-// in the real game (tests/helpers/headlessGame.js). Each test names what the player would have seen. docs/history.md
+// in the real game (tests/helpers/headlessGame.ts). Each test names what the player would have seen. docs/history.md
 // has the list; a test here guards a RULE (ammo is never taken away, a sold-out bin can't be ordered...), not a number.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ import { save as saveConfig } from '../src/config/save.ts';
 import { createCareerStats } from '../src/game/careerStats.ts';
 import { saleEligibility, collectSaleSpots } from '../src/game/flashSales.ts';
 import { rampHeightAt, overlapsSolid } from '../src/world/collision.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { createBallView } from '../src/fx/ballView.ts';
 import { createRocketView } from '../src/fx/rocketView.ts';
 import { createThrowableView } from '../src/fx/throwableView.ts';

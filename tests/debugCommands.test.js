@@ -4,8 +4,8 @@
 // Also DEBUG MODE (game/debugMode.js): off for players, and the mall's light does not depend on the test range it builds.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame } from './helpers/headlessGame.js'; // (first: it stubs the browser globals)
-import { menuDom } from './helpers/menuDom.js';
+import { headlessGame } from './helpers/headlessGame.ts'; // (first: it stubs the browser globals)
+import { menuDom } from './helpers/menuDom.ts';
 import { debug, keyLabel } from '../src/config/debug.ts';
 import { bindings } from '../src/config/controls.ts';
 import { economy } from '../src/config/economy.ts';

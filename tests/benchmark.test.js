@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import './helpers/headlessGame.js'; // (stubs the browser globals the mall reads)
+import './helpers/headlessGame.ts'; // (stubs the browser globals the mall reads)
 import { createBenchmark, summarizeBenchmark } from '../src/fx/benchmark.ts';
 import { debug } from '../src/config/debug.ts';
 

@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
-import { menuDom } from './helpers/menuDom.js';
+import { headlessGame } from './helpers/headlessGame.ts';
+import { menuDom } from './helpers/menuDom.ts';
 import { bossRush } from '../src/config/bossRush.ts';
 import { DEFAULT_RUN_RULES, resolveRunRules } from '../src/game/runRules.ts';
 import { createSkinSave } from '../src/game/skinSave.ts';

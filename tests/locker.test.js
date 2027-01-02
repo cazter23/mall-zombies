@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { createSkinSave } from '../src/game/skinSave.ts';
 import { skins, challengeText, locker as cfg, skinStorage } from '../src/config/skins.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { createLocker, createLockerPreview } from '../src/ui/locker.ts';
-import { padInput } from './helpers/padInput.js';
+import { padInput } from './helpers/padInput.ts';
 
 menuDom();
 const { createScreens } = await import('../src/ui/screens.ts');

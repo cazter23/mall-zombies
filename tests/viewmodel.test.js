@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 import { weapons, melee } from '../src/config/weapons.ts';
 import { createViewmodel } from '../src/weapons/viewmodel.ts';
 import { withAttachment } from '../src/weapons/upgrades.ts';

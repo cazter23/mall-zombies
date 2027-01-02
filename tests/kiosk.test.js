@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
+import { headlessGame, snapshot, dt } from './helpers/headlessGame.ts';
 import { kiosk, pickFor, stockFor } from '../src/config/kiosk.ts';
 import { economy } from '../src/config/economy.ts';
 import { createEvents } from '../src/game/events.ts';

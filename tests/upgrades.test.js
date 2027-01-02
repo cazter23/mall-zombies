@@ -13,7 +13,7 @@ import {
 } from '../src/weapons/upgrades.ts';
 import { createPricing } from '../src/game/pricing.ts';
 import { sustainedDps } from '../tools/balance.js';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 const fx = (id) => upgrades.tiers.find((t) => t.id === id).effects; // (the numbers live in config/upgrades.ts: tests read them, never copy them)
 

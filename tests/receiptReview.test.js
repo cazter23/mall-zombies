@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 
 menuDom(); // window mock for module imports
 const { evaluatePerformance, receiptLinesFor, getDeathReport, createScreens } = await import('../src/ui/screens.ts');
@@ -223,7 +223,7 @@ test('Incident Report (Form 109-C) renders into the receipt DOM with cause and s
 });
 
 test('headless game records lethal blow source in summary and renders in receipt DOM', async () => {
-  const { headlessGame } = await import('./helpers/headlessGame.js');
+  const { headlessGame } = await import('./helpers/headlessGame.ts');
 
   // 1. Zombie kill
   {

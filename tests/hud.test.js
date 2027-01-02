@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
-import { headlessGame } from './helpers/headlessGame.js';
+import { menuDom } from './helpers/menuDom.ts';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { gunLabel, workshopStuffings } from '../src/config/workshop.ts';
 import { upgrades } from '../src/config/upgrades.ts';

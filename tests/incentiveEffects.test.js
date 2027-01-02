@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { powerUps } from '../src/config/powerUps.ts';
 import { weapons, melee as meleeWeapons } from '../src/config/weapons.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { createIncentiveHud } from '../src/ui/incentiveHud.ts';
 import { createPowerUpView } from '../src/fx/powerUpView.ts';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { Zombie } from '../src/zombies/zombie.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 

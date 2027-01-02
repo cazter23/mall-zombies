@@ -9,7 +9,7 @@ import { feel } from '../src/config/feel.ts';
 import { createStragglers } from '../src/game/stragglers.ts';
 import { createEvents } from '../src/game/events.ts';
 import { applyZombieRim, syncStragglerHighlights } from '../src/zombies/zombieRim.ts';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 
 function killZombie(zombie) {
   zombie.takeHit({ damage: zombie.health + 1000, part: 'body' });

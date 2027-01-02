@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNoticeHistory } from '../src/ui/noticeHistory.ts';
 import { ui } from '../src/config/ui.ts';
-import './helpers/headlessGame.js';
+import './helpers/headlessGame.ts';
 import { settingDefs } from '../src/config/settings.ts';
 import { createSettings } from '../src/game/settings.ts';
 

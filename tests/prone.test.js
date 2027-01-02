@@ -5,7 +5,7 @@ import { PlayerController } from '../src/player/controller.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
 import { feel } from '../src/config/feel.ts';
 import { overlapsSolid } from '../src/world/collision.ts';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { Zombie } from '../src/zombies/zombie.ts';
 import { createPlayerBody } from '../src/player/body.ts';

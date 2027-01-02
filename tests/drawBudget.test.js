@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { createRoomCulling } from '../src/fx/roomCulling.ts';
 import { createDetailCulling } from '../src/fx/detailCulling.ts';
 import { batchStatic, freezeStatic } from '../src/world/staticBatch.ts';

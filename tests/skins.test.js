@@ -147,7 +147,7 @@ for (const gunId of Object.keys(defaults)) {
 }
 
 test('the keyless debug override selects the held model, marks assistance and resets with the run', async () => {
-  const { headlessGame, dt } = await import('./helpers/headlessGame.js');
+  const { headlessGame, dt } = await import('./helpers/headlessGame.ts');
   const viewmodel = createViewmodel(Object.values(weapons), melee.boxCutter, { skinFor: (id) => g.debug.skinFor(id) });
   const { g, tick } = headlessGame({ viewmodel });
   const camera = new PerspectiveCamera();
@@ -234,7 +234,7 @@ const captures = new Map();
 function capture(request) {
   const key = JSON.stringify(request);
   if (!captures.has(key)) {
-    const result = spawnSync(process.execPath, ['tests/helpers/gunMaterials.js'], {
+    const result = spawnSync(process.execPath, ['tests/helpers/gunMaterials.ts'], {
       input: key, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
     });
     assert.equal(result.status, 0, result.stderr);

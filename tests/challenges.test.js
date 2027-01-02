@@ -6,8 +6,8 @@ import { weapons } from '../src/config/weapons.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createSkinSave } from '../src/game/skinSave.ts';
 import { createChallenges } from '../src/game/challenges.ts';
-import { headlessGame, snapshot } from './helpers/headlessGame.js';
-import { menuDom } from './helpers/menuDom.js';
+import { headlessGame, snapshot } from './helpers/headlessGame.ts';
+import { menuDom } from './helpers/menuDom.ts';
 
 const staple = skins.stapleGun[0];
 const nail = skins.nailGun[0];

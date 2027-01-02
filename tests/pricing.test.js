@@ -5,7 +5,7 @@ import { createPricing, PRICE_CATEGORIES } from '../src/game/pricing.ts';
 import { economy } from '../src/config/economy.ts';
 import { upgrades } from '../src/config/upgrades.ts';
 import { powerUps as incentives } from '../src/config/powerUps.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 test('no discount: every price is exactly the config price', () => {
   const p = createPricing();

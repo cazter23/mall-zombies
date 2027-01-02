@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './helpers/headlessGame.js';
+import './helpers/headlessGame.ts';
 import { renderTrack, songEvents, noteNumber, parseChord, trackById, tapeWear } from '../src/audio/mallMusic.ts';
 import { radio } from '../src/config/music.ts';
 import { radioTracks } from '../src/config/radioTracks.ts';
 import { deathMusic } from '../src/config/deathMusic.ts';
 import { closingMusic } from '../src/config/closingMusic.ts';
 import { feel } from '../src/config/feel.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { audio } from '../src/config/audio.ts';
 import { createSound } from '../src/audio/sound.ts';
 import { createAmbience } from '../src/game/ambience.ts';
@@ -280,7 +280,7 @@ test('music volume is saved/restored and independent of master and environmental
 });
 
 test('the now-playing card shows the station and the song', async () => {
-  const { menuDom } = await import('./helpers/menuDom.js');
+  const { menuDom } = await import('./helpers/menuDom.ts');
   menuDom();
   const { createRadioTicker } = await import('../src/ui/radioTicker.ts');
   const ticker = createRadioTicker();

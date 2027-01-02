@@ -1,6 +1,6 @@
 // =============================================================================
 // ECONOMY BOT (tools/economySim.mjs runs it: npm run sim:economy; tests/economySim.test.js guards it).
-// The REAL game, headless (tests/helpers/headlessGame.js), played from round 1 by a bot that
+// The REAL game, headless (tests/helpers/headlessGame.ts), played from round 1 by a bot that
 //   - aims with a turn-speed limit and a wandering error (a player, not an aimbot), fires when on target, reloads, swaps guns, knifes up close;
 //   - kites: stands and shoots while the crowd is far, steers away through walkable space when they are near, sprints out of a pinch;
 //   - SHOPS in the break from a buy order (tools/economyPlans.js), strictly in order: it saves for the next thing on the list.
@@ -21,7 +21,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { headlessGame } from '../tests/helpers/headlessGame.js';
+import { headlessGame } from '../tests/helpers/headlessGame.ts';
 import { tierOf, renewalsOf } from '../src/weapons/upgrades.ts';
 import { buildOf } from '../src/config/workshop.ts';
 import { productOf } from '../src/config/kiosk.ts';

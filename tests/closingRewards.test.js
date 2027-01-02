@@ -3,7 +3,7 @@
 // too). One win unlocks a reward on all eleven guns, announced once. Looks only: nothing here may touch a gun's numbers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame } from './helpers/headlessGame.js'; // (first: it gives Node the window the UI modules expect)
+import { headlessGame } from './helpers/headlessGame.ts'; // (first: it gives Node the window the UI modules expect)
 import { skins, closingRewards, skinBadges, skinNotices, skinPatterns, skinTreatments, skinStorage, locker } from '../src/config/skins.ts';
 import { challengeBoard as boardCfg } from '../src/config/challengeBoard.ts';
 import { weapons } from '../src/config/weapons.ts';

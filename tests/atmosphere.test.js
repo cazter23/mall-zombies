@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { createAmbience } from '../src/game/ambience.ts';
 import { createContactShadows } from '../src/fx/contactShadows.ts';
 import { createSound } from '../src/audio/sound.ts';

@@ -11,7 +11,7 @@ import { createPricing } from '../src/game/pricing.ts';
 import { createSaleTagView } from '../src/fx/saleTagView.ts';
 import { economy, maxAliveForRound } from '../src/config/economy.ts';
 import { weapons } from '../src/config/weapons.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 // A tiny config so the numbers are easy to follow.
 const cfg = (over = {}) => ({

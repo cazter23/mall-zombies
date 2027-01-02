@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createBalls } from '../src/weapons/ballistics.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 const dt = 1 / 60;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);

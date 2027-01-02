@@ -1,13 +1,13 @@
 // Kiosk Kevin phase 5 (docs/archive/kiosk-kevin-plan.md): the Glitter Bomb and the Sparkler Cake, the two products that work through a
 // zombie's existing status methods (applyConfusion: Build-A-Blaster's Glitter confusion; applyBurn: its Fryer Oil burn), in the
-// REAL game (tests/helpers/headlessGame.js). Checked: each does its job on Shoppers, Cart Pushers and Mascots; bosses ignore the
+// REAL game (tests/helpers/headlessGame.ts). Checked: each does its job on Shoppers, Cart Pushers and Mascots; bosses ignore the
 // Glitter Bomb and burn at half strength in the Sparkler Cake; kills pay only through 'kill' (source 'equipment': no 'hit', no +10,
 // no power-up meter); the gold Mascot still drops its power-up when equipment kills it; both work through real input, and death
 // and Play again leave nothing behind.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, snapshot, dt } from './helpers/headlessGame.js';
+import { headlessGame, snapshot, dt } from './helpers/headlessGame.ts';
 import { kiosk } from '../src/config/kiosk.ts';
 import { equipmentPower } from '../src/game/equipment/equipmentDamage.ts';
 import { pointsForHit } from '../src/game/wallet.ts';

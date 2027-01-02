@@ -3,7 +3,7 @@
 // fixtures work, Save & Quit keeps the arena, and a whole-mall run is exactly what it was.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { arenas, ARENA_IDS } from '../src/config/arenas.ts';
 import { featuresOf } from '../src/game/features/index.ts';
 import * as THREE from 'three';

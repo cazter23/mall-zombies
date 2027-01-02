@@ -1,7 +1,7 @@
 // Save & Quit (game/saveGame.ts): one slot, the run as it stood at the START of the current round, used up when loaded.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dt, headlessGame } from './helpers/headlessGame.js';
+import { dt, headlessGame } from './helpers/headlessGame.ts';
 import { feel } from '../src/config/feel.ts';
 import { closingTime } from '../src/config/closingTime.ts';
 import { weapons } from '../src/config/weapons.ts';

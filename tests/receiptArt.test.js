@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 
 menuDom(); // window mock for module imports
 const { createScreens } = await import('../src/ui/screens.ts');

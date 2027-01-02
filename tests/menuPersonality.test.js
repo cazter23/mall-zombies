@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { audio } from '../src/config/audio.ts';
 import { validateRecipe } from '../src/audio/recipes.ts';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { returnLine, courtesyLine } from '../src/ui/sunny.ts';
 
 test('front desk sounds use valid audio recipes', () => {

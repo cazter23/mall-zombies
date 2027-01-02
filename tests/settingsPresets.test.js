@@ -2,7 +2,7 @@
 // those settings accept (inside a slider's range, one of a select's options, a boolean for a toggle).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './helpers/headlessGame.js'; // (first: it stubs the browser globals settings.js reads)
+import './helpers/headlessGame.ts'; // (first: it stubs the browser globals settings.js reads)
 import { settingDefs, settingPresets, settingsTabs, nativeRenderRatio } from '../src/config/settings.ts';
 import { createSettings } from '../src/game/settings.ts';
 

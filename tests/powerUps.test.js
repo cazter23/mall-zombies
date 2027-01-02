@@ -7,7 +7,7 @@ import { powerUps } from '../src/config/powerUps.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { createPlayerStats } from '../src/player/stats.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { Zombie } from '../src/zombies/zombie.ts';
 import { zombieTypes } from '../src/config/zombies.ts';
 import { economy } from '../src/config/economy.ts';
@@ -17,7 +17,7 @@ import { createBossFlashView } from '../src/ui/bossFlash.ts';
 import { createIncentiveHud } from '../src/ui/incentiveHud.ts';
 import { createHud } from '../src/ui/hud.ts';
 import { settingDefs } from '../src/config/settings.ts';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { hitDamage, INSTANT_KILL_DAMAGE } from '../src/weapons/gunStats.ts';
 import { clearanceBonus, createIncentiveEffects } from '../src/game/incentiveEffects.ts';
 

@@ -2,8 +2,8 @@
 // for the device used last (ui/glyphs.ts), and the screens driven by them with only a pad.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
-import { padInput } from './helpers/padInput.js';
+import { menuDom } from './helpers/menuDom.ts';
+import { padInput } from './helpers/padInput.ts';
 import { createMenuNav, spatialStep, UI_ACTIONS, GAME_MENU_ACTIONS } from '../src/core/menuNav.ts';
 import { bindings, buttonLabels, menuHints, menuNav as navCfg, controlsHelp } from '../src/config/controls.ts';
 

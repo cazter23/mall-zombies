@@ -1,4 +1,4 @@
-import './helpers/headlessGame.js'; // canvas stand-in for the viewmodel
+import './helpers/headlessGame.ts'; // canvas stand-in for the viewmodel
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';

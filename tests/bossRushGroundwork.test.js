@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, snapshot } from './helpers/headlessGame.js';
-import { menuDom } from './helpers/menuDom.js';
+import { headlessGame, snapshot } from './helpers/headlessGame.ts';
+import { menuDom } from './helpers/menuDom.ts';
 import { DEFAULT_RUN_RULES, resolveRunRules, isDefaultRunRules, runRulesEqual } from '../src/game/runRules.ts';
 import { bossTypes } from '../src/config/bosses.ts';
 import { economy, zombieHealthFor } from '../src/config/economy.ts';

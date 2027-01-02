@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { createIncentiveHud } from '../src/ui/incentiveHud.ts';
 import { createRitualHud } from '../src/ui/ritualHud.ts';
 

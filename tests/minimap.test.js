@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame } from './helpers/headlessGame.js';
-import { menuDom } from './helpers/menuDom.js';
+import { headlessGame } from './helpers/headlessGame.ts';
+import { menuDom } from './helpers/menuDom.ts';
 import { buildMinimapPlan, minimapState } from '../src/game/minimapPlan.ts';
 import { minimap as config } from '../src/config/minimap.ts';
 import { bindings, controlsHelp } from '../src/config/controls.ts';

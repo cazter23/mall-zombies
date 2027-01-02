@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 import { createModal } from '../src/ui/modal.ts';
-import { padInput } from './helpers/padInput.js';
+import { padInput } from './helpers/padInput.ts';
 
 menuDom(); // config/settings reads the display density once when imported
 const { createScreens } = await import('../src/ui/screens.ts');
@@ -11,7 +11,7 @@ const { settingDefs, settingPresets, settingsTabs } = await import('../src/confi
 const { createSettings } = await import('../src/game/settings.ts');
 const { createRunStart } = await import('../src/ui/runStart.ts');
 const { closingTime } = await import('../src/config/closingTime.ts');
-const { headlessGame } = await import('./helpers/headlessGame.js');
+const { headlessGame } = await import('./helpers/headlessGame.ts');
 
 function settingsMenu() {
   const dom = menuDom();

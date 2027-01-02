@@ -8,7 +8,7 @@ import { weapons } from '../src/config/weapons.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createSkinSave } from '../src/game/skinSave.ts';
 import { createChallenges } from '../src/game/challenges.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 const role = gunId => skins[gunId].find(skin => skin.slot === 2);
 

@@ -122,7 +122,7 @@ test('the Closing Time driver uses Classic and real purchases, with no invented 
   assert.ok(QUEST_PLAN.some(s => s.area === 'parkingLot'));
 });
 
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { questDriver } from '../tools/closingTimeBot.js';
 test('the quest report includes first overtime round spending and payload-free death events', () => {
   const t = headlessGame();

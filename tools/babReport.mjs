@@ -9,7 +9,7 @@
 //   ONLY="fryer|Deluxe" node tools/babReport.mjs       only the rows whose name matches (plain is always run)
 //
 // Targets (docs/history.md, the BAB power pass): a Regular build clears a wave clearly faster than Deluxe; every stuffing helps (faster, or far less damage taken).
-import { headlessGame } from '../tests/helpers/headlessGame.js';
+import { headlessGame } from '../tests/helpers/headlessGame.ts';
 import { weapons } from '../src/config/weapons.ts';
 import { withTier, buildModifiers } from '../src/weapons/upgrades.ts';
 import { zombieHealthFor, economy } from '../src/config/economy.ts';

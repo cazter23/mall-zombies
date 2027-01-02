@@ -3,8 +3,8 @@
 // starting one locks the run in it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuDom } from './helpers/menuDom.js';
-import { padInput } from './helpers/padInput.js';
+import { menuDom } from './helpers/menuDom.ts';
+import { padInput } from './helpers/padInput.ts';
 
 menuDom(); // config/settings reads the display density once when imported
 const { createScreens, receiptLinesFor } = await import('../src/ui/screens.ts');
@@ -12,7 +12,7 @@ const { settingDefs } = await import('../src/config/settings.ts');
 const { createSettings } = await import('../src/game/settings.ts');
 const { createRunStart } = await import('../src/ui/runStart.ts');
 const { arenas } = await import('../src/config/arenas.ts');
-const { headlessGame } = await import('./helpers/headlessGame.js');
+const { headlessGame } = await import('./helpers/headlessGame.ts');
 
 function withStorage(t) {
   const stored = new Map();

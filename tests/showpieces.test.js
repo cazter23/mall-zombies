@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 import { feel } from '../src/config/feel.ts';
 import { showpieces as cfg, wardrobeItems, wardrobeAnchor } from '../src/config/wardrobe.ts';
 import { overlapsSolid } from '../src/world/collision.ts';

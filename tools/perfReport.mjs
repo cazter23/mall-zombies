@@ -1,6 +1,6 @@
 // =============================================================================
 // PERFORMANCE REPORT (npm run perf): how long one game tick takes at the worst moments.
-// The real game, headless (tests/helpers/headlessGame.js): a late round with a full crowd, Mascots, a boss, a Flash Sale,
+// The real game, headless (tests/helpers/headlessGame.ts): a late round with a full crowd, Mascots, a boss, a Flash Sale,
 // every hazard firing, a Sentry, Soda Bombs and a held trigger, at several spots in the mall. It times g.update (the 60 Hz
 // logic) and the per-frame CPU work the browser also does headless-safely (zombies.render, effects.update, contact shadows).
 //
@@ -80,7 +80,7 @@ function summariseProfile(profile) {
 }
 
 // ---- The measured scenario -----------------------------------------------------------------------------------------
-const { headlessGame, dt } = await import(pathToFileURL(join(root, 'tests/helpers/headlessGame.js')).href);
+const { headlessGame, dt } = await import(pathToFileURL(join(root, 'tests/helpers/headlessGame.ts')).href);
 const { weapons } = await import(pathToFileURL(join(root, 'src/config/weapons.ts')).href);
 
 const seconds = option('seconds', 20);

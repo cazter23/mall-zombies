@@ -10,7 +10,7 @@ import { economy } from '../src/config/economy.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createGuideSave } from '../src/game/guideSave.ts';
 import { createGuide } from '../src/game/guide.ts';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 
 const walker = guideEntry('mallWalker');
 

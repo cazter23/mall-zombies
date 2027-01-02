@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { dt, headlessGame } from './helpers/headlessGame.js';
+import { dt, headlessGame } from './helpers/headlessGame.ts';
 import { bossRush } from '../src/config/bossRush.ts';
 import { bossComfort, bossTypes } from '../src/config/bosses.ts';
 import { bossTrackId, selectScoreTrack } from '../src/audio/scoreSelect.ts';

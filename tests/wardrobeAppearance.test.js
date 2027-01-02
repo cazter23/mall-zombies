@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { headlessGame, dt } from './helpers/headlessGame.js';
+import { headlessGame, dt } from './helpers/headlessGame.ts';
 import { feel } from '../src/config/feel.ts';
 import { wardrobeLook } from '../src/config/wardrobe.ts';
 import { weapons, melee } from '../src/config/weapons.ts';
@@ -12,7 +12,7 @@ import { createViewmodel } from '../src/weapons/viewmodel.ts';
 import { Weapon } from '../src/weapons/weapon.ts';
 import { resolveGun } from '../src/weapons/gunStats.ts';
 import { createEvents } from '../src/game/events.ts';
-import { menuDom } from './helpers/menuDom.js';
+import { menuDom } from './helpers/menuDom.ts';
 
 function scenario(t) {
   const viewmodel = createViewmodel(Object.values(weapons), melee.boxCutter);

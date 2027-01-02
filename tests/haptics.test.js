@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headlessGame } from './helpers/headlessGame.js';
+import { headlessGame } from './helpers/headlessGame.ts';
 import { createEvents } from '../src/game/events.ts';
 import { createHaptics } from '../src/core/haptics.ts';
 import { createGamepad } from '../src/core/gamepad.ts';
