@@ -1,9 +1,32 @@
 import * as THREE from 'three';
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
+import type { CinemaDecorMapKit, CinemaFacing } from './cinemaDecorKit.ts';
 import { cinemaPrint } from './cinemaPrint.ts';
 import { drawType } from '../../world/typeKit.ts';
 
-export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y }) {
+interface CinemaAuditoriumLooks {
+  pool(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    facing: CinemaFacing,
+    color: string,
+    opacity: number,
+    options?: { animated?: boolean },
+  ): unknown;
+}
+
+export interface BuildCinemaAuditoriumDetailsOptions {
+  kit: CinemaDecorMapKit;
+  looks: CinemaAuditoriumLooks;
+  layout: typeof cinemaConfig;
+  floorY: number;
+}
+
+export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y }: BuildCinemaAuditoriumDetailsOptions) {
   const C = d.palette, A = c.auditorium, { box, cyl, placard, y, canvas, printPanel } = cinemaPrint(kit, C, Y);
   const metal = { metalness: .45, roughness: .45 };
   box('proscenium_crown', -33, 4.61, A.maxZ - .23, 15.8, .14, .28, C.plum);
@@ -41,8 +64,8 @@ export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y 
   placard('projection_notice', 'PROJECTOR 01 / RUNNING', -33, 4.48, A.minZ + .08, 2.6, .18);
 
   // Small geometric seat numbers batch into one material instead of 84 textures.
-  const digits = { 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgecd', 7: 'abc' };
-  const strokes = { a: [0, .068, .034, .006], g: [0, .035, .034, .006], d: [0, .002, .034, .006],
+  const digits: Record<number, string> = { 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgecd', 7: 'abc' };
+  const strokes: Record<string, [number, number, number, number]> = { a: [0, .068, .034, .006], g: [0, .035, .034, .006], d: [0, .002, .034, .006],
     b: [.017, .038, .006, .03], c: [.017, .006, .006, .03], f: [-.017, .038, .006, .03], e: [-.017, .006, .006, .03] };
   let rowId = 0;
   for (let block = 0; block < c.seats.rows.length; block++) {
@@ -51,7 +74,7 @@ export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y 
       const z = z0 + .38 + row * (z1 - z0 - .7) / (c.seats.rowsPerBlock - 1);
       for (let col = 0; col < c.seats.columns.length; col++) {
         const [x0, x1] = c.seats.columns[col], spacing = (x1 - x0) / c.seats.perRow;
-        const rowArt = canvas(128, 128), rowCtx = rowArt.getContext('2d');
+        const rowArt = canvas(128, 128), rowCtx = rowArt.getContext('2d')!;
         rowCtx.fillStyle = '#49354d'; rowCtx.fillRect(0, 0, 128, 128);
         rowCtx.strokeStyle = '#efdfbf'; rowCtx.lineWidth = 4; rowCtx.strokeRect(7, 7, 114, 114);
         drawType(rowCtx, String.fromCharCode(65 + rowId), 64, 68, { role: 'marquee', size: 90, fill: '#efdfbf', maxWidth: 90, tracking: 0 });
@@ -74,14 +97,15 @@ export function buildCinemaAuditoriumDetails({ kit, looks, layout: c, floorY: Y 
           }
           // Coordinated upholstery wear, with the geometry and hit clearance unchanged.
           if ((i + row * 3 + col * 5 + block * 7) % 11 === 3) {
-            for (const m of kit.group.children) if ((m.name === 'cinema_seat' || m.name === 'cinema_seat_back')
+            for (const m of kit.group.children) if (m instanceof THREE.Mesh && (m.name === 'cinema_seat' || m.name === 'cinema_seat_back')
               && Math.abs(m.position.x - x) < .01 && Math.abs(m.position.z - z) < .4) m.material = kit.mat(C.faded);
           }
         }
       }
     }
   }
-  for (const [col, block, row, seat, kind] of d.auditorium.seatStories) {
+  for (const story of d.auditorium.seatStories) {
+    const col = Number(story[0]), block = Number(story[1]), row = Number(story[2]), seat = Number(story[3]), kind = String(story[4]);
     const [x0, x1] = c.seats.columns[col], [z0, z1] = c.seats.rows[block], spacing = (x1 - x0) / c.seats.perRow;
     const x = x0 + spacing * (seat + .5), z = z0 + .38 + row * (z1 - z0 - .7) / (c.seats.rowsPerBlock - 1);
     if (kind === 'drink') {

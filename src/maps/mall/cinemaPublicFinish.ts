@@ -1,10 +1,18 @@
 import * as THREE from 'three';
 import { cinemaFinish } from '../../config/cinemaFinish.ts';
 import { cinemaDetails } from '../../config/cinemaDetails.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
+import type { CinemaDecorMapKit } from './cinemaDecorKit.ts';
 import { cinemaPrint } from './cinemaPrint.ts';
 import { drawType } from '../../world/typeKit.ts';
 
-export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
+export interface BuildCinemaPublicFinishOptions {
+  kit: CinemaDecorMapKit;
+  layout: typeof cinemaConfig;
+  floorY: number;
+}
+
+export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }: BuildCinemaPublicFinishOptions) {
   const C = cinemaDetails.palette, D = cinemaFinish;
   const { box, cyl, printPanel, canvas, label } = cinemaPrint(kit, C, Y);
   const brass = { metalness: .45, roughness: .45 }, glow = { emissive: C.cream, emissiveIntensity: .65, roughness: .8 };
@@ -59,7 +67,7 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
   box('ticket_counter_edge', tbMidX, 1.015, tb.maxZ + .04, tbW + .14, .035, .095, C.gold, brass);
   // Printed packaging makes the existing candy shapes recognisable from nearby.
   for (let i = 0; i < D.lobby.candy.length; i++) {
-    const cv = canvas(384, 256), ctx = cv.getContext('2d');
+    const cv = canvas(384, 256), ctx = cv.getContext('2d')!;
     ctx.fillStyle = ['#bb657e', '#537e75', '#c7a46a', '#526e8b'][i]; ctx.fillRect(0, 0, 384, 256);
     D.lobby.candy[i].split(' ').forEach((s, j) => drawType(ctx, s, 192, 70 + j * 61,
       { role: 'toyBrand', size: 52, fill: '#f7e9c8', maxWidth: 340, outline: { color: '#2b1a2a', width: 0.07 } }));
@@ -101,19 +109,19 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
       box('waiting_seam', c.lobby.maxX - .19, .535, z + dz, .26, .006, .012, C.rose);
     }
   }
-  for (const [x, title, sub] of [[-36.3, 'SUNSET', 'PICTURES PRESENTS'], [-28.4, 'OPENING NIGHT', 'OCTOBER 1986 / STILL SHOWING']]) {
+  for (const [x, title, sub] of [[-36.3, 'SUNSET', 'PICTURES PRESENTS'], [-28.4, 'OPENING NIGHT', 'OCTOBER 1986 / STILL SHOWING']] as const) {
     box('premiere_banner', x, 3.54, -.3, 2.5, .88, .035, C.plum);
     for (const hy of [3.53, 4.43]) {
       box('premiere_dowel', x, hy - .022, -.3, 2.74, .044, .044, C.gold, brass);
       for (const side of [-1, 1]) box('premiere_finial', x + side * 1.40, hy - .034, -.3, .06, .068, .068, C.gold, brass);
     }
     for (const dx of [-1.10, 1.10]) box('premiere_wire', x + dx, 4.44, -.3, .012, .31, .012, C.gold);
-    for (const facing of [-1, 1]) label('premiere_print', title, sub, x, 3.98, -.3 + facing * .025, 2.32, .68, facing);
+    for (const facing of [-1, 1] as const) label('premiere_print', title, sub, x, 3.98, -.3 + facing * .025, 2.32, .68, facing);
   }
   // Replace the earlier generic placard with a changeable-letter showtime board in a 3D wood/brass glass case + top hood light.
   const showtimes = kit.group.getObjectByName('cinema_decor_showtimes');
-  if (showtimes) {
-    const cv = canvas(768, 768), ctx = cv.getContext('2d');
+  if (showtimes instanceof THREE.Mesh && showtimes.geometry instanceof THREE.PlaneGeometry) {
+    const cv = canvas(768, 768), ctx = cv.getContext('2d')!;
     ctx.fillStyle = '#242a2a'; ctx.fillRect(0, 0, 768, 768);
     ctx.strokeStyle = '#bda16b'; ctx.lineWidth = 12; ctx.strokeRect(12, 12, 744, 744);
     drawType(ctx, 'SUNSET CINEMA', 384, 82, { role: 'marquee', size: 66, fill: ['#f3e4bd', '#c9a96a'], maxWidth: 680, outline: { color: '#0e1212', width: 0.05 } });
@@ -140,7 +148,8 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
     box('showtime_hood_bulb', sx, sy + sh / 2 + .052, wz + .285, 1.42, .02, .055, C.cream, glow);
     const replacement = printPanel('showtime_print', cv, sx, sy, wz + .075, sw, sh);
     replacement.rotation.copy(showtimes.rotation);
-    showtimes.material.map.dispose(); showtimes.material.dispose(); showtimes.geometry.dispose(); showtimes.removeFromParent();
+    const mat = showtimes.material as THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
+    mat.map?.dispose(); mat.dispose(); showtimes.geometry.dispose(); showtimes.removeFromParent();
   }
   // Acoustic fabric fills the broad spaces between the earlier thin ribs.
   for (const side of [-1, 1]) {
@@ -163,19 +172,20 @@ export function buildCinemaPublicFinish({ kit, layout: c, floorY: Y }) {
   for (let x = -41.2; x < -24.8; x += .45) box('pelmet_fold', x, 4.23, 27.19, .12, .27, .05, C.plum);
   // Chamfered silhouettes replace the original rectangular cushions and backs.
   // Geometry is shared per size and remains owned by this map instance.
-  const geometries = new Map();
+  const geometries = new Map<string, THREE.ExtrudeGeometry>();
   for (const m of [...kit.group.children]) {
+    if (!(m instanceof THREE.Mesh) || !(m.geometry instanceof THREE.BoxGeometry)) continue;
     if (m.name !== 'cinema_seat' && m.name !== 'cinema_seat_back') continue;
     const { width: w, height: h, depth: d } = m.geometry.parameters, key = `${w}/${h}/${d}`;
     if (!geometries.has(key)) {
       const cut = Math.min(.065, h * .24), shape = new THREE.Shape();
-      const points = [[-w / 2 + cut, -h / 2], [w / 2 - cut, -h / 2], [w / 2, -h / 2 + cut],
+      const points: [number, number][] = [[-w / 2 + cut, -h / 2], [w / 2 - cut, -h / 2], [w / 2, -h / 2 + cut],
         [w / 2, h / 2 - cut], [w / 2 - cut, h / 2], [-w / 2 + cut, h / 2], [-w / 2, h / 2 - cut], [-w / 2, -h / 2 + cut]];
       shape.moveTo(...points[0]); for (const p of points.slice(1)) shape.lineTo(...p); shape.closePath();
       const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, steps: 1 }); geo.translate(0, 0, -d / 2);
       geometries.set(key, geo);
     }
-    m.geometry.dispose(); m.geometry = geometries.get(key);
+    m.geometry.dispose(); m.geometry = geometries.get(key)!;
   }
   // One unmistakable repair scene on the seat already marked by the first pass.
   const fix = D.auditorium.repair, [x0, x1] = c.seats.columns[fix.col], [z0, z1] = c.seats.rows[fix.block];

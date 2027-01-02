@@ -11,10 +11,29 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { buildDepartmentFixtures } from './departmentStoreFixtures.js';
-import { buildDepartmentStoreDetails } from './departmentStoreDetails.js';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { departmentStore as departmentStoreConfig } from '../../config/departmentStore.ts';
+import { buildDepartmentFixtures } from './departmentStoreFixtures.ts';
+import { buildDepartmentStoreDetails } from './departmentStoreDetails.ts';
 
-export function buildDepartmentStore({ kit, props, layout, thickness: T }) {
+type DeptStoreMapKit = Pick<ReturnType<typeof createMapKit>, 'box' | 'mat' | 'tiledFloor' | 'wall' | 'sign' | 'addCollider' | 'group'>;
+
+interface DeptStoreProps {
+  lightPanel(x0: number, z0: number, x1: number, z1: number, y: number, options?: { dead?: boolean }): unknown;
+  wallDoor(options: Record<string, unknown>): unknown;
+  boardedVent(options: Record<string, unknown>): unknown;
+}
+
+export interface BuildDepartmentStoreOptions {
+  kit: DeptStoreMapKit;
+  props: DeptStoreProps;
+  layout: typeof departmentStoreConfig;
+  thickness: number;
+}
+
+type WallSide = 'west' | 'east' | 'south' | 'north';
+
+export function buildDepartmentStore({ kit, props, layout, thickness: T }: BuildDepartmentStoreOptions) {
   const { box, mat, tiledFloor, wall } = kit;
   const S = layout;
   const r = S.rect;
@@ -40,14 +59,14 @@ export function buildDepartmentStore({ kit, props, layout, thickness: T }) {
   const burgundyTrim = mat(0x6d2638);
   const creamTrim = mat(0xf4e7d0);
   const brassMat = mat(0xc9a14a);
-  const wallBox = (side, u0, u1, y0, y1, d0, d1, material) => {
+  const wallBox = (side: WallSide, u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, material: THREE.Material) => {
     if (side === 'west') return box(r.minX + d0, y0, u0, r.minX + d1, y1, u1, material, trimDeco);
     if (side === 'east') return box(r.maxX - d1, y0, u0, r.maxX - d0, y1, u1, material, trimDeco);
     if (side === 'south') return box(u0, y0, r.minZ + d0, u1, y1, r.minZ + d1, material, trimDeco);
     return box(u0, y0, r.maxZ - d1, u1, y1, r.maxZ - d0, material, trimDeco);
   };
   // Crown moulding around all four walls, split cleanly around the two ceiling beams (z = 13.25, 19.75).
-  const crown = (side, u0, u1, baseOffset = 0.008) => {
+  const crown = (side: WallSide, u0: number, u1: number, baseOffset = 0.008) => {
     wallBox(side, u0, u1, 4.76, 4.80, baseOffset, baseOffset + 0.10, brassMat);
     wallBox(side, u0, u1, 4.80, 4.992, baseOffset, baseOffset + 0.15, plumMat);
   };
@@ -58,7 +77,7 @@ export function buildDepartmentStore({ kit, props, layout, thickness: T }) {
     crown('east', z0, z1, z0 < startRoomBack ? 0.016 : 0.008);
   }
   // Wall pilasters (full-height columns and upper beam corbels where doors/signs occupy the lower wall).
-  const pilaster = (side, center, y0 = 0, y1 = 4.76, base = 0.008) => {
+  const pilaster = (side: WallSide, center: number, y0 = 0, y1 = 4.76, base = 0.008) => {
     if (y0 <= 0.01) {
       wallBox(side, center - 0.12, center + 0.12, 0.006, 0.32, base, base + 0.13, plumMat);
       wallBox(side, center - 0.13, center + 0.13, 0.32, 0.35, base, base + 0.145, brassMat);
@@ -85,7 +104,7 @@ export function buildDepartmentStore({ kit, props, layout, thickness: T }) {
   pilaster('south', -5.65, 0, 4.76, 0.016);
   pilaster('north', -7.20);
   // Framed burgundy/plum wainscoting dado panels & stepped skirting along open wall stretches.
-  const dadoRun = (side, u0, u1, base = 0.044) => {
+  const dadoRun = (side: WallSide, u0: number, u1: number, base = 0.044) => {
     wallBox(side, u0, u1, 0.008, 0.13, base, base + 0.012, plumMat); // stepped baseboard skirting
     wallBox(side, u0, u1, 1.07, 1.11, base, base + 0.012, brassMat); // brass dado bead
     const count = Math.max(1, Math.floor((u1 - u0) / 1.45));

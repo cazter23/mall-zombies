@@ -1,18 +1,28 @@
 import * as THREE from 'three';
 import { cinemaDetails } from '../../config/cinemaDetails.ts';
 import { cinemaFinish } from '../../config/cinemaFinish.ts';
-import { cinemaPrint } from './cinemaPrint.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
+import type { cinemaStairs as cinemaStairsConfig } from '../../config/cinemaStairs.ts';
+import type { CinemaDecorMapKit, CinemaFacing } from './cinemaDecorKit.ts';
+import { cinemaPrint, type CinemaPrintKit } from './cinemaPrint.ts';
+
+export interface BuildCinemaServiceFinishOptions {
+  kit: CinemaDecorMapKit;
+  cinema: typeof cinemaConfig;
+  stairs: typeof cinemaStairsConfig;
+  floorY: number;
+}
 
 // Continuous surfaces and purposeful landmarks for all three service spaces.
 // Shallow wall fittings stay outside the existing tested standing envelopes.
-export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y }) {
+export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y }: BuildCinemaServiceFinishOptions) {
   const C = cinemaDetails.palette, D = cinemaFinish.service;
   const u = cinemaPrint(kit, C, Y), g = cinemaPrint(kit, C);
   const metal = { metalness: .4, roughness: .65 };
   const lit = { emissive: C.paper, emissiveIntensity: .5 };
   // Utility tile: broad tonal variation, grout and a few repaired tiles.
   function tileCanvas() {
-    const cv = u.canvas(256, 256), ctx = cv.getContext('2d');
+    const cv = u.canvas(256, 256), ctx = cv.getContext('2d')!;
     ctx.fillStyle = '#586864'; ctx.fillRect(0, 0, 256, 256);
     for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
       ctx.fillStyle = ['#92a29b', '#9ba9a0', '#879b94', '#a3ada2'][(row * 3 + col) % 4];
@@ -22,11 +32,12 @@ export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y 
     return cv;
   }
   const tileArt = tileCanvas();
-  function tileWall(helper, name, x, z, w, facing) {
+  function tileWall(helper: CinemaPrintKit<typeof C>, name: string, x: number, z: number, w: number, facing: CinemaFacing) {
     const p = helper.panel(name, tileArt, x, .83, z, w, 1.5, facing);
-    const t = p.material.map; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 1.5, 1);
+    const mat = p.material as THREE.MeshLambertMaterial;
+    const t = mat.map!; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 1.5, 1);
     // Tile must receive room light; the canvas helpers' signs use basic material.
-    p.material.dispose(); p.material = new THREE.MeshStandardMaterial({ map: t, roughness: .86 });
+    mat.dispose(); p.material = new THREE.MeshStandardMaterial({ map: t, roughness: .86 });
   }
   const P = c.passage;
   for (const side of [-1, 1]) {
@@ -68,7 +79,7 @@ export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y 
     u.box('case_handle', f.x - .16, .32, z, .035, .07, .18, C.metal);
   }
   // Mount printed wall forms onto 3D masonite clipboards with stacked paper sheets, metallic spring clip & wall nail.
-  function clipboard(helper, name, lines, wallAt, y, u, w, h, facing) {
+  function clipboard(helper: CinemaPrintKit<typeof C>, name: string, lines: string[], wallAt: number, y: number, u: number, w: number, h: number, facing: CinemaFacing) {
     const isX = facing === 'x+';
     const dir = isX ? 1 : -1;
     const baseOff = isX ? .045 : .085;
@@ -104,14 +115,15 @@ export function buildCinemaServiceFinish({ kit, cinema: c, stairs: s, floorY: Y 
   u.label('access_number', 'AHU 01', 'AIR HANDLING / KEEP CLEAR', ax + .104, 1.85, az, .92, .30, 'x+');
   // Lower return: blockwork, enamel kick rail, overhead services and framed bays.
   const H = s.returnHall;
-  for (const [z, facing] of [[H.minZ + .014, 1], [H.maxZ - .014, -1]]) {
-    const cv = g.canvas(256, 128), ctx = cv.getContext('2d');
+  for (const [z, facing] of [[H.minZ + .014, 1], [H.maxZ - .014, -1]] as const) {
+    const cv = g.canvas(256, 128), ctx = cv.getContext('2d')!;
     ctx.fillStyle = '#9ca49b'; ctx.fillRect(0, 0, 256, 128); ctx.strokeStyle = '#747f77'; ctx.lineWidth = 2;
     for (const y of [1, 64, 127]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
     for (const [x, y] of [[1, 0], [128, 0], [64, 64], [192, 64]]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 64); ctx.stroke(); }
     const p = g.panel('return_blockwork', cv, -32.8, 1.56, z, 18.7, 3.04, facing);
-    const tex = p.material.map; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(18.7 / 1.2, 3.04 / .6);
-    p.material.dispose(); p.material = new THREE.MeshStandardMaterial({ map: tex, roughness: .95 });
+    const mat = p.material as THREE.MeshLambertMaterial;
+    const tex = mat.map!; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(18.7 / 1.2, 3.04 / .6);
+    mat.dispose(); p.material = new THREE.MeshStandardMaterial({ map: tex, roughness: .95 });
     g.box('return_kickrail', -32.8, .10, z + facing * .04, 18.7, .14, .055, C.ink);
     g.box('return_chairrail', -32.8, 1.02, z + facing * .04, 18.7, .07, .055, C.mint);
   }

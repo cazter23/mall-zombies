@@ -8,7 +8,7 @@ import { atmosphere } from '../src/config/environment.ts';
 import { look } from '../src/config/look.ts';
 import { createMapKit } from '../src/world/mapKit.ts';
 import { createLookKit } from '../src/maps/mall/lookKit.js';
-import { buildCinemaServiceDetails } from '../src/maps/mall/cinemaServiceDetails.js';
+import { buildCinemaServiceDetails } from '../src/maps/mall/cinemaServiceDetails.ts';
 import { batchStatic } from '../src/world/staticBatch.ts';
 import { createAmbience } from '../src/game/ambience.ts';
 

@@ -1,22 +1,62 @@
 // Physical cinema wing and its map metadata. Construction stays here so the
 // shared mall module only registers its door, zone and returned systems/data.
 import * as THREE from 'three';
+import type { createMapKit, MapRect } from '../../world/mapKit.ts';
+import type { AreaZone } from '../../world/areaUnlocks.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
 
-export function buildCinema({ kit, layout: c, floorY: Y, promenade, zones, price }) {
+type CinemaMapKit = Pick<ReturnType<typeof createMapKit>, 'box' | 'mat' | 'wall' | 'addCollider' | 'shutterDoor'>;
+type CinemaLayout = typeof cinemaConfig;
+
+interface PromenadeConnection {
+  id: string;
+  from: number;
+  to: number;
+  top: number;
+}
+
+interface CinemaPromenade {
+  rect: MapRect;
+  height: number;
+  expansionConnections: readonly PromenadeConnection[];
+}
+
+export interface BuildCinemaOptions {
+  kit: CinemaMapKit;
+  layout: CinemaLayout;
+  floorY: number;
+  promenade: CinemaPromenade;
+  zones: Record<string, AreaZone>;
+  price: number;
+}
+
+interface CinemaPortal {
+  a: string;
+  b: string;
+  door?: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY: number;
+  maxY: number;
+}
+
+export function buildCinema({ kit, layout: c, floorY: Y, promenade, zones, price }: BuildCinemaOptions) {
   const { box, mat, wall } = kit, T = c.wallThickness;
   const L = c.lobby, A = c.auditorium, P = c.passage, C = c.colors;
-  const entry = promenade.expansionConnections.find(e => e.id === 'westWing');
-  const y = h => Y + h;
-  for (const [id, r] of [['lobby', L], ['screen', A], ['passage', P]]) {
+  const entry = promenade.expansionConnections.find(e => e.id === 'westWing')!;
+  const y = (h: number) => Y + h;
+  for (const [id, r] of [['lobby', L], ['screen', A], ['passage', P]] as const) {
     box(r.minX - T, Y - c.slabThickness, r.minZ - T, r.maxX, Y, r.maxZ,
       mat(C.carpet, { roughness: .98 }), { name: `cinema_floor_${id}` });
     box(r.minX - T, y(c.height), r.minZ - T, r.maxX, y(c.height) + T, r.maxZ,
       mat(C.ceiling), { name: `cinema_roof_${id}` });
   }
-  const wallX = (name, from, to, at, color, openings = []) => wall({ along: 'x', from, to,
-    at0: at, at1: at + T, bottom: Y, height: c.height, openings }, mat(color), { name });
-  const wallZ = (name, from, to, at, color, openings = []) => wall({ along: 'z', from, to,
-    at0: at, at1: at + T, bottom: Y, height: c.height, openings }, mat(color), { name });
+  const wallX = (name: string, from: number, to: number, at: number, color: number, openings: { from: number; to: number; top?: number }[] = []) =>
+    wall({ along: 'x', from, to, at0: at, at1: at + T, bottom: Y, height: c.height, openings }, mat(color), { name });
+  const wallZ = (name: string, from: number, to: number, at: number, color: number, openings: { from: number; to: number; top?: number }[] = []) =>
+    wall({ along: 'z', from, to, at0: at, at1: at + T, bottom: Y, height: c.height, openings }, mat(color), { name });
   wallX('cinema_south', L.minX - T, L.maxX, L.minZ - T, C.lobbyWall,
     c.futureScreens.map(s => ({ ...s, top: 2.8 })));
   // Recess Screen 2 / Screen 3 double door panels 7 cm inside their jambs while keeping the full wall collider sealed.
@@ -40,7 +80,7 @@ export function buildCinema({ kit, layout: c, floorY: Y, promenade, zones, price
   wallZ('cinema_passage_east', promenade.rect.maxZ + T, P.maxZ, P.maxX, C.serviceWall);
   box(P.maxX, Y + promenade.height + T, P.minZ, P.maxX + T, y(c.height), promenade.rect.maxZ + T, mat(C.serviceWall), { name: 'cinema_passage_header' });
 
-  for (const [name, r] of [['island', c.island], ['concessions', c.concessions], ['ticket_booth', c.ticketBooth]]) {
+  for (const [name, r] of [['island', c.island], ['concessions', c.concessions], ['ticket_booth', c.ticketBooth]] as const) {
     const island = name === 'island';
     if (!island) kit.addCollider(r.minX, Y, r.minZ, r.maxX, y(r.height), r.maxZ);
     box(r.minX, Y, r.minZ, r.maxX, y(island ? r.height : 1.05), r.maxZ, mat(island ? C.aisle : C.trim),
@@ -67,8 +107,8 @@ export function buildCinema({ kit, layout: c, floorY: Y, promenade, zones, price
   const door = kit.shutterDoor({ id: 'cinema', label: 'Sunset Cinema', price, opensZones: ['cinema', 'upstairs'], zones,
     doorway: { minX: L.maxX, maxX: promenade.rect.minX, minZ: entry.from, maxZ: entry.to, minY: Y, height: entry.top } });
   const spawns = c.spawns.map(s => ({ name: `spawn_cinema_${s.id}`, zone: 'cinema', position: new THREE.Vector3(s.x, Y, s.z) }));
-  const rooms = [['cinemaLobby', L], ['cinemaScreen', A], ['cinemaPassage', P]].map(([id, r]) => ({ id, ...r, minY: Y, maxY: y(c.height) + T }));
-  const portal = (a, b, opening, at, along = 'x', door) => ({ a, b, door,
+  const rooms = ([['cinemaLobby', L], ['cinemaScreen', A], ['cinemaPassage', P]] as const).map(([id, r]) => ({ id, ...r, minY: Y, maxY: y(c.height) + T }));
+  const portal = (a: string, b: string, opening: { from: number; to: number; top: number }, at: number, along: 'x' | 'z' = 'x', door?: string): CinemaPortal => ({ a, b, door,
     ...(along === 'x' ? { minX: opening.from, maxX: opening.to, minZ: at, maxZ: at + T }
       : { minX: at, maxX: at + T, minZ: opening.from, maxZ: opening.to }), minY: Y, maxY: y(opening.top) });
   return { door, spawns, rooms,

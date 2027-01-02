@@ -2,48 +2,79 @@
 // colliders or extra real lights; static pieces participate in room batching.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { drawType } from '../../world/typeKit.ts';
+import { drawType, type DrawTypeOptions } from '../../world/typeKit.ts';
 import { atmosphere } from '../../config/environment.ts';
-import { buildCinemaArchitecture } from './cinemaArchitecture.js';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { CinemaFacing } from './cinemaDecorKit.ts';
+import { buildCinemaArchitecture } from './cinemaArchitecture.ts';
 import { makeTileTexture } from '../../world/textures.ts';
-import { buildCinemaLobbyDetails } from './cinemaLobbyDetails.js';
-import { buildCinemaAuditoriumDetails } from './cinemaAuditoriumDetails.js';
-import { buildCinemaStoryDetails } from './cinemaStoryDetails.js';
+import { buildCinemaLobbyDetails } from './cinemaLobbyDetails.ts';
+import { buildCinemaAuditoriumDetails } from './cinemaAuditoriumDetails.ts';
+import { buildCinemaStoryDetails } from './cinemaStoryDetails.ts';
 import { cinemaDetails as detailConfig } from '../../config/cinemaDetails.ts';
 import { makeDustMoteTexture } from '../../world/atmosphereTextures.ts';
-import { buildCinemaPublicFinish } from './cinemaPublicFinish.js';
+import { buildCinemaPublicFinish } from './cinemaPublicFinish.ts';
 
-export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
+type CinemaDetailsMapKit = Pick<ReturnType<typeof createMapKit>, 'box' | 'mat' | 'sign' | 'group'>;
+
+interface CinemaNeonHandle {
+  text(label: string, options: Record<string, unknown>): unknown;
+}
+
+interface CinemaDetailsLooks {
+  pool(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    facing: CinemaFacing,
+    color: string,
+    opacity: number,
+    options?: { animated?: boolean },
+  ): unknown;
+  neon(id: string): CinemaNeonHandle;
+}
+
+export interface BuildCinemaDetailsOptions {
+  kit: CinemaDetailsMapKit;
+  looks: CinemaDetailsLooks;
+  layout: typeof cinemaConfig;
+  floorY: number;
+}
+
+export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }: BuildCinemaDetailsOptions) {
   const C = c.colors, L = c.lobby, A = c.auditorium, P = c.passage, p = c.presentation;
-  const y = h => Y + h;
-  const box = (name, x, h, z, w, height, d, color, options = {}) => kit.box(x - w / 2, y(h), z - d / 2,
-    x + w / 2, y(h + height), z + d / 2, kit.mat(color, options), { collide: false, name: `cinema_detail_${name}` });
-  function sign(name, text, x, h, z, w, height, facing = 1, background = '#423044', color = '#f0dfbc', font = 'wayfinding') {
+  const y = (h: number) => Y + h;
+  const box = (name: string, x: number, h: number, z: number, w: number, height: number, d: number, color: THREE.ColorRepresentation, options: THREE.MeshStandardMaterialParameters = {}) =>
+    kit.box(x - w / 2, y(h), z - d / 2, x + w / 2, y(h + height), z + d / 2, kit.mat(color, options), { collide: false, name: `cinema_detail_${name}` });
+  function sign(name: string, text: string, x: number, h: number, z: number, w: number, height: number, facing: 1 | -1 | 'x+' | 'x-' = 1, background = '#423044', color = '#f0dfbc', font = 'wayfinding') {
     const m = kit.sign(text, { x, y: y(h), z, width: w, height, facing, background, color, font });
     m.name = `cinema_detail_${name}`; return m;
   }
-  const glow = color => color === C.cream
+  const glow = (color: number) => color === C.cream
     // Share the authored cream emissive so sconces batch with coffer lamps and aisle strips.
     ? { emissive: detailConfig.palette.cream, emissiveIntensity: .65, roughness: .8 }
     : { emissive: color, emissiveIntensity: .6, roughness: .7 };
   const brass = { metalness: .45, roughness: .45 };
-  const cyl = (name, x, h, z, rTop, rBot, height, color, rot = [0, 0, 0], options = {}, sides = 8) => {
+  const cyl = (name: string, x: number, h: number, z: number, rTop: number, rBot: number, height: number, color: THREE.ColorRepresentation, rot: [number, number, number] = [0, 0, 0], options: THREE.MeshStandardMaterialParameters = {}, sides = 8) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, height, sides), kit.mat(color, options));
     m.name = `cinema_detail_${name}`; m.position.set(x, y(h), z); m.rotation.set(...rot); kit.group.add(m); return m;
   };
 
   // Carpet motif is printed on the actual floor material, not a second floor.
-  for (const id of ['lobby', 'screen', 'passage']) {
+  for (const id of ['lobby', 'screen', 'passage'] as const) {
     const r = id === 'lobby' ? L : id === 'screen' ? A : P;
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#48334f'; ctx.fillRect(0, 0, 128, 128);
+    const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#48334f'; ctx.fillRect(0, 0, 128, 128);
     ctx.strokeStyle = '#715061'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(64, 8); ctx.lineTo(120, 64); ctx.lineTo(64, 120); ctx.lineTo(8, 64); ctx.closePath(); ctx.stroke();
     ctx.fillStyle = '#ac8a69'; ctx.fillRect(62, 60, 4, 8); ctx.fillRect(60, 62, 8, 4);
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.repeat.set((r.maxX - r.minX) / 1.5, (r.maxZ - r.minZ) / 1.5);
     texture.anisotropy = 8;
-    const floor = kit.group.getObjectByName(`cinema_floor_${id}`);
+    const floor = kit.group.getObjectByName(`cinema_floor_${id}`) as THREE.Mesh;
     // kit.mat is cached: give each floor its own material so repeat/UVs stay local.
     if (id === 'passage') {
       texture.dispose();
@@ -82,15 +113,8 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   for (const side of [-1, 1]) sign('entrance', side === -1 ? 'Sunset Cinema' : 'Sunset Promenade',
     side === -1 ? -19.9 : -20.43, 3.15, -2.9, 3.15, .45, side === -1 ? 'x+' : 'x-', '#423044', '#f0dfbc', side === -1 ? 'marquee' : 'wayfinding');
   // Collect all new transparent showcase/porthole/hatch glass panes into ONE merged mesh for zero extra draw calls.
-  const caseGlassGeos = [];
-  const pushGlassPlane = (w, h, gx, gy, gz, rotY = 0) => {
-    const g = new THREE.PlaneGeometry(w, h);
-    if (rotY) g.rotateY(rotY);
-    g.translate(gx, y(gy), gz);
-    caseGlassGeos.push(g.toNonIndexed());
-    g.dispose();
-  };
-  const pushGlassDisc = (r, gx, gy, gz) => {
+  const caseGlassGeos: THREE.BufferGeometry[] = [];
+  const pushGlassDisc = (r: number, gx: number, gy: number, gz: number) => {
     const g = new THREE.CircleGeometry(r, 10);
     g.translate(gx, y(gy), gz);
     caseGlassGeos.push(g.toNonIndexed());
@@ -121,7 +145,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
 
   // Enclosed counter cases match the existing tall collision: brass corner mullions, transom rails, and glazing channels.
   const glass = kit.mat(0xaababb, { transparent: true, opacity: .22, roughness: .25 });
-  for (const [id, r] of [['concessions', c.concessions], ['tickets', c.ticketBooth]]) {
+  for (const [id, r] of [['concessions', c.concessions], ['tickets', c.ticketBooth]] as const) {
     const topH = r.height - .16, glassH = topH - 1.05;
     kit.box(r.minX, y(1.05), r.minZ, r.maxX, y(topH), r.maxZ, glass,
       { collide: false, name: `cinema_detail_${id}_glass` });
@@ -158,14 +182,14 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   const story = buildCinemaStoryDetails({ kit, layout: c, floorY: Y });
   sign('island_ad', 'Now Showing · Forever', -33.5, .38, c.island.minZ - .025, 3.6, .25, -1, '#423044', '#f0dfbc', 'marquee');
   // Portrait one-sheets, with original graphic art rather than more menu tiles.
-  const posterGlassGeos = [];
+  const posterGlassGeos: THREE.BufferGeometry[] = [];
   for (const [i, poster] of c.posters.entries()) {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 768;
-    const ctx = canvas.getContext('2d'); ctx.fillStyle = poster.base; ctx.fillRect(0, 0, 512, 768);
+    const ctx = canvas.getContext('2d')!; ctx.fillStyle = poster.base; ctx.fillRect(0, 0, 512, 768);
     ctx.strokeStyle = poster.accent; ctx.lineWidth = 4; ctx.strokeRect(16, 16, 480, 736);
     ctx.fillStyle = poster.accent; ctx.textAlign = 'center';
     // each one-sheet gets its own title treatment
-    const titleStyle = [
+    const titleStyle: Omit<DrawTypeOptions, 'size'> = [
       { role: 'marquee', fill: [poster.accent, '#c08a5c'], outline: { color: '#1d1420', width: 0.06 } },
       { role: 'readout', fill: poster.accent, glow: { color: poster.accent, blur: 0.25 }, tracking: 0.08 },
       { role: 'clearance', fill: poster.accent, shadow: { color: '#1d1420', dx: 0.05, dy: 0.06 }, tracking: 0.06 },
@@ -203,7 +227,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     paneGeo.translate(poster.x, y(1.95), L.maxZ - .15);
     posterGlassGeos.push(paneGeo);
   }
-  const posterGlass = new THREE.Mesh(mergeGeometries(posterGlassGeos, false), glass);
+  const posterGlass = new THREE.Mesh(mergeGeometries(posterGlassGeos, false)!, glass);
   for (const g of posterGlassGeos) g.dispose();
   posterGlass.name = 'cinema_detail_poster_glass';
   kit.group.add(posterGlass);
@@ -211,7 +235,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   for (const [name, w, h, gx, gy, gz] of [
     ['cinema_detail_showtime_glass', 1.88, 1.32, -28.3, 2.63, L.minZ + .155],
     ['cinema_detail_hatch_glass', 2.94, .94, -33, 3.81, A.minZ + .195],
-  ]) {
+  ] as const) {
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glass);
     pane.name = name; pane.position.set(gx, y(gy), gz); kit.group.add(pane);
   }
@@ -233,7 +257,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
 
   // One changing texture, no video, flashing light or per-frame canvas redraw.
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 320;
-  const ctx = canvas.getContext('2d'), texture = new THREE.CanvasTexture(canvas);
+  const ctx = canvas.getContext('2d')!, texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const root = new THREE.Group(); root.name = 'cinema_presentation'; root.userData.dynamic = true; kit.group.add(root);
   const cx = (A.minX + A.maxX) / 2, sz = A.maxZ - .10;
@@ -285,7 +309,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     new THREE.Vector3(cx + p.screenWidth / 2, y(p.screenY - p.screenHeight / 2), sz - .04),
     new THREE.Vector3(cx + p.screenWidth / 2, y(p.screenY + p.screenHeight / 2), sz - .04),
     new THREE.Vector3(cx - p.screenWidth / 2, y(p.screenY + p.screenHeight / 2), sz - .04)];
-  const vertices = [], uvs = [];
+  const vertices: number[] = [], uvs: number[] = [];
   for (let i = 0; i < 4; i++) {
     for (const v of [apex, corners[i], corners[(i + 1) % 4]]) vertices.push(...v.toArray());
     uvs.push(.5, 0, 0, 1, 1, 1);
@@ -294,7 +318,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   // Feather every face so the beam never reads as a hard translucent wall.
   const beamCanvas = document.createElement('canvas'); beamCanvas.width = 64; beamCanvas.height = 128;
-  const bctx = beamCanvas.getContext('2d'), across = bctx.createLinearGradient(0, 0, 64, 0);
+  const bctx = beamCanvas.getContext('2d')!, across = bctx.createLinearGradient(0, 0, 64, 0);
   across.addColorStop(0, 'rgba(255,255,255,0)'); across.addColorStop(.5, 'rgba(255,255,255,.7)'); across.addColorStop(1, 'rgba(255,255,255,0)');
   bctx.fillStyle = across; bctx.fillRect(0, 0, 64, 128); bctx.globalCompositeOperation = 'destination-in';
   const along = bctx.createLinearGradient(0, 0, 0, 128);
@@ -311,7 +335,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   dust.name = 'cinema_projector_dust'; root.add(dust);
   let time = 0, slide = -1, drawnFrame = -1;
   let overdrive = false, overdriveProgress = 0, drawnOverdriveStep = -1;
-  function draw(index) {
+  function draw(index: number) {
     const s = p.slides[index]; ctx.fillStyle = s.base; ctx.fillRect(0, 0, 1024, 320);
     ctx.strokeStyle = s.accent; ctx.lineWidth = 3; ctx.strokeRect(22, 20, 980, 280);
     ctx.fillStyle = s.accent; ctx.textAlign = 'center';
@@ -342,7 +366,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   const jam = document.createElement('canvas');
   jam.width = canvas.width;
   jam.height = canvas.height;
-  function drawOverdrive(progress) {
+  function drawOverdrive(progress: number) {
     // Freeze the current slide, slip the film through the gate, then burn through the apology card.
     const slip = Math.round(320 * Math.min(1, progress * 9));
     ctx.drawImage(jam, 0, slip);
@@ -374,7 +398,7 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     for (const [x, y0, start, size] of [[155, 251, .14, 181], [859, 48, .25, 175], [673, 296, .44, 160], [395, 22, .58, 175], [513, 174, .73, 290]]) {
       const radius = (progress - start) / (1 - start) * size;
       if (radius < 1) continue;
-      for (const [rim, color] of [[12, '#ffae42'], [6, '#fff2bc'], [0, '#c03413'], [-6, '#1c0e19']]) {
+      for (const [rim, color] of [[12, '#ffae42'], [6, '#fff2bc'], [0, '#c03413'], [-6, '#1c0e19']] as const) {
         ctx.fillStyle = color;
         ctx.beginPath();
         for (let i = 0; i <= 96; i++) {
@@ -394,10 +418,10 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
     texture.needsUpdate = true;
     screen.userData.overdrive = true;
   }
-  function setOverdrive(active, progress = 0) {
+  function setOverdrive(active: boolean, progress = 0) {
     if (active) {
       const clamped = Math.max(0, Math.min(1, progress));
-      if (!overdrive) jam.getContext('2d').drawImage(canvas, 0, 0);
+      if (!overdrive) jam.getContext('2d')!.drawImage(canvas, 0, 0);
       const step = Math.floor(clamped * 64);
       const changed = !overdrive || step !== drawnOverdriveStep;
       overdrive = true;
@@ -437,6 +461,6 @@ export function buildCinemaDetails({ kit, looks, layout: c, floorY: Y }) {
   };
   draw(0); pose();
   return { root, screen, beam, dust, story, setOverdrive,
-    update(dt) { if (atmosphere.ambient.enabled) time += dt; pose(); story.update(dt); },
+    update(dt: number) { if (atmosphere.ambient.enabled) time += dt; pose(); story.update(dt); },
     reset() { time = 0; overdrive = false; overdriveProgress = 0; drawnOverdriveStep = -1; pose(); draw(0); story.reset(); } };
 }

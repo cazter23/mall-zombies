@@ -1,16 +1,38 @@
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
-import { cinemaDecorKit } from './cinemaDecorKit.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
+import { cinemaDecorKit, type CinemaDecorMapKit, type CinemaFacing } from './cinemaDecorKit.ts';
 
-export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }) {
+interface CinemaArchitectureLooks {
+  pool(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    facing: CinemaFacing,
+    color: string,
+    opacity: number,
+    options?: { animated?: boolean },
+  ): unknown;
+}
+
+export interface BuildCinemaArchitectureOptions {
+  kit: CinemaDecorMapKit;
+  looks: CinemaArchitectureLooks;
+  layout: typeof cinemaConfig;
+  floorY: number;
+}
+
+export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }: BuildCinemaArchitectureOptions) {
   const { box, cyl, placard, y } = cinemaDecorKit(kit, d.palette, Y), C = d.palette, L = c.lobby;
   const glow = { emissive: C.cream, emissiveIntensity: .65, roughness: .8 };
-  function pieces(from, to, gaps) {
-    const out = []; let cursor = from;
+  function pieces(from: number, to: number, gaps: [number, number][]): [number, number][] {
+    const out: [number, number][] = []; let cursor = from;
     for (const [a, b] of [...gaps].sort((a, b) => a[0] - b[0])) { if (a > cursor) out.push([cursor, Math.min(a, to)]); cursor = Math.max(cursor, b); }
     if (cursor < to) out.push([cursor, to]); return out.filter(([a, b]) => b > a);
   }
   const brass = { metalness: .45, roughness: .45 };
-  function band(along, from, to, at, facing, gaps) {
+  function band(along: 'x' | 'z', from: number, to: number, at: number, facing: number, gaps: [number, number][]) {
     for (const [a, b] of pieces(from, to, gaps)) {
       const x = along === 'x' ? (a + b) / 2 : at + facing * .035;
       const z = along === 'z' ? (a + b) / 2 : at + facing * .035;
@@ -22,7 +44,7 @@ export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }) {
     }
   }
   band('x', L.minX, L.maxX, L.maxZ, -1, [[c.auditoriumEntry.from, c.auditoriumEntry.to], [c.passageEntry.from, c.passageEntry.to]]);
-  band('x', L.minX, L.maxX, L.minZ, 1, [...c.futureScreens.map(s => [s.from, s.to]), [-29.3, -27.7], [c.ticketBooth.minX, c.ticketBooth.maxX]]);
+  band('x', L.minX, L.maxX, L.minZ, 1, [...c.futureScreens.map((s): [number, number] => [s.from, s.to]), [-29.3, -27.7], [c.ticketBooth.minX, c.ticketBooth.maxX]]);
   band('z', L.minZ, L.maxZ, L.minX, 1, [[c.stairsEntry.from, c.stairsEntry.to], [-9.87, c.stairsEntry.from], [c.concessions.minZ, c.concessions.maxZ]]);
   band('z', L.minZ, L.maxZ, L.maxX, -1, [[-4.1, -1.7], [3.0, 4.6]]);
   for (const z of [L.minZ + .05, L.maxZ - .05]) {
@@ -34,7 +56,7 @@ export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }) {
     box('cornice_lower', x, 3.42, -2.5, .10, .07, 15.72, C.gold);
     box('cornice_step', x, 3.52, -2.5, .12, .12, 15.72, C.cream);
   }
-  function pilaster(along, u, wallAt, facing) {
+  function pilaster(along: 'x' | 'z', u: number, wallAt: number, facing: number) {
     const px = along === 'x' ? u : wallAt + facing * .065;
     const pz = along === 'z' ? u : wallAt + facing * .065;
     const fx = along === 'x' ? u : wallAt + facing * .14;
@@ -51,7 +73,7 @@ export function buildCinemaArchitecture({ kit, looks, layout: c, floorY: Y }) {
   for (const z of [-10.05, -5.25, -2.65, 3.55, 5.1]) pilaster('z', z, L.minX, 1);
   for (const z of [-10.05, -4.75, -1.05, 2.65, 5.1]) pilaster('z', z, L.maxX, -1);
   // Moulded Art Deco wall panel frames on the open east, west, and south lobby bays.
-  function wallPanelFrame(along, u0, u1, y0, y1, wallAt, facing) {
+  function wallPanelFrame(along: 'x' | 'z', u0: number, u1: number, y0: number, y1: number, wallAt: number, facing: number) {
     const mid = (u0 + u1) / 2, span = u1 - u0, h = y1 - y0, t = .05, dOff = wallAt + facing * .018;
     const x = along === 'x' ? mid : dOff, z = along === 'z' ? mid : dOff;
     for (const hy of [y0, y1 - t]) box('wall_panel_moulding', x, hy, z, along === 'x' ? span : .03, t, along === 'z' ? span : .03, C.gold, brass);

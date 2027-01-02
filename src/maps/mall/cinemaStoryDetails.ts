@@ -1,12 +1,26 @@
 import * as THREE from 'three';
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
 import { atmosphere } from '../../config/environment.ts';
 import { look } from '../../config/look.ts';
-import { cinemaDecorKit } from './cinemaDecorKit.ts';
+import { cinemaDecorKit, type CinemaDecorMapKit } from './cinemaDecorKit.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { batchStatic } from '../../world/staticBatch.ts';
 
-export function buildCinemaStoryDetails({ kit, layout: c, floorY: Y }) {
+export interface BuildCinemaStoryDetailsOptions {
+  kit: CinemaDecorMapKit;
+  layout: typeof cinemaConfig;
+  floorY: number;
+}
+
+export interface CinemaStoryHandle {
+  root: THREE.Group;
+  programme: THREE.Mesh;
+  update(dt: number): void;
+  reset(): void;
+}
+
+export function buildCinemaStoryDetails({ kit, layout: c, floorY: Y }: BuildCinemaStoryDetailsOptions): CinemaStoryHandle {
   const C = d.palette, { box, placard } = cinemaDecorKit(kit, C, Y);
   const programme = placard('premiere_programme', d.story.premiere, c.lobby.maxX - .09, 2.25, -8.3, 1.8, 1.55, 'x-', '#d7c7ad', '#644553');
   const programmeMount = new THREE.Group(); programmeMount.name = 'cinema_programme_mount'; programmeMount.userData.dynamic = true;
@@ -30,7 +44,7 @@ export function buildCinemaStoryDetails({ kit, layout: c, floorY: Y }) {
   }
   // Carpet traffic is drawn into a tiny transparent decal; no piles in lanes.
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
-  const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, 256, 128);
+  const ctx = cv.getContext('2d')!; ctx.clearRect(0, 0, 256, 128);
   const fade = ctx.createRadialGradient(128, 64, 5, 128, 64, 120);
   fade.addColorStop(0, 'rgba(213,192,171,.10)'); fade.addColorStop(1, 'rgba(213,192,171,0)');
   ctx.fillStyle = fade; ctx.fillRect(0, 0, 256, 128);
@@ -48,5 +62,5 @@ export function buildCinemaStoryDetails({ kit, layout: c, floorY: Y }) {
     for (const cluster of root.children) cluster.visible = look.runtime.clutter === 'full' || !cluster.userData.fullOnly;
   }
   pose();
-  return { root, programme, update(dt) { if (atmosphere.ambient.enabled) time += dt; pose(); }, reset() { time = 0; pose(); } };
+  return { root, programme, update(dt: number) { if (atmosphere.ambient.enabled) time += dt; pose(); }, reset() { time = 0; pose(); } };
 }

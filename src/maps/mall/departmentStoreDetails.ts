@@ -15,9 +15,31 @@
 
 import * as THREE from 'three';
 import { seededRandom } from '../../world/textures.ts';
+import type { createMapKit, MapSignOptions } from '../../world/mapKit.ts';
+import type { departmentStore as departmentStoreConfig } from '../../config/departmentStore.ts';
 import { departmentStoreDetails as D } from '../../config/departmentStoreDetails.ts';
 
-export function buildDepartmentStoreDetails({ kit, layout: S }) {
+type DeptStoreDetailsMapKit = Pick<ReturnType<typeof createMapKit>, 'box' | 'mat' | 'sign' | 'addCollider' | 'group'>;
+
+export interface BuildDepartmentStoreDetailsOptions {
+  kit: DeptStoreDetailsMapKit;
+  layout: typeof departmentStoreConfig;
+}
+
+type WallBoxFn = (name: string, aa0: number, aa1: number, d0: number, d1: number, y0: number, y1: number, color: THREE.ColorRepresentation, options?: THREE.MeshStandardMaterialParameters) => THREE.Mesh;
+
+interface ShelvingConfig {
+  z0?: number;
+  z1?: number;
+  x0?: number;
+  x1?: number;
+  depth: number;
+  height: number;
+  shelves: readonly number[];
+  uprightEvery: number;
+}
+
+export function buildDepartmentStoreDetails({ kit, layout: S }: BuildDepartmentStoreDetailsOptions) {
   const { mat, addCollider, group } = kit;
   const P = D.palette;
   const r = S.rect;
@@ -27,17 +49,17 @@ export function buildDepartmentStoreDetails({ kit, layout: S }) {
   group.add(details);
 
   // --- Small helpers -----------------------------------------------------------------------------------------------------
-  const box = (name, x0, y0, z0, x1, y1, z1, color, options) => {
+  const box = (name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: THREE.ColorRepresentation, options?: THREE.MeshStandardMaterialParameters) => {
     const mesh = kit.box(x0, y0, z0, x1, y1, z1, mat(color, options), { collide: false, name: `deptdetail_${name}` });
     details.add(mesh);
     return mesh;
   };
-  const sign = (text, opts) => {
+  const sign = (text: string, opts: MapSignOptions) => {
     const mesh = kit.sign(text, { font: 'hoffmanBrand', ...opts }); // the house engraved caps unless a sign picks its own
     details.add(mesh);
     return mesh;
   };
-  const part = (geometry, color, x, y, z, rotation = [0, 0, 0], name = 'part', options) => {
+  const part = (geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation, x: number, y: number, z: number, rotation: [number, number, number] = [0, 0, 0], name = 'part', options?: THREE.MeshStandardMaterialParameters) => {
     const mesh = new THREE.Mesh(geometry, mat(color, options));
     mesh.position.set(x, y, z);
     mesh.rotation.set(...rotation);
@@ -45,15 +67,15 @@ export function buildDepartmentStoreDetails({ kit, layout: S }) {
     details.add(mesh);
     return mesh;
   };
-  const pick = (list) => list[Math.floor(rand() * list.length)];
-  const cyl = (rt, rb, h, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg);
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(rand() * list.length)];
+  const cyl = (rt: number, rb: number, h: number, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg);
 
   // --- Wall shelving: one builder for both runs. `a` runs along the wall, `d` is the depth out from it -------------------------
   // west wall (x = r.minX): a = z, out = +x;  north wall (z = r.maxZ): a = x, out = -z
-  function shelving(kind, cfg, fillShelf) {
+  function shelving(kind: 'west' | 'north', cfg: ShelvingConfig, fillShelf: (wb: WallBoxFn, y: number) => void) {
     const west = kind === 'west';
-    const a0 = west ? cfg.z0 : cfg.x0, a1 = west ? cfg.z1 : cfg.x1;
-    const wb = (name, aa0, aa1, d0, d1, y0, y1, color, options) => (west
+    const a0 = west ? cfg.z0! : cfg.x0!, a1 = west ? cfg.z1! : cfg.x1!;
+    const wb: WallBoxFn = (name, aa0, aa1, d0, d1, y0, y1, color, options) => (west
       ? box(name, r.minX + d0, y0, aa0, r.minX + d1, y1, aa1, color, options)
       : box(name, aa0, y0, r.maxZ - d1, aa1, y1, r.maxZ - d0, color, options));
     // The solid body: one collider, 2.2 m tall (nothing to stand on), flush with the wall.
@@ -142,7 +164,7 @@ export function buildDepartmentStoreDetails({ kit, layout: S }) {
   const F = S.fittingRooms;
   const front = r.maxZ - F.depth;
   const bw = (F.x1 - F.x0) / F.booths;
-  const booth = (b) => ({ x0: F.x0 + b * bw + 0.18, x1: F.x0 + (b + 1) * bw - 0.18 });
+  const booth = (b: number) => ({ x0: F.x0 + b * bw + 0.18, x1: F.x0 + (b + 1) * bw - 0.18 });
   {
     const o = booth(F.openBooth), cx = (o.x0 + o.x1) / 2, backZ = front + 1.45;
     // Recessed alcove side partition liners & back wall trim
@@ -287,7 +309,7 @@ export function buildDepartmentStoreDetails({ kit, layout: S }) {
       part(dowelGeo, P.brass, bx, dy, b.z, [0, 0, Math.PI / 2], 'banner_dowel');
       for (const fx of [b.x0 - 0.13, b.x1 + 0.13]) part(finialGeo, P.brass, fx, dy, b.z, [0, 0, 0], 'banner_finial');
     }
-    for (const facing of [-1, 1]) sign(b.text, { x: bx, y: (b.y0 + b.y1) / 2, z: b.z + facing * 0.024, width: bwBanner, height: b.y1 - b.y0, facing, background: '#e8b4bc', color: '#3a2236' });
+    for (const facing of [-1, 1] as const) sign(b.text, { x: bx, y: (b.y0 + b.y1) / 2, z: b.z + facing * 0.024, width: bwBanner, height: b.y1 - b.y0, facing, background: '#e8b4bc', color: '#3a2236' });
     for (const x of [b.x0 + 0.3, b.x1 - 0.3]) box('banner_wire', x - 0.006, b.y1 + 0.035, b.z - 0.006, x + 0.006, y - c.beams.drop - 0.02, b.z + 0.006, P.ink);
     const head = cyl(0.03, 0.03, 0.07, 8);
     for (const [x, z] of c.sprinklers) {
@@ -334,6 +356,6 @@ export function buildDepartmentStoreDetails({ kit, layout: S }) {
     }
   }
 
-  const emitters = D.ambience.map((e) => ({ id: e.id, kind: e.kind, zone: 'departmentStore', position: [e.x, e.h, e.z], range: e.range }));
+  const emitters = D.ambience.map((e) => ({ id: e.id, kind: e.kind, zone: 'departmentStore', position: [e.x, e.h, e.z] as [number, number, number], range: e.range }));
   return { emitters };
 }

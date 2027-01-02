@@ -1,9 +1,16 @@
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
-import { cinemaDecorKit } from './cinemaDecorKit.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
+import { cinemaDecorKit, type CinemaDecorMapKit } from './cinemaDecorKit.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { drawType } from '../../world/typeKit.ts';
 
-export function buildCinemaLobbyDetails({ kit, layout: c, floorY: Y }) {
+export interface BuildCinemaLobbyDetailsOptions {
+  kit: CinemaDecorMapKit;
+  layout: typeof cinemaConfig;
+  floorY: number;
+}
+
+export function buildCinemaLobbyDetails({ kit, layout: c, floorY: Y }: BuildCinemaLobbyDetailsOptions) {
   const C = d.palette, { box, cyl, placard, panel, canvas } = cinemaDecorKit(kit, C, Y);
   const brass = { metalness: .45, roughness: .45 }, glass = { transparent: true, opacity: .20, roughness: .2 };
   const warm = { emissive: C.paper, emissiveIntensity: .35 };
@@ -64,7 +71,7 @@ export function buildCinemaLobbyDetails({ kit, layout: c, floorY: Y }) {
   }
   // Illustrated concession menu panels, printed once; food prices are scenery.
   for (let i = 0; i < 2; i++) {
-    const cv = canvas(640, 256), ctx = cv.getContext('2d');
+    const cv = canvas(640, 256), ctx = cv.getContext('2d')!;
     ctx.fillStyle = i ? '#48665f' : '#623d55'; ctx.fillRect(0, 0, 640, 256);
     drawType(ctx, d.lobby.menu[i], 320, 45, { role: 'marquee', size: 36, fill: '#efdfbb', maxWidth: 580 });
     for (let j = 0; j < 3; j++) {

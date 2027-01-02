@@ -11,10 +11,39 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../../world/textures.ts';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { CinemaFacing } from './cinemaDecorKit.ts';
 import { departmentStoreDetails } from '../../config/departmentStoreDetails.ts';
 import { COLORS } from './palette.ts';
 
-export function buildSeamDetails({ kit, looks, props, floorY }) {
+type SeamMapKit = Pick<ReturnType<typeof createMapKit>, 'box' | 'mat' | 'sign' | 'group'>;
+
+interface SeamLooks {
+  poster(
+    kind: string,
+    options: Record<string, unknown>,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    facing: CinemaFacing,
+    frameOptions?: { frame?: boolean },
+  ): unknown;
+}
+
+interface SeamProps {
+  wallDoor(options: Record<string, unknown>): unknown;
+}
+
+export interface BuildSeamDetailsOptions {
+  kit: SeamMapKit;
+  looks: SeamLooks;
+  props: SeamProps;
+  floorY: number;
+}
+
+export function buildSeamDetails({ kit, looks, props, floorY }: BuildSeamDetailsOptions) {
   const D = departmentStoreDetails.seam;
   const rand = seededRandom(1986);
   const deco = { collide: false };
@@ -22,7 +51,8 @@ export function buildSeamDetails({ kit, looks, props, floorY }) {
   // The receiving door: painted on the connector's east wall (the store's west wall), facing into the corridor (-X).
   const R = D.receiving;
   props.wallDoor({ along: 'z', center: R.z, wallAt: R.wallX, facing: -1, width: 1.6, color: 0x8c2f45, label: R.label, labelBackground: '#2b2d42' });
-  const dock = (name, z0, z1, y0, y1, color) => kit.box(R.wallX - 0.05, y0, z0, R.wallX - 0.012, y1, z1, kit.mat(color), { collide: false, name: `seam_${name}` });
+  const dock = (name: string, z0: number, z1: number, y0: number, y1: number, color: THREE.ColorRepresentation) =>
+    kit.box(R.wallX - 0.05, y0, z0, R.wallX - 0.012, y1, z1, kit.mat(color), { collide: false, name: `seam_${name}` });
   dock('dock_bumper', R.z - 0.95, R.z + 0.95, 0.12, 0.3, 0x2b2d42); // a rubber bumper strip across the foot of the door
   dock('dock_plate', R.z - 0.4, R.z + 0.4, 2.62, 2.82, COLORS.shopFrame);
   kit.sign(R.note, { x: R.wallX - 0.058, y: 2.72, z: R.z, width: 0.78, height: 0.17, facing: 'x-', background: '#c9a14a', color: '#2b2d42' });
@@ -34,7 +64,7 @@ export function buildSeamDetails({ kit, looks, props, floorY }) {
   const bollardBaseGeo = new THREE.CylinderGeometry(0.11, 0.12, 0.04, 10);
   for (const dz of [-1.05, 1.05]) {
     const bx = R.wallX - 0.28, bz = R.z + dz;
-    const placePart = (geo, color, y, name) => {
+    const placePart = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, y: number, name: string) => {
       const m = new THREE.Mesh(geo, kit.mat(color));
       m.position.set(bx, y, bz);
       m.name = `seam_${name}`;
@@ -105,7 +135,7 @@ export function buildSeamDetails({ kit, looks, props, floorY }) {
     kit.box(connMaxX - 0.10, 2.96, jz - 0.07, connMaxX - 0.008, 3.28, jz + 0.07, inkMat, { ...deco, name: 'seam_conn_joist_bracket' });
     if (jz < 7.0) kit.box(connMinX + 0.008, 2.96, jz - 0.07, connMinX + 0.10, 3.28, jz + 0.07, inkMat, { ...deco, name: 'seam_conn_joist_bracket' });
   }
-  for (const [py, pMat] of [[3.02, steelMat], [3.17, mintRail]]) {
+  for (const [py, pMat] of [[3.02, steelMat], [3.17, mintRail]] as const) {
     const northPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 2.92, 8), pMat);
     northPipe.rotation.z = Math.PI / 2;
     northPipe.position.set((connMinX + connMaxX) / 2, py, connMaxZ - 0.085);
@@ -149,7 +179,7 @@ export function buildSeamDetails({ kit, looks, props, floorY }) {
     kit.box(palX0 - 0.02, 0.085, pz, palX1 + 0.02, 0.115, pz + 0.15, woodMat, { ...deco, name: 'seam_pallet' });
   }
   // Stacked cartons with packing tape & white shipping labels
-  const cartons = [
+  const cartons: [number, number, number, number, number, number, THREE.Material][] = [
     [palX0 + 0.02, 0.115, 5.14, palX1 - 0.02, 0.58, 5.66, cardboardA],
     [palX0 + 0.04, 0.115, 5.69, palX1 - 0.02, 0.50, 6.08, cardboardB],
     [palX0 + 0.06, 0.58, 5.22, palX1 - 0.04, 0.96, 5.74, cardboardA],
@@ -238,7 +268,7 @@ export function buildSeamDetails({ kit, looks, props, floorY }) {
   const caseMat = kit.mat(0x2b2233);
   const trimMat = kit.mat(0xc9a14a);
   const backGlowMat = kit.mat(0xfff1d0, { emissive: 0xffe2a8, emissiveIntensity: 0.45 });
-  const caseGlassGeos = [];
+  const caseGlassGeos: THREE.BufferGeometry[] = [];
   const bw = 0.042; // frame border width
   const caseD0 = P.x + 0.026, caseD1 = P.x + 0.116; // 0.09 m deep backlit display case, proud of west wainscot (0.02 m)
   P.zs.forEach((z, i) => {
@@ -265,7 +295,7 @@ export function buildSeamDetails({ kit, looks, props, floorY }) {
     caseGlassGeos.push(pane.index ? pane.toNonIndexed() : pane);
   });
   if (caseGlassGeos.length) {
-    const mergedGlass = mergeGeometries(caseGlassGeos, false);
+    const mergedGlass = mergeGeometries(caseGlassGeos, false)!;
     for (const g of caseGlassGeos) g.dispose();
     const glassMesh = new THREE.Mesh(mergedGlass, kit.mat(0xd8eef5, { transparent: true, opacity: 0.2, roughness: 0.12, depthWrite: false }));
     glassMesh.name = 'seam_poster_glass';

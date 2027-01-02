@@ -1,11 +1,25 @@
 import * as THREE from 'three';
 import { cinemaDetails as d } from '../../config/cinemaDetails.ts';
-import { cinemaDecorKit } from './cinemaDecorKit.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
+import type { cinemaStairs as cinemaStairsConfig } from '../../config/cinemaStairs.ts';
+import { cinemaDecorKit, type CinemaDecorMapKit, type CinemaFacing } from './cinemaDecorKit.ts';
 import { seededRandom } from '../../world/textures.ts';
 import { drawType } from '../../world/typeKit.ts';
-import { buildCinemaServiceFinish } from './cinemaServiceFinish.js';
+import { buildCinemaServiceFinish } from './cinemaServiceFinish.ts';
 
-export function buildCinemaServiceDetails({ kit, looks, cinema: c, stairs: s, floorY: Y }) {
+interface CinemaServiceLooks {
+  pool(x: number, y: number, z: number, w: number, h: number, facing: CinemaFacing, color: string, opacity: number): unknown;
+}
+
+export interface BuildCinemaServiceDetailsOptions {
+  kit: CinemaDecorMapKit;
+  looks: CinemaServiceLooks;
+  cinema: typeof cinemaConfig;
+  stairs: typeof cinemaStairsConfig;
+  floorY: number;
+}
+
+export function buildCinemaServiceDetails({ kit, looks, cinema: c, stairs: s, floorY: Y }: BuildCinemaServiceDetailsOptions) {
   const C = d.palette, P = c.passage, upper = cinemaDecorKit(kit, C, Y), ground = cinemaDecorKit(kit, C);
   const metal = { metalness: .4, roughness: .65 }, { box, cyl, placard, y } = upper;
   // The passage's cables and duct stay above every standing/jumping route.
@@ -77,12 +91,13 @@ export function buildCinemaServiceDetails({ kit, looks, cinema: c, stairs: s, fl
   gp('cleaning_notice', d.story.cleaner, cleaner, 2.95, north - .09, 1.3, .65, -1, '#d1dcd2', '#3f5452');
   // Stencilled landing numbers are transparent artwork rather than more signs.
   for (const st of d.service.stairStencils) {
-    const cv = canvas(512, 320), ctx = cv.getContext('2d'), [number, label] = st.text.split(' / ');
+    const cv = canvas(512, 320), ctx = cv.getContext('2d')!, [number, label] = st.text.split(' / ');
     ctx.clearRect(0, 0, 512, 320);
     drawType(ctx, number, 256, 150, { role: 'stencil', size: 230, fill: '#b9c9bd', maxWidth: 460 });
     drawType(ctx, label, 256, 276, { role: 'stencil', size: 34, fill: '#b9c9bd', maxWidth: 460 });
     const stencil = panel('landing_stencil', cv, s.shaft.minX + .035, st.h, st.z, 2.35, 1.45, 'x+');
-    stencil.material.transparent = true; stencil.material.depthWrite = false;
+    const mat = stencil.material as THREE.MeshLambertMaterial;
+    mat.transparent = true; mat.depthWrite = false;
   }
   // Worn paint and repair patches, with individual shapes instead of uniform dirt.
   for (const [x, z, w, h] of [[-39.3, north - .025, 1.8, .30], [-31.2, south + .025, 2.3, .45], [-25.2, north - .025, .8, .65]])
@@ -92,14 +107,15 @@ export function buildCinemaServiceDetails({ kit, looks, cinema: c, stairs: s, fl
     for (let i = 0; i < 3; i++) gb('stair_water_streak', s.shaft.minX + .03, h - .25 - i * .1, z + i * .23, .009, .45, .035, 0x717f7a);
   }
   let nosing = 0;
-  for (const m of kit.group.children) if (m.name === 'cinema_stairs_nosing' && nosing++ % 6 === 0)
+  for (const m of kit.group.children) if (m instanceof THREE.Mesh && m.name === 'cinema_stairs_nosing' && nosing++ % 6 === 0)
     m.material = kit.mat(C.mint, { emissive: C.mint, emissiveIntensity: .45 });
   // Low-contrast concrete grain on existing slabs: no overlay/floor collision.
-  const rand = seededRandom(903), cv = canvas(128, 128), ctx = cv.getContext('2d');
+  const rand = seededRandom(903), cv = canvas(128, 128), ctx = cv.getContext('2d')!;
   ctx.fillStyle = '#969e99'; ctx.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 220; i++) { ctx.fillStyle = i % 2 ? 'rgba(40,50,48,.09)' : 'rgba(245,239,216,.10)'; ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 3, 1); }
   for (const name of ['return_floor', 'connector_floor', 'lower_landing', 'upper_landing']) {
-    const mesh = kit.group.getObjectByName(`cinema_stairs_${name}`); if (!mesh) continue;
+    const mesh = kit.group.getObjectByName(`cinema_stairs_${name}`);
+    if (!(mesh instanceof THREE.Mesh) || !(mesh.geometry instanceof THREE.BoxGeometry)) continue;
     const texture = new THREE.CanvasTexture(cv); texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(mesh.geometry.parameters.width / 2, mesh.geometry.parameters.depth / 2);

@@ -13,6 +13,45 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../../world/textures.ts';
+import type { createMapKit, MapSignOptions } from '../../world/mapKit.ts';
+import type { departmentStore as departmentStoreConfig } from '../../config/departmentStore.ts';
+
+type DeptFixturesMapKit = Pick<ReturnType<typeof createMapKit>, 'box' | 'mat' | 'sign' | 'addCollider' | 'group'>;
+
+export interface BuildDepartmentFixturesOptions {
+  kit: DeptFixturesMapKit;
+  layout: typeof departmentStoreConfig;
+}
+
+interface ShapeOptions {
+  material?: THREE.Material;
+  rx?: number;
+  rz?: number;
+  name?: string;
+}
+
+interface FramedDoubleSignOptions {
+  x: number;
+  y: number;
+  z: number;
+  width: number;
+  height: number;
+  background: string;
+  color: string;
+  border?: number;
+  coreColor?: number;
+}
+
+interface CounterOptions {
+  x0: number;
+  x1: number;
+  z: number;
+  name: string;
+  glow: number;
+  sides?: number;
+  glass?: boolean;
+  register?: boolean;
+}
 
 const CHROME = 0xc9ccd1;
 const GOLD = 0xc9a14a;
@@ -24,10 +63,10 @@ const VELVET = 0x522b38;
 const MANNEQUIN = 0xebe4d8;
 
 // Build a 3D sinusoidal pleated curtain mesh (closed wavy ribbon) so flat shading catches vertical fabric folds.
-function makePleatedCurtainGeometry(width, height, amplitude, waves, thickness = 0.016) {
+function makePleatedCurtainGeometry(width: number, height: number, amplitude: number, waves: number, thickness = 0.016): THREE.BufferGeometry {
   const segs = Math.max(8, Math.round(waves * 4));
   const dx = width / segs;
-  const parts = [];
+  const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < segs; i++) {
     const u0 = -width / 2 + i * dx;
     const u1 = u0 + dx;
@@ -40,31 +79,31 @@ function makePleatedCurtainGeometry(width, height, amplitude, waves, thickness =
     g.translate((u0 + u1) / 2, 0, (z0 + z1) / 2);
     parts.push(g.index ? g.toNonIndexed() : g);
   }
-  const merged = mergeGeometries(parts, false);
+  const merged = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
   merged.computeBoundingBox();
   merged.computeBoundingSphere();
   return merged;
 }
 
-export function buildDepartmentFixtures({ kit, layout: S }) {
+export function buildDepartmentFixtures({ kit, layout: S }: BuildDepartmentFixturesOptions) {
   const { box, mat, addCollider, group } = kit;
-  const sign = (text, opts) => kit.sign(text, { font: 'hoffmanBrand', ...opts }); // HOFFMAN'S house engraved caps
+  const sign = (text: string, opts: MapSignOptions) => kit.sign(text, { font: 'hoffmanBrand', ...opts }); // HOFFMAN'S house engraved caps
   const r = S.rect;
   const rand = seededRandom(1987);
   const deco = { collide: false };
   const tall = S.tallMinHeight;
   const mirrorMat = mat(0xb8cbd6, { metalness: 0.85, roughness: 0.12 });
   const brassMat = mat(GOLD, { metalness: 0.6, roughness: 0.35 });
-  const vitrineGlassGeos = [];
-  const addVitrinePane = (x0, y0, z0, x1, y1, z1) => {
+  const vitrineGlassGeos: THREE.BufferGeometry[] = [];
+  const addVitrinePane = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
     const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
     g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     vitrineGlassGeos.push(g.index ? g.toNonIndexed() : g);
   };
 
   // A mesh from any geometry, placed and turned (decoration: no collider).
-  const shape = (geometry, color, x, y, z, ry = 0, opts = {}) => {
+  const shape = (geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation, x: number, y: number, z: number, ry = 0, opts: ShapeOptions = {}) => {
     const mesh = new THREE.Mesh(geometry, opts.material ?? mat(color));
     mesh.position.set(x, y, z);
     mesh.rotation.y = ry;
@@ -76,7 +115,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
   };
 
   // Helper for solid brass-framed double-sided sign boards (sandwiched cleanly between front/back planes).
-  function framedDoubleSign(text, { x, y, z, width, height, background, color, border = 0.026, coreColor = PLUM }) {
+  function framedDoubleSign(text: string, { x, y, z, width, height, background, color, border = 0.026, coreColor = PLUM }: FramedDoubleSignOptions) {
     const hw = width / 2, hh = height / 2;
     box(x - hw, y - hh, z - 0.016, x + hw, y + hh, z + 0.016, mat(coreColor), deco);
     // 4-sided brass frame surrounding the sign perimeter (zero overlap with sign planes)
@@ -84,7 +123,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
     box(x - hw - border, y - hh - border, z - 0.022, x + hw + border, y - hh, z + 0.022, brassMat, deco);
     box(x - hw - border, y - hh, z - 0.022, x - hw, y + hh, z + 0.022, brassMat, deco);
     box(x + hw, y - hh, z - 0.022, x + hw + border, y + hh, z + 0.022, brassMat, deco);
-    for (const facing of [-1, 1]) {
+    for (const facing of [-1, 1] as const) {
       sign(text, { x, y, z: z + facing * 0.026, width, height, facing, background, color });
     }
   }
@@ -99,7 +138,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
   const miniBust = new THREE.CylinderGeometry(0.026, 0.044, 0.13, 8);
 
   // --- Glass counters (cosmetics, fragrance, layaway) --------------------------------------------------------------------
-  function counter({ x0, x1, z, name, glow, sides = CABINET, glass = true, register = false }) {
+  function counter({ x0, x1, z, name, glow, sides = CABINET, glass = true, register = false }: CounterOptions) {
     const h = S.counterHeight;
     const d = S.counterDepth / 2;
     const len = x1 - x0;
@@ -246,7 +285,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
 
   // Merge all counter vitrine glass panes into a single shared transparent draw call.
   if (vitrineGlassGeos.length) {
-    const mergedGlass = mergeGeometries(vitrineGlassGeos, false);
+    const mergedGlass = mergeGeometries(vitrineGlassGeos, false)!;
     for (const g of vitrineGlassGeos) g.dispose();
     const glassMesh = new THREE.Mesh(mergedGlass, mat(0xd8eef5, { transparent: true, opacity: 0.22, roughness: 0.15, depthWrite: false }));
     glassMesh.name = 'deptstore_vitrine_glass';
@@ -260,7 +299,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
   const hipGeo = new THREE.CylinderGeometry(0.15, 0.16, 0.2, 6);
   const headGeo = new THREE.IcosahedronGeometry(0.11, 0);
   const dressGeo = new THREE.CylinderGeometry(0.17, 0.3, 0.75, 6);
-  const POSES = { // shoulder swing (forward, out) per arm in radians: [left, right]
+  const POSES: Record<string, [number, number][]> = { // shoulder swing (forward, out) per arm in radians: [left, right]
     hip: [[0.2, 0.9], [0.1, -0.25]],
     wave: [[0.05, 0.25], [-0.2, -2.6]],
     point: [[0.1, 0.25], [1.4, -0.15]],
@@ -275,7 +314,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
     fig.position.set(m.x, P.height, m.z);
     fig.rotation.y = m.yaw;
     group.add(fig);
-    const part = (geo, color, x, y, z, rx = 0, rz = 0, sy = 1) => {
+    const part = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, x: number, y: number, z: number, rx = 0, rz = 0, sy = 1) => {
       const mesh = new THREE.Mesh(geo, mat(color));
       mesh.position.set(x, y, z);
       mesh.rotation.set(rx, 0, rz);
@@ -312,7 +351,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
   const base = new THREE.CylinderGeometry(0.34, 0.38, 0.06, 8);
   const tagGeo = new THREE.BoxGeometry(0.07, 0.1, 0.012);
   S.racks.forEach((k, i) => {
-    const dept = S.departments[k.dept];
+    const dept = S.departments[k.dept as keyof typeof S.departments];
     addCollider(k.x - R, 0, k.z - R, k.x + R, S.rackHeight, k.z + R); // the clothes (stop bullets)
     addCollider(k.x - R, S.rackHeight, k.z - R, k.x + R, tall, k.z + R).ignoreShots = true; // the topper: nothing to stand on
     shape(base, CHROME, k.x, 0.03, k.z);
@@ -345,7 +384,7 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
   // Keep exact outer collider envelope (2.4 m tall) so spawn clearance, nav, and no-perch invariants stay identical.
   addCollider(F.x0, 0, front, F.x1, F.height, r.maxZ);
   const boothW = (F.x1 - F.x0) / F.booths;
-  const boothBounds = (b) => ({ x0: F.x0 + b * boothW + 0.18, x1: F.x0 + (b + 1) * boothW - 0.18 });
+  const boothBounds = (b: number) => ({ x0: F.x0 + b * boothW + 0.18, x1: F.x0 + (b + 1) * boothW - 0.18 });
   const headerY = 2.08;
   // Continuous header soffit above all 3 booths
   box(F.x0, headerY, front, F.x1, F.height, r.maxZ, mat(CABINET), { collide: false, name: 'deptstore_fitting_rooms' });
@@ -424,11 +463,11 @@ export function buildDepartmentFixtures({ kit, layout: S }) {
   box(wx - 0.03, W.height, W.z0 - 0.03, r.maxX - 0.01, W.height + 0.07, W.z1 + 0.03, brassMat, deco);
 
   // Helper: place a 3D shoe (sole + heel + toe box + ankle upper) on a shelf, facing out toward -X.
-  const placeShoe = (cx, baseY, cz, color, yaw = 0, tilt = 0) => {
+  const placeShoe = (cx: number, baseY: number, cz: number, color: THREE.ColorRepresentation, yaw = 0, tilt = 0) => {
     const shoeG = new THREE.Group();
     shoeG.position.set(cx, baseY, cz);
     shoeG.rotation.set(0, yaw, tilt);
-    const addPart = (w, h, d, ox, oy, oz, col) => {
+    const addPart = (w: number, h: number, d: number, ox: number, oy: number, oz: number, col: THREE.ColorRepresentation) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col));
       m.position.set(ox, oy, oz);
       shoeG.add(m);

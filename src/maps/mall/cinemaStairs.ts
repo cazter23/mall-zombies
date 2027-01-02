@@ -1,19 +1,48 @@
 // A genuine second route between floors. Static construction, one standard
 // purchase, and metadata for the existing navigation/culling/lighting systems.
 import * as THREE from 'three';
+import type { createMapKit } from '../../world/mapKit.ts';
+import type { AreaZone } from '../../world/areaUnlocks.ts';
+import type { VaultRamp } from '../../world/collision.ts';
+import type { cinema as cinemaConfig } from '../../config/cinema.ts';
+import type { cinemaStairs as cinemaStairsConfig } from '../../config/cinemaStairs.ts';
+import type { CinemaFacing } from './cinemaDecorKit.ts';
 
-export function buildCinemaStairs({ kit, layout: c, cinema, floorY: Y, zones, price }) {
+type CinemaStairsMapKit = Pick<ReturnType<typeof createMapKit>, 'box' | 'mat' | 'sign' | 'ramp' | 'addCollider' | 'shutterDoor' | 'group'>;
+
+export interface BuildCinemaStairsOptions {
+  kit: CinemaStairsMapKit;
+  layout: typeof cinemaStairsConfig;
+  cinema: typeof cinemaConfig;
+  floorY: number;
+  zones: Record<string, AreaZone>;
+  price: number;
+}
+
+interface CinemaStairsLooks {
+  pool(x: number, y: number, z: number, w: number, h: number, facing: CinemaFacing, color: string, opacity: number): unknown;
+  poster(kind: string, options: Record<string, unknown>, x: number, y: number, z: number, w: number, h: number, facing: CinemaFacing): unknown;
+}
+
+export interface DressCinemaStairsOptions {
+  kit?: Pick<ReturnType<typeof createMapKit>, 'mat' | 'sign' | 'group'>;
+  looks: CinemaStairsLooks;
+  layout: typeof cinemaStairsConfig;
+  floorY: number;
+}
+
+export function buildCinemaStairs({ kit, layout: c, cinema, floorY: Y, zones, price }: BuildCinemaStairsOptions) {
   const S = c.shaft, H = c.returnHall, K = c.connector, T = c.wallThickness, C = c.colors;
   const roof = Y + cinema.height, upper = c.upperLandingEnd, lower = c.lowerLandingStart;
-  const box = (name, x0, y0, z0, x1, y1, z1, color, collide = true, options = {}) =>
+  const box = (name: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: THREE.ColorRepresentation, collide = true, options: THREE.MeshStandardMaterialParameters = {}) =>
     kit.box(x0, y0, z0, x1, y1, z1, kit.mat(color, options), { name: `cinema_stairs_${name}`, collide });
-  const sign = (text, x, y, z, width, facing) => kit.sign(text, { x, y, z, width, height: .36,
+  const sign = (text: string, x: number, y: number, z: number, width: number, facing: 1 | -1 | 'x+' | 'x-') => kit.sign(text, { x, y, z, width, height: .36,
     facing, background: '#38434a', color: '#d7e9d4', font: 'wayfinding' });
   // All horizontal slabs meet edge to edge, including the original cinema floor
   // through the upper doorway and the original Service Corridor below.
   box('upper_landing', S.minX, 0, S.minZ, S.maxX, Y, upper, C.base);
   box('lower_landing', S.minX, -.3, lower, S.maxX, 0, S.maxZ, C.step);
-  for (const [id, r] of [['return', H], ['connector', K]]) {
+  for (const [id, r] of [['return', H], ['connector', K]] as const) {
     box(`${id}_floor`, r.minX, -.3, r.minZ, r.maxX, 0, r.maxZ, C.step);
     box(`${id}_roof`, r.minX, c.corridorHeight, r.minZ, r.maxX, c.corridorHeight + T, r.maxZ, C.base);
   }
@@ -37,9 +66,10 @@ export function buildCinemaStairs({ kit, layout: c, cinema, floorY: Y, zones, pr
   // doubled it and flickered against it, so the connector's east side is the store's wall. See departmentStore.js.)
 
   const run = lower - upper, plateau = c.landingRun, slope = run - 2 * plateau;
-  const points = [[0, 0], [plateau, 0], [plateau + slope, Y], [run, Y]];
-  const ramp = kit.ramp({ id: 'cinemaStairs', axis: 'z', origin: lower, dir: -1,
-    minX: S.minX, maxX: S.maxX, minZ: upper, maxZ: lower, points });
+  const points: [number, number][] = [[0, 0], [plateau, 0], [plateau + slope, Y], [run, Y]];
+  const rampSpec: VaultRamp & { id: string } = { id: 'cinemaStairs', axis: 'z', origin: lower, dir: -1,
+    minX: S.minX, maxX: S.maxX, minZ: upper, maxZ: lower, points };
+  const ramp = kit.ramp(rampSpec);
   // The visible treads follow the ramp. Solid support stays below the cylinder's
   // leading edge, so neither a player nor a wide cart collides with the risers.
   for (let i = 0; i < c.treadCount; i++) {
@@ -105,7 +135,7 @@ export function buildCinemaStairs({ kit, layout: c, cinema, floorY: Y, zones, pr
       kit.box(S.minX + .082, h + dh - .008, z - .38, S.minX + .094, h + dh + .008, z + .38, railMat, { collide: false, name: 'cinema_stairs_light_cage' });
     }
   }
-  const ceilingBatten = (name, x0, x1, z0, z1) => {
+  const ceilingBatten = (name: string, x0: number, x1: number, z0: number, z1: number) => {
     const top = c.corridorHeight;
     kit.box(x0 - .05, top - .06, z0 - .04, x1 + .05, top, z1 + .04, housingMat, { collide: false, name: `cinema_stairs_${name}_housing` });
     for (const ex of [x0 - .05, x1 + .01]) {
@@ -146,8 +176,8 @@ export function buildCinemaStairs({ kit, layout: c, cinema, floorY: Y, zones, pr
   return { door, ramp, link, rooms, portals, grades: rooms.map(r => ({ ...r, grade: 'cinemaService' })) };
 }
 
-export function dressCinemaStairs({ kit, looks, layout: c, floorY: Y }) {
-  for (const l of c.lightPools) looks.pool(l.x, l.y, l.z, l.width, l.height, l.facing, l.color, l.opacity);
+export function dressCinemaStairs({ kit, looks, layout: c, floorY: Y }: DressCinemaStairsOptions) {
+  for (const l of c.lightPools) looks.pool(l.x, l.y, l.z, l.width, l.height, l.facing as CinemaFacing, l.color, l.opacity);
   if (!kit) return;
 
   // The flight's west wall (x = shaft.minX, facing +X). Tread height along the flight, z -> y: flat on each landing,
@@ -155,7 +185,7 @@ export function dressCinemaStairs({ kit, looks, layout: c, floorY: Y }) {
   const S = c.shaft, D = c.dressing, wallX = S.minX;
   const upper = c.upperLandingEnd, lower = c.lowerLandingStart, plateau = c.landingRun;
   const low = lower - plateau, high = upper + plateau; // where the slope starts (floor) and ends (Y)
-  const floorAt = (z) => Y * Math.min(1, Math.max(0, (low - z) / (low - high)));
+  const floorAt = (z: number) => Y * Math.min(1, Math.max(0, (low - z) / (low - high)));
 
   // Wayfinding stripes: one ribbon each, following the treads from the bottom landing to the top one. A shape in the
   // wall's plane (shape x = -z, shape y = height), extruded 15 mm from 4 cm out: clear of the wall and of the painted
